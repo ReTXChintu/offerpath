@@ -108,6 +108,10 @@ where the last scan stopped: `sinceMessageId` and/or `sinceTime`.
 3. For each kept post return: `title` (the role as written), `company` (the hiring company named in the post, or the poster's current company), `url` = the post's permalink (`https://www.linkedin.com/feed/update/urn:li:activity:<id>/`, from the post's "…" menu → "Copy link to post" or the timestamp link), `sourceJobId` = the activity id, `applyEmail` = the address exactly as written, `contactName` = the poster's name, `location`, `postedAt`, `description` = the full post text, `skills`/`requirements` from the text, and `detailsComplete: true`.
 4. Never comment, react, message, follow or connect.
 
+## Tabs when done
+
+Close every tab you opened before returning, including after a source is `blocked`: discovery never waits on the candidate. (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Return only the JSON structure defined by the discovery schema. Never invent postings. `notes` may describe what was searched and how many results were seen.

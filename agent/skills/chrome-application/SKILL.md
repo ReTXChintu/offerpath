@@ -45,6 +45,10 @@ Never claim success without visible evidence of successful submission.
 - retry a CAPTCHA or solve puzzles;
 - report success without evidence.
 
+## Tabs when done
+
+Close the tab(s) you opened once the result is `SUBMITTED` or `FAILED`. On `HUMAN_INPUT_REQUIRED` or `MANUAL_ACTION_REQUIRED` keep only the application tab open, on the page where the candidate must act (a resumed run continues in it), and close any others you opened. (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Only the JSON structure defined by the apply schema.

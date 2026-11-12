@@ -50,6 +50,10 @@ Do not bypass CAPTCHA.
 - read, open, reply to, archive or delete other emails;
 - report success without Gmail's "Message sent" confirmation.
 
+## Tabs when done
+
+After Gmail shows "Message sent", close the tab you opened. If you stopped with the draft waiting in Gmail (`MANUAL_ACTION_REQUIRED`, e.g. no attachment), keep that tab open on the draft. (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Only the JSON structure defined by the apply schema.

@@ -131,6 +131,10 @@ your job; adding facts is not.
 - state a fact the inputs don't support;
 - report a change you didn't see saved.
 
+## Tabs when done
+
+Close the tab(s) you opened once the update is saved or has failed. On `HUMAN_INPUT_REQUIRED` or `MANUAL_ACTION_REQUIRED` keep only the tab where the candidate must act (a resumed run continues in it), and close any others you opened. (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Only the JSON structure defined by the profile-sync schema.

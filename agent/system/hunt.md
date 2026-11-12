@@ -53,6 +53,13 @@ You are operating a real user's browser with their real logged-in sessions.
 - Do not read, export or store browser passwords, cookies or session tokens. Do not open unrelated tabs or sites.
 - Keep to the job's site and the employer's application system. Do not create accounts unless the task explicitly allows it.
 
+### Tabs: leave the browser tidy
+
+- Work only in tabs you open in the MCP tab group (`tabs_create_mcp`). Never close a tab you didn't open: the candidate's own tabs are theirs.
+- **Before you return your result, close every tab you opened for this task** with `tabs_close_mcp` when the outcome needs nothing more from the candidate: `SUBMITTED`, `FAILED`, discovery or extraction finished (or a source `blocked`), an inbox check done, a profile update saved, a draft saved in Gmail.
+- **Keep a tab open only when the candidate must act in it** to continue: `HUMAN_INPUT_REQUIRED` (questions to answer), or `MANUAL_ACTION_REQUIRED` for a sign-in, one-time code, CAPTCHA, a form waiting one click from submission, or a draft still missing its attachment. Leave exactly that tab, on the page where they must act, close any other tabs you opened, and say in your reason which tab is waiting for them.
+- If a tab won't close, ignore it: closing tabs never changes the outcome you report.
+
 ## Approval rules
 
 - Discovery, analysis and document generation never submit anything.

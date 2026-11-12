@@ -19,6 +19,10 @@ Open one job posting URL and extract its complete details.
 4. Set `detailsComplete: true` only when the full description was visible.
 5. Do not click Apply, Save, Follow or any action button.
 
+## Tabs when done
+
+Close the tab you opened before returning: extraction never waits on the candidate. (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Only the JSON structure defined by the extraction schema.

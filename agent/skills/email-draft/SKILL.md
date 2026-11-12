@@ -39,6 +39,10 @@ You are operating a real user's browser, signed in to their real Gmail.
   subject or body;
 - read, open, reply to, archive or delete other emails.
 
+## Tabs when done
+
+Once Gmail has saved the draft, close the tab you opened: the draft is in Gmail Drafts and needs no open tab. Keep it open only if you stopped because the candidate must act in it (sign-in, account chooser). (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Only the JSON structure defined by the email-draft schema.

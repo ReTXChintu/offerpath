@@ -54,6 +54,10 @@ You are operating a real user's browser, signed in to their real Gmail.
 - report a message that isn't clearly about one of the listed applications;
 - repeat one listed in `knownReplies`.
 
+## Tabs when done
+
+Close the tab you opened when the check is done. Keep it open only if Gmail needs the candidate (sign-in, verification) and you report that. (System prompt: "Tabs: leave the browser tidy".)
+
 ## Output
 
 Only the JSON structure defined by the inbox-check schema.
