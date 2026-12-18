@@ -539,6 +539,8 @@ async fn prepare_candidates(
         format!("Preparing {n} applications"),
     );
     let mut prepared = 0u32;
+    let mut auto_approved = 0u32;
+    let mut capped = false;
     for (i, (mut job, analysis)) in candidates.into_iter().enumerate() {
         app.agent.checkpoint(&step.cancel).await?;
         step.progress(((i * 100) / n) as u8).await;
@@ -561,9 +563,34 @@ async fn prepare_candidates(
                 match steps::prepare_application(step, truth, &mut job, Some(&analysis), &generated)
                     .await
                 {
-                    Ok(_) => {
+                    Ok(application) => {
                         prepared += 1;
-                        app.agent.update(|s| s.stats.awaiting_approval += 1).await;
+                        match auto_approve_if_allowed(app, &application.id, analysis.match_score)
+                            .await
+                        {
+                            Ok(AutoApproval::Approved) => {
+                                auto_approved += 1;
+                                app.agent.update(|s| s.stats.approved += 1).await;
+                            }
+                            Ok(decision) => {
+                                capped |= decision == AutoApproval::DailyCapReached;
+                                app.agent.update(|s| s.stats.awaiting_approval += 1).await;
+                            }
+                            Err(e) => {
+                                // It stays ready for the user's review.
+                                app.agent.update(|s| s.stats.awaiting_approval += 1).await;
+                                step.event(
+                                    EventLevel::Warn,
+                                    "MESSAGE",
+                                    format!(
+                                        "Could not auto-approve {} at {}: {}",
+                                        job.title,
+                                        job.company,
+                                        e.user_message()
+                                    ),
+                                );
+                            }
+                        }
                     }
                     Err(e) => {
                         app.agent.update(|s| s.stats.errors += 1).await;
@@ -597,12 +624,26 @@ async fn prepare_candidates(
         }
     }
     step.progress(100).await;
+    let waiting = prepared - auto_approved;
     step.event(
         EventLevel::Success,
         "STEP_DONE",
-        format!("{prepared} applications waiting for your approval"),
+        if auto_approved == 0 {
+            format!("{waiting} applications waiting for your approval")
+        } else {
+            format!(
+                "{auto_approved} auto-approved and queued to apply, {waiting} waiting for your approval"
+            )
+        },
     );
-    if prepared > 0 {
+    if capped {
+        step.event(
+            EventLevel::Info,
+            "MESSAGE",
+            "Today's auto-apply limit is reached; the rest wait for your approval",
+        );
+    }
+    if waiting > 0 {
         app.agent
             .transition(AgentState::WaitingForApproval, run_id)
             .await?;
@@ -783,6 +824,110 @@ pub async fn approve_application(
         .await?;
     }
     Ok(application)
+}
+
+/// Every automatic approval's status-history reason starts with this, which
+/// is how [`auto_approved_today`] counts them and how the user tells them
+/// apart from their own.
+pub const AUTO_APPROVED_REASON: &str = "auto-approved";
+
+/// What [`auto_approve_if_allowed`] did with a prepared application.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum AutoApproval {
+    /// Approved and queued to apply.
+    Approved,
+    /// Left for the user: auto-apply is off.
+    Off,
+    /// Left for the user: the match score is below the threshold.
+    BelowScore,
+    /// Left for the user: it's applied to by email, which stays reviewed.
+    ByEmail,
+    /// Left for the user: today's automatic approvals reached the cap.
+    DailyCapReached,
+    /// Left as it is: it isn't waiting for approval.
+    NotReady,
+}
+
+/// Applications approved automatically since local midnight.
+pub fn auto_approved_today(app: &AppContext) -> CoreResult<u32> {
+    let today = chrono::Local::now().date_naive();
+    let n = app
+        .store
+        .find::<Application>(|a| {
+            a.status_history.iter().any(|h| {
+                h.status == ApplicationStatus::Approved
+                    && h.reason.starts_with(AUTO_APPROVED_REASON)
+                    && h.at.with_timezone(&chrono::Local).date_naive() == today
+            })
+        })?
+        .len();
+    Ok(u32::try_from(n).unwrap_or(u32::MAX))
+}
+
+/// Approval without the user, for `AUTO_ABOVE_SCORE` only: a browser
+/// application waiting for review whose match score reaches the threshold,
+/// while today's automatic approvals are under the cap. It is recorded as
+/// "auto-approved (match N ≥ T)" and queued exactly like a user's approval,
+/// so the apply run keeps every other gate: it stops for unknown questions,
+/// assessments, accounts and payment, and claims success only with evidence.
+pub async fn auto_approve_if_allowed(
+    app: &Arc<AppContext>,
+    application_id: &str,
+    match_score: u8,
+) -> CoreResult<AutoApproval> {
+    let settings = app.settings().await;
+    if settings.approval_mode != crate::settings::ApprovalMode::AutoAboveScore {
+        return Ok(AutoApproval::Off);
+    }
+    let limits = settings.auto_apply.clamped();
+    let mut application: Application = app.store.require(application_id)?;
+    if application.status != ApplicationStatus::ReadyForReview {
+        return Ok(AutoApproval::NotReady);
+    }
+    if match_score < limits.min_score {
+        return Ok(AutoApproval::BelowScore);
+    }
+    let mut job: Job = app.store.require(&application.job_id)?;
+    if job.apply_email.is_some() || application.email.is_some() {
+        return Ok(AutoApproval::ByEmail);
+    }
+    if auto_approved_today(app)? >= limits.daily_cap {
+        return Ok(AutoApproval::DailyCapReached);
+    }
+    application.transition(
+        ApplicationStatus::Approved,
+        format!(
+            "{AUTO_APPROVED_REASON} (match {match_score} ≥ {})",
+            limits.min_score
+        ),
+    )?;
+    app.store.put(&application)?;
+    job.status = JobStatus::Approved;
+    job.touch();
+    app.store.put(&job)?;
+    app.emit_event(
+        AgentEvent::new(
+            application.run_id.as_deref().unwrap_or("manual"),
+            EventLevel::Success,
+            "APPLICATION_UPDATED",
+            format!(
+                "Auto-approved {} at {} (match {match_score})",
+                job.title, job.company
+            ),
+        )
+        .with_data(json!({ "applicationId": application.id, "status": "APPROVED", "auto": true })),
+    );
+    // Queued behind the hunt that prepared it.
+    super::queue::submit(
+        app.clone(),
+        AgentTask::Application {
+            application_id: application.id.clone(),
+            resume: false,
+            simulate: None,
+        },
+    )
+    .await?;
+    Ok(AutoApproval::Approved)
 }
 
 pub async fn reject_application(

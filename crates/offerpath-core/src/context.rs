@@ -270,8 +270,9 @@ impl AppContext {
     }
 
     pub async fn save_settings(&self, mut incoming: AppSettings) -> CoreResult<AppSettings> {
-        // Approval mode is never user-configurable to anything but review.
-        incoming.approval_mode = crate::settings::ApprovalMode::ReviewRequired;
+        // Auto-apply is the user's choice on this desktop (the phone and the
+        // web app have no settings command), within fixed limits.
+        incoming.auto_apply = incoming.auto_apply.clamped();
         incoming.resume.ats_max_iterations = incoming.resume.ats_max_iterations.clamp(1, 3);
         let previous = self.settings().await;
         incoming.save(&self.paths.settings_file())?;

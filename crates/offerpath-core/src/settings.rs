@@ -15,10 +15,16 @@ pub struct AppSettings {
     pub max_jobs_per_source: u32,
     #[serde(default = "default_max_applications_per_run")]
     pub max_applications_per_run: u32,
-    /// Only `REVIEW_REQUIRED` is implemented on purpose: the agent never
-    /// submits without explicit approval.
+    /// `REVIEW_REQUIRED` (the default): nothing is submitted without the
+    /// user's approval. `AUTO_ABOVE_SCORE` (user decision, 2026-12-18): a
+    /// hunt approves browser applications at or above `auto_apply.min_score`
+    /// itself, at most `auto_apply.daily_cap` a day; see
+    /// `agent::orchestrator::auto_approve_if_allowed`. Only the desktop's own
+    /// settings screen can turn it on.
     #[serde(default)]
     pub approval_mode: ApprovalMode,
+    #[serde(default)]
+    pub auto_apply: AutoApplySettings,
     /// Jobs older than this are skipped during discovery.
     #[serde(default = "default_recency_days")]
     pub recency_days: u32,
@@ -319,6 +325,7 @@ impl Default for AppSettings {
             max_jobs_per_source: default_max_jobs_per_source(),
             max_applications_per_run: default_max_applications_per_run(),
             approval_mode: ApprovalMode::ReviewRequired,
+            auto_apply: AutoApplySettings::default(),
             recency_days: default_recency_days(),
             resume: ResumeSettings::default(),
             browser: BrowserSettings::default(),
@@ -341,6 +348,55 @@ impl Default for AppSettings {
 pub enum ApprovalMode {
     #[default]
     ReviewRequired,
+    /// Approve browser applications whose match score is at least
+    /// `AutoApplySettings::min_score`, up to `daily_cap` a day. Email
+    /// applications, and anything the apply run can't finish truthfully
+    /// (unknown questions, assessments, accounts, payment), still wait for
+    /// the user.
+    AutoAboveScore,
+}
+
+/// Limits for [`ApprovalMode::AutoAboveScore`].
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "camelCase")]
+pub struct AutoApplySettings {
+    /// Lowest match score (0-100) approved without the user.
+    #[serde(default = "default_auto_min_score")]
+    pub min_score: u8,
+    /// Most applications approved automatically per local calendar day.
+    #[serde(default = "default_auto_daily_cap")]
+    pub daily_cap: u32,
+}
+
+impl AutoApplySettings {
+    /// Never below this score, whatever the settings file says.
+    pub const MIN_SCORE_FLOOR: u8 = 60;
+    pub const MAX_DAILY_CAP: u32 = 50;
+
+    /// The limits kept within their safe ranges.
+    pub fn clamped(self) -> Self {
+        Self {
+            min_score: self.min_score.clamp(Self::MIN_SCORE_FLOOR, 100),
+            daily_cap: self.daily_cap.clamp(1, Self::MAX_DAILY_CAP),
+        }
+    }
+}
+
+impl Default for AutoApplySettings {
+    fn default() -> Self {
+        Self {
+            min_score: default_auto_min_score(),
+            daily_cap: default_auto_daily_cap(),
+        }
+    }
+}
+
+fn default_auto_min_score() -> u8 {
+    75
+}
+
+fn default_auto_daily_cap() -> u32 {
+    25
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]

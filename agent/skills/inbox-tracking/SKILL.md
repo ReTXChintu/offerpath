@@ -43,6 +43,11 @@ You are operating a real user's browser, signed in to their real Gmail.
    - `REJECTION`;
    - `ACKNOWLEDGEMENT`: received / under review / viewed / shortlisted with
      no action needed;
+   - `INCOMPLETE`: the employer says the application isn't finished or
+     isn't on file (e.g. "your application is incomplete", "complete your
+     application on our careers portal", "we have no formal application
+     from you"). Put the link or portal they name, and any deadline, in
+     `summary`. Use this instead of `QUESTION` for these;
    - `OTHER`.
      `summary`: one or two sentences with what they want and any deadline,
      date or link the candidate needs.

@@ -431,7 +431,15 @@ export interface InterviewItem {
 }
 
 export type ReplyKind =
-  'INTERVIEW' | 'ASSESSMENT' | 'QUESTION' | 'OFFER' | 'REJECTION' | 'ACKNOWLEDGEMENT' | 'OTHER';
+  | 'INTERVIEW'
+  | 'ASSESSMENT'
+  | 'QUESTION'
+  | 'OFFER'
+  | 'REJECTION'
+  | 'ACKNOWLEDGEMENT'
+  /** The employer says the application isn't finished or isn't on file. */
+  | 'INCOMPLETE'
+  | 'OTHER';
 
 /** An employer's email about an application, found in Gmail by the inbox check. */
 export interface EmailReply {
@@ -631,7 +639,10 @@ export interface AppSettings {
   jobSources: JobSourceConfig[];
   maxJobsPerSource: number;
   maxApplicationsPerRun: number;
-  approvalMode: 'REVIEW_REQUIRED';
+  /** AUTO_ABOVE_SCORE: hunts approve browser applications at or above
+   * `autoApply.minScore` themselves, at most `autoApply.dailyCap` a day. */
+  approvalMode: ApprovalMode;
+  autoApply: AutoApplySettings;
   recencyDays: number;
   resume: ResumeSettings;
   browser: BrowserSettings;
@@ -648,6 +659,15 @@ export interface AppSettings {
   telegramChannels: string[];
   /** Companies whose own careers sites the "Company careers" source searches. */
   targetCompanies: TargetCompany[];
+}
+
+export type ApprovalMode = 'REVIEW_REQUIRED' | 'AUTO_ABOVE_SCORE';
+
+export interface AutoApplySettings {
+  /** Lowest match score approved without the user (60-100). */
+  minScore: number;
+  /** Most automatic approvals per day (1-50). */
+  dailyCap: number;
 }
 
 /** A company whose careers site is searched directly. */

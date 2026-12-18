@@ -20,6 +20,7 @@
               "OFFER",
               "REJECTION",
               "ACKNOWLEDGEMENT",
+              "INCOMPLETE",
               "OTHER"
             ]
           },

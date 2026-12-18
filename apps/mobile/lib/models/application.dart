@@ -89,6 +89,7 @@ const replyKindLabels = <String, String>{
   'OFFER': 'Offer',
   'REJECTION': 'Rejection',
   'ACKNOWLEDGEMENT': 'Acknowledgement',
+  'INCOMPLETE': 'Incomplete',
   'OTHER': 'Other',
 };
 

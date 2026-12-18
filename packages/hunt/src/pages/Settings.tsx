@@ -238,13 +238,63 @@ export function SettingsPage({
                   }
                 />
               </Field>
-              <Field
-                label="Approval mode"
-                hint="Automatic submission is intentionally not available."
-              >
-                <Input value="Review required (every submission needs your approval)" readOnly />
-              </Field>
             </div>
+            <div className="mt6">
+              <Switch
+                checked={draft.approvalMode === 'AUTO_ABOVE_SCORE'}
+                onCheckedChange={(on) =>
+                  update((s) => {
+                    s.approvalMode = on ? 'AUTO_ABOVE_SCORE' : 'REVIEW_REQUIRED';
+                  })
+                }
+              >
+                Auto-apply to strong matches (a hunt approves them for you and applies in Chrome)
+              </Switch>
+            </div>
+            {draft.approvalMode === 'AUTO_ABOVE_SCORE' && (
+              <div className="grid grid-3 g4 mt4">
+                <Field
+                  label="Auto-apply at or above this match score (60-100)"
+                  hint="Below it, applications wait for your approval as usual."
+                >
+                  <Input
+                    type="number"
+                    min={60}
+                    max={100}
+                    value={draft.autoApply.minScore}
+                    onChange={(e) =>
+                      update((s) => {
+                        s.autoApply.minScore = Math.min(100, Math.max(60, num(e.target.value, 75)));
+                      })
+                    }
+                  />
+                </Field>
+                <Field
+                  label="Most auto-applications a day (1-50)"
+                  hint="Past this, the rest of the day's matches wait for your approval."
+                >
+                  <Input
+                    type="number"
+                    min={1}
+                    max={50}
+                    value={draft.autoApply.dailyCap}
+                    onChange={(e) =>
+                      update((s) => {
+                        s.autoApply.dailyCap = Math.min(50, Math.max(1, num(e.target.value, 25)));
+                      })
+                    }
+                  />
+                </Field>
+              </div>
+            )}
+            {draft.approvalMode === 'AUTO_ABOVE_SCORE' && (
+              <InfoBanner>
+                Email applications still wait for you. An auto-application stops and asks you
+                whenever a form has a question with no saved answer, a test or assessment, an
+                account to create or a payment. It's marked as sent only with the site&apos;s
+                confirmation.
+              </InfoBanner>
+            )}
             <div className="mt6">
               <Switch
                 checked={draft.mockMode}

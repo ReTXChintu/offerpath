@@ -75,7 +75,12 @@ impl ApplicationStatus {
             S::ManualActionRequired => {
                 matches!(next, S::Applied | S::Rejected | S::Withdrawn | S::Applying)
             }
-            S::Applied => matches!(next, S::Interview | S::Rejected | S::Withdrawn | S::Offer),
+            // ManualActionRequired: the employer wrote that it isn't
+            // complete or isn't on file, so it was never really received.
+            S::Applied => matches!(
+                next,
+                S::Interview | S::Rejected | S::Withdrawn | S::Offer | S::ManualActionRequired
+            ),
             S::Interview => matches!(next, S::Offer | S::Rejected | S::Withdrawn),
             S::Offer => matches!(next, S::Withdrawn | S::Rejected),
             S::Rejected => matches!(next, S::ReadyForReview),
@@ -284,7 +289,8 @@ pub struct EmailReply {
     /// "INBOX" or "SPAM".
     #[serde(default)]
     pub folder: String,
-    /// INTERVIEW, ASSESSMENT, QUESTION, OFFER, REJECTION, ACKNOWLEDGEMENT or OTHER.
+    /// INTERVIEW, ASSESSMENT, QUESTION, OFFER, REJECTION, ACKNOWLEDGEMENT,
+    /// INCOMPLETE (the employer says it isn't finished or on file) or OTHER.
     #[serde(default)]
     pub kind: String,
     /// One or two sentences: what they want and by when.

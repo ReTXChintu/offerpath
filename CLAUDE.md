@@ -10,7 +10,7 @@ Offerpath finds jobs, prepares the user for interviews and guides them every day
 - Database: PostgreSQL on Neon (free tier, may sleep; retry the connection). Redis: the server's existing instance, key prefix `offerpath:`.
 - Hosting: `http://<server-ip>:<port>`, web app on 50004 (PM2 static server), API on 50005 (REST, WebSocket hub, downloads, updates; CORS allows the web origin). No nginx: Traefik owns 80/443 on the server.
 - Multi-user with open sign-up; every row and synced document is scoped by user id.
-- Approval gating lives in the Rust core and is never weakened; learning AI jobs never reach the hunt dispatcher, Chrome, local files or `--resume`.
+- Approval gating lives in the Rust core and is never weakened; learning AI jobs never reach the hunt dispatcher, Chrome, local files or `--resume`. One exception, a user decision (2026-12-18): **auto-apply** (`ApprovalMode::AutoAboveScore`, off by default). A hunt approves browser applications at or above `autoApply.minScore` (default 75, never below 60) itself, at most `autoApply.dailyCap` a day (default 25, at most 50). Each one is recorded as "auto-approved (match N ≥ T)". Email applications are never auto-approved. Only the desktop's own settings screen can turn it on: the phone and web app have no settings command, so keep it that way. Everything after approval is unchanged: the apply run stops for unknown questions, assessments, accounts and payment, and claims success only with on-screen evidence.
 - The tutor's assistance policy (no code below SHOW_SOLUTION) and its regression tests are binding.
 - Every password field has a show/hide eye button labelled "Show password" / "Hide password".
 - One root `.env`, one version for the whole repo, `prisma migrate deploy` only on servers.

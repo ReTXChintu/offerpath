@@ -204,8 +204,16 @@ async fn check_inbox(step: &StepCtx, tracked: &[(Application, Job)]) -> CoreResu
         }
         application.replies.push(reply.clone());
         application.updated_at = now();
+        let reopened = reopen_if_incomplete(&mut application, &reply)?;
         app.store.put(&application)?;
         found += 1;
+        if reopened {
+            if let Ok(mut job) = app.store.require::<Job>(&application.job_id) {
+                job.status = JobStatus::ManualActionRequired;
+                job.touch();
+                app.store.put(&job)?;
+            }
+        }
 
         let in_spam = reply.folder.eq_ignore_ascii_case("SPAM");
         let (level, what) = match reply.kind.as_str() {
@@ -215,6 +223,7 @@ async fn check_inbox(step: &StepCtx, tracked: &[(Application, Job)]) -> CoreResu
             "QUESTION" => (EventLevel::Warn, "has a question for you"),
             "REJECTION" => (EventLevel::Info, "replied: not moving forward"),
             "ACKNOWLEDGEMENT" => (EventLevel::Info, "acknowledged your application"),
+            "INCOMPLETE" => (EventLevel::Warn, "says your application isn't complete"),
             _ => (EventLevel::Info, "replied"),
         };
         let title = format!(
@@ -249,6 +258,32 @@ async fn check_inbox(step: &StepCtx, tracked: &[(Application, Job)]) -> CoreResu
         },
     );
     Ok(found)
+}
+
+/// An `INCOMPLETE` reply to an application counted as sent moves it back to
+/// manual action, with the employer's words as the reason, so it isn't left
+/// looking submitted. Returns whether it moved.
+pub fn reopen_if_incomplete(application: &mut Application, reply: &EmailReply) -> CoreResult<bool> {
+    if reply.kind != "INCOMPLETE" || application.status != ApplicationStatus::Applied {
+        return Ok(false);
+    }
+    application.transition(
+        ApplicationStatus::ManualActionRequired,
+        "employer says the application is incomplete",
+    )?;
+    application.manual_completed = false;
+    application.failure_reason = Some(if reply.summary.trim().is_empty() {
+        format!(
+            "The employer says this application isn't complete: {}",
+            reply.subject
+        )
+    } else {
+        format!(
+            "The employer says this application isn't complete. {}",
+            reply.summary.trim()
+        )
+    });
+    Ok(true)
 }
 
 /// A failed check (Chrome not connected yet, Gmail signed out) is retried
