@@ -1,7 +1,8 @@
 # Builds the Windows installer and the Android APK for a version tag
 # (v1.2.3, pushed by `pnpm release`), publishes them as a GitHub Release
-# and, with the DEPLOY_* secrets set, uploads them to the server and updates
-# it. Both builds get the server address from the OFFERPATH_SERVER_URL
+# and, only when the DEPLOY_ON_RELEASE repository variable is 'true' and the
+# DEPLOY_* secrets are set, uploads them to the server and updates it. Both builds
+# get the server address from the OFFERPATH_SERVER_URL
 # secret, e.g. http://203.0.113.10:50005. See docs/deploy.md.
 name: Release
 
@@ -156,10 +157,13 @@ jobs:
           if-no-files-found: error
           path: apps/mobile/dist/*.apk
 
-  # Optional: copy the builds to the server's downloads folder, where the
-  # apps' update checks find them, then update and restart the server.
+  # Off unless the DEPLOY_ON_RELEASE repository variable is 'true': the server
+  # must not be changed without the owner's go-ahead (2026-11-11). Copies the
+  # builds to the server's downloads folder, where the apps' update checks
+  # find them, then updates and restarts the server.
   deploy:
     name: Upload builds and update the server
+    if: vars.DEPLOY_ON_RELEASE == 'true'
     needs: [desktop-windows, android]
     runs-on: ubuntu-latest
     env:

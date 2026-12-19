@@ -64,7 +64,7 @@ Repository → Settings → Secrets and variables → Actions.
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Strongly recommended | The release signing key (below). Without it every APK must be installed fresh. |
 | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY` | Recommended | Lets the desktop install its own updates |
 | `GOOGLE_SERVICES_JSON` | For phone push | base64 of the Firebase `google-services.json` for package `app.offerpath.mobile` |
-| `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT`, `DEPLOY_PATH` | Optional | With them, a release uploads the builds and runs `scripts/server-update.sh` on the server (`DEPLOY_PATH` defaults to `/opt/var/offerpath`) |
+| `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT`, `DEPLOY_PATH` | Optional | With them, and the repository variable `DEPLOY_ON_RELEASE` set to `true`, a release uploads the builds and runs `scripts/server-update.sh` on the server (`DEPLOY_PATH` defaults to `/opt/var/offerpath`) |
 
 Keys, made once and kept safe (lose one and installed apps can't be updated):
 
@@ -79,7 +79,9 @@ New app ids mean a new Firebase app, a new keystore and a new updater key: Job H
 
 ## 3. Releasing
 
-`pnpm release` (on a clean `main`) bumps one version everywhere, commits, tags `vX.Y.Z` and pushes. The tag runs `.github/workflows/release.yml`: the Windows installer and the APK, a GitHub Release, and with the `DEPLOY_*` secrets the upload to `apps/api/downloads/` and a server update.
+`pnpm release` (on a clean `main`) bumps one version everywhere, commits, tags `vX.Y.Z` and pushes. The tag runs `.github/workflows/release.yml`: the Windows installer and the APK, and a GitHub Release.
+
+The server is left alone by default. Only when the repository variable `DEPLOY_ON_RELEASE` is `true` (and the `DEPLOY_*` secrets are set) does a release also upload the builds to `apps/api/downloads/` and update the server. Without that upload the apps' own update check doesn't see the new version: install it from the GitHub Release.
 
 ## 4. Cutover from Job Hunter and ForgeRoutine
 
