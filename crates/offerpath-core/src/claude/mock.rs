@@ -266,6 +266,7 @@ impl MockClaudeRunner {
                 "requiredQualifications": job.get("requirements").cloned().unwrap_or(json!([])),
                 "niceToHave": [],
                 "concerns": concerns,
+                "target": mock_target(ctx, &job),
                 "importantKeywords": skills,
                 "summary": if relevant { "Mock analysis: the role matches the candidate's target roles and most required skills." } else { "Mock analysis: the role does not fit the candidate's target roles, seniority or experience." },
             }));
@@ -769,6 +770,26 @@ impl ClaudeRunner for MockClaudeRunner {
 
     fn is_mock(&self) -> bool {
         true
+    }
+}
+
+/// Reads a posting's location the way the analysis skill asks: home country,
+/// remote elsewhere, or on-site abroad (sponsorship never stated).
+fn mock_target(ctx: &Value, job: &Value) -> Value {
+    let Some(home) = ctx
+        .pointer("/targeting/homeCountry")
+        .and_then(|h| h.as_str())
+    else {
+        return Value::Null;
+    };
+    let location = job.get("location").and_then(|l| l.as_str()).unwrap_or("");
+    let country = location.rsplit(',').next().unwrap_or("").trim();
+    if location.to_lowercase().contains("remote") {
+        json!({ "group": "REMOTE_ABROAD", "country": "United States", "openToCandidate": "YES", "sponsorship": "UNSTATED" })
+    } else if country.eq_ignore_ascii_case(home) {
+        json!({ "group": "HOME", "country": home, "openToCandidate": "YES", "sponsorship": "UNSTATED" })
+    } else {
+        json!({ "group": "RELOCATION", "country": country, "openToCandidate": "UNCLEAR", "sponsorship": "UNSTATED" })
     }
 }
 

@@ -52,6 +52,7 @@ export { QuestionField } from './components/QuestionField';
 export { QueuePanel } from './components/QueuePanel';
 export { ResumeEditor } from './components/ResumeEditor';
 export { SharedJobDialog } from './components/SharedJobDialog';
+export { TargetingEditor } from './components/TargetingEditor';
 export { UpdateActions, UpdateBanner } from './components/UpdateNotifier';
 
 // Pages

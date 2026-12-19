@@ -499,7 +499,10 @@ async fn sync_platform(
         json!({ "platform": platform }),
     );
 
-    let answers = app.list_answers()?;
+    // Job-site profiles describe the candidate at home: answers saved for
+    // jobs in another country don't belong there.
+    let mut answers = app.list_answers()?;
+    answers.retain(|a| !a.category.starts_with(crate::targeting::ABROAD_PREFIX));
     let resume_path = pre
         .truth
         .profile
@@ -640,7 +643,8 @@ pub async fn answer_platform_questions(
             continue;
         }
         a.source = AnswerSource::User;
-        let existing = app.store.list::<AnswerRecord>()?;
+        let mut existing = app.store.list::<AnswerRecord>()?;
+        existing.retain(|a| !a.category.starts_with(crate::targeting::ABROAD_PREFIX));
         match find_answer(&existing, &a.question).cloned() {
             Some(mut rec) => {
                 rec.answer = a.answer.clone();

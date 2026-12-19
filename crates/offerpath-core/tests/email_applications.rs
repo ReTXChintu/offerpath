@@ -107,6 +107,8 @@ fn an_email_posting_is_applied_to_by_gmail_with_the_approved_letter() {
         answers: &[],
         previously_answered: &[],
         resuming: false,
+        scope: &offerpath_core::targeting::AnswerScope::Home,
+        company_site_first: false,
     };
     let prompt = prompts::apply_prompt(&params);
     assert!(prompt.contains("APPROVED = true"));
@@ -248,6 +250,8 @@ My resume is attached.
         answers: &[],
         previously_answered: &[],
         resuming: false,
+        scope: &offerpath_core::targeting::AnswerScope::Home,
+        company_site_first: false,
     });
     assert!(prompt.contains("hr@brightpath.example"));
     assert!(prompt.contains("Node.js role - Biswajit"));
@@ -457,6 +461,7 @@ async fn telegram_channels_are_scanned_from_where_the_last_scan_stopped() {
             careers_url: None,
             company: None,
             telegram_channels: Some(&inputs),
+            search_plan: None,
         });
     assert!(prompt.contains(r#""sinceMessageId": "1002""#));
     assert!(prompt.contains("web.telegram.org"));

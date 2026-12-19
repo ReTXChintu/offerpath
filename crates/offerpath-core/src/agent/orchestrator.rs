@@ -11,6 +11,7 @@ use crate::context::AppContext;
 use crate::dedup;
 use crate::domain::*;
 use crate::error::{CoreError, CoreResult};
+use crate::targeting;
 use crate::util::{new_id, now};
 
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
@@ -465,8 +466,12 @@ async fn run_job_hunt(step: &StepCtx, options: JobHuntOptions) -> CoreResult<Age
                 .map(|a| (j.clone(), a.clone()))
         })
         .filter(|(_, a)| a.relevant && a.match_score >= settings.minimum_match_score)
+        .filter(|(_, a)| targeting::prepared_by_hunt(a))
         .collect();
     candidates.sort_by_key(|(_, a)| std::cmp::Reverse(a.match_score));
+    let mut candidates = targeting::mix_by_share(&settings.targeting, candidates, |(_, a)| {
+        targeting::group_of(a)
+    });
     candidates.truncate(settings.max_applications_per_run as usize);
     prepare_candidates(step, &truth, candidates).await
 }
@@ -490,6 +495,7 @@ fn top_unprepared_matches(
             Some((j, analysis))
         })
         .filter(|(_, a)| a.relevant && a.match_score >= settings.minimum_match_score)
+        .filter(|(_, a)| targeting::prepared_by_hunt(a))
         .collect();
     let live: std::collections::HashSet<String> = app
         .store
@@ -507,6 +513,9 @@ fn top_unprepared_matches(
         b.match_score
             .cmp(&a.match_score)
             .then(jb.discovered_at.cmp(&ja.discovered_at))
+    });
+    let mut candidates = targeting::mix_by_share(&settings.targeting, candidates, |(_, a)| {
+        targeting::group_of(a)
     });
     candidates.truncate(settings.max_applications_per_run as usize);
     Ok(candidates)
@@ -842,6 +851,9 @@ pub enum AutoApproval {
     BelowScore,
     /// Left for the user: it's applied to by email, which stays reviewed.
     ByEmail,
+    /// Left for the user: the posting doesn't clearly hire the candidate
+    /// (country, visa), see `targeting`.
+    EligibilityUnclear,
     /// Left for the user: today's automatic approvals reached the cap.
     DailyCapReached,
     /// Left as it is: it isn't waiting for approval.
@@ -890,6 +902,15 @@ pub async fn auto_approve_if_allowed(
     let mut job: Job = app.store.require(&application.job_id)?;
     if job.apply_email.is_some() || application.email.is_some() {
         return Ok(AutoApproval::ByEmail);
+    }
+    if settings.targeting.enabled {
+        let target = match &job.analysis_id {
+            Some(id) => app.store.get::<JobAnalysis>(id)?.and_then(|a| a.target),
+            None => None,
+        };
+        if target.map(|t| t.decision) != Some(targeting::TargetDecision::Go) {
+            return Ok(AutoApproval::EligibilityUnclear);
+        }
     }
     if auto_approved_today(app)? >= limits.daily_cap {
         return Ok(AutoApproval::DailyCapReached);
@@ -1100,6 +1121,18 @@ pub async fn answer_questions(
             "This application is not waiting for your input.".into(),
         ));
     }
+    let targeting = app.settings().await.targeting;
+    let scope = match app.store.get::<Job>(&application.job_id)? {
+        Some(job) => {
+            let target = match &job.analysis_id {
+                Some(id) => app.store.get::<JobAnalysis>(id)?.and_then(|a| a.target),
+                None => None,
+            };
+            let home = app.profile()?.preferences.preferred_locations;
+            targeting::answer_scope(&targeting, &home, &job, target.as_ref())
+        }
+        None => targeting::AnswerScope::Unknown,
+    };
     for mut a in answers {
         a.source = AnswerSource::User;
         if a.answer.trim().is_empty() {
@@ -1109,8 +1142,18 @@ pub async fn answer_questions(
             .pending_questions
             .retain(|q| q.question != a.question);
         application.answers.retain(|x| x.question != a.question);
-        if save_for_reuse {
-            let existing = app.store.list::<AnswerRecord>()?;
+        // An answer about visas or pay is kept for this job's country only.
+        let category = targeting::category_for(&scope, &a.question).filter(|_| save_for_reuse);
+        if let Some(category) = category {
+            let mut existing = app.store.list::<AnswerRecord>()?;
+            let abroad = category.starts_with(targeting::ABROAD_PREFIX);
+            existing.retain(|r| {
+                if abroad {
+                    r.category == category
+                } else {
+                    !r.category.starts_with(targeting::ABROAD_PREFIX)
+                }
+            });
             match crate::domain::find_answer(&existing, &a.question).cloned() {
                 Some(mut rec) => {
                     rec.answer = a.answer.clone();
@@ -1118,12 +1161,8 @@ pub async fn answer_questions(
                     app.store.put(&rec)?;
                 }
                 None => {
-                    let rec = AnswerRecord::new(
-                        &application.user_id,
-                        &a.question,
-                        &a.answer,
-                        "application",
-                    );
+                    let rec =
+                        AnswerRecord::new(&application.user_id, &a.question, &a.answer, &category);
                     app.store.put(&rec)?;
                 }
             }

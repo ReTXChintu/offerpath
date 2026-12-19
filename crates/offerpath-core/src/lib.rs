@@ -25,9 +25,12 @@ pub mod prompts;
 pub mod remote;
 pub mod secrets;
 pub mod settings;
+pub mod sponsors;
 pub mod store;
+pub mod targeting;
 pub mod updates;
 pub mod util;
+pub mod wwr;
 
 pub use context::AppContext;
 pub use error::{CoreError, CoreResult};

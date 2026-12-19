@@ -9,6 +9,8 @@ import type {
   JobStatus,
   ApplicationListItem,
   CandidateProfile,
+  JobGroup,
+  JobTarget,
   SkillGroups,
 } from './types';
 
@@ -462,4 +464,17 @@ export function normalizeQuestion(q: string): string {
     .replace(/[^a-z0-9 ]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim();
+}
+
+const GROUP_LABEL: Record<JobGroup, string> = {
+  HOME: 'At home',
+  REMOTE_ABROAD: 'Remote, company abroad',
+  RELOCATION: 'Relocation',
+};
+
+/** "Relocation, Germany. Offers visa sponsorship for Germany." */
+export function describeTarget(t: JobTarget): string {
+  const group = t.group ? GROUP_LABEL[t.group] : 'Country not clear';
+  const place = t.country ? `${group}, ${t.country}.` : `${group}.`;
+  return t.reason ? `${place} ${t.reason}` : place;
 }

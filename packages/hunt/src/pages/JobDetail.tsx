@@ -18,7 +18,7 @@ import { useAppName, useHuntNavigator } from '../client';
 import { ErrorBanner, HuntStatusBadge, InfoBanner, Loading } from '../components/common';
 import { FileLinks, HtmlPreview } from '../components/DocumentPreview';
 import { MissingSkills } from '../components/MissingSkills';
-import { formatDateTime } from '../logic';
+import { describeTarget, formatDateTime } from '../logic';
 import {
   useAnalyzeJob,
   useApproveApplication,
@@ -261,6 +261,18 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
                   <Flag ok={analysis.locationMatch} label="Location" />
                   <Flag ok={analysis.employmentTypeMatch} label="Employment type" />
                 </div>
+                {analysis.target ? (
+                  <KeyValue label="Can you get it?">
+                    <div className="selectable" style={{ fontSize: 13.5 }}>
+                      {describeTarget(analysis.target)}
+                      {analysis.target.evidence ? (
+                        <div className="t-caption mt1">
+                          From the posting: {analysis.target.evidence}
+                        </div>
+                      ) : null}
+                    </div>
+                  </KeyValue>
+                ) : null}
                 <KeyValue label="Matched skills">
                   <Chips items={analysis.matchedSkills} tone="success" max={20} />
                 </KeyValue>

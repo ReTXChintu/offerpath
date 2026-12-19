@@ -9,6 +9,7 @@ use serde_json::{json, Value};
 
 use crate::domain::*;
 use crate::error::CoreResult;
+use crate::targeting::AnswerScope;
 use crate::util::truncate;
 
 pub const SYSTEM: &str = include_str!("../../../agent/system/hunt.md");
@@ -266,6 +267,9 @@ pub struct DiscoveryParams<'a> {
     pub company: Option<&'a str>,
     /// Telegram source only: `[{channel, sinceMessageId, sinceTime}]`.
     pub telegram_channels: Option<&'a Value>,
+    /// What to search for per group of countries (`targeting::search_plan`);
+    /// `None` searches `locations`.
+    pub search_plan: Option<&'a [Value]>,
 }
 
 pub fn discovery_prompt(p: &DiscoveryParams<'_>) -> String {
@@ -283,6 +287,7 @@ pub fn discovery_prompt(p: &DiscoveryParams<'_>) -> String {
         "maxJobs": p.max_jobs,
         "seenUrls": p.seen_urls.iter().take(200).collect::<Vec<_>>(),
         "telegramChannels": p.telegram_channels,
+        "searchPlan": p.search_plan,
     });
     s.push_str(&section("Inputs", &json_block(&input)));
     s.push_str("\n\nReturn the result using the structured output schema. Include full descriptions whenever you opened the posting.");
@@ -303,13 +308,21 @@ pub fn extraction_prompt(job: &Job) -> String {
     s
 }
 
-pub fn analysis_prompt(truth: &CandidateTruth, jobs: &[Job]) -> String {
+/// `targeting`: where the candidate wants to work
+/// (`targeting::for_analysis`), when they look abroad.
+pub fn analysis_prompt(truth: &CandidateTruth, jobs: &[Job], targeting: Option<&Value>) -> String {
     let mut s = String::from("# Task: analyse job relevance\n\nFollow the job-analysis skill exactly. Use only the candidate data below; do not assume anything else about the candidate.");
     s.push_str(&section("Skill", skills::JOB_ANALYSIS));
     s.push_str(&section(
         "Candidate",
         &json_block(&candidate_for_prompt(truth, false)),
     ));
+    if let Some(t) = targeting {
+        s.push_str(&section(
+            "Where the candidate wants to work (targeting)",
+            &json_block(t),
+        ));
+    }
     let jobs_v: Vec<Value> = jobs.iter().map(job_for_prompt).collect();
     s.push_str(&section("Jobs", &json_block(&Value::Array(jobs_v))));
     s.push_str("\n\nReturn one analysis per job (same order, same jobId values) using the structured output schema.");
@@ -321,6 +334,7 @@ pub fn resume_prompt(
     job: &Job,
     analysis: Option<&JobAnalysis>,
     include_cover_letter: bool,
+    abroad: Option<&Value>,
     previous: Option<&AtsValidation>,
     previous_resume: Option<&ResumeDocument>,
 ) -> String {
@@ -334,6 +348,9 @@ pub fn resume_prompt(
         &json_block(&candidate_for_prompt(truth, true)),
     ));
     s.push_str(&section("Job", &json_block(&job_for_prompt(job))));
+    if let Some(a) = abroad {
+        s.push_str(&section("Job abroad (abroad)", &json_block(a)));
+    }
     if let Some(a) = analysis {
         s.push_str(&section("Analysis", &json_block(&json!({
             "matchedSkills": a.matched_skills, "missingSkills": a.missing_skills,
@@ -369,6 +386,7 @@ pub fn validation_prompt(
     job: &Job,
     analysis: Option<&JobAnalysis>,
     resume: &ResumeDocument,
+    abroad: Option<&Value>,
     iteration: u8,
     min_coverage: u8,
 ) -> String {
@@ -379,6 +397,12 @@ pub fn validation_prompt(
         &json_block(&candidate_for_prompt(truth, true)),
     ));
     s.push_str(&section("Job", &json_block(&job_for_prompt(job))));
+    if let Some(a) = abroad {
+        s.push_str(&section(
+            "Job abroad (true facts about the candidate, confirmed by them)",
+            &json_block(a),
+        ));
+    }
     if let Some(a) = analysis {
         s.push_str(&section("Important keywords", &json_block(&json!({ "importantKeywords": a.important_keywords, "matchedSkills": a.matched_skills, "missingSkills": a.missing_skills }))));
     }
@@ -401,6 +425,11 @@ pub struct ApplyParams<'a> {
     pub answers: &'a [AnswerRecord],
     pub previously_answered: &'a [ApplicationAnswer],
     pub resuming: bool,
+    /// Whose country the answers are for. Anything but `Home` keeps the
+    /// home pay expectation out of the form.
+    pub scope: &'a AnswerScope,
+    /// Look for the same job on the employer's own site first.
+    pub company_site_first: bool,
 }
 
 /// The email an email application sends: to the posting's address, a plain
@@ -581,6 +610,11 @@ pub fn apply_prompt(p: &ApplyParams<'_>) -> String {
     ));
     s.push_str(&section("Skill: manual-fallback", skills::MANUAL_FALLBACK));
     let profile = &p.truth.profile;
+    let job_country = match p.scope {
+        AnswerScope::Home => Value::Null,
+        AnswerScope::Abroad { country, group } => json!({ "country": country, "group": group }),
+        AnswerScope::Unknown => json!({ "country": "unknown" }),
+    };
     let input = json!({
         "application": {
             "id": p.application.id,
@@ -589,12 +623,15 @@ pub fn apply_prompt(p: &ApplyParams<'_>) -> String {
             "company": p.job.company,
             "title": p.job.title,
             "source": p.job.source,
+            "location": p.job.location,
+            "abroad": job_country,
+            "companySiteFirst": p.company_site_first,
         },
         "candidate": {
             "personal": profile.personal,
             "currentTitle": profile.personal.current_title,
             "noticePeriod": profile.preferences.notice_period,
-            "salaryPreference": profile.preferences.salary,
+            "salaryPreference": (*p.scope == AnswerScope::Home).then_some(&profile.preferences.salary),
             "totalExperienceYears": (p.truth.total_experience_years() * 10.0).round() / 10.0,
             "education": profile.education,
             "experiences": p.truth.experiences.iter().map(|e| json!({"company": e.company, "role": e.role, "startDate": e.start_date, "endDate": e.end_date, "location": e.location})).collect::<Vec<_>>(),
@@ -853,6 +890,8 @@ mod tests {
                 answers: &[],
                 previously_answered: &[],
                 resuming: false,
+                scope: &AnswerScope::Home,
+                company_site_first: true,
             }
         }
         assert!(apply_prompt(&make(&app, &job, &truth)).contains("APPROVED = false"));
@@ -861,6 +900,43 @@ mod tests {
             .unwrap();
         app.transition(ApplicationStatus::Approved, "").unwrap();
         assert!(apply_prompt(&make(&app, &job, &truth)).contains("APPROVED = true"));
+    }
+
+    #[test]
+    fn the_home_pay_expectation_stays_out_of_forms_abroad() {
+        let job = Job::new("u", "Wellfound", "https://x/1", "Acme", "Dev");
+        let app = Application::new("u", &job.id, &job.url, "Wellfound");
+        let mut truth = CandidateTruth {
+            profile: CandidateProfile::new("u"),
+            experiences: vec![],
+            projects: vec![],
+            master_resume_text: None,
+        };
+        truth.profile.preferences.salary.minimum = Some(1_313_131.0);
+        let prompt = |scope: &AnswerScope| {
+            apply_prompt(&ApplyParams {
+                application: &app,
+                job: &job,
+                truth: &truth,
+                resume_pdf: None,
+                resume_docx: None,
+                cover_letter_pdf: None,
+                cover_letter_text: None,
+                answers: &[],
+                previously_answered: &[],
+                resuming: false,
+                scope,
+                company_site_first: true,
+            })
+        };
+        assert!(prompt(&AnswerScope::Home).contains("1313131"));
+        let abroad = prompt(&AnswerScope::Abroad {
+            country: "Germany".into(),
+            group: crate::targeting::JobGroup::Relocation,
+        });
+        assert!(!abroad.contains("1313131"));
+        assert!(abroad.contains("\"country\": \"Germany\""));
+        assert!(!prompt(&AnswerScope::Unknown).contains("1313131"));
     }
 
     #[test]

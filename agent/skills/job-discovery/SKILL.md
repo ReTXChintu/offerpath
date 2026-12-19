@@ -4,11 +4,12 @@ Find recent job postings on one job source using Claude in Chrome.
 
 ## Inputs
 
-- `source`: one of LinkedIn, LinkedIn Posts, Telegram, Company careers, Naukri, Indeed, Wellfound, Cutshort, Instahyre, Hirist, Foundit, Hiring Cafe, Welcome to the Jungle, Himalayas, Y Combinator, Greenhouse, Lever, Workday, or a company careers URL.
+- `source`: one of LinkedIn, LinkedIn Posts, Telegram, Company careers, Naukri, Indeed, Wellfound, Cutshort, Instahyre, Hirist, Foundit, Hiring Cafe, Welcome to the Jungle, Himalayas, Y Combinator, We Work Remotely, Greenhouse, Lever, Workday, or a company careers URL.
 - `company` and `careersUrl`: for Company careers, whose site to search.
 - `queries`: search phrases derived from the candidate's target roles.
 - `locations`, `remotePreference`, `recencyDays`, `maxJobs`.
 - Optional `seenUrls`: postings already known; skip them.
+- Optional `searchPlan`: the groups of countries to search for, each with its own `locations` and `maxJobs`. When given, it replaces `locations` and `remotePreference` (see "Search plan").
 
 ## Procedure
 
@@ -22,20 +23,33 @@ Find recent job postings on one job source using Claude in Chrome.
 6. Return the structured result. Keep `url` exactly as shown in the address bar or link; do not shorten or rewrite it.
 7. If the site shows a login wall, CAPTCHA, "unusual activity" notice, or the page never loads: return what you have with `blocked: true` and `blockedReason`.
 
+## Search plan
+
+With a `searchPlan`, search every group in it (often there is only one), and stop a group at its own `maxJobs` so each gets its part. Within a group, search **every** one of its `locations` at least once (the country filter or the country's own domain of the site), using the two or three broadest `queries` for each location rather than every query everywhere. A location with no fitting posting is normal: go on to the next one, look at a second results page, and only return early when all of them were searched.
+
+- `REMOTE_ABROAD`: fully remote jobs at employers in `locations` that accept someone living in `mustAccept`. Use the site's "remote", "worldwide" or candidate-country filters. Skip postings that plainly exclude that country ("US only", "must be authorised to work in the US", "EU residents only"). Keep those that don't say; the analysis judges them.
+- `RELOCATION` (`needsSponsorship`): jobs in `locations` the candidate would move to with a sponsored visa. Use the site's "visa sponsorship" or "relocation" filter where there is one; otherwise also search "<query> visa sponsorship" and "<query> relocation". Skip postings that say no sponsorship is available or require an existing right to work there.
+- `HOME`: the usual search in `locations`.
+
+Work through the groups in the order given, each one with its own search, before going back for more. Jobs at home never fill another group's part: a site that opens with local results still has to be searched for the others. Don't return until every group was searched; `notes` says for each group which searches were run and how many postings came from it, and why a group gave none.
+
+For a posting abroad, always include in `description` any sentence about who may apply, work permits, visas, relocation, time zones or pay: those decide whether the candidate can get the job. Write `location` with its country ("Berlin, Germany", "Remote (US)").
+
 ## Search recipes
 
-- **LinkedIn**: `https://www.linkedin.com/jobs/search/?keywords=<query>&location=<location>&f_TPR=r<seconds>` where seconds = recencyDays * 86400 (e.g. r604800 for 7 days). Add `&f_WT=2` for remote-only. Job detail links look like `/jobs/view/<id>`.
+- **LinkedIn**: `https://www.linkedin.com/jobs/search/?keywords=<query>&location=<location>&f_TPR=r<seconds>` where seconds = recencyDays * 86400 (e.g. r604800 for 7 days). Add `&f_WT=2` for remote-only. For a search plan, `location` is the country's name. Job detail links look like `/jobs/view/<id>`.
 - **Naukri**: `https://www.naukri.com/<query-with-hyphens>-jobs-in-<location>?jobAge=<days>`; job id appears in the URL. Descriptions are on the job page.
-- **Indeed**: `https://in.indeed.com/jobs?q=<query>&l=<location>&fromage=<days>` (use the country domain matching the location). Detail pane loads on click; the job key `jk=` identifies a posting.
-- **Wellfound**: `https://wellfound.com/jobs?q=<query>` with role filters; open each job for the description.
+- **Indeed**: `https://in.indeed.com/jobs?q=<query>&l=<location>&fromage=<days>` (use the country domain matching the location: `de.`, `nl.`, `ie.`, `uk.`, `au.indeed.com`, `www.indeed.com` for the US). Detail pane loads on click; the job key `jk=` identifies a posting.
+- **Wellfound**: `https://wellfound.com/jobs?q=...` ignores the query and opens the account's own saved search, so don't use it for a search plan and never edit or save that search's filters. Use the role pages instead, with the role as a slug (`full-stack-engineer`, `backend-engineer`, `software-engineer`, `node-js-developer`): `https://wellfound.com/role/r/<role>` for remote jobs, `https://wellfound.com/role/l/<role>/<country-or-city>` for a place (`germany`, `berlin`, `united-kingdom`, `bangalore-urban`), adding `?page=2` for more. Job pages state "Hires remotely in ..." and "Visa sponsorship: Available / Not Available": copy both into the description.
 - **Cutshort**: open `https://cutshort.io/jobs`, search the query (and location or "remote" filter) with the page's own search, and open each job (links look like `/job/<slug>`).
 - **Instahyre**: open `https://www.instahyre.com/search-jobs/` and search the query; open each opportunity for the description.
 - **Hirist**: open `https://www.hirist.tech/` and search the query with the site's search; open each job for the description.
 - **Foundit**: `https://www.foundit.in/srp/results?query=<query>&locations=<location>`; open each job for the description.
-- **Hiring Cafe**: open `https://hiring.cafe/`, search the query with its search box and filters (location, remote, date posted); each result links to the employer's own posting: open that for the description, and use its URL as `url`.
-- **Welcome to the Jungle**: `https://www.welcometothejungle.com/en/jobs?query=<query>` with the location/remote filters; open each job (`/en/companies/<company>/jobs/<slug>`).
+- **Hiring Cafe**: open `https://hiring.cafe/`, search the query with its search box and filters (location, remote, date posted, and "Visa sponsorship" under benefits for `RELOCATION`); each result links to the employer's own posting: open that for the description, and use its URL as `url`.
+- **Welcome to the Jungle** (formerly Otta): results show only to signed-in visitors. Open `https://www.welcometothejungle.com/en/jobs?query=<query>` with the location/remote filters, or, when the account opens the matching app (`app.welcometothejungle.com`), its search and matches; open each job. If it asks to sign in, return `blocked` with "Sign in at welcometothejungle.com in Chrome". Never mark a job as saved, skipped or applied, and never change the account's preferences.
 - **Himalayas** (remote jobs): `https://himalayas.app/jobs?q=<query>`; filter by the candidate's country/time zone where offered; open each job (`/companies/<company>/jobs/<slug>`).
-- **Y Combinator** (Work at a Startup, YC companies): `https://www.workatastartup.com/jobs?query=<query>` (uses the candidate's signed-in account; if it asks to sign in, return `blocked`); open each role for the description.
+- **Y Combinator** (Work at a Startup, YC companies): `https://www.workatastartup.com/companies?query=<query>` with its remote and location filters (uses the candidate's signed-in account). Signed out it shows only a small generic list: then return what matches with `blocked: true` and "Sign in at workatastartup.com in Chrome". Roles state "US citizen/visa only" or "Will sponsor": copy that into the description; open each role for the description.
+- **We Work Remotely**: `https://weworkremotely.com/remote-jobs/search?term=<query>`; open each job for the description and the "Region" it is open to. (The app normally reads this site's public feeds itself.)
 - **Greenhouse / Lever / Workday / company pages**: open the given careers URL, use its search, and read each posting page.
 
 ### Company careers (a company's own careers site)

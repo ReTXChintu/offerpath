@@ -3,6 +3,7 @@ use std::path::Path;
 use serde::{Deserialize, Serialize};
 
 use crate::error::CoreResult;
+use crate::targeting::TargetingSettings;
 
 /// Non-secret application settings, persisted as JSON in the app data dir.
 /// Secrets (device tokens) never live here; see `secrets`.
@@ -60,6 +61,14 @@ pub struct AppSettings {
     /// searches, one Claude run each.
     #[serde(default = "default_target_companies")]
     pub target_companies: Vec<TargetCompany>,
+    /// Where the candidate wants to work: home, remote for companies
+    /// abroad, or relocation with a sponsored visa.
+    #[serde(default)]
+    pub targeting: TargetingSettings,
+    /// Apply on the employer's own site when it lists the same job, and on
+    /// the job site only when it doesn't.
+    #[serde(default = "default_true")]
+    pub apply_on_company_site: bool,
 }
 
 /// A company whose careers site is searched directly.
@@ -287,25 +296,29 @@ fn default_recency_days() -> u32 {
 }
 /// Every job source the discovery skill knows, and whether it starts
 /// enabled: on a new install, and when an update adds it to existing
-/// settings.
+/// settings. A hunt searches them in this order, the ones that lead
+/// straight to employers first (user decision, 2026-12-19): a job found
+/// twice keeps the site that found it first.
 pub const KNOWN_SOURCES: &[(&str, bool)] = &[
-    ("LinkedIn", true),
-    ("Naukri", true),
+    ("Y Combinator", true),
+    ("Wellfound", false),
+    // Remote jobs abroad only; skipped unless those are on.
+    (crate::wwr::SOURCE, true),
+    ("Welcome to the Jungle", true),
+    ("Himalayas", true),
+    // The careers sites in `target_companies`.
+    (COMPANY_CAREERS, true),
+    ("Hiring Cafe", true),
+    // Does nothing until channels are added in Settings.
+    ("Telegram", true),
     ("LinkedIn Posts", true),
     ("Cutshort", true),
-    ("Indeed", false),
-    ("Wellfound", false),
     ("Instahyre", false),
     ("Hirist", false),
     ("Foundit", false),
-    ("Hiring Cafe", true),
-    ("Welcome to the Jungle", true),
-    ("Himalayas", true),
-    ("Y Combinator", true),
-    // Does nothing until channels are added in Settings.
-    ("Telegram", true),
-    // The careers sites in `target_companies`.
-    (COMPANY_CAREERS, true),
+    ("Indeed", false),
+    ("LinkedIn", true),
+    ("Naukri", true),
 ];
 
 fn default_sources() -> Vec<JobSourceConfig> {
@@ -339,6 +352,8 @@ impl Default for AppSettings {
             profile_sync: ProfileSyncSettings::default(),
             telegram_channels: vec![],
             target_companies: default_target_companies(),
+            targeting: TargetingSettings::default(),
+            apply_on_company_site: true,
         }
     }
 }
@@ -539,7 +554,8 @@ impl AppSettings {
     }
 
     /// Sources added in a later version show up in existing settings too,
-    /// without touching the user's choices for the ones already there.
+    /// without touching the user's choices for the ones already there, and
+    /// all of them take the order of [`KNOWN_SOURCES`].
     fn add_new_sources(&mut self) {
         for (platform, enabled) in KNOWN_SOURCES {
             if !self
@@ -553,6 +569,12 @@ impl AppSettings {
                 });
             }
         }
+        self.job_sources.sort_by_key(|s| {
+            KNOWN_SOURCES
+                .iter()
+                .position(|(p, _)| p.eq_ignore_ascii_case(&s.platform))
+                .unwrap_or(usize::MAX)
+        });
     }
 
     pub fn enabled_sources(&self) -> Vec<String> {
@@ -611,6 +633,10 @@ mod tests {
         assert_eq!(enabled("Cutshort"), Some(true));
         assert_eq!(enabled("Foundit"), Some(false));
         assert_eq!(s.job_sources.len(), KNOWN_SOURCES.len());
+        // Searched in the order of the list, whatever the file had.
+        assert_eq!(s.job_sources[0].platform, "Y Combinator");
+        assert_eq!(s.job_sources.last().unwrap().platform, "Naukri");
+        assert!(!s.targeting.enabled, "abroad is the user's choice");
     }
 
     #[test]

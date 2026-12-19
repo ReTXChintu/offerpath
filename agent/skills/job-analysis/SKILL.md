@@ -22,6 +22,26 @@ Compare job postings with the candidate's real profile and produce a structured 
 - `importantKeywords`: ATS keywords from the posting that a resume should contain if truthful.
 - `summary`: two to four sentences explaining why the job does or does not fit.
 
+## Jobs abroad (only when a "targeting" section is given)
+
+The candidate also looks outside their home country. `targeting` gives `homeCountry`, `mayWorkInWithoutSponsorship`, `remoteRegions` and `relocationCountries`. It replaces the candidate's `preferredLocations` as the test of whether a place is acceptable: a job abroad is not irrelevant for being abroad, and `matchScore` judges skills, experience and seniority only. Do not compare pay abroad with the candidate's salary preference, which is for the home country.
+
+Fill `target` for every job, from what the posting says. The app applies its own rules to it, so report, don't decide:
+
+- `group`:
+  - `HOME`: on-site, hybrid or remote within `homeCountry`, whoever the employer is.
+  - `REMOTE_ABROAD`: fully remote for an employer or team outside `homeCountry`, done from where the candidate lives.
+  - `RELOCATION`: on-site or hybrid in another country, or remote only for people living in that country when the employer offers to move and sponsor people.
+- `country`: the plain English name of the country the job is in (for `REMOTE_ABROAD`, the employer's country). Use "" when the posting doesn't tell. Never guess it from the company's name.
+- `openToCandidate`: would this posting accept someone who lives in `homeCountry` today?
+  - `NO` when it says so: "US only", "must be based in / authorised to work in the US", "EU residents", "UK right to work required", "W2 only", "security clearance", "citizens only", a list of countries without `homeCountry`, or a remote job whose pay, benefits or text is stated for residents of named other countries only.
+  - `YES` when it names `homeCountry`, its region ("APAC", "Asia") or its time zone, or says it hires worldwide in the description itself.
+  - `UNCLEAR` otherwise. A job board's own "Anywhere in the World" label in `location` is not enough for `YES`: boards put it on US-only jobs. "Remote" alone is `UNCLEAR`.
+  - For `RELOCATION`: `YES` when it welcomes applicants from abroad, `NO` when it requires an existing right to work there.
+- `sponsorship`: `OFFERED` when it says it sponsors visas or work permits or helps with relocation from abroad; `NOT_OFFERED` when it says it doesn't or can't; `UNSTATED` otherwise. Never infer it from the company's size.
+- `evidence`: the posting's own words behind `openToCandidate` and `sponsorship`, quoted, under 200 characters. "" when there are none.
+- `payMaximum`, `payCurrency` (ISO code), `payPeriod` ("YEAR", "MONTH", "HOUR" or "DAY"): the top of the stated pay range. Leave them out when no pay is stated. Never estimate.
+
 ## Output
 
 Only the JSON structure defined by the analysis schema, one entry per input job, using the given `jobId` values verbatim.

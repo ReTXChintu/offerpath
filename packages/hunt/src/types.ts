@@ -209,9 +209,28 @@ export interface JobAnalysis {
   concerns: string[];
   importantKeywords: string[];
   summary: string;
+  /** Set when the hunt looks abroad: who the job accepts, and what that means. */
+  target?: JobTarget | null;
   runId: string | null;
   createdAt: string;
   updatedAt: string;
+}
+
+export type JobGroup = 'REMOTE_ABROAD' | 'RELOCATION' | 'HOME';
+
+/** Where a job stands against the countries the candidate wants to work in. */
+export interface JobTarget {
+  group: JobGroup | null;
+  country: string;
+  /** GO: open to the candidate. REVIEW: prepared, waits for the user. HOLD: not
+   * prepared by itself. DROP: not possible. */
+  decision: 'GO' | 'REVIEW' | 'HOLD' | 'DROP';
+  reason: string;
+  sponsorship: 'OFFERED' | 'NOT_OFFERED' | 'UNSTATED';
+  /** On the country's public list of visa sponsors (UK and Netherlands). */
+  sponsorRegister: 'LISTED' | 'POSSIBLE' | 'NOT_FOUND' | null;
+  /** The posting's own words. */
+  evidence: string;
 }
 
 // ---- resumes ------------------------------------------------------------------
@@ -659,6 +678,36 @@ export interface AppSettings {
   telegramChannels: string[];
   /** Companies whose own careers sites the "Company careers" source searches. */
   targetCompanies: TargetCompany[];
+  targeting: TargetingSettings;
+  /** Apply on the employer's own site when it lists the same job. */
+  applyOnCompanySite: boolean;
+}
+
+/** Where the candidate wants to work (see `TargetingEditor`). */
+export interface TargetingSettings {
+  enabled: boolean;
+  homeCountry: string;
+  /** Countries they may work in without a sponsored visa. */
+  workRights: string[];
+  home: boolean;
+  remoteAbroad: boolean;
+  remoteRegions: string[];
+  remoteExpectedPayUsd: number | null;
+  relocation: boolean;
+  relocationCountries: RelocationCountry[];
+  /** Percent of the prepared applications each group gets. */
+  shares: { remoteAbroad: number; relocation: number; home: number };
+}
+
+export interface RelocationCountry {
+  country: string;
+  enabled: boolean;
+  /** Lowest pay a sponsored visa allows; 0 = don't check. */
+  minimumPay: number;
+  currency: string;
+  period: 'YEAR' | 'MONTH';
+  /** Given when a form asks; null = ask the user. */
+  expectedPay: number | null;
 }
 
 export type ApprovalMode = 'REVIEW_REQUIRED' | 'AUTO_ABOVE_SCORE';

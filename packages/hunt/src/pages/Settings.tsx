@@ -20,6 +20,7 @@ import { useAppName } from '../client';
 import { CompaniesEditor } from '../components/CompaniesEditor';
 import { ErrorBanner, InfoBanner, Loading } from '../components/common';
 import { MobileAppSettings } from '../components/MobileAppSettings';
+import { TargetingEditor } from '../components/TargetingEditor';
 import { formatDateTime } from '../logic';
 import {
   useBackendLogin,
@@ -104,6 +105,7 @@ export function SettingsPage({
             </TabsTrigger>
           ))}
           <TabsTrigger value="backend">Account</TabsTrigger>
+          <TabsTrigger value="where">Where to work</TabsTrigger>
           <TabsTrigger value="sources">Job sources</TabsTrigger>
           <TabsTrigger value="agent">Agent</TabsTrigger>
           <TabsTrigger value="resume">Resume</TabsTrigger>
@@ -122,11 +124,25 @@ export function SettingsPage({
           <BackendSettingsPanel />
         </TabsContent>
 
+        <TabsContent value="where">
+          <TargetingEditor
+            value={draft.targeting}
+            onChange={(v) =>
+              update((s) => {
+                s.targeting = v;
+              })
+            }
+          />
+        </TabsContent>
+
         <TabsContent value="sources">
           <Panel title="Job sources">
             <p className="t-small text-muted mb4" style={{ marginTop: 0 }}>
               Each enabled source is searched through Claude in Chrome using your own logged-in
-              browser session. Start with one or two sources; each search is a separate Claude run.
+              browser session, in this order. Start with one or two sources; each search is a
+              separate Claude run. Y Combinator (workatastartup.com) and Welcome to the Jungle show
+              their jobs only when you&apos;re signed in. We Work Remotely is read from its public
+              feeds, and only when remote jobs abroad are on.
             </p>
             <div className="col g3">
               {draft.jobSources.map((src, i) => (
@@ -238,6 +254,19 @@ export function SettingsPage({
                   }
                 />
               </Field>
+            </div>
+            <div className="mt6">
+              <Switch
+                checked={draft.applyOnCompanySite}
+                onCheckedChange={(on) =>
+                  update((s) => {
+                    s.applyOnCompanySite = on;
+                  })
+                }
+              >
+                Apply on the company&apos;s own site when it lists the same job, and on the job site
+                only when it doesn&apos;t
+              </Switch>
             </div>
             <div className="mt6">
               <Switch

@@ -419,7 +419,7 @@ pub async fn discover_source(
     source: &str,
 ) -> CoreResult<Vec<Job>> {
     if !source.eq_ignore_ascii_case(crate::settings::COMPANY_CAREERS) {
-        return discover_one(step, truth, source, None).await;
+        return discover_site(step, truth, source).await;
     }
     // Company careers: each company's own site, one run each, so one slow
     // or blocked site doesn't cost the others.
@@ -443,7 +443,15 @@ pub async fn discover_source(
         step.app.agent.checkpoint(&step.cancel).await?;
         step.activity(&format!("Searching {} careers", company.name))
             .await;
-        match discover_one(step, truth, crate::settings::COMPANY_CAREERS, Some(company)).await {
+        match discover_one(
+            step,
+            truth,
+            crate::settings::COMPANY_CAREERS,
+            Some(company),
+            None,
+        )
+        .await
+        {
             Ok(jobs) => {
                 step.event_with(
                     if jobs.is_empty() {
@@ -474,12 +482,87 @@ pub async fn discover_source(
     Ok(all)
 }
 
-/// One search: a job site, or (with `company`) one company's careers site.
+/// One job site. Looking abroad, the big sites get a separate run for each
+/// group of countries: asked for all of them at once, Claude tends to stop
+/// after the first results, which are the local ones.
+async fn discover_site(
+    step: &StepCtx,
+    truth: &CandidateTruth,
+    source: &str,
+) -> CoreResult<Vec<Job>> {
+    let settings = step.app.settings().await;
+    let plan = if settings.targeting.enabled {
+        crate::targeting::search_plan(
+            &settings.targeting,
+            source,
+            &truth.profile.preferences.preferred_locations,
+            settings.max_jobs_per_source,
+        )
+    } else {
+        vec![]
+    };
+    // These read one feed or channel whole; splitting would read it twice.
+    let one_pass = ["Telegram", "LinkedIn Posts", crate::wwr::SOURCE]
+        .iter()
+        .any(|s| source.eq_ignore_ascii_case(s));
+    if plan.len() < 2 || one_pass {
+        return discover_one(step, truth, source, None, None).await;
+    }
+    let mut all = Vec::new();
+    let mut failed = Vec::new();
+    for part in &plan {
+        step.app.agent.checkpoint(&step.cancel).await?;
+        let name = crate::targeting::group_label(part);
+        step.activity(&format!("Searching {source}: {name}")).await;
+        match discover_one(step, truth, source, None, Some(part)).await {
+            Ok(jobs) => {
+                step.event(
+                    EventLevel::Info,
+                    "MESSAGE",
+                    format!("{source}, {name}: {} jobs", jobs.len()),
+                );
+                all.extend(jobs);
+            }
+            Err(e) if ends_the_hunt(&e) => return Err(e),
+            Err(e) => {
+                step.event(
+                    EventLevel::Warn,
+                    "STEP_FAILED",
+                    format!("{source}, {name}: {}", e.user_message()),
+                );
+                failed.push(e);
+            }
+        }
+    }
+    // Nothing worked: that is the site's error, not "no jobs found".
+    if failed.len() == plan.len() {
+        if let Some(e) = failed.pop() {
+            return Err(e);
+        }
+    }
+    Ok(all)
+}
+
+/// Errors no other search would survive either.
+fn ends_the_hunt(e: &CoreError) -> bool {
+    matches!(
+        e,
+        CoreError::Cancelled
+            | CoreError::ClaudeNotAuthenticated { .. }
+            | CoreError::ClaudeCliUnavailable { .. }
+            | CoreError::ClaudeInChromeUnavailable { .. }
+            | CoreError::ChromeNotConnected { .. }
+    )
+}
+
+/// One search: a job site, or (with `company`) one company's careers site;
+/// with `part`, only that entry of the search plan.
 async fn discover_one(
     step: &StepCtx,
     truth: &CandidateTruth,
     source: &str,
     company: Option<&crate::settings::TargetCompany>,
+    part: Option<&Value>,
 ) -> CoreResult<Vec<Job>> {
     let settings = step.app.settings().await;
     let label = company
@@ -494,6 +577,33 @@ async fn discover_one(
         .into_iter()
         .map(|j| j.url)
         .collect();
+    let targeting = &settings.targeting;
+    let locations = &profile.preferences.preferred_locations;
+    let plan = targeting.enabled.then(|| match part {
+        Some(part) => vec![part.clone()],
+        None => crate::targeting::search_plan(
+            targeting,
+            source,
+            locations,
+            settings.max_jobs_per_source,
+        ),
+    });
+    let max_jobs = part
+        .and_then(|p| p["maxJobs"].as_u64())
+        .and_then(|n| u32::try_from(n).ok())
+        .unwrap_or(settings.max_jobs_per_source);
+    let is_wwr = source.eq_ignore_ascii_case(crate::wwr::SOURCE);
+    if plan.as_ref().is_some_and(Vec::is_empty) || (is_wwr && plan.is_none()) {
+        step.event(
+            EventLevel::Info,
+            "MESSAGE",
+            format!("{label}: skipped, it doesn't cover the kinds of jobs switched on in Settings > Where to work"),
+        );
+        return Ok(vec![]);
+    }
+    if is_wwr && !step.app.is_mock().await {
+        return discover_wwr(step, profile, &queries, &seen).await;
+    }
     let remote = format!("{:?}", profile.preferences.remote_preference).to_uppercase();
     // Telegram: the channels the user follows, each read from where the
     // last scan stopped (or the recency window, the first time).
@@ -518,18 +628,26 @@ async fn discover_one(
     let params = prompts::DiscoveryParams {
         source,
         queries: &queries,
-        locations: &profile.preferences.preferred_locations,
+        locations,
         remote_preference: &remote,
         recency_days: settings.recency_days,
-        max_jobs: settings.max_jobs_per_source,
+        max_jobs,
         seen_urls: &seen,
         careers_url: company.map(|c| c.careers_url.as_str()),
         company: company.map(|c| c.name.as_str()),
         telegram_channels: telegram_channels.as_ref(),
+        search_plan: plan.as_deref(),
     };
     let mut req = step
         .request(
-            &format!("discover:{}", slugify(&label)),
+            &match part {
+                Some(p) => format!(
+                    "discover:{}-{}",
+                    slugify(&label),
+                    slugify(p["group"].as_str().unwrap_or(""))
+                ),
+                None => format!("discover:{}", slugify(&label)),
+            },
             prompts::discovery_prompt(&params),
         )
         .await?;
@@ -539,7 +657,7 @@ async fn discover_one(
     req.max_turns = settings.claude.max_turns_browser;
     req.mock_context = json!({
         "source": source,
-        "maxJobs": settings.max_jobs_per_source,
+        "maxJobs": max_jobs,
         "seenUrls": seen,
         "telegramChannels": telegram_channels,
         "company": company.map(|c| c.name.clone()),
@@ -601,14 +719,52 @@ async fn discover_one(
     if !out.notes.is_empty() {
         tracing::debug!(source, notes = %out.notes, "discovery notes");
     }
-    let user_id = profile.user_id.clone();
+    Ok(to_jobs(step, &profile.user_id, source, out.jobs))
+}
+
+/// We Work Remotely: read from its public feeds, without browser or Claude.
+async fn discover_wwr(
+    step: &StepCtx,
+    profile: &CandidateProfile,
+    queries: &[String],
+    seen: &[String],
+) -> CoreResult<Vec<Job>> {
+    let settings = step.app.settings().await;
+    let found = crate::wwr::discover(&crate::wwr::Search {
+        queries,
+        home_country: &settings.targeting.home_country,
+        recency_days: settings.recency_days,
+        max_jobs: settings.max_jobs_per_source as usize,
+        seen_urls: seen,
+    })
+    .await?;
+    if found.failed > 0 {
+        step.event(
+            EventLevel::Warn,
+            "MESSAGE",
+            format!(
+                "{}: {} of its job lists could not be read",
+                crate::wwr::SOURCE,
+                found.failed
+            ),
+        );
+    }
+    Ok(to_jobs(
+        step,
+        &profile.user_id,
+        crate::wwr::SOURCE,
+        found.jobs,
+    ))
+}
+
+fn to_jobs(step: &StepCtx, user_id: &str, source: &str, found: Vec<DiscoveredJob>) -> Vec<Job> {
     let mut jobs = Vec::new();
-    for d in out.jobs {
+    for d in found {
         if d.url.trim().is_empty() || d.title.trim().is_empty() || d.company.trim().is_empty() {
             continue;
         }
         let mut job = Job::new(
-            &user_id,
+            user_id,
             source,
             d.url.trim(),
             d.company.trim(),
@@ -636,7 +792,7 @@ async fn discover_one(
         dedup::prepare(&mut job);
         jobs.push(job);
     }
-    Ok(jobs)
+    jobs
 }
 
 pub async fn extract_details(step: &StepCtx, job: &mut Job) -> CoreResult<bool> {
@@ -744,8 +900,16 @@ pub async fn analyze_jobs(
     if jobs.is_empty() {
         return Ok(vec![]);
     }
+    let settings = step.app.settings().await;
+    let targeting = settings
+        .targeting
+        .enabled
+        .then(|| crate::targeting::for_analysis(&settings.targeting));
     let mut req = step
-        .request("analyze", prompts::analysis_prompt(truth, jobs))
+        .request(
+            "analyze",
+            prompts::analysis_prompt(truth, jobs, targeting.as_ref()),
+        )
         .await?;
     req.json_schema = Some(prompts::schemas::analysis());
     req.max_turns = 6;
@@ -755,7 +919,8 @@ pub async fn analyze_jobs(
             "totalExperienceYears": truth.total_experience_years(),
             "targetRoles": truth.profile.preferences.target_roles,
         },
-        "jobs": jobs.iter().map(|j| json!({ "jobId": j.id, "title": j.title, "skills": j.skills, "requirements": j.requirements, "salary": j.salary })).collect::<Vec<_>>(),
+        "jobs": jobs.iter().map(|j| json!({ "jobId": j.id, "title": j.title, "skills": j.skills, "requirements": j.requirements, "salary": j.salary, "location": j.location })).collect::<Vec<_>>(),
+        "targeting": targeting,
     });
     let resp = step.run_claude(req).await?;
     #[derive(serde::Deserialize)]
@@ -776,13 +941,51 @@ pub async fn analyze_jobs(
             tracing::warn!(job_id = %item.job_id, "analysis for unknown job id ignored");
             continue;
         };
-        analyses.push(JobAnalysis::from_result(
-            job,
-            item.result,
-            Some(step.run_id.clone()),
-        ));
+        let found = item.result.target.clone();
+        let mut analysis = JobAnalysis::from_result(job, item.result, Some(step.run_id.clone()));
+        if settings.targeting.enabled {
+            judge_target(step, &settings.targeting, job, found.as_ref())
+                .await
+                .apply_to(&mut analysis);
+        }
+        analyses.push(analysis);
     }
     Ok(analyses)
+}
+
+/// Hold a job against the countries the candidate wants to work in, with the
+/// country's public list of visa sponsors where there is one.
+async fn judge_target(
+    step: &StepCtx,
+    targeting: &crate::targeting::TargetingSettings,
+    job: &Job,
+    found: Option<&crate::targeting::TargetAssessment>,
+) -> crate::targeting::JobTarget {
+    use crate::targeting::{decide, JobGroup};
+    let first = decide(targeting, found, None);
+    if first.group != Some(JobGroup::Relocation)
+        || first.decision == crate::targeting::TargetDecision::Drop
+        || step.app.is_mock().await
+    {
+        return first;
+    }
+    let dir = step.app.paths.sponsors_dir();
+    match crate::sponsors::lookup(&dir, &first.country, &job.company).await {
+        Some(register) => decide(targeting, found, Some(register)),
+        None => first,
+    }
+}
+
+/// Where this job stands, from its stored analysis.
+fn stored_target(step: &StepCtx, job: &Job) -> CoreResult<Option<crate::targeting::JobTarget>> {
+    Ok(match &job.analysis_id {
+        Some(id) => step
+            .app
+            .store
+            .get::<JobAnalysis>(id)?
+            .and_then(|a| a.target),
+        None => None,
+    })
 }
 
 /// Persist an analysis and update the job's status accordingly.
@@ -801,7 +1004,10 @@ pub async fn record_analysis(
             | JobStatus::NotRelevant
             | JobStatus::Shortlisted
     ) {
-        job.status = if analysis.relevant && analysis.match_score >= settings.minimum_match_score {
+        job.status = if analysis.relevant
+            && analysis.match_score >= settings.minimum_match_score
+            && crate::targeting::prepared_by_hunt(analysis)
+        {
             JobStatus::Shortlisted
         } else if analysis.relevant {
             JobStatus::Analyzed
@@ -861,6 +1067,10 @@ pub async fn generate_resume(
     let include_cl = settings.resume.generate_cover_letter;
     let max_iter = settings.resume.ats_max_iterations.clamp(1, 3);
     let min_cov = settings.resume.minimum_keyword_coverage;
+    let abroad = crate::targeting::for_documents(
+        &settings.targeting,
+        analysis.and_then(|a| a.target.as_ref()),
+    );
     let candidate_ctx = prompts::candidate_for_prompt(truth, false);
     let keywords: Vec<String> = analysis
         .map(|a| a.important_keywords.clone())
@@ -885,6 +1095,7 @@ pub async fn generate_resume(
                     job,
                     analysis,
                     include_cl,
+                    abroad.as_ref(),
                     previous.as_ref(),
                     previous_doc.as_ref(),
                 ),
@@ -904,7 +1115,15 @@ pub async fn generate_resume(
         let mut vreq = step
             .request(
                 &format!("validate_resume:{}", slugify(&job.company)),
-                prompts::validation_prompt(truth, job, analysis, &out.resume, iteration, min_cov),
+                prompts::validation_prompt(
+                    truth,
+                    job,
+                    analysis,
+                    &out.resume,
+                    abroad.as_ref(),
+                    iteration,
+                    min_cov,
+                ),
             )
             .await?;
         vreq.json_schema = Some(prompts::schemas::validation());
@@ -1330,7 +1549,18 @@ pub async fn prepare_application(
     app.cover_letter_id = generated.cover_letter.as_ref().map(|c| c.id.clone());
     app.run_id = Some(step.run_id.clone());
     let mut answers = profile_answers(&truth.profile);
-    let known = step.app.store.list::<AnswerRecord>()?;
+    let settings = step.app.settings().await;
+    let scope = crate::targeting::answer_scope(
+        &settings.targeting,
+        &truth.profile.preferences.preferred_locations,
+        job,
+        analysis.and_then(|a| a.target.as_ref()),
+    );
+    let known = crate::targeting::answers_in_scope(
+        &settings.targeting,
+        &step.app.store.list::<AnswerRecord>()?,
+        &scope,
+    );
     for k in known {
         answers.push(ApplicationAnswer {
             question: k.question,
@@ -1412,7 +1642,18 @@ pub async fn apply(
         Some(id) => step.app.store.get::<CoverLetter>(id)?,
         None => None,
     };
-    let answers = step.app.store.list::<AnswerRecord>()?;
+    let target = stored_target(step, job)?;
+    let scope = crate::targeting::answer_scope(
+        &settings.targeting,
+        &truth.profile.preferences.preferred_locations,
+        job,
+        target.as_ref(),
+    );
+    let answers = crate::targeting::answers_in_scope(
+        &settings.targeting,
+        &step.app.store.list::<AnswerRecord>()?,
+        &scope,
+    );
     let previously: Vec<ApplicationAnswer> = application
         .answers
         .iter()
@@ -1447,6 +1688,13 @@ pub async fn apply(
         answers: &answers,
         previously_answered: &previously,
         resuming,
+        scope: &scope,
+        // A resumed run continues in the form it was filling.
+        company_site_first: settings.apply_on_company_site
+            && !resuming
+            && !job
+                .source
+                .eq_ignore_ascii_case(crate::settings::COMPANY_CAREERS),
     };
     let mut req = step
         .request(

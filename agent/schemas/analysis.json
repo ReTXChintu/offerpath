@@ -20,7 +20,21 @@
           "niceToHave": { "type": "array", "items": { "type": "string" } },
           "concerns": { "type": "array", "items": { "type": "string" } },
           "importantKeywords": { "type": "array", "items": { "type": "string" } },
-          "summary": { "type": "string" }
+          "summary": { "type": "string" },
+          "target": {
+            "type": "object",
+            "properties": {
+              "group": { "type": "string", "enum": ["HOME", "REMOTE_ABROAD", "RELOCATION"] },
+              "country": { "type": "string" },
+              "openToCandidate": { "type": "string", "enum": ["YES", "NO", "UNCLEAR"] },
+              "sponsorship": { "type": "string", "enum": ["OFFERED", "NOT_OFFERED", "UNSTATED"] },
+              "evidence": { "type": "string" },
+              "payMaximum": { "type": "number" },
+              "payCurrency": { "type": "string" },
+              "payPeriod": { "type": "string" }
+            },
+            "required": ["group", "country", "openToCandidate", "sponsorship"]
+          }
         },
         "required": ["jobId", "relevant", "matchScore", "matchedSkills", "missingSkills", "summary"]
       }

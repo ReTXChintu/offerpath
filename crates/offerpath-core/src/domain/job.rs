@@ -248,6 +248,10 @@ pub struct JobAnalysis {
     /// Why this job matches (or does not), in plain language.
     #[serde(default)]
     pub summary: String,
+    /// Where it stands against the countries the candidate wants to work
+    /// in; absent when that is switched off (and on older analyses).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub target: Option<crate::targeting::JobTarget>,
     #[serde(default)]
     pub run_id: Option<String>,
     pub created_at: DateTime<Utc>,
@@ -294,6 +298,8 @@ pub struct AnalysisResult {
     pub important_keywords: Vec<String>,
     #[serde(default)]
     pub summary: String,
+    #[serde(default)]
+    pub target: Option<crate::targeting::TargetAssessment>,
 }
 
 impl JobAnalysis {
@@ -317,6 +323,7 @@ impl JobAnalysis {
             concerns: r.concerns,
             important_keywords: r.important_keywords,
             summary: r.summary,
+            target: None,
             run_id,
             created_at: ts,
             updated_at: ts,

@@ -90,6 +90,10 @@ impl AppPaths {
     pub fn exports_dir(&self) -> PathBuf {
         self.root.join("exports")
     }
+    /// Downloaded public lists of visa sponsors.
+    pub fn sponsors_dir(&self) -> PathBuf {
+        self.root.join("sponsors")
+    }
     pub fn run_dir(&self, run_id: &str) -> PathBuf {
         self.runs_dir().join(run_id)
     }

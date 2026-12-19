@@ -11,7 +11,7 @@ Validate a generated resume against the job posting and the candidate's source o
 
 ## Checks
 
-1. **Unsupported claims** – every skill, technology, title, employer, date, metric, certification, degree and project in the resume must be present in the candidate data. List each unsupported item verbatim. This is the most important check.
+1. **Unsupported claims** – every skill, technology, title, employer, date, metric, certification, degree and project in the resume must be present in the candidate data. List each unsupported item verbatim. This is the most important check. When a "Job abroad" section is given, its facts (where the candidate lives, open to relocating, needs sponsorship) are supported too, and the resume must state them: ask for a revision if it leaves them out or suggests the candidate may already work in that country.
 2. **Keyword coverage** – percentage of the posting's important keywords / required skills that appear in the resume _and_ are supported by the candidate data. Do not penalise missing keywords the candidate genuinely lacks; list them under `missingKeywords` so the user knows.
 3. **Job title alignment** – the summary/headline should relate to the target role without misrepresenting the candidate's actual title.
 4. **Relevant experience** – the most relevant experience and projects come first and their bullets speak to the posting.

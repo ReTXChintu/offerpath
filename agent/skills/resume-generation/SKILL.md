@@ -23,6 +23,17 @@ Produce a tailored, ATS-friendly resume (as structured content) and, when reques
 10. Cover letter (when requested): under 300 words, addressed to the hiring team at the company, mentioning the role, two or three concrete relevant experiences, and why the candidate is interested based on the posting only. No claims about the company beyond the posting. End with the candidate's name.
 11. `applicationNotes`: short list of things the user should know when applying (a stated requirement the candidate does not meet, a question the form may ask, etc.).
 
+## Job abroad (only when an "abroad" section is given)
+
+The section lists true facts about where the candidate is and what they need. An employer abroad must see them at once, so the candidate isn't taken for someone already there, or rejected later over it:
+
+- `contact.location`: the candidate's city and country. For `RELOCATION` add the move: "Pune, India (open to relocating to Germany)".
+- The last sentence of `summary` states the facts in one plain line, for example "Based in India; open to relocating to Germany with visa sponsorship." or "Based in India, available for fully remote work."
+- The cover letter says the same once, near the end.
+- Say nothing else about work permits, time zones, notice or pay, and never imply the candidate already lives or may already work in the job's country.
+- Write company context a foreign reader lacks only if the records give it (what the product does), never invented.
+- No photo, date of birth, marital status, nationality or full street address.
+
 ## Output
 
 Only the JSON structure defined by the resume schema.

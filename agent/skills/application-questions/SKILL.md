@@ -13,6 +13,16 @@ Rules for answering questions on application forms.
 - Match questions by meaning, not exact wording ("Are you authorised to work in India?" matches "Do you have the legal right to work in India?").
 - For choice fields, pick the option that exactly corresponds to the known answer. If no option corresponds, treat the question as unknown.
 
+## Work permits, visas and pay for a job abroad
+
+`application.abroad` is set when the job isn't in the candidate's home country (`{ "country": "Germany", "group": "RELOCATION" }`). What is true at home is false there, so:
+
+- Answer questions about the right to work, visas, sponsorship and pay **only** from an `answers` entry that names that country (or that currency). Never reuse or convert an answer about another country or currency, and never answer them from citizenship, location or experience.
+- "This country", "the country where this role is based" and "the location of this job" mean `abroad.country`.
+- `REMOTE_ABROAD`: the candidate works from home and won't move. If it isn't clear whether a question is about the employer's country or the place they'd work from, treat it as unknown.
+- `country: "unknown"`: every such question is unknown.
+- Never pick an option that says the candidate lives in, or may already work in, a country unless an answer says so.
+
 ## Unknown questions
 
 If a question cannot be answered from the sources above, it is unknown. Report it with:

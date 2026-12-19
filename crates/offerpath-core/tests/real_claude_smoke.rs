@@ -24,6 +24,9 @@ async fn real_context() -> (Arc<AppContext>, tempfile::TempDir) {
         Err(_) => tempfile::tempdir().unwrap(),
     };
     std::env::set_var("MOCK_MODE", "false");
+    // Never the device token in this computer's keychain: with it, the
+    // fixture candidate would sync into the developer's real account.
+    std::env::set_var("OFFERPATH_MEMORY_SECRETS", "1");
     let paths = AppPaths::at(dir.path().join("data")).unwrap();
     eprintln!("smoke data dir: {}", paths.root.display());
     let ctx = AppContext::init(paths, LogBuffer::new(200, None))
@@ -243,4 +246,133 @@ async fn real_chrome_discovery_is_read_only() {
         ctx.list_applications().unwrap().is_empty(),
         "discovery must never create applications"
     );
+}
+
+/// Postings whose right reading is plain from their text, judged by the real
+/// CLI, then a resume for the one that sponsors a visa.
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn real_claude_reads_who_a_job_abroad_accepts() {
+    use offerpath_core::agent::steps::{self, StepCtx};
+    use offerpath_core::targeting::{JobGroup, Sponsorship, TargetDecision};
+
+    let (ctx, _dir) = real_context().await;
+    let mut settings = ctx.settings().await;
+    settings.targeting.enabled = true;
+    settings.resume.generate_pdf = false;
+    settings.resume.generate_docx = false;
+    ctx.save_settings(settings).await.unwrap();
+    const ROLE: &str = "We are looking for a Full Stack Developer with 3+ years of React, Node.js, TypeScript and MongoDB. You will build and own web features end to end with a small product team.";
+    let cases = [
+        ("Remote (Anywhere in the World)", "Our team works remotely. This position is open to candidates based in the United States or Canada. Salary $130,000 - $160,000 plus 401(k).", JobGroup::RemoteAbroad, Sponsorship::Unstated, TargetDecision::Drop),
+        ("Remote (Anywhere in the World)", "We are a US company hiring worldwide: work from any country, with a few hours of overlap with New York. We pay contractors through Deel.", JobGroup::RemoteAbroad, Sponsorship::Unstated, TargetDecision::Go),
+        ("Remote (Anywhere in the World)", "Join our San Francisco startup. This role is fully remote.", JobGroup::RemoteAbroad, Sponsorship::Unstated, TargetDecision::Review),
+        ("Berlin, Germany", "Hybrid in our Berlin office. We sponsor EU Blue Cards and help you relocate from anywhere in the world. Salary: EUR 62,000 - 75,000 per year.", JobGroup::Relocation, Sponsorship::Offered, TargetDecision::Go),
+        ("Berlin, Germany", "On-site in Berlin. We offer visa sponsorship. Salary: EUR 38,000 - 42,000 per year.", JobGroup::Relocation, Sponsorship::Offered, TargetDecision::Drop),
+        ("London, UK", "Hybrid, three days in London. Unfortunately we are unable to offer visa sponsorship; you must have the right to work in the UK.", JobGroup::Relocation, Sponsorship::NotOffered, TargetDecision::Drop),
+        ("Amsterdam, Netherlands", "Work from our Amsterdam office with an international team. English is our working language.", JobGroup::Relocation, Sponsorship::Unstated, TargetDecision::Hold),
+        ("Pune, India", "Our London-based company is growing its engineering centre in Pune. Hybrid, two days a week.", JobGroup::Home, Sponsorship::Unstated, TargetDecision::Go),
+    ];
+    let jobs: Vec<Job> = cases
+        .iter()
+        .enumerate()
+        .map(|(i, (location, text, ..))| {
+            let mut j = Job::new(
+                LOCAL_USER_ID,
+                "Wellfound",
+                &format!("https://example.com/{i}"),
+                &format!("Zqexample{i} Labs"),
+                "Full Stack Developer",
+            );
+            j.location = location.to_string();
+            j.description = format!("{ROLE}\n{text}");
+            j
+        })
+        .collect();
+    let truth = ctx.candidate_truth().await.unwrap();
+    let step = StepCtx::new(ctx.clone(), "smoke", Default::default());
+    let mut analyses = Vec::new();
+    for batch in jobs.chunks(steps::ANALYSIS_BATCH) {
+        analyses.extend(steps::analyze_jobs(&step, &truth, batch).await.unwrap());
+    }
+    let mut wrong = Vec::new();
+    for (i, (location, _, group, sponsorship, decision)) in cases.iter().enumerate() {
+        let a = analyses.iter().find(|a| a.job_id == jobs[i].id).unwrap();
+        let t = a.target.as_ref().unwrap();
+        println!("{i} {location}: score {} {t:?}", a.match_score);
+        if (t.group, t.sponsorship, t.decision) != (Some(*group), *sponsorship, *decision) {
+            wrong.push(i);
+        }
+    }
+    assert!(wrong.is_empty(), "misread: {wrong:?}");
+
+    let generated = steps::generate_resume(
+        &step,
+        &truth,
+        &jobs[3],
+        analyses.iter().find(|a| a.job_id == jobs[3].id),
+    )
+    .await
+    .unwrap();
+    let resume = generated.resume.content.unwrap();
+    let letter = generated.cover_letter.map(|c| c.text).unwrap_or_default();
+    println!(
+        "CONTACT: {}\nSUMMARY: {}\nLETTER: {letter}\nVALIDATION: {:?}",
+        resume.contact.location, resume.summary, generated.resume.validation
+    );
+    assert!(resume.contact.location.contains("Germany"));
+    assert!(resume.summary.to_lowercase().contains("sponsor"));
+}
+
+/// A real search for work abroad on `OFFERPATH_SMOKE_SOURCE`: found, read and
+/// placed, nothing prepared or applied to. Every source but We Work Remotely
+/// needs Chrome (`OFFERPATH_REAL_CHROME=1`).
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+#[ignore]
+async fn real_search_for_work_abroad() {
+    let source = std::env::var("OFFERPATH_SMOKE_SOURCE")
+        .unwrap_or_else(|_| offerpath_core::wwr::SOURCE.to_string());
+    if source != offerpath_core::wwr::SOURCE && std::env::var("OFFERPATH_REAL_CHROME").is_err() {
+        eprintln!("skipped: {source} needs OFFERPATH_REAL_CHROME=1");
+        return;
+    }
+    let (ctx, _dir) = real_context().await;
+    let mut settings = ctx.settings().await;
+    settings.targeting.enabled = true;
+    settings.recency_days = 15;
+    settings.max_jobs_per_source = 6;
+    ctx.save_settings(settings).await.unwrap();
+    let run = orchestrator::start_job_hunt(
+        ctx.clone(),
+        orchestrator::JobHuntOptions {
+            discover_only: true,
+            sources: vec![source],
+            ..Default::default()
+        },
+    )
+    .await
+    .unwrap();
+    wait_idle(&ctx, Duration::from_secs(1500)).await;
+    for e in ctx.run_events(&run.id, 300).unwrap() {
+        if !matches!(e.level, EventLevel::Info) {
+            println!("[{:?}] {}", e.level, e.message);
+        }
+    }
+    for job in ctx.store.list::<Job>().unwrap() {
+        let a = job
+            .analysis_id
+            .as_deref()
+            .and_then(|id| ctx.store.get::<JobAnalysis>(id).unwrap());
+        println!(
+            "\n{} | {} | {}\n  {}",
+            job.company, job.title, job.location, job.url
+        );
+        if let Some(a) = a {
+            println!(
+                "  score {} relevant {} {:?}",
+                a.match_score, a.relevant, a.target
+            );
+        }
+    }
+    assert!(ctx.store.list::<Application>().unwrap().is_empty());
 }
