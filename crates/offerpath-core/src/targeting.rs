@@ -122,13 +122,14 @@ fn default_remote_regions() -> Vec<String> {
 
 /// Minimum pay for the usual sponsored work visas, as published for 2027
 /// (Germany, Netherlands) and 2026 (the rest). Germany is the reduced rate
-/// for IT, the Netherlands the rate below age 30. The US starts off: its
-/// work visa is a lottery that few employers enter for junior staff.
+/// for IT, the Netherlands the rate below age 30, the UK 70% of the £54,700
+/// developer rate, which applies below age 26 (£54,700 from 26). The US starts
+/// off: its work visa is a lottery that few employers enter for junior staff.
 pub const DEFAULT_RELOCATION: &[(&str, bool, f64, &str, &str)] = &[
     ("Germany", true, 48_109.0, "EUR", "YEAR"),
     ("Netherlands", true, 4_523.0, "EUR", "MONTH"),
     ("Ireland", true, 40_904.0, "EUR", "YEAR"),
-    ("United Kingdom", true, 41_700.0, "GBP", "YEAR"),
+    ("United Kingdom", true, 38_290.0, "GBP", "YEAR"),
     ("Australia", true, 79_499.0, "AUD", "YEAR"),
     ("United States", false, 0.0, "USD", "YEAR"),
 ];

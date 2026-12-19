@@ -132,7 +132,8 @@ export function TargetingEditor({
                   Jobs that pay below the minimum, or say they don&apos;t sponsor, are dropped. UK
                   and Dutch employers are also checked against their government&apos;s public list
                   of sponsors. The minimums change every year: check the official site before you
-                  accept an offer.
+                  accept an offer. The UK figure is for people under 26 (£54,700 from 26), the Dutch
+                  one for people under 30 (€6,168 a month from 30).
                 </div>
                 <div className="t-caption">
                   For each country: the lowest pay a sponsored visa allows, its currency and period,

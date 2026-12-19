@@ -21,7 +21,7 @@ The shares split each site's job quota and order the prepared applications, so t
 | `HOLD`   | Sponsorship not mentioned and the employer isn't on the country's public list; or the group is off                                             | Stays in Jobs                      |
 | `DROP`   | Closed to the home country, no sponsorship, a country not on the list, or pay below the visa minimum                                           | Not relevant                       |
 
-The visa minimums are defaults for 2026/2027 (`DEFAULT_RELOCATION`) and change every January or July. Users can edit them; update the defaults with a release.
+The visa minimums are defaults for 2026/2027 (`DEFAULT_RELOCATION`) and change every January or July. Users can edit them; update the defaults with a release. Two depend on age: the UK default (£38,290, 70% of the £54,700 developer rate) is for people under 26, the Dutch one (€4,523 a month) for people under 30.
 
 ## Sponsor lists
 
