@@ -81,8 +81,11 @@ field limits:
   `removeProjects`; leave every other project on the site alone.
 - **Skills.** Add the missing ones from `profile.skills`, most relevant to
   `targetRoles` first, within the site's limit. Use the site's canonical
-  skill names from its suggestions ("Node.js", "React.js"). Don't remove
-  skills the candidate added themselves.
+  skill names from its suggestions ("Node.js", "React.js"). Keep
+  skills the candidate added themselves, unless the list is full: then swap
+  out ones that are not in `profile.skills`, and after those the most basic
+  ones (HTML, CSS, Git), until the first skills of `searchHeadline` and the
+  ones the target roles need most are in. Report every swap in `changes`.
 - **Everything the site asks that the facts answer.** Derive what follows
   from the inputs: total experience from the dates, current company and
   designation from the current experience, industry/functional area from
@@ -162,7 +165,8 @@ your job; adding facts is not.
 - apply to jobs, change job alerts, open-to-work visibility, privacy or
   account settings, email, phone, or password;
 - delete anything except the projects in `removeProjects`, an employer that
-  isn't in `experiences`, and a resume the site makes you replace;
+  isn't in `experiences`, skills swapped out of a full list, and a resume the
+  site makes you replace;
 - put the date of birth, street address, religion or exact pay into text that
   others can read; they belong only in the site's own fields for them;
 - state a fact the inputs don't support;
