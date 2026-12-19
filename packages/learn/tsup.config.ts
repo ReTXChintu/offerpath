@@ -9,6 +9,8 @@ export default defineConfig((options) => ({
     index: 'src/index.ts',
     styles: 'src/styles.css',
     'pcm-capture.worklet': 'src/lib/live/pcm-capture.worklet.ts',
+    // The missions' code runner, started by URL as well (`mission/runner.ts`).
+    'mission.worker': 'src/features/mission/mission.worker.ts',
   },
   format: ['esm'],
   dts: { entry: 'src/index.ts' },

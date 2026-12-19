@@ -28,11 +28,13 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "@monaco-editor/react": "^4.7.0",
     "@offerpath/shared": "workspace:*",
     "@offerpath/types": "workspace:*",
     "@offerpath/ui": "workspace:*",
-    "onnxruntime-web": "^1.31.1"
+    "onnxruntime-web": "^1.31.1",
+    "quickjs-emscripten-core": "0.32.0"
   },
   "peerDependencies": {
     "@tanstack/react-query": "^5.90.0",

@@ -4,6 +4,8 @@ import { defineConfig } from 'vite';
 
 export default defineConfig({
   plugins: [react()],
+  // The missions' code runner loads its engine on demand, which needs modules.
+  worker: { format: 'es' },
   // The repo keeps one .env at the root (VITE_OFFERPATH_API_URL, if set).
   envDir: '../..',
   resolve: {

@@ -8,6 +8,7 @@ import {
   InterviewSession,
   LivePracticeList,
   LivePracticeSession,
+  MissionPage,
   MockInterviewPage,
   Onboarding,
   PracticePage,
@@ -75,6 +76,10 @@ const routeTree = rootRoute.addChildren([
   page(
     '/challenge/$exerciseId',
     withParam('exerciseId', (id) => <ChallengeWorkspace key={id} exerciseId={id} />),
+  ),
+  page(
+    '/mission/$missionId',
+    withParam('missionId', (id) => <MissionPage key={id} missionId={id} />),
   ),
   page('/recall', RecallPage),
   page('/interviews', InterviewGuide),

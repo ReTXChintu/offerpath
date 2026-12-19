@@ -90,5 +90,7 @@ export { LiveDepsProvider, type LiveDeps } from './features/live-practice/deps';
 export * from './lib/live-practice';
 export { canListen, MIC_CONSTRAINTS } from './lib/live/mic';
 export { realtimeProtocols } from './lib/live/realtime';
+export { MissionCard } from './features/mission/MissionCard';
+export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';
 export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';

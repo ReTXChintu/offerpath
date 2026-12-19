@@ -38,6 +38,7 @@ import {
   InterviewPrepRoute,
   InterviewRoute,
   LivePracticeRoute,
+  MissionRoute,
   MockInterviewRoute,
   ProjectRoute,
   RequireAccount,
@@ -72,6 +73,8 @@ const routeTree = rootRoute.addChildren([
   learn('/exercise/$exerciseId', ExerciseRoute),
   learn('/project/$exerciseId', ProjectRoute),
   learn('/challenge/$exerciseId', ChallengeRoute),
+  // Missions run on this computer and need no account.
+  page('/mission/$missionId', MissionRoute),
   learn('/recall', RecallPage),
   learn('/interviews', InterviewGuide),
   learn('/interviews/$interviewId', InterviewRoute),

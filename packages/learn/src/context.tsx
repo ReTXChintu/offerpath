@@ -23,6 +23,8 @@ export const learnPaths = {
   exercise: (exerciseId: string) => `/exercise/${encodeURIComponent(exerciseId)}`,
   project: (exerciseId: string) => `/project/${encodeURIComponent(exerciseId)}`,
   practice: '/practice',
+  // A short problem from one of the user's own apps; it runs on this computer.
+  mission: (missionId: string) => `/mission/${encodeURIComponent(missionId)}`,
   challenge: (exerciseId: string) => `/challenge/${encodeURIComponent(exerciseId)}`,
   recall: '/recall',
   interviews: '/interviews',

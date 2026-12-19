@@ -26,6 +26,7 @@ import {
 } from '../../lib/plan';
 import { useStartInterview } from '../../lib/queries';
 import { UpcomingPreps } from '../interview-prep/UpcomingPreps';
+import { MissionCard } from '../mission/MissionCard';
 import { RoutineSection } from '../routine/RoutineSection';
 
 /**
@@ -93,7 +94,12 @@ export function TodayPage({ agent }: { agent?: ReactNode }) {
       <div className="today-grid">
         <div className="col g5" style={{ minWidth: 0 }}>
           <Panel>
-            <RoutineSection routine={plan.learning} />
+            <MissionCard />
+            {/* The full plan is there for whoever wants more; it never nags. */}
+            <details className="today-more">
+              <summary>More to learn, if you feel like it</summary>
+              <RoutineSection routine={plan.learning} />
+            </details>
           </Panel>
           <HuntTodos plan={plan} />
           <UpcomingPreps />

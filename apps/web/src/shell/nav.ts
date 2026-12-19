@@ -83,7 +83,7 @@ export const GET_APPS: NavEntry = {
 /** Pages that belong to a sidebar entry without sharing its path. */
 const ALSO: Record<string, string[]> = {
   '/learn': ['/concept'],
-  '/practice': ['/exercise', '/project', '/challenge'],
+  '/practice': ['/exercise', '/project', '/challenge', '/mission'],
   '/interview-prep': ['/mock-interview'],
 };
 
@@ -98,7 +98,7 @@ export function isActive(entryPath: string, current: string): boolean {
 /** Pages that own the whole content area: editors, the terminal, a live interview, onboarding. */
 export function isFullBleed(path: string): boolean {
   return (
-    /^\/(exercise|project|challenge)\/[^/]+$/.test(path) ||
+    /^\/(exercise|project|challenge|mission)\/[^/]+$/.test(path) ||
     /^\/interviews\/[^/]+$/.test(path) ||
     path === '/onboarding'
   );

@@ -7,6 +7,7 @@ import {
   FunnelPanel,
   InterviewSession,
   LivePracticeSession,
+  MissionPage,
   MockInterviewPage,
   PrepDetail,
   ProgressPage,
@@ -153,6 +154,10 @@ export function ProjectRoute() {
 export function ChallengeRoute() {
   const { exerciseId } = useParams({ strict: false }) as { exerciseId?: string };
   return <ChallengeWorkspace key={exerciseId} exerciseId={exerciseId ?? ''} />;
+}
+export function MissionRoute() {
+  const { missionId } = useParams({ strict: false }) as { missionId?: string };
+  return <MissionPage key={missionId} missionId={missionId ?? ''} />;
 }
 export function InterviewRoute() {
   const { interviewId } = useParams({ strict: false }) as { interviewId?: string };

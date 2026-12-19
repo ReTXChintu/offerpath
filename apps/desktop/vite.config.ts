@@ -6,6 +6,8 @@ const host = process.env.TAURI_DEV_HOST;
 
 export default defineConfig({
   plugins: [react()],
+  // The missions' code runner loads its engine on demand, which needs modules.
+  worker: { format: 'es' },
   clearScreen: false,
   resolve: {
     // One copy of each, shared with @offerpath/ui and @offerpath/hunt: the
