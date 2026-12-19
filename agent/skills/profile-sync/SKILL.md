@@ -48,7 +48,15 @@ contradicts them, also when it looks complete:
   years" in headlines, bios and descriptions too.
 - **Old wording.** Replace a headline, bio or description written for an
   earlier version of the profile; don't keep it because it is filled in.
-- **Location, current and expected pay, notice period, links, education.**
+- **Years per skill** can't be more than the total experience. Correct the
+  ones that are, also in sections such as Naukri's "IT skills".
+- **Skills no input supports.** Remove a language, framework or field the
+  candidate's `profile.skills`, `technologies` and `projects` never mention
+  (Java, Solidity, "Deep Learning"), and report it. Keep ones that plainly
+  follow from them (Linux, GitHub, npm, Tailwind CSS).
+- **Location, current and expected pay, notice period, links, education.** For
+  expected pay in the home country use the figure in `knownAnswers` exactly
+  when there is one; `expectedSalary` is only the acceptable range.
 - Titles and numbers of people, users, clients and versions are the ones in
   the inputs.
 
