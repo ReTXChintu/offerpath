@@ -19,7 +19,7 @@ Do not attempt to defeat anti-bot protections.
 
 - `platform`: LinkedIn, Naukri, Indeed, Wellfound, Cutshort, Instahyre, Hirist, Foundit, Welcome to the Jungle, Himalayas or Y Combinator.
 - `profile`: the facts: personal details, `headline` (current title),
-  `summary`, `skills`, `experiences`, `projects` (only the ones the candidate
+  `searchHeadline` (the headline to use on every site), `summary`, `skills`, `experiences`, `projects` (only the ones the candidate
   chose to feature), `education`, `certifications`, `languages`,
   `careerPreferences`.
 - `removeProjects`: projects Offerpath published earlier that the candidate
@@ -28,7 +28,29 @@ Do not attempt to defeat anti-bot protections.
   date of birth, work authorisation, ...). Use them for any field they fit.
 - `previouslyAnswered`: answers the candidate just gave to questions you
   reported last time.
-- `resumePath`: the candidate's master resume file, if any.
+- `resumePath`: the candidate's master resume file, if any, and
+  `profile.resume`: its file name and the date it was last changed.
+
+## Same facts on every site
+
+Recruiters compare sites, so every profile must tell the same story. The
+inputs are the truth; what is on the site may be old. Correct whatever
+contradicts them, also when it looks complete:
+
+- **Employers, titles and dates.** The site lists exactly the employers in
+  `experiences`, with their dates. Fix wrong dates in place. An employer that
+  is not in `experiences` is a mistake: remove that entry (or that name, when
+  past companies are one field) and report it in `changes` with everything it
+  said ("Removed past employer X, title Y, dates Z"), so it can be restored.
+  A promotion inside one company may stay as two roles.
+- **Total experience** follows from the dates in `experiences`, never from an
+  older number on the site or in a saved answer. Fix phrases such as "4+
+  years" in headlines, bios and descriptions too.
+- **Old wording.** Replace a headline, bio or description written for an
+  earlier version of the profile; don't keep it because it is filled in.
+- **Location, current and expected pay, notice period, links, education.**
+- Titles and numbers of people, users, clients and versions are the ones in
+  the inputs.
 
 ## Write for the site
 
@@ -36,16 +58,17 @@ Every fact must come from the inputs; the words are yours. For each section,
 write what a strong candidate would put there **on this site**, within its
 field limits:
 
-- **Headline / title.** A searchable headline built from the current title,
-  target roles and core stack, e.g. "Technical Team Lead | Full Stack (MERN)
-  Developer | Node.js, React.js, MongoDB". LinkedIn allows 220 characters,
-  Naukri's resume headline 250.
+- **Headline / title.** Use `searchHeadline` word for word on every site. If
+  the field is too short, drop skills from its end. Where the field only takes
+  a job title, use `headline`.
 - **Summary / About / Profile summary.** Rewrite `summary` for the site:
   first person on LinkedIn (up to ~2,000 characters, short paragraphs, the
   domains and products the candidate built, the stack, leadership); concise
   and keyword-dense on Naukri (up to 1,000 characters); a short pitch on
-  Indeed and Wellfound. Draw on experiences, projects and achievements, not
-  only the `summary` field.
+  Indeed and Wellfound. Open with the same first sentence on every site (the first
+  sentence of `summary`). Draw on experiences, projects and achievements, not
+  only the `summary` field. Write it so a recruiter who isn't an engineer
+  understands what each product does, and leave out hosting details.
 - **Experience.** One entry per `experiences` item, matched by company and
   role. Write the description as 3–6 strong bullets: what they built and
   owned, technologies, scale, leadership, stated results. Fold the featured
@@ -67,8 +90,19 @@ field limits:
   and work mode from `careerPreferences`, languages. Fill optional fields
   that make the profile stronger, not only the required ones.
 - **Education, certifications, languages.**
-- **Resume.** Upload `resumePath` with `file_upload` only when the site has
-  no resume at all.
+- **Resume.** Applications on many sites send the resume saved there, so it
+  must be the current one. Upload `resumePath` with `file_upload` when the
+  site has no resume, or has one with another file name or from before
+  `profile.resume.updatedAt`. Make it the default when the site keeps several;
+  replace the old one when it keeps one. If the site offers to overwrite the
+  profile from the resume, decline. Check the new file name is shown.
+- **Work abroad.** When `careerPreferences.workAbroad` is present, fill the
+  site's fields for remote work, other countries, relocation and visas from
+  it: open to remote jobs at companies abroad and to moving to the listed
+  countries, needs a sponsored visa everywhere outside `mayWorkInWithoutSponsorship`,
+  pay abroad from its figures. `knownAnswers` about visas, work permits and
+  pay are about the home country; never use them for another one. On sites for
+  jobs in India keep the Indian cities and Indian pay.
 
 Never invent employers, titles, dates, degrees, certifications, numbers,
 clients or results. Rephrasing, organising and choosing what to emphasise is
@@ -127,7 +161,10 @@ your job; adding facts is not.
 - send messages, connection requests, follows, or endorsements;
 - apply to jobs, change job alerts, open-to-work visibility, privacy or
   account settings, email, phone, or password;
-- delete anything except the projects in `removeProjects`;
+- delete anything except the projects in `removeProjects`, an employer that
+  isn't in `experiences`, and a resume the site makes you replace;
+- put the date of birth, street address, religion or exact pay into text that
+  others can read; they belong only in the site's own fields for them;
 - state a fact the inputs don't support;
 - report a change you didn't see saved.
 

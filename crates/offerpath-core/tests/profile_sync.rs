@@ -323,16 +323,55 @@ async fn content_hash_is_stable_and_tracks_changes() {
     let (ctx, _dir) = ctx_with_profile().await;
     let plan = PublishingPlan::new(LOCAL_USER_ID);
     let truth = ctx.candidate_truth().await.unwrap();
-    let a = ps::content_hash(&ps::platform_content(&truth, &plan));
-    assert_eq!(a, ps::content_hash(&ps::platform_content(&truth, &plan)));
+    let off = offerpath_core::targeting::TargetingSettings::default();
+    let a = ps::content_hash(&ps::platform_content(&truth, &plan, &off));
+    assert_eq!(
+        a,
+        ps::content_hash(&ps::platform_content(&truth, &plan, &off))
+    );
     assert_eq!(a.len(), 16);
     let mut changed = truth.clone();
     changed.profile.summary = "New summary".into();
-    assert_ne!(a, ps::content_hash(&ps::platform_content(&changed, &plan)));
+    assert_ne!(
+        a,
+        ps::content_hash(&ps::platform_content(&changed, &plan, &off))
+    );
     // Timestamps alone don't count as a change.
     let mut touched = truth.clone();
     touched.profile.updated_at = now() + chrono::Duration::days(1);
-    assert_eq!(a, ps::content_hash(&ps::platform_content(&touched, &plan)));
+    assert_eq!(
+        a,
+        ps::content_hash(&ps::platform_content(&touched, &plan, &off))
+    );
+}
+
+#[tokio::test]
+async fn every_site_gets_the_same_headline_resume_and_work_abroad_facts() {
+    let (ctx, _dir) = ctx_with_profile().await;
+    let plan = PublishingPlan::new(LOCAL_USER_ID);
+    let mut truth = ctx.candidate_truth().await.unwrap();
+    truth.profile.personal.current_title = "Technical Team Lead".into();
+    truth.profile.preferences.target_roles =
+        vec!["technical team lead".into(), "Full Stack Developer".into()];
+    let mut targeting = offerpath_core::targeting::TargetingSettings::default();
+
+    let content = ps::platform_content(&truth, &plan, &targeting);
+    let headline = content["searchHeadline"].as_str().unwrap();
+    assert!(
+        headline.starts_with("Technical Team Lead | Full Stack Developer | "),
+        "{headline}"
+    );
+    assert!(content["careerPreferences"].get("workAbroad").is_none());
+
+    targeting.enabled = true;
+    targeting.remote_expected_pay_usd = Some(50_000.0);
+    let abroad =
+        ps::platform_content(&truth, &plan, &targeting)["careerPreferences"]["workAbroad"].clone();
+    assert_eq!(abroad["expectedPayRemoteUsdPerYear"], 50_000.0);
+    assert_eq!(abroad["mayWorkInWithoutSponsorship"][0], "India");
+    let countries = abroad["wouldMoveTo"].as_array().unwrap();
+    assert!(countries.iter().all(|c| c["needsSponsoredVisa"] == true));
+    assert!(countries.iter().all(|c| c["country"] != "United States"));
 }
 
 #[tokio::test]

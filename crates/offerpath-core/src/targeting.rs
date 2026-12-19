@@ -628,6 +628,38 @@ pub fn for_analysis(settings: &TargetingSettings) -> Value {
     })
 }
 
+/// What a job-site profile says about working abroad, while that is on.
+pub fn for_job_sites(settings: &TargetingSettings) -> Option<Value> {
+    if !settings.enabled {
+        return None;
+    }
+    let mut out = json!({
+        "livesIn": settings.home_country,
+        "mayWorkInWithoutSponsorship": settings.work_rights,
+    });
+    if settings.remote_abroad {
+        out["remoteForCompaniesIn"] = json!(settings.remote_regions);
+        out["expectedPayRemoteUsdPerYear"] = json!(settings.remote_expected_pay_usd);
+    }
+    if settings.active(JobGroup::Relocation) {
+        out["wouldMoveTo"] = settings
+            .relocation_countries
+            .iter()
+            .filter(|c| c.enabled)
+            .map(|c| {
+                json!({
+                    "country": c.country,
+                    "needsSponsoredVisa": !settings.may_work_in(&c.country),
+                    "expectedPay": c.expected_pay,
+                    "currency": c.currency,
+                    "period": c.period,
+                })
+            })
+            .collect();
+    }
+    Some(out)
+}
+
 /// What the documents for a job abroad say about where the candidate is.
 pub fn for_documents(settings: &TargetingSettings, target: Option<&JobTarget>) -> Option<Value> {
     if !settings.enabled {

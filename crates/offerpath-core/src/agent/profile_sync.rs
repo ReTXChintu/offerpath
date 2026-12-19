@@ -20,6 +20,7 @@ use crate::domain::*;
 use crate::error::{CoreError, CoreResult};
 use crate::prompts;
 use crate::settings::ProfileSyncMode;
+use crate::targeting::TargetingSettings;
 use crate::util::{new_id, now, slugify};
 
 /// How long the profile must stay unedited before an automatic update runs,
@@ -61,14 +62,18 @@ fn dedup_ci(items: Vec<String>) -> Vec<String> {
 /// Everything a job-site profile is filled from. Only stable facts go in (no
 /// ids, timestamps or "years of experience" that grow by themselves), so its
 /// [`content_hash`] changes exactly when there is something new to publish.
-pub fn platform_content(truth: &CandidateTruth, plan: &PublishingPlan) -> Value {
+pub fn platform_content(
+    truth: &CandidateTruth,
+    plan: &PublishingPlan,
+    targeting: &TargetingSettings,
+) -> Value {
     let p = &truth.profile;
     let employer = |id: &Option<String>| {
         id.as_ref()
             .and_then(|id| truth.experiences.iter().find(|e| &e.id == id))
             .map(|e| e.company.clone())
     };
-    json!({
+    let mut content = json!({
         "personal": {
             "name": p.personal.name,
             "email": p.personal.email,
@@ -79,6 +84,7 @@ pub fn platform_content(truth: &CandidateTruth, plan: &PublishingPlan) -> Value 
             "portfolio": p.personal.portfolio,
         },
         "headline": p.personal.current_title,
+        "searchHeadline": search_headline(truth),
         "summary": p.summary,
         "skills": dedup_ci(p.skills.all()),
         "experiences": truth.experiences.iter().map(|e| json!({
@@ -123,7 +129,65 @@ pub fn platform_content(truth: &CandidateTruth, plan: &PublishingPlan) -> Value 
             "noticePeriod": p.preferences.notice_period,
             "expectedSalary": p.preferences.salary,
         },
-    })
+    });
+    // Both only when they apply, so the hash of a profile without them stays.
+    if let Some(m) = &p.master_resume {
+        content["resume"] = json!({
+            "fileName": m.original_file_name,
+            "updatedAt": m.imported_at.format("%Y-%m-%d").to_string(),
+        });
+    }
+    if let Some(abroad) = crate::targeting::for_job_sites(targeting) {
+        content["careerPreferences"]["workAbroad"] = abroad;
+    }
+    content
+}
+
+/// The one headline used on every site: title, main target role, core stack
+/// of the current job.
+fn search_headline(truth: &CandidateTruth) -> String {
+    let p = &truth.profile;
+    let title = p.personal.current_title.trim();
+    let role = p
+        .preferences
+        .target_roles
+        .iter()
+        .map(|r| r.trim())
+        .find(|r| !r.is_empty() && !r.eq_ignore_ascii_case(title));
+    let current = truth
+        .experiences
+        .iter()
+        .find(|e| e.end_date.as_deref().unwrap_or("").is_empty());
+    let mut stack = current.map(|e| e.technologies.clone()).unwrap_or_default();
+    if stack.is_empty() {
+        stack = p.skills.all();
+    }
+    let stack = dedup_ci(stack)
+        .into_iter()
+        .take(6)
+        .collect::<Vec<_>>()
+        .join(", ");
+    [title, role.unwrap_or_default(), &stack]
+        .into_iter()
+        .filter(|s| !s.is_empty())
+        .collect::<Vec<_>>()
+        .join(" | ")
+}
+
+/// Recruiters see the file name, so upload the resume under its own name and
+/// not the internal "master-<date>.pdf".
+fn named_resume(resume: &MasterResumeRef) -> String {
+    let stored = std::path::Path::new(&resume.stored_path);
+    let name = std::path::Path::new(&resume.original_file_name).file_name();
+    let (Some(dir), Some(name)) = (stored.parent(), name) else {
+        return resume.stored_path.clone();
+    };
+    let dir = dir.join("upload");
+    let named = dir.join(name);
+    match std::fs::create_dir_all(&dir).and_then(|_| std::fs::copy(stored, &named)) {
+        Ok(_) => named.to_string_lossy().into_owned(),
+        Err(_) => resume.stored_path.clone(),
+    }
 }
 
 /// Stable fingerprint (FNV-1a, 64 bit) of the content, comparable across
@@ -258,7 +322,11 @@ async fn current_hash(app: &AppContext) -> CoreResult<Option<String>> {
         return Ok(None);
     }
     let truth = app.candidate_truth().await?;
-    Ok(Some(content_hash(&platform_content(&truth, &plan))))
+    Ok(Some(content_hash(&platform_content(
+        &truth,
+        &plan,
+        &app.settings().await.targeting,
+    ))))
 }
 
 /// Every supported platform, synced or not.
@@ -459,7 +527,8 @@ async fn sync_platform(
         .transition(AgentState::UpdatingProfile, &step.run_id)
         .await?;
     let plan = publishing_plan(app)?;
-    let content = platform_content(&pre.truth, &plan);
+    let settings = app.settings().await;
+    let content = platform_content(&pre.truth, &plan, &settings.targeting);
     let hash = content_hash(&content);
     let project_names: Vec<String> = featured_projects(&pre.truth, &plan)
         .iter()
@@ -503,13 +572,7 @@ async fn sync_platform(
     // jobs in another country don't belong there.
     let mut answers = app.list_answers()?;
     answers.retain(|a| !a.category.starts_with(crate::targeting::ABROAD_PREFIX));
-    let resume_path = pre
-        .truth
-        .profile
-        .master_resume
-        .as_ref()
-        .map(|m| m.stored_path.clone());
-    let settings = app.settings().await;
+    let resume_path = pre.truth.profile.master_resume.as_ref().map(named_resume);
     let mut attempt = 0;
     let resp = loop {
         attempt += 1;
@@ -742,7 +805,11 @@ pub async fn auto_sync_tick(
     if !truth.profile.completeness().ready {
         return Ok(None);
     }
-    let hash = content_hash(&platform_content(&truth, &plan));
+    let hash = content_hash(&platform_content(
+        &truth,
+        &plan,
+        &app.settings().await.targeting,
+    ));
     let behind = sites_behind(app, &hash)?;
     if behind.is_empty() {
         return Ok(None);
