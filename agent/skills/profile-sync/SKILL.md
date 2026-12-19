@@ -57,6 +57,9 @@ contradicts them, also when it looks complete:
 - **Location, current and expected pay, notice period, links, education.** For
   expected pay in the home country use the figure in `knownAnswers` exactly
   when there is one; `expectedSalary` is only the acceptable range.
+- **Notice period** is `careerPreferences.noticePeriod`, also when a saved
+  answer for one employer says something shorter. With a notice period, switch
+  "available immediately" off.
 - Titles and numbers of people, users, clients and versions are the ones in
   the inputs.
 
