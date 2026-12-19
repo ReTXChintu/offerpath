@@ -110,6 +110,9 @@ field limits:
   `profile.resume.updatedAt`. Make it the default when the site keeps several;
   replace the old one when it keeps one. If the site offers to overwrite the
   profile from the resume, decline. Check the new file name is shown.
+  Upload straight into the page's file input. Don't click a button that opens
+  the system's file window first: it blocks the page and the upload is lost.
+  On LinkedIn the place is Jobs → Preferences → Resumes and application data.
 - **Work abroad.** When `careerPreferences.workAbroad` is present, fill the
   site's fields for remote work, other countries, relocation and visas from
   it: open to remote jobs at companies abroad and to moving to the listed
@@ -160,7 +163,10 @@ your job; adding facts is not.
    (question as the site words it, field type, options, whether required),
    all at once. List optional fields you skipped for lack of data in
    `skipped` so the candidate can add them to their profile.
-6. Return `UPDATED` when every section the site has is complete and saved.
+6. Return `UPDATED` only when every section the site has is complete and
+   saved, the skills and the resume included. Work you could still do is not
+   `skipped`: go and do it. Do the resume and the skills before rewriting long
+   descriptions, so they are never what runs out of time.
    List what you changed in `changes` ("Rewrote headline", "Added skill
    Next.js", "Added project Sort-A-Snap"), sections the site has no place
    for, that already matched, or that lack data in `skipped`, the names of
