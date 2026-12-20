@@ -388,7 +388,8 @@ const MAX_ATTEMPTS: u32 = 3;
 /// Update the candidate's profile on one site, in the background. Needs a
 /// confirmed publishing plan: the user decides what gets published first.
 /// `resume` continues the Claude session of the last update that stopped
-/// part-way (if there is one) instead of starting over.
+/// part-way (if there is one) instead of starting over. A site waiting for
+/// the user always continues.
 pub async fn start_profile_sync(
     app: Arc<AppContext>,
     platform: &str,
@@ -542,7 +543,13 @@ async fn sync_platform(
         .filter(|n| !project_names.iter().any(|p| p.eq_ignore_ascii_case(n)))
         .cloned()
         .collect();
-    let mut resume_from = if resume {
+    // A site that stopped to wait for the user still has its tab open, and only
+    // its own session may use and close that tab: a new one would leave it.
+    let waiting = matches!(
+        record.status,
+        PlatformSyncStatus::NeedsInput | PlatformSyncStatus::ManualActionRequired
+    );
+    let mut resume_from = if resume || waiting {
         record.resume_session_id.clone()
     } else {
         None

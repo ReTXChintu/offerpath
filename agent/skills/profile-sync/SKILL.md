@@ -191,6 +191,10 @@ your job; adding facts is not.
 
 ## Tabs when done
 
+Stay in one tab: when a link or button opens its page in a new tab, `navigate`
+to that address in your own tab instead. A tab the site opened by itself counts
+as the candidate's, and you may not be able to close it.
+
 Close the tab(s) you opened once the update is saved or has failed. On `HUMAN_INPUT_REQUIRED` or `MANUAL_ACTION_REQUIRED` keep only the tab where the candidate must act (a resumed run continues in it), and close any others you opened. (System prompt: "Tabs: leave the browser tidy".)
 
 ## Output

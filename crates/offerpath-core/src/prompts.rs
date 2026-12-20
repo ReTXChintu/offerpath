@@ -822,7 +822,7 @@ Follow the profile-sync skill exactly.",
     if p.resuming {
         s.push_str("
 
-You are RESUMING this update: your previous turn in this conversation stopped part-way (a time, turn or budget limit, or the candidate answered the questions you reported). The browser tab you were working in is probably still open: call `tabs_context_mcp` and continue in that tab from where it is. Sections you already saved are done; check them quickly and move on. Don't start over.");
+You are RESUMING this update: your previous turn in this conversation stopped part-way (a time, turn or budget limit, or the candidate answered the questions you reported). The browser tab you were working in is probably still open: call `tabs_context_mcp` and continue in that tab from where it is. Sections you already saved are done; check them quickly against the inputs below, which may have changed since, and move on. Don't start over.");
     }
     s.push_str(&section("Skill: profile-sync", skills::PROFILE_SYNC));
     let input = json!({

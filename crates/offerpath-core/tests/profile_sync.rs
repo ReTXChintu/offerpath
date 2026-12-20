@@ -496,6 +496,32 @@ async fn a_site_asking_for_details_notifies_and_answering_resumes_the_session() 
     assert_eq!(platform(&ctx, "naukri").status, PlatformSyncStatus::Synced);
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_plain_update_of_a_waiting_site_continues_in_its_open_tab() {
+    let (ctx, _dir) = ctx_with_profile().await;
+    confirm_suggested_projects(&ctx).await;
+    let mut started = Vec::new();
+    for _ in 0..2 {
+        let mut events = ctx.agent.bus.subscribe_events();
+        ps::start_profile_sync(ctx.clone(), "Naukri", vec![], false)
+            .await
+            .unwrap();
+        wait_idle(&ctx).await;
+        while let Ok(ev) = events.try_recv() {
+            if ev.kind == "STEP_STARTED" && ev.message.ends_with("your Naukri profile") {
+                started.push(ev.message);
+            }
+        }
+    }
+    assert_eq!(
+        started,
+        [
+            "Updating your Naukri profile",
+            "Resuming the update of your Naukri profile"
+        ]
+    );
+}
+
 #[test]
 fn linkedin_updates_never_notify_the_network() {
     let prompt =
