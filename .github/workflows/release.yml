@@ -1,8 +1,8 @@
 # Builds the Windows installer and the Android APK for a version tag
-# (v1.2.3, pushed by `pnpm release`), publishes them as a GitHub Release
-# and, only when the DEPLOY_ON_RELEASE repository variable is 'true' and the
-# DEPLOY_* secrets are set, uploads them to the server and updates it. Both builds
-# get the server address from the OFFERPATH_SERVER_URL
+# (v1.2.3, pushed by `pnpm release`), publishes them as a GitHub Release and
+# copies them to the server's downloads folder (DEPLOY_* secrets). The server
+# app itself is updated only when the DEPLOY_ON_RELEASE repository variable is
+# 'true'. Both builds get the server address from the OFFERPATH_SERVER_URL
 # secret, e.g. http://203.0.113.10:50005. See docs/deploy.md.
 name: Release
 
@@ -157,13 +157,12 @@ jobs:
           if-no-files-found: error
           path: apps/mobile/dist/*.apk
 
-  # Off unless the DEPLOY_ON_RELEASE repository variable is 'true': the server
-  # must not be changed without the owner's go-ahead (2026-11-11). Copies the
-  # builds to the server's downloads folder, where the apps' update checks
-  # find them, then updates and restarts the server.
-  deploy:
-    name: Upload builds and update the server
-    if: vars.DEPLOY_ON_RELEASE == 'true'
+  # Every release (user decision, 2026-12-20): copies the builds to the server's
+  # downloads folder, where the apps' update checks find them. Only adds
+  # files; the server itself is neither updated nor restarted here.
+  upload:
+    name: Copy builds to the server
+    if: startsWith(github.ref, 'refs/tags/v')
     needs: [desktop-windows, android]
     runs-on: ubuntu-latest
     env:
@@ -171,13 +170,15 @@ jobs:
     steps:
       - name: Skip notice
         if: env.HAS_DEPLOY_TARGET != 'true'
-        run: echo "DEPLOY_HOST / DEPLOY_SSH_KEY not set; copy the builds to the server's apps/api/downloads/ by hand (docs/deploy.md)."
+        run: echo "::warning::DEPLOY_HOST / DEPLOY_SSH_KEY not set, so the apps won't see this version. Copy the builds with scripts/upload-builds.sh (docs/deploy.md)."
+      - uses: actions/checkout@v4
+        if: env.HAS_DEPLOY_TARGET == 'true'
       - uses: actions/download-artifact@v4
         if: env.HAS_DEPLOY_TARGET == 'true'
         with:
           path: artifacts
           merge-multiple: true
-      - name: Copy the APK and the Windows installer to the server
+      - name: Copy the APK and the Windows installer
         if: env.HAS_DEPLOY_TARGET == 'true'
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
@@ -186,21 +187,31 @@ jobs:
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
           DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
-          key="$RUNNER_TEMP/deploy_key"
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
-          chmod 600 "$key"
-          port="${DEPLOY_PORT:-22}"
-          dest="${DEPLOY_PATH:-/opt/var/offerpath}/apps/api/downloads"
-          ssh_opts=(-i "$key" -o StrictHostKeyChecking=accept-new)
-          # Null-delimited: installer names can contain spaces.
-          mapfile -d '' files < <(find artifacts \( -name '*.apk' -o -name '*-setup.exe' -o -name '*-setup.exe.sig' \) -print0)
-          printf 'Uploading: %s\n' "${files[@]}"
-          ssh "${ssh_opts[@]}" -p "$port" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "mkdir -p '$dest' && rm -f '$dest'/*.apk '$dest'/*-setup.exe '$dest'/*-setup.exe.sig"
-          scp "${ssh_opts[@]}" -P "$port" "${files[@]}" "$DEPLOY_USER@$DEPLOY_HOST:$dest/"
-          rm -f "$key"
+          export DEPLOY_KEY_FILE="$RUNNER_TEMP/deploy_key"
+          trap 'rm -f "$DEPLOY_KEY_FILE"' EXIT
+          (umask 077; printf '%s\n' "$DEPLOY_SSH_KEY" > "$DEPLOY_KEY_FILE")
+          bash scripts/upload-builds.sh artifacts
+      - name: Check that the server offers this version
+        if: env.HAS_DEPLOY_TARGET == 'true'
+        env:
+          OFFERPATH_SERVER_URL: ${{ secrets.OFFERPATH_SERVER_URL }}
+        run: |
+          curl -fsS --retry 3 --max-time 30 "${OFFERPATH_SERVER_URL%/}/api/v1/downloads" |
+            jq -e --arg v "${GITHUB_REF_NAME#v}" '.android.version == $v and .windows.version == $v and .windows.signed'
+
+  # Off unless the DEPLOY_ON_RELEASE repository variable is 'true': the server
+  # app must not be updated or restarted without the owner's go-ahead
+  # (2026-11-11).
+  deploy:
+    name: Update and restart the server
+    if: vars.DEPLOY_ON_RELEASE == 'true' && startsWith(github.ref, 'refs/tags/v')
+    needs: upload
+    runs-on: ubuntu-latest
+    env:
+      HAS_DEPLOY_TARGET: ${{ secrets.DEPLOY_SSH_KEY != '' && secrets.DEPLOY_HOST != '' }}
+    steps:
       - name: Update and restart the server
-        if: env.HAS_DEPLOY_TARGET == 'true' && startsWith(github.ref, 'refs/tags/v')
+        if: env.HAS_DEPLOY_TARGET == 'true'
         env:
           DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
