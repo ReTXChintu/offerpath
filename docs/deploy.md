@@ -76,7 +76,7 @@ Repository → Settings → Secrets and variables → Actions.
 | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | Strongly recommended | The release signing key (below). Without it every APK must be installed fresh. |
 | `TAURI_SIGNING_PRIVATE_KEY`, `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`, `TAURI_UPDATER_PUBKEY` | Recommended | Lets the desktop install its own updates |
 | `GOOGLE_SERVICES_JSON` | For phone push | base64 of the Firebase `google-services.json` for package `app.offerpath.mobile` |
-| `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT`, `DEPLOY_PATH` | Optional | With them, a release copies the builds to the server's downloads folder (`DEPLOY_PATH` defaults to `/opt/var/offerpath`). If the repository variable `DEPLOY_ON_RELEASE` is also `true`, it then runs `scripts/server-update.sh` there |
+| `DEPLOY_HOST`, `DEPLOY_USER`, `DEPLOY_SSH_KEY`, `DEPLOY_PORT` | Optional | With them, a release copies the builds to the server's downloads folder (`/opt/var/offerpath-data/downloads`) |
 
 Keys, made once and kept safe (lose one and installed apps can't be updated):
 
@@ -93,9 +93,9 @@ New app ids mean a new Firebase app, a new keystore and a new updater key: Job H
 
 `pnpm release` (on a clean `main`) bumps one version everywhere, commits, tags `vX.Y.Z` and pushes. The tag runs `.github/workflows/release.yml`: the Windows installer and the APK, and a GitHub Release.
 
-Every release also copies its builds to `apps/api/downloads/` on the server (`scripts/upload-builds.sh`), because that folder is where the apps look for updates, and then checks that the server offers the new version. It only adds files. Old builds stay there (about 165 MB a release), so remove them by hand now and then.
+Every release also copies its builds to `/opt/var/offerpath-data/downloads` on the server (`scripts/upload-builds.sh`), because that folder is where the apps look for updates, and then checks that the server offers the new version. It only adds files. Old builds stay there (about 165 MB a release), so remove them by hand now and then.
 
-The server app itself is left alone by default: it is updated and restarted only when the repository variable `DEPLOY_ON_RELEASE` is `true`.
+The server side is not touched by a release. Its image is built for the same tag ("As containers" above); put it live from the pass-port admin panel.
 
 ## 4. Cutover from Job Hunter and ForgeRoutine
 

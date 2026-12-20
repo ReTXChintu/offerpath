@@ -6,14 +6,14 @@
 #   gh release download vX.Y.Z -D builds
 #   DEPLOY_HOST=... DEPLOY_USER=... bash scripts/upload-builds.sh builds
 #
-# Optional: DEPLOY_PORT (22), DEPLOY_PATH (/opt/var/offerpath), DEPLOY_KEY_FILE.
+# Optional: DEPLOY_PORT (22), DEPLOY_DOWNLOADS (/opt/var/offerpath-data/downloads), DEPLOY_KEY_FILE.
 set -euo pipefail
 
 src="${1:?usage: upload-builds.sh <folder with the builds>}"
 : "${DEPLOY_HOST:?set DEPLOY_HOST}" "${DEPLOY_USER:?set DEPLOY_USER}"
 target="$DEPLOY_USER@$DEPLOY_HOST"
 port="${DEPLOY_PORT:-22}"
-dest="${DEPLOY_PATH:-/opt/var/offerpath}/apps/api/downloads"
+dest="${DEPLOY_DOWNLOADS:-/opt/var/offerpath-data/downloads}"
 opts=(-o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new)
 if [ -n "${DEPLOY_KEY_FILE:-}" ]; then opts+=(-i "$DEPLOY_KEY_FILE"); fi
 

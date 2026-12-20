@@ -1,8 +1,8 @@
 # Builds the Windows installer and the Android APK for a version tag
 # (v1.2.3, pushed by `pnpm release`), publishes them as a GitHub Release and
 # copies them to the server's downloads folder (DEPLOY_* secrets). The server
-# app itself is updated only when the DEPLOY_ON_RELEASE repository variable is
-# 'true'. Both builds get the server address from the OFFERPATH_SERVER_URL
+# side is a container: image.yml builds it for the same tag, and the owner puts
+# it live from the pass-port admin panel. Both builds get the server address from the OFFERPATH_SERVER_URL
 # secret, e.g. http://203.0.113.10:50005. See docs/deploy.md.
 name: Release
 
@@ -185,7 +185,6 @@ jobs:
           DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
           DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
           DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
         run: |
           export DEPLOY_KEY_FILE="$RUNNER_TEMP/deploy_key"
           trap 'rm -f "$DEPLOY_KEY_FILE"' EXIT
@@ -198,34 +197,6 @@ jobs:
         run: |
           curl -fsS --retry 3 --max-time 30 "${OFFERPATH_SERVER_URL%/}/api/v1/downloads" |
             jq -e --arg v "${GITHUB_REF_NAME#v}" '.android.version == $v and .windows.version == $v and .windows.signed'
-
-  # Off unless the DEPLOY_ON_RELEASE repository variable is 'true': the server
-  # app must not be updated or restarted without the owner's go-ahead
-  # (2026-11-11).
-  deploy:
-    name: Update and restart the server
-    if: vars.DEPLOY_ON_RELEASE == 'true' && startsWith(github.ref, 'refs/tags/v')
-    needs: upload
-    runs-on: ubuntu-latest
-    env:
-      HAS_DEPLOY_TARGET: ${{ secrets.DEPLOY_SSH_KEY != '' && secrets.DEPLOY_HOST != '' }}
-    steps:
-      - name: Update and restart the server
-        if: env.HAS_DEPLOY_TARGET == 'true'
-        env:
-          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
-          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
-          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
-          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
-          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
-        run: |
-          key="$RUNNER_TEMP/deploy_key"
-          printf '%s\n' "$DEPLOY_SSH_KEY" > "$key"
-          chmod 600 "$key"
-          repo="${DEPLOY_PATH:-/opt/var/offerpath}"
-          ssh -i "$key" -o StrictHostKeyChecking=accept-new -p "${DEPLOY_PORT:-22}" "$DEPLOY_USER@$DEPLOY_HOST" \
-            "cd \"$repo\" && git pull --ff-only && bash scripts/server-update.sh"
-          rm -f "$key"
 
   release:
     name: GitHub Release
