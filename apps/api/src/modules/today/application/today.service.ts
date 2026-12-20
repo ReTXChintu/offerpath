@@ -223,10 +223,12 @@ export class TodayService {
       const questions = Array.isArray(application.pendingQuestions)
         ? (application.pendingQuestions as JsonDoc[]).length
         : 0;
+      // The status decides: an application keeps its questions after it was sent
+      // or rejected, and those no longer need anyone.
       const action: HuntTodo['action'] | null =
         status === 'READY_FOR_REVIEW'
           ? 'APPROVE'
-          : status === 'WAITING_FOR_USER' || questions > 0
+          : status === 'WAITING_FOR_USER'
             ? 'ANSWER'
             : status === 'MANUAL_ACTION_REQUIRED'
               ? 'ACT'
