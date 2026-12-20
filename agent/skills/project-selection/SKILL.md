@@ -33,7 +33,7 @@ first), using each `id` exactly as given:
 - `selected`: true to feature it.
 - `reason`: one short sentence the candidate will read, e.g. "Healthcare API
   integration work that matches Backend Developer roles." For projects left
-  out, say why ("Similar to Signisure, which shows the same stack in more
+  out, say why ("Similar to Clump CRM, which shows the same stack in more
   depth.").
 
 Only the JSON structure defined by the project-selection schema.

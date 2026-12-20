@@ -55,7 +55,7 @@ async fn ctx_with_profile() -> (Arc<AppContext>, tempfile::TempDir) {
     for name in [
         "DNALog",
         "Sort-A-Snap",
-        "Signisure",
+        "Event Platform",
         "Clump CRM",
         "Mediniv",
         "Lens Translate",
