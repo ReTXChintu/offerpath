@@ -54,6 +54,18 @@ Open both ports in the firewall. Check: `curl http://<ip>:50005/api/v1/health/li
 
 PM2 runs `offerpath-api`, `offerpath-web` (static files) and `offerpath-sandbox`, one instance each. Device presence and the hub live in memory, so never cluster the API. Day to day: `pnpm server:status | server:logs | server:restart | server:update`.
 
+### As containers
+
+`.github/workflows/image.yml` tests and builds one image for each `v*` tag (or by hand, for a commit) and keeps it at `ghcr.io/retxchintu/offerpath`. It holds three parts, started with the same settings as the `.env` above:
+
+| Part | Command | Page to check |
+| --- | --- | --- |
+| API | the image's own (`scripts/start-api.sh`: migrations, then the API) | `/api/v1/health/live` on `OFFERPATH_API_PORT` |
+| Web app | `node scripts/serve-web.mjs` | `/` on `OFFERPATH_WEB_PORT` |
+| Sandbox | `node apps/sandbox/dist/main.js` | none |
+
+`/data/downloads` holds the app builds, with the speaker model in `models/`. Keep the files' dates when copying them: the API offers the newest.
+
 ## 2. GitHub secrets
 
 Repository → Settings → Secrets and variables → Actions.
