@@ -208,7 +208,13 @@ describe('on the desktop', () => {
 
       // The prep that was waiting for a desktop starts by itself now.
       const waiting = (await http.get('/api/v1/interview-preps').set(auth())).body.preps[0];
-      expect((await waitFor(prepStatus(waiting.id))).status).toBe('READY');
+      // It is still FAILED from the test above until the server restarts it,
+      // so wait for READY rather than for any finished status.
+      const restarted = await waitFor(async () => {
+        const prep = await prepStatus(waiting.id)();
+        return prep?.status === 'READY' ? prep : undefined;
+      });
+      expect(restarted.status).toBe('READY');
 
       const created = await http
         .post('/api/v1/interview-preps')
