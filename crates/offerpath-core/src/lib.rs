@@ -17,6 +17,7 @@ pub mod dedup;
 pub mod documents;
 pub mod domain;
 pub mod error;
+pub mod file_picker;
 pub mod learning;
 pub mod legacy;
 pub mod logging;

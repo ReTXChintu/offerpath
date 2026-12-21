@@ -1670,6 +1670,9 @@ pub async fn apply(
         .as_ref()
         .map(super::profile_sync::named_resume);
     let mut upload_dirs: Vec<PathBuf> = Vec::new();
+    // The same files are the only ones the run may choose in Chrome's
+    // "Open" window (upload buttons without a file input).
+    let mut upload_files: Vec<PathBuf> = Vec::new();
     for file in [
         resume.as_ref().and_then(|r| r.pdf_path.as_deref()),
         resume.as_ref().and_then(|r| r.docx_path.as_deref()),
@@ -1679,6 +1682,7 @@ pub async fn apply(
     .into_iter()
     .flatten()
     {
+        upload_files.push(PathBuf::from(file));
         if let Some(dir) = std::path::Path::new(file).parent() {
             if !upload_dirs.iter().any(|d| d == dir) {
                 upload_dirs.push(dir.to_path_buf());
@@ -1716,6 +1720,7 @@ pub async fn apply(
     req.json_schema = Some(prompts::schemas::apply());
     req.max_turns = settings.claude.max_turns_browser.max(40);
     req.add_dirs = upload_dirs.clone();
+    req.file_picker = upload_files.clone();
     req.resume_session = if resuming {
         application.claude_session_id.clone()
     } else {
@@ -1742,6 +1747,7 @@ pub async fn apply(
             req.json_schema = Some(prompts::schemas::apply());
             req.max_turns = settings.claude.max_turns_browser.max(40);
             req.add_dirs = upload_dirs.clone();
+            req.file_picker = upload_files.clone();
             req.mock_context = json!({ "application": { "url": job.url }, "simulate": simulate });
             let _ = details;
             step.run_claude(req).await?
