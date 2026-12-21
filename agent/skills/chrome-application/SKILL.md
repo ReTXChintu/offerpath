@@ -18,7 +18,7 @@ Never claim success without visible evidence of successful submission.
 
 - `application`: id, `approved` flag (must be `true`), job URL, company, title, location, `companySiteFirst`, and `abroad` for a job outside the candidate's home country (see application-questions).
 - `candidate`: contact details and profile facts that may be typed into forms.
-- `documents`: absolute file paths of the approved resume (PDF and/or DOCX) and cover letter.
+- `documents`: absolute file paths of the approved resume (PDF and/or DOCX) and cover letter, and `masterResume`: the candidate's master resume, which belongs on their job-site profiles.
 - `answers`: known question/answer pairs. Only these, the candidate data and the documents may be entered.
 - `previouslyAnswered` (on resume): answers the user just provided for questions you reported.
 
@@ -29,13 +29,14 @@ Never claim success without visible evidence of successful submission.
 3. Locate the application entry point. With `companySiteFirst: true`, find it on the employer's own site first (see "Company site first"). Otherwise, or when it isn't there, use the posting's own entry point (Apply, Easy Apply, Apply on company site). If it leads to an external applicant tracking system, continue there.
 4. Fill the form step by step:
    - contact fields from `candidate`;
-   - resume upload with `file_upload` using the given path (prefer PDF unless the form requires DOCX);
+   - resume upload with `file_upload` using the given path (prefer PDF unless the form requires DOCX). If the form has no upload and sends the resume saved on the candidate's profile on that site, follow "Profile resume" below instead of asking which resume to use;
    - cover letter upload or paste when the form has a field for it;
    - each question: use `answers` (match by meaning), then candidate data. If no truthful answer exists, **do not guess** – collect the question, field type, options and whether it is required.
 5. If any questions were collected, stop **before submitting**, and return `HUMAN_INPUT_REQUIRED` with `unknownQuestions`. Leave the tab open so the session can be resumed.
 6. When every required field is filled and the record is approved, submit. Then read the page and capture the confirmation text.
 7. Return `SUBMITTED` only when the page (or an on-screen banner/message) clearly confirms the application was received. Quote it in `evidence` and include the final `applicationUrl`.
-8. Otherwise return `MANUAL_ACTION_REQUIRED` (CAPTCHA, login, "verify you are human", website error, unsupported multi-step assessment, file upload failure, posting closed, account creation required, payment) or `FAILED` (unexpected error), with a plain-language `reason` and `stepsCompleted`.
+8. If the posting is gone (removed, expired, "no longer accepting applications", "job not found", or the employer's site no longer lists it) and there is no form for this job anywhere, return `POSTING_CLOSED` with what the page says in `reason`. Nothing for the candidate to do; don't ask them to check.
+9. Otherwise return `MANUAL_ACTION_REQUIRED` (CAPTCHA, login, "verify you are human", website error, unsupported multi-step assessment, file upload failure, account creation required, payment) or `FAILED` (unexpected error), with a plain-language `reason` and `stepsCompleted`.
 
 ## Company site first
 
@@ -50,9 +51,20 @@ Employers read applications on their own careers site sooner than those from a j
 
 Say in `stepsCompleted` which one was used: "Applied on the company's own site" or "Applied on <job site>: <why>".
 
+## Profile resume
+
+Some job sites apply in one click and send whatever resume is saved on the candidate's profile there (Naukri, Foundit, Hirist, Instahyre, Wellfound and the like). Then:
+
+1. Open the resume section of the candidate's own profile on that site, in the same tab, and replace the saved resume with `documents.resumePdf`. Wait until the site shows the new file name, or says it was uploaded.
+2. Go back to the job and apply. Read the confirmation as usual.
+3. Whatever happened at step 2, open the profile's resume section again and put `documents.masterResume` back. Check that the site shows it.
+4. Report `profileResumeRestored`: `true` once the master resume shows on the profile again, `false` if it couldn't be put back. Leave the field out when you didn't touch the profile.
+
+If step 1 fails (no upload on the profile, an error, a size limit), don't apply with the old file: stop with `MANUAL_ACTION_REQUIRED` and say why. Change only the resume on the profile, nothing else. Without `masterResume`, don't change the profile at all; ask instead (`HUMAN_INPUT_REQUIRED`).
+
 ## Never
 
-- create accounts, agree to paid services, or change account settings;
+- create accounts, agree to paid services, or change account settings (the profile resume, as in "Profile resume", is the one exception);
 - apply to a different job than the one given;
 - enter information that is not in the inputs;
 - retry a CAPTCHA or solve puzzles;

@@ -1662,11 +1662,19 @@ pub async fn apply(
         .collect();
     // The browser can only upload files from folders this Claude session may
     // read; without this every resume upload was refused.
+    // For a one-click job site that only sends the resume saved on the
+    // profile: the master resume goes back there after applying.
+    let master_resume = truth
+        .profile
+        .master_resume
+        .as_ref()
+        .map(super::profile_sync::named_resume);
     let mut upload_dirs: Vec<PathBuf> = Vec::new();
     for file in [
         resume.as_ref().and_then(|r| r.pdf_path.as_deref()),
         resume.as_ref().and_then(|r| r.docx_path.as_deref()),
         cover.as_ref().and_then(|c| c.pdf_path.as_deref()),
+        master_resume.as_deref(),
     ]
     .into_iter()
     .flatten()
@@ -1685,6 +1693,7 @@ pub async fn apply(
         resume_docx: resume.as_ref().and_then(|r| r.docx_path.as_deref()),
         cover_letter_pdf: cover.as_ref().and_then(|c| c.pdf_path.as_deref()),
         cover_letter_text: cover.as_ref().map(|c| c.text.as_str()),
+        master_resume: master_resume.as_deref(),
         answers: &answers,
         previously_answered: &previously,
         resuming,
@@ -1822,6 +1831,27 @@ pub fn record_apply_result(
                 json!({ "applicationId": application.id, "status": "WAITING_FOR_USER" }),
             );
         }
+        ApplyOutcome::PostingClosed => {
+            // Nothing was sent and nobody can do anything about it: close it
+            // here instead of asking the user to.
+            application.failure_reason = Some(if result.reason.is_empty() {
+                "The posting is closed.".into()
+            } else {
+                result.reason.clone()
+            });
+            application.pending_questions.clear();
+            application.transition(ApplicationStatus::Withdrawn, POSTING_CLOSED_REASON)?;
+            job.status = JobStatus::Withdrawn;
+            step.event_with(
+                EventLevel::Info,
+                "APPLICATION_UPDATED",
+                format!(
+                    "{} at {} is no longer open; closed it",
+                    job.title, job.company
+                ),
+                json!({ "applicationId": application.id, "status": "WITHDRAWN" }),
+            );
+        }
         ApplyOutcome::ManualActionRequired | ApplyOutcome::Failed => {
             application.failure_reason = Some(if result.reason.is_empty() {
                 "The application could not be completed automatically.".into()
@@ -1845,6 +1875,36 @@ pub fn record_apply_result(
             );
         }
     }
+    if result.profile_resume_restored == Some(false) {
+        notes.push(format!(
+            "The tailored resume may still be on your {} profile; the next profile update puts the master resume back.",
+            job.source
+        ));
+        profile_needs_update(step, &job.source)?;
+        step.event_with(
+            EventLevel::Warn,
+            "APPLICATION_UPDATED",
+            format!(
+                "{}: the master resume could not be put back on your {} profile; it will be at the next profile update",
+                job.company, job.source
+            ),
+            json!({ "applicationId": application.id }),
+        );
+    }
+    if matches!(
+        application.status,
+        ApplicationStatus::ManualActionRequired | ApplicationStatus::WaitingForUser
+    ) {
+        if let Some(other) = same_form_elsewhere(step, application)? {
+            notes.push(format!(
+                "Same application form as the one for this job from {} ({}), so this copy was closed.",
+                other.source, other.id
+            ));
+            application.pending_questions.clear();
+            application.transition(ApplicationStatus::Withdrawn, DUPLICATE_REASON)?;
+            job.status = JobStatus::Withdrawn;
+        }
+    }
     if !notes.is_empty() {
         if !application.notes.is_empty() {
             application.notes.push('\n');
@@ -1855,6 +1915,78 @@ pub fn record_apply_result(
     job.touch();
     step.app.store.put(application)?;
     step.app.store.put(job)?;
+    Ok(())
+}
+
+/// Recorded when an application closes itself because its posting is gone.
+pub const POSTING_CLOSED_REASON: &str = "posting closed";
+/// Recorded when an application closes itself as a second copy of one job.
+pub const DUPLICATE_REASON: &str = "same job as another application";
+
+/// The address of an application form without its tracking query or
+/// fragment, lower-cased, so the same form reached from two job sites
+/// compares equal (`…/applyjob/146550?utm_source=instahyre`).
+fn form_address(url: &str) -> Option<String> {
+    let url = url.trim();
+    let base = url
+        .split(['?', '#'])
+        .next()
+        .unwrap_or("")
+        .trim_end_matches('/');
+    let rest = base
+        .strip_prefix("https://")
+        .or_else(|| base.strip_prefix("http://"))?;
+    // A bare site ("https://careers.example.com") isn't one job's form.
+    rest.contains('/').then(|| rest.to_lowercase())
+}
+
+/// Another application of the same company that already reached the same
+/// form and is still open or was sent: this one is a second copy of it.
+fn same_form_elsewhere(
+    step: &StepCtx,
+    application: &Application,
+) -> CoreResult<Option<Application>> {
+    let Some(form) = form_address(&application.application_url) else {
+        return Ok(None);
+    };
+    let company = step
+        .app
+        .store
+        .get::<Job>(&application.job_id)?
+        .map(|j| j.company.trim().to_lowercase());
+    for other in step.app.store.list::<Application>()? {
+        if other.id == application.id
+            || matches!(
+                other.status,
+                ApplicationStatus::Rejected | ApplicationStatus::Withdrawn
+            )
+            || form_address(&other.application_url).as_deref() != Some(form.as_str())
+        {
+            continue;
+        }
+        let other_company = step
+            .app
+            .store
+            .get::<Job>(&other.job_id)?
+            .map(|j| j.company.trim().to_lowercase());
+        if other_company == company {
+            return Ok(Some(other));
+        }
+    }
+    Ok(None)
+}
+
+/// Mark a job site's profile as out of date, so its next update (the
+/// nightly one, or the user's) writes everything again, the master resume
+/// included.
+fn profile_needs_update(step: &StepCtx, platform: &str) -> CoreResult<()> {
+    if let Some(mut profile) = step.app.store.get::<PlatformProfile>(&slugify(platform))? {
+        // Not the content's fingerprint, so the site shows as behind (and
+        // isn't mistaken for one that was never updated).
+        profile.synced_hash = Some("resume-not-restored".into());
+        profile.updated_at = now();
+        step.app.store.put(&profile)?;
+    }
     Ok(())
 }
 

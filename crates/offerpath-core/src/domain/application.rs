@@ -409,6 +409,9 @@ pub enum ApplyOutcome {
     Submitted,
     HumanInputRequired,
     ManualActionRequired,
+    /// The posting is gone (taken down, expired, "no longer accepting"):
+    /// nothing was sent and there is nothing anyone can do about it.
+    PostingClosed,
     Failed,
 }
 
@@ -428,6 +431,12 @@ pub struct ApplyResult {
     pub unknown_questions: Vec<PendingQuestion>,
     #[serde(default)]
     pub steps_completed: Vec<String>,
+    /// Only for a one-click job site that sends the resume saved on the
+    /// candidate's profile: whether that profile has the master resume back
+    /// after the tailored one was put there for this application. `None`
+    /// when the profile resume wasn't touched.
+    #[serde(default)]
+    pub profile_resume_restored: Option<bool>,
 }
 
 #[cfg(test)]

@@ -473,7 +473,35 @@ impl MockClaudeRunner {
             .get("simulate")
             .and_then(|s| s.as_str())
             .unwrap_or("MANUAL_ACTION_REQUIRED");
+        // "MANUAL_ACTION_REQUIRED url=<form>": stopped on a given form.
+        let (simulate, form) = match simulate.split_once(" url=") {
+            Some((outcome, url)) => (outcome, Some(url)),
+            None => (simulate, None),
+        };
+        let url = form
+            .map(|u| json!(u))
+            .or_else(|| ctx.pointer("/application/url").cloned())
+            .unwrap_or(json!(""));
         match simulate {
+            "POSTING_CLOSED" => json!({
+                "outcome": "POSTING_CLOSED",
+                "reason": "The job page says: \"This job is no longer accepting applications.\"",
+                "evidence": "",
+                "applicationUrl": url,
+                "answersUsed": [],
+                "unknownQuestions": [],
+                "stepsCompleted": ["Opened the job page"],
+            }),
+            "SUBMITTED_RESUME_NOT_RESTORED" => json!({
+                "outcome": "SUBMITTED",
+                "reason": "Mock one-click application.",
+                "evidence": "MOCK: 'Applied successfully'",
+                "applicationUrl": url,
+                "answersUsed": [],
+                "unknownQuestions": [],
+                "stepsCompleted": ["Put the tailored resume on the profile", "Applied", "Could not put the master resume back"],
+                "profileResumeRestored": false,
+            }),
             "HUMAN_INPUT_REQUIRED" => json!({
                 "outcome": "HUMAN_INPUT_REQUIRED",
                 "reason": "The form asks questions that are not in the answer database.",
@@ -499,7 +527,7 @@ impl MockClaudeRunner {
                 "outcome": "MANUAL_ACTION_REQUIRED",
                 "reason": "Mock mode never submits applications. Complete this one manually.",
                 "evidence": "",
-                "applicationUrl": ctx.pointer("/application/url").cloned().unwrap_or(json!("")),
+                "applicationUrl": url,
                 "answersUsed": [],
                 "unknownQuestions": [],
                 "stepsCompleted": ["Opened the job page"],

@@ -422,6 +422,9 @@ pub struct ApplyParams<'a> {
     pub resume_docx: Option<&'a str>,
     pub cover_letter_pdf: Option<&'a str>,
     pub cover_letter_text: Option<&'a str>,
+    /// The candidate's master resume, to put back on a job site's profile
+    /// after a one-click application sent a tailored one from there.
+    pub master_resume: Option<&'a str>,
     pub answers: &'a [AnswerRecord],
     pub previously_answered: &'a [ApplicationAnswer],
     pub resuming: bool,
@@ -641,6 +644,7 @@ pub fn apply_prompt(p: &ApplyParams<'_>) -> String {
             "resumeDocx": p.resume_docx,
             "coverLetterPdf": p.cover_letter_pdf,
             "coverLetterText": p.cover_letter_text,
+            "masterResume": p.master_resume,
         },
         "answers": p.answers.iter().map(|a| json!({"question": a.question, "answer": a.answer})).collect::<Vec<_>>(),
         "previouslyAnswered": p.previously_answered,
@@ -853,13 +857,9 @@ mod tests {
             .unwrap()
             .iter()
             .any(|v| v == "jobs"));
-        assert!(
-            schemas::apply()["properties"]["outcome"]["enum"]
-                .as_array()
-                .unwrap()
-                .len()
-                == 4
-        );
+        let outcomes = schemas::apply()["properties"]["outcome"]["enum"].clone();
+        let outcomes: Vec<ApplyOutcome> = serde_json::from_value(outcomes).unwrap();
+        assert_eq!(outcomes.len(), 5, "every outcome the core understands");
         assert!(SYSTEM.contains("never claim an application was submitted"));
         assert!(skills::CHROME_APPLICATION.contains("Do not bypass CAPTCHA"));
     }
@@ -887,6 +887,7 @@ mod tests {
                 resume_docx: None,
                 cover_letter_pdf: None,
                 cover_letter_text: None,
+                master_resume: None,
                 answers: &[],
                 previously_answered: &[],
                 resuming: false,
@@ -922,6 +923,7 @@ mod tests {
                 resume_docx: None,
                 cover_letter_pdf: None,
                 cover_letter_text: None,
+                master_resume: None,
                 answers: &[],
                 previously_answered: &[],
                 resuming: false,

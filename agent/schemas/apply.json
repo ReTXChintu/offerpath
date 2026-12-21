@@ -3,7 +3,13 @@
   "properties": {
     "outcome": {
       "type": "string",
-      "enum": ["SUBMITTED", "HUMAN_INPUT_REQUIRED", "MANUAL_ACTION_REQUIRED", "FAILED"]
+      "enum": [
+        "SUBMITTED",
+        "HUMAN_INPUT_REQUIRED",
+        "MANUAL_ACTION_REQUIRED",
+        "POSTING_CLOSED",
+        "FAILED"
+      ]
     },
     "reason": { "type": "string" },
     "evidence": { "type": "string" },
@@ -34,7 +40,8 @@
         "required": ["question"]
       }
     },
-    "stepsCompleted": { "type": "array", "items": { "type": "string" } }
+    "stepsCompleted": { "type": "array", "items": { "type": "string" } },
+    "profileResumeRestored": { "type": "boolean" }
   },
   "required": ["outcome", "reason"]
 }

@@ -176,7 +176,7 @@ fn search_headline(truth: &CandidateTruth) -> String {
 
 /// Recruiters see the file name, so upload the resume under its own name and
 /// not the internal "master-<date>.pdf".
-fn named_resume(resume: &MasterResumeRef) -> String {
+pub(crate) fn named_resume(resume: &MasterResumeRef) -> String {
     let stored = std::path::Path::new(&resume.stored_path);
     let name = std::path::Path::new(&resume.original_file_name).file_name();
     let (Some(dir), Some(name)) = (stored.parent(), name) else {
