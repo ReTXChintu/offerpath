@@ -28,7 +28,7 @@ pub const TOOL: &str = "mcp__offerpath__choose_file";
 const TOOL_SHORT: &str = "choose_file";
 
 /// How long `choose_file` waits for Chrome's "Open" window to appear.
-const WAIT_FOR_WINDOW: Duration = Duration::from_secs(20);
+const WAIT_FOR_WINDOW: Duration = Duration::from_secs(10);
 
 static HELPER: OnceCell<PathBuf> = OnceCell::new();
 
@@ -139,7 +139,7 @@ fn tool_definition(files: &[PathBuf]) -> Value {
     json!({
         "name": TOOL_SHORT,
         "description": format!(
-            "Choose a file in the \"Open\" window Chrome is showing, for an upload button that has no file input `file_upload` can fill. First click the page's upload button once (computer left_click) so Chrome opens its Open window, then call this with the file's full path. It waits up to {} seconds for the window, types the path and presses Open. Afterwards check on the page that the file name shows. Only these files can be chosen:\n{list}",
+            "Last resort for uploads. First look for the page's file input with read_page filter \"all\" (it is often hidden and listed as a button with type=\"file\") and use file_upload on it. Only when the page has no type=\"file\" element at all: click the upload button once (computer left_click) and call this once with the file's full path, to choose it in the \"Open\" window Chrome shows. It waits up to {} seconds for the window, types the path and presses Open. Afterwards check on the page that the file name shows. Only these files can be chosen:\n{list}",
             WAIT_FOR_WINDOW.as_secs()
         ),
         "inputSchema": {

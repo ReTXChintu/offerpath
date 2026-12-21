@@ -110,12 +110,13 @@ field limits:
   `profile.resume.updatedAt`. Make it the default when the site keeps several;
   replace the old one when it keeps one. If the site offers to overwrite the
   profile from the resume, decline. Check the new file name is shown.
-  Upload straight into the page's file input when it has one. When it has
-  none and you have the `choose_file` tool, click the upload button once with
-  `computer` `left_click` (Chrome opens its "Open" window), call
-  `choose_file` with `resumePath` at once, then check the file name shows.
-  Without that tool, don't click a button that opens the system's file
-  window: it blocks the page and the upload is lost.
+  Upload straight into the page's file input. It is often hidden behind the
+  upload button: `read_page` with filter `"all"` lists it with `type="file"`
+  (for example `button "Upload resume" [ref_12] type="file"`); use
+  `file_upload` with that ref. Don't click the upload button. Only when the
+  page has no `type="file"` element at all and you have the `choose_file`
+  tool, click it once and call `choose_file` with `resumePath` once; if no
+  Open window appeared, report the upload as not done.
   On LinkedIn the place is Jobs → Preferences → Resumes and application data.
 - **Work abroad.** When `careerPreferences.workAbroad` is present, fill the
   site's fields for remote work, other countries, relocation and visas from

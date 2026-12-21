@@ -29,9 +29,9 @@ Never claim success without visible evidence of successful submission.
 3. Locate the application entry point. With `companySiteFirst: true`, find it on the employer's own site first (see "Company site first"). Otherwise, or when it isn't there, use the posting's own entry point (Apply, Easy Apply, Apply on company site). If it leads to an external applicant tracking system, continue there.
 4. Fill the form step by step:
    - contact fields from `candidate`;
-   - resume upload with `file_upload` using the given path (prefer PDF unless the form requires DOCX). When the upload button has no file input for `file_upload`, see "Upload buttons without a file input". If the form has no upload and sends the resume saved on the candidate's profile on that site, follow "Profile resume" below instead of asking which resume to use;
+   - resume upload with `file_upload` using the given path (prefer PDF unless the form requires DOCX). The file input is often hidden behind an "Upload" button: see "Finding the file input". If the form has no upload and sends the resume saved on the candidate's profile on that site, follow "Profile resume" below instead of asking which resume to use;
    - cover letter upload or paste when the form has a field for it;
-   - each question: use `answers` (match by meaning), then candidate data. If no truthful answer exists, **do not guess** – collect the question, field type, options and whether it is required.
+   - each question: use `answers` (match by meaning), then candidate data. If no truthful answer exists, **do not guess** – collect the question, field type, options and whether it is required. When a field takes only a number or few characters, enter the plain figure the answer gives ("10 or more (…)" → `10`; "0. I have not used MySQL…" → `0`). If the answer has no such figure, collect the question with the field's limits instead of shortening it into a different fact.
 5. If any questions were collected, stop **before submitting**, and return `HUMAN_INPUT_REQUIRED` with `unknownQuestions`. Leave the tab open so the session can be resumed.
 6. When every required field is filled and the record is approved, submit. Then read the page and capture the confirmation text.
 7. Return `SUBMITTED` only when the page (or an on-screen banner/message) clearly confirms the application was received. Quote it in `evidence` and include the final `applicationUrl`.
@@ -51,15 +51,15 @@ Employers read applications on their own careers site sooner than those from a j
 
 Say in `stepsCompleted` which one was used: "Applied on the company's own site" or "Applied on <job site>: <why>".
 
-## Upload buttons without a file input
+## Finding the file input
 
-Many upload buttons (LinkedIn Easy Apply's "Upload resume", SmartRecruiters and other drop zones, Google Forms' "Add file" then "Browse") have no file input that `file_upload` can fill: clicking them opens the computer's own "Open" window. When you have the `choose_file` tool:
+Most upload buttons (LinkedIn Easy Apply's "Upload resume", SmartRecruiters and other drop zones) hide the real file input behind a label or button. `find` often misses it, so:
 
-1. Click the upload button **once** with `computer` `left_click`. On Google Forms, click "Add file" and then "Browse" in the panel it opens.
-2. Call `choose_file` with the full path of the document, exactly as given in `documents`. It waits for Chrome's Open window, chooses the file and presses Open.
+1. Call `read_page` with filter `"all"` and look for the element with `type="file"`. It is often listed as a button with the upload label, for example `button "Upload resume" [ref_12] type="file"`.
+2. Call `file_upload` with that ref. Don't click the upload button: Claude in Chrome's clicks open no file window.
 3. Check on the page that the file name now shows (take a screenshot or read the page). Only then continue.
 
-If `choose_file` says no Open window appeared, the click didn't open one: look for the real upload control and try once more, then treat it as a file upload failure. Never click an upload button again while an Open window may still be showing. It also works for the profile's resume section in "Profile resume". Without the tool, a button like this is a file upload failure.
+Only when the page has no element with `type="file"` at all (Google Forms' "Add file" is one) and you have the `choose_file` tool: click the upload button once with `computer` `left_click` and call `choose_file` once with the document's full path. If it says no Open window appeared, stop trying: it is a file upload failure. The same applies to the profile's resume section in "Profile resume".
 
 ## Profile resume
 
