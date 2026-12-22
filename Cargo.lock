@@ -3251,7 +3251,7 @@ dependencies = [
 
 [[package]]
 name = "offerpath-core"
-version = "0.10.12"
+version = "0.10.13"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3289,7 +3289,7 @@ dependencies = [
 
 [[package]]
 name = "offerpath-desktop"
-version = "0.10.12"
+version = "0.10.13"
 dependencies = [
  "chrono",
  "dotenvy",
