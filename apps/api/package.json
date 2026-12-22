@@ -31,6 +31,7 @@
     "bcryptjs": "^2.4.3",
     "bullmq": "^5.34.10",
     "helmet": "^8.0.0",
+    "ical.js": "2.2.1",
     "ioredis": "^5.4.2",
     "mammoth": "1.11.0",
     "nestjs-pino": "^4.3.0",

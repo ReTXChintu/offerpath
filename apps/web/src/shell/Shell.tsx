@@ -1,5 +1,5 @@
 import { useApplications } from '@offerpath/hunt';
-import { DesktopOfflineStrip, useOnboardingStatus } from '@offerpath/learn';
+import { ComingUp, DesktopOfflineStrip, useOnboardingStatus } from '@offerpath/learn';
 import { usePortfolioUnread } from '@offerpath/portfolio';
 import {
   AppShell,
@@ -27,6 +27,7 @@ import {
   GROW,
   HUNT,
   NEW_PREP,
+  CALENDAR,
   PORTFOLIO,
   PROGRESS,
   SETTINGS,
@@ -90,6 +91,7 @@ export function Shell() {
     >
       <Outlet />
       <WebCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <ComingUp />
     </AppShell>
   );
 }
@@ -131,6 +133,7 @@ function WebSidebar({ path }: { path: string }) {
     >
       <SidebarBrand href="/" />
       <Item entry={TODAY} path={path} />
+      <Item entry={CALENDAR} path={path} />
       <NavGroup label="Grow">
         {GROW.map((entry) => (
           <Item key={entry.path} entry={entry} path={path} />
@@ -205,6 +208,7 @@ function WebCommandPalette({
     });
     return [
       go(TODAY, 'Go to'),
+      go(CALENDAR, 'Go to'),
       ...GROW.map((e) => go(e, 'Grow')),
       go(NEW_PREP, 'Grow'),
       ...HUNT.map((e) => go(e, 'Hunt')),

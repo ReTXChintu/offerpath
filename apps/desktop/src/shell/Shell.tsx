@@ -11,6 +11,7 @@ import {
   useSyncStatus,
   useUpdateCheck,
 } from '@offerpath/hunt';
+import { ComingUp } from '@offerpath/learn';
 import { usePortfolioUnread } from '@offerpath/portfolio';
 import {
   AppShell,
@@ -33,6 +34,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import {
   BOTTOM,
+  CALENDAR,
   GROW,
   HUNT,
   MORE,
@@ -43,6 +45,10 @@ import {
   isFullBleed,
   type NavEntry,
 } from './nav';
+import { invoke } from '@tauri-apps/api/core';
+
+import { isTauri } from '../tauri';
+
 import { NavLink, toHref } from './NavLink';
 
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
@@ -75,6 +81,7 @@ export function Shell() {
     >
       <Outlet />
       <AppCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+      <DesktopComingUp />
     </AppShell>
   );
 }
@@ -126,6 +133,7 @@ function AppSidebar({ path }: { path: string }) {
     >
       <SidebarBrand href="#/" />
       <Item entry={TODAY} path={path} />
+      <Item entry={CALENDAR} path={path} />
       <NavGroup label={GROW.label}>
         {GROW.items.map((entry) => (
           <Item key={entry.path} entry={entry} path={path} />
@@ -223,6 +231,7 @@ function AppCommandPalette({
     });
     return [
       go(TODAY, 'Go to'),
+      go(CALENDAR, 'Go to'),
       ...GROW.items.map((e) => go(e, 'Grow')),
       ...HUNT.items.map((e) => go(e, 'Hunt')),
       go(PORTFOLIO, 'Go to'),
@@ -261,4 +270,16 @@ function AppCommandPalette({
     ];
   }, [router, setPreference, start]);
   return <CommandPalette open={open} onOpenChange={onOpenChange} commands={commands} />;
+}
+
+/** A system notification through the Rust side (tauri-plugin-notification). */
+function notifyDesktop(title: string, body: string) {
+  if (!isTauri()) return;
+  void invoke('show_notification', { title, body }).catch(() => undefined);
+}
+
+/** The calendar's "Coming up", once this desktop is signed in to an account. */
+function DesktopComingUp() {
+  const sync = useSyncStatus();
+  return <ComingUp enabled={!!sync.data?.configured} notify={notifyDesktop} />;
 }

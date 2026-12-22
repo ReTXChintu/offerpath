@@ -103,7 +103,7 @@ fn forward_events(app: AppHandle, ctx: Arc<AppContext>) {
 
 /// A Windows notification for things the user should hear about even when
 /// the window is in the background (see `AppContext::notify`).
-fn show_os_notification(app: &AppHandle, data: &serde_json::Value) {
+pub(crate) fn show_os_notification(app: &AppHandle, data: &serde_json::Value) {
     use tauri_plugin_notification::NotificationExt;
     let text = |key: &str| {
         data.get(key)
@@ -248,6 +248,7 @@ pub fn run() {
             commands::backend_logout,
             commands::get_sync_status,
             commands::learn_api_request,
+            commands::show_notification,
             commands::learn_api_download,
             commands::get_candidate_profile,
             commands::save_candidate_profile,

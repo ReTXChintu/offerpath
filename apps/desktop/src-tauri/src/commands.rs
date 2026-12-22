@@ -959,3 +959,13 @@ pub async fn remote_revoke_device(remote: RemoteCtx<'_>, device_id: String) -> R
         .map_err(UserFacingError::from)?;
     Ok(remote.status().await)
 }
+
+/// A desktop notification asked for by the UI: the calendar's interview
+/// reminders (docs/calendar.md). Title and body only, like the agent's own.
+#[tauri::command]
+pub fn show_notification(app: tauri::AppHandle, title: String, body: Option<String>) {
+    crate::show_os_notification(
+        &app,
+        &serde_json::json!({ "title": title, "body": body.unwrap_or_default() }),
+    );
+}

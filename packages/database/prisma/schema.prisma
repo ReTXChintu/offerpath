@@ -43,6 +43,8 @@ model User {
   dailyPlans        DailyPlan[]
   aiFallbackKey     AiFallbackKey?
   interviewPreps    InterviewPrep[]
+  calendarLink      CalendarLink?
+  calendarEvents    CalendarEvent[]
   mockInterviews    MockInterview[]
   livePractice      LivePracticeSession[]
   liveVoice         LivePracticeVoice?
@@ -1845,4 +1847,54 @@ model PortfolioMessage {
 
   @@index([portfolioId, createdAt])
   @@map("portfolio_messages")
+}
+
+// ===========================================================================
+// Calendar (docs/calendar.md)
+//
+// The user's own Google Calendar, linked by its secret iCal address, and the
+// events they add in Offerpath. Interviews and interview preps are not copied
+// here: the calendar reads them from where they already live.
+// ===========================================================================
+
+/// One Google Calendar per user, read through its secret iCal address.
+model CalendarLink {
+  userId        String    @id
+  user          User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The iCal address, encrypted with ENCRYPTION_KEY (common/secrets/secret-box).
+  /// Anyone holding it can read the calendar, so it is never returned or logged.
+  icsCipher     String
+  lastFetchedAt DateTime?
+  /// Why the last read failed, in plain words; null when it worked.
+  lastError     String?
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  @@map("calendar_links")
+}
+
+enum CalendarEventKind {
+  EVENT
+  REMINDER
+  FOLLOW_UP
+}
+
+/// An event the user added in Offerpath.
+model CalendarEvent {
+  id                  String            @id @default(cuid())
+  userId              String
+  user                User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title               String
+  startsAt            DateTime
+  endsAt              DateTime?
+  allDay              Boolean           @default(false)
+  notes               String?
+  /// Remind this many minutes before `startsAt`; null for no reminder.
+  remindMinutesBefore Int?
+  kind                CalendarEventKind @default(EVENT)
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  @@index([userId, startsAt])
+  @@map("calendar_events")
 }

@@ -1,5 +1,6 @@
 import { ApplicationReviewPage, ApplicationsPage, JobDetailPage, JobsPage } from '@offerpath/hunt';
 import {
+  CalendarPage,
   ChallengeWorkspace,
   ConceptView,
   ExerciseWorkspace,
@@ -54,6 +55,7 @@ function withParam(name: string, render: (value: string) => ReactNode) {
 const routeTree = rootRoute.addChildren([
   page('/', () => <TodayPage />),
   // The learning side: the same @offerpath/learn pages as the desktop.
+  page('/calendar', CalendarPage),
   page('/roadmap', RoadmapPage),
   page('/learn', Technologies),
   page(

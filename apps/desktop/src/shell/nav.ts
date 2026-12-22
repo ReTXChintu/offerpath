@@ -23,6 +23,14 @@ export const TODAY: NavEntry = {
   keywords: 'daily plan home',
 };
 
+/** Interviews, preps, own events and Google Calendar in one place (docs/calendar.md). */
+export const CALENDAR: NavEntry = {
+  path: '/calendar',
+  label: 'Calendar',
+  icon: 'calendar',
+  keywords: 'google events interviews schedule reminders agenda',
+};
+
 export const GROW: NavSection = {
   label: 'Grow',
   items: [

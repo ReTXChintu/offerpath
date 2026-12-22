@@ -30,6 +30,7 @@ export { copyText, randomId } from './lib/browser';
 export * from './lib/queries';
 export * from './lib/plan';
 export * from './lib/interview-prep';
+export * from './lib/calendar';
 export {
   countdown,
   formatWhen,
@@ -67,6 +68,9 @@ export { ProgressPage } from './features/progress/ProgressPage';
 export { FunnelPanel, type FunnelCounts } from './features/progress/FunnelPanel';
 export { LearningSettings, GoalEditor } from './features/settings/Settings';
 export { AiFallbackSettings } from './features/settings/AiFallback';
+export { CalendarPage } from './features/calendar/CalendarPage';
+export { ComingUp, dueNotifications } from './features/calendar/ComingUp';
+export { draftToInput, type EventDraft } from './features/calendar/EventDialog';
 export { InterviewPrepList } from './features/interview-prep/PrepList';
 export {
   PrepCreate,

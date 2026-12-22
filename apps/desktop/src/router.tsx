@@ -9,6 +9,7 @@ import {
   ResumesPage,
 } from '@offerpath/hunt';
 import {
+  CalendarPage,
   InterviewGuide,
   InterviewPrepList,
   LivePracticeList,
@@ -65,6 +66,7 @@ const learn = (path: string, Component: ComponentType) =>
 const routeTree = rootRoute.addChildren([
   page('/', DesktopToday),
   // Grow and Progress: @offerpath/learn's pages over the desktop's API client.
+  learn('/calendar', CalendarPage),
   learn('/roadmap', RoadmapPage),
   learn('/learn', Technologies),
   learn('/learn/$technologyId', TechnologyRoute),

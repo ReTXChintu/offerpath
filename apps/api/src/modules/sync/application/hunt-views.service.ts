@@ -59,15 +59,27 @@ export class HuntViewsService {
    * application's `interviews[]`) with a `scheduledAt` still ahead.
    */
   async upcomingInterviews(userId: string, now = new Date()): Promise<UpcomingInterview[]> {
+    return this.interviewsBetween(userId, now, null);
+  }
+
+  /**
+   * Recorded interviews scheduled in `[from, to)`, soonest first; `to` null
+   * for no end. Interviews without a valid `scheduledAt` are left out.
+   */
+  async interviewsBetween(
+    userId: string,
+    from: Date,
+    to: Date | null,
+  ): Promise<UpcomingInterview[]> {
     const items = await this.applications(userId);
     return items
       .flatMap(({ application, job }) =>
         (Array.isArray(application.interviews) ? (application.interviews as JsonDoc[]) : [])
-          .filter(
-            (interview) =>
-              typeof interview.scheduledAt === 'string' &&
-              Date.parse(interview.scheduledAt) >= now.getTime(),
-          )
+          .filter((interview) => {
+            if (typeof interview.scheduledAt !== 'string') return false;
+            const at = Date.parse(interview.scheduledAt);
+            return at >= from.getTime() && (to === null || at < to.getTime());
+          })
           .map((interview) => ({
             interview,
             applicationId: application.id as string,
