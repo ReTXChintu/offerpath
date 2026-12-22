@@ -90,7 +90,7 @@ describe("Offerpath's assistant", () => {
 
   it('opens a page itself when asked to, and sends a message asked for elsewhere once', async () => {
     let posts = 0;
-    const request = vi.fn(async (path: string, options?: { method?: string }) => {
+    const request = vi.fn(async (_path: string, options?: { method?: string }) => {
       if (options?.method === 'POST') {
         posts += 1;
         return {
