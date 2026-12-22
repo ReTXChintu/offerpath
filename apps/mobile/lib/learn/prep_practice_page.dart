@@ -8,8 +8,9 @@ import 'ui.dart';
 import 'voice.dart';
 
 /// Practising one interview-prep question: answer it typed or spoken, then
-/// see the score, what was covered and missed, and the key points (shown
-/// only after an attempt: reading them first turns practice into recital).
+/// see the score, what was covered and missed, and the key points. The key
+/// points can also be read before trying ("Show the answer"), for revising
+/// without AI.
 /// The answer can be tried again as often as wanted.
 class PrepPracticePage extends StatefulWidget {
   const PrepPracticePage({required this.api, required this.prepId, required this.question, this.onAnswered, this.voice, super.key});
@@ -38,6 +39,9 @@ class _PrepPracticePageState extends State<PrepPracticePage> {
   bool _voiceReady = false;
   bool _listening = false;
   String? _error;
+
+  /// The key points, read before trying: allowed, but behind a tap.
+  bool _reveal = false;
 
   /// What was typed before dictation started, so speech appends to it.
   String _textBeforeDictation = '';
@@ -172,6 +176,21 @@ class _PrepPracticePageState extends State<PrepPracticePage> {
             label: Text(_busy ? 'Grading…' : 'Submit'),
           ),
         ]),
+        if (!_question.isAnswered && (_question.keyPoints?.isNotEmpty ?? false)) ...[
+          const SizedBox(height: 8),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: TextButton.icon(
+              onPressed: () => setState(() => _reveal = !_reveal),
+              icon: Icon(_reveal ? Icons.visibility_off_outlined : Icons.visibility_outlined, size: 18),
+              label: Text(_reveal ? 'Hide the answer' : 'Show the answer'),
+            ),
+          ),
+          if (_reveal) ...[
+            const SectionLabel('What a strong answer covers'),
+            PrepPoints(_question.keyPoints!),
+          ],
+        ],
         if (_question.isAnswered && !_busy) ...[
           const SizedBox(height: 8),
           Align(

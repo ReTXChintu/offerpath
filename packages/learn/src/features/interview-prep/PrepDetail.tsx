@@ -275,16 +275,27 @@ export function prepScreen(prep: PrepView): string {
   return lines.filter(Boolean).join('\n').slice(0, 6_000);
 }
 
+/**
+ * A ready prep, top to bottom: what to expect and your progress, how you fit
+ * the job, the company, the plan, then the practice questions across the
+ * whole width, last.
+ */
 function Ready({ prep }: { prep: PrepView }) {
   const { answered, total, averageScore } = prep.progress;
   useAssistantScreen('Interview prep', prepScreen(prep));
   return (
-    <>
-      {prep.jobDescription ? <FitPanel prep={prep} /> : null}
-      <CompanyPanel prep={prep} />
-      <div className="prep-layout">
+    <div className="col g4">
+      <div className="prep-top">
+        {prep.plan ? (
+          <Panel title="What to expect">
+            <p className="t-body" style={{ margin: 0 }}>
+              {prep.plan.summary}
+            </p>
+          </Panel>
+        ) : (
+          <span />
+        )}
         <div className="col g4" style={{ minWidth: 0 }}>
-          <MockInterviewsPanel prep={prep} />
           <Panel title="Your practice">
             <div className="grid grid-2 g3">
               <Stat label="Answered" value={`${answered}/${total}`} />
@@ -310,22 +321,25 @@ function Ready({ prep }: { prep: PrepView }) {
               />
             </div>
           </Panel>
-          {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
-          {prep.technologies.length > 0 ? (
-            <Panel title="Technologies">
-              <div className="row g2 wrap">
-                {prep.technologies.map((t) => (
-                  <span key={t} className="chip chip-sm">
-                    {t}
-                  </span>
-                ))}
-              </div>
-            </Panel>
-          ) : null}
+          <MockInterviewsPanel prep={prep} />
         </div>
-        <Questions prep={prep} />
       </div>
-    </>
+      {prep.jobDescription ? <FitPanel prep={prep} /> : null}
+      <CompanyPanel prep={prep} />
+      {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
+      {prep.technologies.length > 0 ? (
+        <Panel title="Technologies">
+          <div className="row g2 wrap">
+            {prep.technologies.map((t) => (
+              <span key={t} className="chip chip-sm">
+                {t}
+              </span>
+            ))}
+          </div>
+        </Panel>
+      ) : null}
+      <Questions prep={prep} />
+    </div>
   );
 }
 
@@ -376,7 +390,7 @@ export function CompanyPanel({ prep }: { prep: PrepView }) {
   return (
     <Panel
       title={`About ${name}`}
-      className="mb4"
+
       action={
         <div className="row g2 wrap items-center">
           {brief ? (
@@ -459,7 +473,7 @@ export function FitPanel({ prep }: { prep: PrepView }) {
   return (
     <Panel
       title="How you fit this job"
-      className="mb4"
+
       action={
         <div className="row g2 wrap">
           <Button size="sm" variant="ghost" onClick={() => setShowJd((v) => !v)}>
@@ -540,13 +554,7 @@ function PlanPanels({ plan, scheduledAt }: { plan: PrepPlan; scheduledAt: string
   const today = new Date();
 
   return (
-    <>
-      <Panel title="What to expect">
-        <p className="t-body" style={{ margin: 0 }}>
-          {plan.summary}
-        </p>
-      </Panel>
-
+    <div className="prep-plan">
       <Panel title="Focus areas">
         <ol className="prep-focus">
           {focus.map((area) => {
@@ -607,7 +615,7 @@ function PlanPanels({ plan, scheduledAt }: { plan: PrepPlan; scheduledAt: string
           </li>
         </ol>
       </Panel>
-    </>
+    </div>
   );
 }
 
@@ -625,12 +633,12 @@ function Questions({ prep }: { prep: PrepView }) {
     .filter((g) => g.questions.length > 0);
 
   return (
-    <div className="col g5" style={{ minWidth: 0 }}>
+    <section className="col g5 mt2" style={{ minWidth: 0 }} aria-label="Practise the questions">
       <div>
         <h2 className="t-h3">Practise the questions</h2>
         <div className="t-small mt1">
           Answer as you would out loud. AI scores it out of 10 and shows what you covered and what
-          you missed; the key points appear once you have tried.
+          you missed. Try first; &quot;Show the answer&quot; shows what a strong answer covers.
         </div>
       </div>
       {groups.map((group) => {
@@ -654,18 +662,20 @@ function Questions({ prep }: { prep: PrepView }) {
                 </Badge>
               ) : null}
             </div>
-            {group.questions.map((question) => (
-              <PrepQuestionCard
-                key={question.id}
-                prepId={prep.id}
-                question={question}
-                number={prep.questions.indexOf(question) + 1}
-              />
-            ))}
+            <div className="prep-question-grid">
+              {group.questions.map((question) => (
+                <PrepQuestionCard
+                  key={question.id}
+                  prepId={prep.id}
+                  question={question}
+                  number={prep.questions.indexOf(question) + 1}
+                />
+              ))}
+            </div>
           </section>
         );
       })}
-    </div>
+    </section>
   );
 }
 

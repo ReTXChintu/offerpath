@@ -55,6 +55,13 @@ class _PrepListPageState extends State<PrepListPage> {
             icon: const Icon(Icons.add),
             label: const Text('Prepare for an interview'),
           ),
+          if (widget.api.prepsSavedAt != null) ...[
+            const SizedBox(height: 12),
+            Text(
+              'No connection: showing the preps saved on your phone. Pull down to try again.',
+              style: TextStyle(fontSize: 12.5, color: tone.muted),
+            ),
+          ],
           if (preps.error != null && preps.items.isEmpty) ...[
             const SizedBox(height: 24),
             Text(preps.error!, style: TextStyle(color: tone.fail, height: 1.5)),

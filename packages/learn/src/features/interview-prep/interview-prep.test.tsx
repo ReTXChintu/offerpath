@@ -323,6 +323,22 @@ describe('a prep', () => {
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/fit', { method: 'POST' });
   });
 
+  it('shows the answer to an unanswered question on request, without grading', async () => {
+    const user = userEvent.setup();
+    const request = router(() =>
+      prep({ questions: [question({ keyPoints: ['Run EXPLAIN ANALYZE', 'Check the indexes'] })] }),
+    );
+    renderLearn(<PrepDetail prepId="p1" />, { request });
+
+    const card = await screen.findByRole('group', { name: 'Question 1' });
+    expect(within(card).queryByRole('list', { name: 'Key points' })).not.toBeInTheDocument();
+    await user.click(within(card).getByRole('button', { name: 'Show the answer' }));
+    expect(within(card).getByRole('list', { name: 'Key points' })).toHaveTextContent(
+      'Check the indexes',
+    );
+    expect(request).not.toHaveBeenCalledWith(expect.stringContaining('/answer'), expect.anything());
+  });
+
   it('briefs on the company, says how much is known, and puts the basics first', async () => {
     const user = userEvent.setup();
     const companyBrief = {

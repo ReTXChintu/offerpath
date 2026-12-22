@@ -16,6 +16,7 @@ import 'mock_interview_page.dart';
 import 'prep_create_page.dart';
 import 'prep_cv_field.dart';
 import 'prep_practice_page.dart';
+import 'prep_study_page.dart';
 import 'prep_widgets.dart';
 import 'ui.dart';
 import 'voice.dart';
@@ -243,6 +244,8 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
                 padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
                 children: [
                   _Header(prep: prep),
+                  if (widget.api.prepsSavedAt != null) _savedCopy(context, widget.api.prepsSavedAt!),
+                  if (prep.isReady && prep.questions.isNotEmpty) _studyButton(context, prep),
                   if (prep.isGenerating) _generating(context),
                   if (prep.isFailed) _failed(context, prep),
                   if (prep.isReady) _mockCard(context, prep),
@@ -258,6 +261,25 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
             ),
     );
   }
+
+  /// Shown when the phone has no connection and this is its saved copy.
+  Widget _savedCopy(BuildContext context, DateTime savedAt) => Padding(
+        padding: const EdgeInsets.only(top: 12),
+        child: Text(
+          'No connection: this is the copy saved on your phone at ${formatDateTime(context, savedAt)}.',
+          style: TextStyle(fontSize: 12.5, color: LearnTone.of(context).muted),
+        ),
+      );
+
+  /// Every question with what a strong answer covers, to read without AI.
+  Widget _studyButton(BuildContext context, Prep prep) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: OutlinedButton.icon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => PrepStudyPage(prep: prep))),
+          icon: const Icon(Icons.menu_book_outlined, size: 18),
+          label: Text('Questions and answers · ${prep.questions.length}'),
+        ),
+      );
 
   Widget _generating(BuildContext context) => Callout(
         icon: Icons.auto_awesome_outlined,

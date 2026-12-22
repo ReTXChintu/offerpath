@@ -1,6 +1,8 @@
+import 'dart:async';
 import 'dart:convert';
 
 import 'package:dio/dio.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/envelope.dart';
@@ -230,14 +232,74 @@ class ApiClient {
     return Prep.fromJson(j.cast<String, dynamic>());
   }
 
-  /// Every interview being prepared for, soonest first.
+  /// When the last prep read came from the copy kept on this phone (no
+  /// connection), the time that copy was saved; null when it came live.
+  DateTime? prepsSavedAt;
+
+  static const _prepListKey = 'offerpath.preps.list';
+  static String _prepKey(String id) => 'offerpath.preps.one.$id';
+
+  /// Keeps what the server sent, so preps open without a connection.
+  Future<void> _keep(String key, Object? json) async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString(key, jsonEncode({'savedAt': DateTime.now().toIso8601String(), 'data': json}));
+    } catch (_) {
+      // Keeping a copy is a convenience; reading must not fail over it.
+    }
+  }
+
+  Future<Object?> _kept(String key) async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(key);
+      if (raw == null) return null;
+      final j = jsonDecode(raw);
+      if (j is! Map) return null;
+      prepsSavedAt = DateTime.tryParse('${j['savedAt']}');
+      return j['data'];
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Reads live and keeps a copy; without a connection, answers with the copy.
+  Future<Object?> _getKept(String path, String key) async {
+    try {
+      final j = await get(path);
+      prepsSavedAt = null;
+      // Not awaited: saving the copy must never hold up showing the prep.
+      unawaited(_keep(key, j));
+      return j;
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final kept = await _kept(key);
+      if (kept == null) rethrow;
+      return kept;
+    }
+  }
+
+  /// Every interview being prepared for, soonest first. Without a
+  /// connection, the copy saved on this phone ([prepsSavedAt] says when).
   Future<List<Prep>> listPreps() async {
-    final j = await get('/interview-preps');
+    final j = await _getKept('/interview-preps', _prepListKey);
     final list = j is Map ? j['preps'] : j;
     return (list is List ? list : const []).whereType<Map>().map((m) => Prep.fromJson(m.cast<String, dynamic>())).toList();
   }
 
-  Future<Prep> getPrep(String id) async => _prep(await get(_prepPath(id)));
+  /// One prep, with its questions and answers. Without a connection, the
+  /// copy saved on this phone, or the one inside the saved list.
+  Future<Prep> getPrep(String id) async {
+    try {
+      return _prep(await _getKept(_prepPath(id), _prepKey(id)));
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      final list = await _kept(_prepListKey);
+      final preps = list is Map ? list['preps'] : list;
+      final match = (preps is List ? preps : const []).whereType<Map>().where((m) => m['id'] == id);
+      if (match.isEmpty) rethrow;
+      return _prep(match.first);
+    }
+  }
 
   /// Where prep AI would run right now; null when nowhere (laptop offline,
   /// no OpenAI key).

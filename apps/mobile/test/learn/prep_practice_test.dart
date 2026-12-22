@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offerpath_mobile/learn/prep_detail_page.dart';
 import 'package:offerpath_mobile/learn/prep_practice_page.dart';
+import 'package:offerpath_mobile/learn/prep_study_page.dart';
 import 'package:offerpath_mobile/learn/voice.dart';
 import 'package:offerpath_mobile/models/interview_prep.dart';
 import 'package:offerpath_mobile/state/auth_controller.dart';
@@ -67,6 +68,17 @@ void main() {
       await tester.tap(find.text('Submit'));
       await tester.pumpAndSettle();
       expect(find.text('9/10'), findsOneWidget);
+    });
+
+    testWidgets('the answer can be read before trying, without grading', (tester) async {
+      final fake = FakeApi();
+      await openPractice(tester, fake);
+      expect(find.text('Parent re-render'), findsNothing);
+      await tester.tap(find.text('Show the answer'));
+      await tester.pumpAndSettle();
+      expect(find.text('WHAT A STRONG ANSWER COVERS'), findsOneWidget);
+      expect(find.text('Parent re-render'), findsOneWidget);
+      expect(fake.requests, isEmpty);
     });
 
     testWidgets('a spoken answer is sent as text', (tester) async {
@@ -205,5 +217,22 @@ void main() {
       expect(fake.requests.last.method, 'DELETE');
       expect(find.byType(PrepDetailPage), findsNothing);
     });
+  });
+
+  testWidgets('questions and answers lists every question with its key points and the last answer', (tester) async {
+    tallScreen(tester);
+    final prep = Prep.fromJson(prepJson(questions: [
+      prepQuestionJson(kind: 'HR', topic: 'Introduction', question: 'Tell me about yourself.'),
+      prepQuestionJson(id: 'q2', order: 1, score: 6, answer: 'State changes.'),
+    ]));
+    await tester.pumpWidget(MaterialApp(home: PrepStudyPage(prep: prep)));
+    await tester.pumpAndSettle();
+    expect(find.text('Tell me about yourself.'), findsOneWidget);
+    expect(find.text('Parent re-render'), findsNWidgets(2));
+    expect(find.text('State changes.'), findsOneWidget);
+    expect(find.text('Score 6/10'), findsOneWidget);
+    // The basics come first.
+    expect(tester.getTopLeft(find.text('Tell me about yourself.')).dy,
+        lessThan(tester.getTopLeft(find.text('How does React decide when to re-render a component?')).dy));
   });
 }

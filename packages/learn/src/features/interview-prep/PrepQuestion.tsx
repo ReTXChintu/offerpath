@@ -37,6 +37,8 @@ export function PrepQuestionCard({
   const answered = question.answeredAt !== null && question.score !== null;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  // The answer is there to read, but behind a tap: trying first is the practice.
+  const [reveal, setReveal] = useState(false);
 
   const submit = () => {
     const text = draft.trim();
@@ -77,6 +79,8 @@ export function PrepQuestionCard({
       <div className="t-body mt3 prep-question-text">{question.question}</div>
 
       {answered && !open ? <Graded question={question} /> : null}
+
+      {!answered && reveal && !open ? <KeyPoints points={question.keyPoints ?? []} /> : null}
 
       {open ? (
         <div className="col g3 mt4">
@@ -129,6 +133,11 @@ export function PrepQuestionCard({
           >
             {answered ? 'Answer again' : 'Answer'}
           </Button>
+          {!answered && (question.keyPoints?.length ?? 0) > 0 ? (
+            <Button size="sm" variant="ghost" onClick={() => setReveal((r) => !r)}>
+              {reveal ? 'Hide the answer' : 'Show the answer'}
+            </Button>
+          ) : null}
         </div>
       )}
     </Card>
@@ -182,17 +191,24 @@ function Graded({ question }: { question: PrepQuestionView }) {
         </div>
       </div>
       {question.keyPoints && question.keyPoints.length > 0 ? (
-        <div>
-          <div className="kv-label mb1">What a strong answer covers</div>
-          <ul className="bullets" aria-label="Key points">
-            {question.keyPoints.map((point) => (
-              <li key={point} className="t-small">
-                {point}
-              </li>
-            ))}
-          </ul>
-        </div>
+        <KeyPoints points={question.keyPoints} />
       ) : null}
+    </div>
+  );
+}
+
+/** What a strong answer covers. Behind "Show the answer" until the user has tried. */
+function KeyPoints({ points }: { points: string[] }) {
+  return (
+    <div className="mt3">
+      <div className="kv-label mb1">What a strong answer covers</div>
+      <ul className="bullets" aria-label="Key points">
+        {points.map((point) => (
+          <li key={point} className="t-small">
+            {point}
+          </li>
+        ))}
+      </ul>
     </div>
   );
 }

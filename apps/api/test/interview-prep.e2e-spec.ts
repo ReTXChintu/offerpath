@@ -253,8 +253,8 @@ describe('on the desktop', () => {
       });
       expect(withFit.fit).toEqual(FIT);
       expect(withFit.jdSource).toBeNull();
-      // Key points stay hidden until the question has been answered.
-      expect(prep.questions[0].keyPoints).toBeNull();
+      // Key points are sent from the start, so they can be studied without AI.
+      expect(prep.questions[0].keyPoints).toEqual(PLAN.questions[0]!.keyPoints);
       const acme = jobs.find((j) => j.conversation.includes('Company: Acme'));
       expect(acme).toMatchObject({ tool: 'CLAUDE_CODE' });
 

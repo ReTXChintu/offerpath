@@ -18,7 +18,8 @@ Map<String, Object?> prepQuestionJson({
       'topic': topic,
       'question': question,
       'difficulty': difficulty,
-      'keyPoints': score == null ? null : ['State or props change', 'Parent re-render', 'Context change'],
+      // Sent whether or not the question has been answered.
+      'keyPoints': ['State or props change', 'Parent re-render', 'Context change'],
       'answer': answer,
       'score': score,
       'feedback': score == null

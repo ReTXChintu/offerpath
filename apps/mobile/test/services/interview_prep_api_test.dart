@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:offerpath_mobile/models/interview_prep.dart';
 import 'package:offerpath_mobile/services/api_client.dart';
 
@@ -37,7 +38,7 @@ void main() {
       expect(answered.isAnswered, isTrue);
       expect(answered.keyPoints, hasLength(3));
       expect(answered.feedback!.missed, ['Context change']);
-      expect(ready.questions[1].keyPoints, isNull, reason: 'key points stay hidden until answered');
+      expect(ready.questions[1].keyPoints, hasLength(3), reason: 'key points are sent before an answer too');
 
       final generating = preps[1];
       expect(generating.isGenerating, isTrue);
@@ -147,6 +148,29 @@ void main() {
       expect(prep.questionsByKind.map((g) => g.$1), ['TECHNICAL', 'SYSTEM_DESIGN', 'BEHAVIORAL']);
       expect(prepKindLabel('SYSTEM_DESIGN'), 'System design');
     });
+  });
+
+  test('without a connection, preps open from the copy saved on the phone', () async {
+    SharedPreferences.setMockInitialValues({});
+    final fake = FakeApi()
+      ..on('GET', '/api/v1/interview-preps', FakeReply.ok({'preps': [prepJson()]}))
+      ..on('GET', '/api/v1/interview-preps/p1', FakeReply.ok(prepJson()));
+    final api = fake.client();
+    expect(await api.listPreps(), hasLength(1));
+    expect(api.prepsSavedAt, isNull);
+    await Future<void>.delayed(const Duration(milliseconds: 50)); // the copy is saved in the background
+
+    fake.offline = true;
+    final saved = await api.listPreps();
+    expect(saved.single.id, 'p1');
+    expect(api.prepsSavedAt, isNotNull);
+    // Never opened on its own, but it is in the saved list.
+    expect((await api.getPrep('p1')).questions, isNotEmpty);
+    await expectLater(api.getPrep('p9'), throwsA(isA<ApiException>()));
+
+    fake.offline = false;
+    await api.listPreps();
+    expect(api.prepsSavedAt, isNull);
   });
 }
 

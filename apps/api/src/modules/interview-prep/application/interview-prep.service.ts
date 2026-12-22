@@ -59,8 +59,11 @@ export interface PrepQuestionView {
   topic: string;
   question: string;
   difficulty: number;
-  /** What a strong answer covers; only once the question has been answered. */
-  keyPoints: string[] | null;
+  /**
+   * What a strong answer covers. Always sent; the apps keep it behind a tap
+   * until the user has tried, or chooses to read it (studying without AI).
+   */
+  keyPoints: string[];
   answer: string | null;
   score: number | null;
   feedback: { covered: string[]; missed: string[]; feedback: string } | null;
@@ -688,7 +691,6 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
 }
 
 function toQuestionView(q: InterviewPrepQuestion): PrepQuestionView {
-  const answered = q.answeredAt !== null;
   return {
     id: q.id,
     order: q.order,
@@ -696,8 +698,7 @@ function toQuestionView(q: InterviewPrepQuestion): PrepQuestionView {
     topic: q.topic,
     question: q.question,
     difficulty: q.difficulty,
-    // Shown after an attempt: reading them first turns practice into recital.
-    keyPoints: answered ? q.keyPoints : null,
+    keyPoints: q.keyPoints,
     answer: q.answer,
     score: q.score,
     feedback: (q.feedback as PrepQuestionView['feedback']) ?? null,

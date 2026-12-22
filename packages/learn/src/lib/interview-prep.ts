@@ -65,7 +65,7 @@ export interface PrepQuestionView {
   question: string;
   /** 1 (warm-up) to 5 (hard). */
   difficulty: number;
-  /** What a strong answer covers; null until the question has been answered. */
+  /** What a strong answer covers; shown behind "Show the answer" until tried. Null from old servers. */
   keyPoints: string[] | null;
   answer: string | null;
   /** 0-10. */
