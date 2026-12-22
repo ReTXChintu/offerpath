@@ -448,6 +448,50 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     });
   }
 
+  /**
+   * Adds one practice question to a ready prep, after the others (the user
+   * asked the assistant for it). Kept until the prep is written again.
+   */
+  async addQuestion(
+    userId: string,
+    prepId: string,
+    input: { topic: string; question: string; keyPoints: string[] },
+  ): Promise<PrepQuestionView> {
+    const prep = await this.prisma.interviewPrep.findFirst({
+      where: { id: prepId, userId },
+      select: { status: true, _count: { select: { questions: true } } },
+    });
+    if (!prep) throw Problems.notFound('Interview prep');
+    if (prep.status !== 'READY') {
+      throw Problems.conflict('The prep is still being written. Try again once it is ready.');
+    }
+    const keyPoints = input.keyPoints
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .slice(0, 7);
+    const question = input.question.trim().slice(0, 600);
+    if (!question || keyPoints.length === 0) {
+      throw Problems.validation({ question: ['A question needs its text and key points.'] });
+    }
+    const last = await this.prisma.interviewPrepQuestion.findFirst({
+      where: { prepId },
+      orderBy: { order: 'desc' },
+      select: { order: true },
+    });
+    const saved = await this.prisma.interviewPrepQuestion.create({
+      data: {
+        prepId,
+        order: (last?.order ?? -1) + 1,
+        kind: 'TECHNICAL',
+        topic: input.topic.trim().slice(0, 80) || 'Your question',
+        question,
+        keyPoints,
+        difficulty: 3,
+      },
+    });
+    return toQuestionView(saved);
+  }
+
   // -- Practice ---------------------------------------------------------------
 
   async answer(

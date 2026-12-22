@@ -44,6 +44,7 @@ model User {
   aiFallbackKey     AiFallbackKey?
   interviewPreps    InterviewPrep[]
   interviewPrepLinks InterviewPrepLink[]
+  assistantMessages  AssistantMessage[]
   calendarLink      CalendarLink?
   calendarEvents    CalendarEvent[]
   mockInterviews    MockInterview[]
@@ -650,6 +651,9 @@ model RoutineItem {
   /// forward. Shown to the user, because "three days late" is information
   /// they are entitled to and a silent backlog is not.
   carriedFrom   DateTime?
+  /// "assistant" when the user asked Offerpath's assistant to add it; null
+  /// when the planner chose it. Added items survive a replan.
+  addedBy       String?
   createdAt     DateTime          @default(now())
   updatedAt     DateTime          @updatedAt
 
@@ -1622,6 +1626,23 @@ model MockInterviewTurn {
 
   @@unique([interviewId, order])
   @@map("mock_interview_turns")
+}
+
+/// One message in the conversation with Offerpath's assistant
+/// (docs/assistant.md). `actions` holds what the assistant did, with each
+/// action's outcome, for the reply to show.
+model AssistantMessage {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// "user" or "assistant".
+  role      String
+  content   String
+  actions   Json?
+  createdAt DateTime @default(now())
+
+  @@index([userId, createdAt])
+  @@map("assistant_messages")
 }
 
 /// An interview recorded on an application, and the prep made for it. The

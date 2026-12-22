@@ -31,6 +31,7 @@ export * from './lib/queries';
 export * from './lib/plan';
 export * from './lib/interview-prep';
 export * from './lib/calendar';
+export * from './lib/assistant';
 export {
   countdown,
   formatWhen,
@@ -45,6 +46,12 @@ export {
   describeError,
 } from './components/AiOffline';
 export { Assistant } from './components/Assistant';
+export {
+  AssistantButton,
+  AssistantProvider,
+  useAssistant,
+  useAssistantScreen,
+} from './components/OfferpathAssistant';
 export { CodeBlock } from './components/CodeBlock';
 export { InlineMarkdown, Markdown } from './components/Markdown';
 export { SessionClock } from './components/SessionClock';

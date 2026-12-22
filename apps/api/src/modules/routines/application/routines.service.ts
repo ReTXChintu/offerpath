@@ -36,6 +36,8 @@ export interface RoutineItemView {
   questionCount: number;
   /** The day this was first planned for, when it has been carried forward. */
   carriedFrom: string | null;
+  /** "assistant" when the user had the assistant add it; null when planned. */
+  addedBy: string | null;
 }
 
 export interface RoutineView {
@@ -277,6 +279,30 @@ export class RoutinesService {
       if (item.exerciseId) claimed.add(item.exerciseId);
     }
 
+    // What the user added themselves stays through a replan, as it was.
+    if (existing) {
+      const added = await this.prisma.routineItem.findMany({
+        where: { routineId: existing.id, addedBy: { not: null } },
+        orderBy: { orderIndex: 'asc' },
+      });
+      for (const item of added) {
+        const kind = toRoutineKind(item.kind);
+        if (!kind) continue;
+        planned.push({
+          kind,
+          minutes: item.minutes,
+          title: item.title,
+          rationale: item.rationale,
+          conceptId: item.conceptId,
+          exerciseId: item.exerciseId,
+          questionCount: item.questionCount,
+          carriedFrom: item.carriedFrom,
+          addedBy: item.addedBy,
+          status: item.status === 'DONE' || item.status === 'IN_PROGRESS' ? item.status : 'PENDING',
+        });
+      }
+    }
+
     const routine = await this.persist(userId, date, planned, existing?.id);
 
     this.logger.log(
@@ -284,6 +310,46 @@ export class RoutinesService {
     );
 
     return this.toView(userId, routine);
+  }
+
+  /**
+   * Adds a topic the user asked for to today's learning, after what is
+   * planned. A topic named like a concept in the catalogue opens that concept;
+   * any other topic is the user's own, ticked off by hand. The same topic
+   * twice in a day is added once.
+   */
+  async addTopic(
+    userId: string,
+    input: { topic: string; minutes?: number; note?: string | null },
+  ): Promise<{ item: RoutineItemView; added: boolean }> {
+    const title = input.topic.trim().slice(0, 120);
+    if (!title) throw Problems.validation({ topic: ['Say what to learn.'] });
+    const routine = await this.today(userId);
+    const same = routine.items.find((i) => i.title.toLowerCase() === title.toLowerCase());
+    if (same) return { item: same, added: false };
+
+    const concept = await this.prisma.concept.findFirst({
+      where: { name: { equals: title, mode: 'insensitive' }, archivedAt: null },
+      select: { id: true },
+    });
+    const minutes = Math.min(120, Math.max(5, Math.round(input.minutes ?? 20)));
+    const item = await this.prisma.routineItem.create({
+      data: {
+        routineId: routine.id,
+        kind: 'LEARN',
+        minutes,
+        orderIndex: routine.items.length,
+        title,
+        rationale: input.note?.trim().slice(0, 400) || 'You asked for this.',
+        conceptId: concept?.id ?? null,
+        addedBy: 'assistant',
+      },
+    });
+    await this.prisma.routine.update({
+      where: { id: routine.id },
+      data: { totalMinutes: { increment: minutes } },
+    });
+    return { item: toItemView(item), added: true };
   }
 
   /**
@@ -633,6 +699,7 @@ export class RoutinesService {
           // Preserved across repeated carries, so a task late by a week
           // still says a week rather than resetting to yesterday.
           carriedFrom: item.carriedFrom ?? item.routine.date,
+          addedBy: item.addedBy,
         },
       ];
     });
@@ -767,6 +834,9 @@ export class RoutinesService {
           userId,
           date,
           totalMinutes: planned.reduce((sum, i) => sum + i.minutes, 0),
+          completedMinutes: planned
+            .filter((i) => i.status === 'DONE')
+            .reduce((sum, i) => sum + i.minutes, 0),
           generatedBy: 'rules',
         },
       });
@@ -784,6 +854,8 @@ export class RoutinesService {
             exerciseId: item.exerciseId,
             questionCount: item.questionCount,
             carriedFrom: item.carriedFrom,
+            addedBy: item.addedBy ?? null,
+            status: item.status ?? 'PENDING',
           })),
         });
       }
@@ -850,6 +922,10 @@ interface PlannedItem {
   questionCount: number;
   /** Set only on work moved forward from an earlier day. */
   carriedFrom: Date | null;
+  /** Who added it, when the user did (through the assistant). */
+  addedBy?: string | null;
+  /** Kept through a replan; new rows start PENDING. */
+  status?: 'PENDING' | 'IN_PROGRESS' | 'DONE';
 }
 
 type RoutineKind =
@@ -905,6 +981,7 @@ function toItemView(item: {
   exerciseId: string | null;
   questionCount: number;
   carriedFrom: Date | null;
+  addedBy: string | null;
 }): RoutineItemView {
   return {
     id: item.id,
@@ -917,6 +994,7 @@ function toItemView(item: {
     exerciseId: item.exerciseId,
     questionCount: item.questionCount,
     carriedFrom: item.carriedFrom?.toISOString() ?? null,
+    addedBy: item.addedBy,
   };
 }
 

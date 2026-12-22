@@ -11,7 +11,7 @@ import {
   useSyncStatus,
   useUpdateCheck,
 } from '@offerpath/hunt';
-import { ComingUp } from '@offerpath/learn';
+import { AssistantButton, AssistantProvider, ComingUp } from '@offerpath/learn';
 import { usePortfolioUnread } from '@offerpath/portfolio';
 import {
   AppShell,
@@ -72,17 +72,19 @@ export function Shell() {
   }, [setup.data, path, router]);
 
   return (
-    <AppShell
-      sidebar={<AppSidebar path={path} />}
-      topbar={<AppTopBar onOpenPalette={() => setPaletteOpen(true)} />}
-      banner={<UpdateBanner />}
-      statusbar={<AgentStatusBar />}
-      flush={isFullBleed(path)}
-    >
-      <Outlet />
-      <AppCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
-      <DesktopComingUp />
-    </AppShell>
+    <AssistantProvider>
+      <AppShell
+        sidebar={<AppSidebar path={path} />}
+        topbar={<AppTopBar onOpenPalette={() => setPaletteOpen(true)} />}
+        banner={<UpdateBanner />}
+        statusbar={<AgentStatusBar />}
+        flush={isFullBleed(path)}
+      >
+        <Outlet />
+        <AppCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+        <DesktopComingUp />
+      </AppShell>
+    </AssistantProvider>
   );
 }
 
@@ -202,6 +204,7 @@ function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
               </StatusPill>
             </NavLink>
           ) : null}
+          <AssistantButton />
           <NotificationBell />
           <ThemeToggle />
         </>

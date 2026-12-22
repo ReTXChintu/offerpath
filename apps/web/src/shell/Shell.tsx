@@ -1,5 +1,11 @@
 import { useApplications } from '@offerpath/hunt';
-import { ComingUp, DesktopOfflineStrip, useOnboardingStatus } from '@offerpath/learn';
+import {
+  AssistantButton,
+  AssistantProvider,
+  ComingUp,
+  DesktopOfflineStrip,
+  useOnboardingStatus,
+} from '@offerpath/learn';
 import { usePortfolioUnread } from '@offerpath/portfolio';
 import {
   AppShell,
@@ -83,16 +89,18 @@ export function Shell() {
   }, [onboarding.data, path, router]);
 
   return (
-    <AppShell
-      sidebar={<WebSidebar path={path} />}
-      topbar={<WebTopBar onOpenPalette={() => setPaletteOpen(true)} />}
-      banner={<DesktopOfflineStrip />}
-      flush={isFullBleed(path)}
-    >
-      <Outlet />
-      <WebCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
-      <ComingUp />
-    </AppShell>
+    <AssistantProvider>
+      <AppShell
+        sidebar={<WebSidebar path={path} />}
+        topbar={<WebTopBar onOpenPalette={() => setPaletteOpen(true)} />}
+        banner={<DesktopOfflineStrip />}
+        flush={isFullBleed(path)}
+      >
+        <Outlet />
+        <WebCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
+        <ComingUp />
+      </AppShell>
+    </AssistantProvider>
   );
 }
 
@@ -181,6 +189,7 @@ function WebTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
           <span className="t-caption" title="Signed in">
             {session.email}
           </span>
+          <AssistantButton />
           <ThemeToggle />
         </>
       }

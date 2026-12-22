@@ -1,6 +1,7 @@
 import { useState } from 'react';
 
 import { Icon } from '../../components/Icon';
+import { useAssistant } from '../../components/OfferpathAssistant';
 import { Badge, Button, Card, ProgressBar, Spinner, StateBlock } from '../../components/ui';
 import { RecallPrompt } from '../recall/RecallPrompt';
 import {
@@ -39,6 +40,7 @@ export function RoutineSection({ routine: given }: { routine?: RoutineView | nul
   const generate = useGenerateRoutine();
   const updateItem = useUpdateRoutineItem();
   const navigate = useLearnNavigate();
+  const assistant = useAssistant();
 
   const { data: duePrompts } = useRecallDue();
   const [promptIndex, setPromptIndex] = useState(0);
@@ -155,6 +157,14 @@ export function RoutineSection({ routine: given }: { routine?: RoutineView | nul
             planDate={planDate}
             onOpen={() => open(item)}
             onComplete={() => complete(item)}
+            onLearn={
+              assistant && !item.conceptId && !item.exerciseId
+                ? () =>
+                    assistant.ask(
+                      `Teach me ${item.title}: the idea, why it matters, and how it comes up in interviews. ${item.rationale}`,
+                    )
+                : undefined
+            }
           />
         ))}
       </div>
@@ -196,12 +206,15 @@ function RoutineRow({
   planDate,
   onOpen,
   onComplete,
+  onLearn,
 }: {
   item: RoutineItemView;
   /** The learning day this plan is for, so lateness is measured against it. */
   planDate: Date;
   onOpen: () => void;
   onComplete: () => void;
+  /** A topic of the user's own (no concept page): learn it with the assistant. */
+  onLearn?: () => void;
 }) {
   const done = item.status === 'DONE';
   // No skipped state any more. Unfinished work moves to tomorrow, so the
@@ -274,6 +287,12 @@ function RoutineRow({
         {openable && (
           <Button variant={settled ? 'ghost' : 'secondary'} size="sm" onClick={onOpen}>
             {settled ? 'Revisit' : 'Open'}
+          </Button>
+        )}
+
+        {onLearn && (
+          <Button variant={settled ? 'ghost' : 'secondary'} size="sm" onClick={onLearn}>
+            Learn it
           </Button>
         )}
 

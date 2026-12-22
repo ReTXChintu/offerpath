@@ -14,6 +14,7 @@ import {
 import { useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
+import { useAssistantScreen } from '../../components/OfferpathAssistant';
 import { Spinner } from '../../components/ui';
 import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import {
@@ -250,8 +251,30 @@ function Generating() {
   );
 }
 
+/** What the assistant is told this page shows: the prep, its gaps, and each question. */
+export function prepScreen(prep: PrepView): string {
+  const lines = [
+    `Interview prep: ${prepTitle(prep)}, ${formatWhen(prep.scheduledAt)}`,
+    prep.fit ? `Missing per the job description: ${prep.fit.skillsMissing}` : '',
+    ...prep.questions.map((q, i) => {
+      const head = `Q${i + 1} (${q.topic}): ${q.question}`;
+      if (q.score === null) return `${head}\n  Not answered yet.`;
+      return [
+        head,
+        `  Their answer: ${q.answer ?? ''}`,
+        `  Score ${q.score}/10.`,
+        q.feedback?.missed.length ? `  Missed: ${q.feedback.missed.join('; ')}` : '',
+      ]
+        .filter(Boolean)
+        .join('\n');
+    }),
+  ];
+  return lines.filter(Boolean).join('\n').slice(0, 6_000);
+}
+
 function Ready({ prep }: { prep: PrepView }) {
   const { answered, total, averageScore } = prep.progress;
+  useAssistantScreen('Interview prep', prepScreen(prep));
   return (
     <>
       {prep.jobDescription ? <FitPanel prep={prep} /> : null}

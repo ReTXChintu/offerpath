@@ -5,6 +5,7 @@ import { PrismaModule } from './infrastructure/prisma/prisma.module.js';
 import { CacheModule } from './infrastructure/redis/cache.module.js';
 import { AiModule } from './modules/ai/ai.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { AssistantModule } from './modules/assistant/assistant.module.js';
 import { CalendarModule } from './modules/calendar/calendar.module.js';
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
 import { ConceptsModule } from './modules/concepts/concepts.module.js';
@@ -75,6 +76,7 @@ import { TodayModule } from './modules/today/today.module.js';
     // The goal and the daily plan across both
     TodayModule,
     CalendarModule,
+    AssistantModule,
 
     // Preparing for a real interview (desktop Claude, OpenAI fallback)
     InterviewPrepModule,

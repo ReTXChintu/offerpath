@@ -185,7 +185,7 @@ Rules:
 - Feedback is specific and actionable: what to add or fix next time. Do not write the full answer for them.
 - A spoken-style, informal answer is fine; judge substance, not grammar.
 
-Sizes: feedback is at most 5 sentences and under 150 words; name what to add, don't explain each point at length (the missed list already names them). Each covered or missed item is one short phrase.`,
+Sizes: feedback is plain sentences (no markdown, no asterisks, no bullet lists), at most 5 sentences and under 150 words; name what to add, don't explain each point at length (the missed list already names them). Each covered or missed item is one short phrase.`,
         },
         {
           role: 'user',

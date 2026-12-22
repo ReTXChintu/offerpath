@@ -212,6 +212,83 @@
   }
 }
 
+/*
+ * Offerpath's assistant on every page: its top-bar button, and what its
+ * panel shows beyond the concept assistant's (the user's bubble, the
+ * examples and the actions it took).
+ */
+.assistant-topbar-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  height: 30px;
+  padding: 0 12px;
+  border-radius: 99px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.assistant-topbar-btn:hover,
+.assistant-topbar-btn[aria-pressed='true'] {
+  border-color: var(--primary);
+  color: var(--primary);
+}
+.assistant-topbar-btn:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.offerpath-assistant {
+  z-index: 70;
+}
+.assistant-bubble {
+  align-self: flex-end;
+  max-width: 90%;
+  padding: 8px 12px;
+  border-radius: 12px 12px 4px 12px;
+  background: var(--surface-2);
+  font-size: 13.5px;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.assistant-example {
+  text-align: left;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+.assistant-example:hover {
+  border-color: var(--primary);
+}
+.assistant-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 10px;
+  border-radius: 10px;
+  font-size: 12.5px;
+  border: 1px solid var(--border);
+}
+.assistant-action.is-ok {
+  color: var(--success);
+  background: var(--success-subtle);
+  border-color: transparent;
+}
+.assistant-action.is-ok > span {
+  color: var(--text-primary);
+}
+.assistant-action.is-failed {
+  color: var(--error);
+}
+
 button.chip {
   font-family: inherit;
 }
@@ -789,7 +866,7 @@ a.prep-card {
   border-radius: 50%;
   border: 2px solid var(--border);
   background: var(--surface-2);
-  color: var(--text);
+  color: var(--text-primary);
   display: grid;
   place-items: center;
   flex-shrink: 0;

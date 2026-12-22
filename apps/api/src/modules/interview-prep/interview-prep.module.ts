@@ -30,5 +30,6 @@ import { MockInterviewController } from './http/mock-interview.controller.js';
     CvService,
     PrepAiRouter,
   ],
+  exports: [InterviewPrepService],
 })
 export class InterviewPrepModule {}

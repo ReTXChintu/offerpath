@@ -1,0 +1,317 @@
+import { Inject, Injectable, Logger } from '@nestjs/common';
+
+import {
+  assistantAgent,
+  describeAIFailure,
+  type AssistantAction,
+  type JobFitOutput,
+} from '@offerpath/ai';
+import type { AppConfig } from '@offerpath/config';
+import type { Prisma } from '@offerpath/database';
+
+import { Problems } from '../../../common/http/problem-details.js';
+import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
+import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+import { AI_PROVIDER, type OptionalAIProvider } from '../../ai/ai.tokens.js';
+import { CalendarService } from '../../calendar/application/calendar.service.js';
+import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
+import { RoutinesService } from '../../routines/application/routines.service.js';
+import { AISettingsService } from '../../settings/application/ai-settings.service.js';
+import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
+import { localIso, sayWhen } from '../domain/local-time.js';
+
+/** Where an action's result points, for the app to open. */
+export interface ActionLink {
+  page: string;
+  id?: string;
+}
+
+export interface ActionResult {
+  type: AssistantAction['type'];
+  ok: boolean;
+  /** What happened, in a sentence. */
+  summary: string;
+  link: ActionLink | null;
+  /** OPEN_PAGE: the app goes there at once. */
+  navigate: boolean;
+}
+
+export interface AssistantMessageView {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  actions: ActionResult[];
+  createdAt: string;
+}
+
+export interface AskInput {
+  message: string;
+  /** The page the user is on, as the app names it. */
+  page?: string | null;
+  /** What that page shows; context only. */
+  screen?: string | null;
+}
+
+/** Past turns replayed to the model: enough for a thread, not a transcript. */
+const HISTORY_TURNS = 12;
+/** Messages the panel shows. */
+const SHOWN = 60;
+const DAY_MS = 24 * 60 * 60 * 1000;
+/** Interviews and preps this far ahead are in the context. */
+const AHEAD_DAYS = 30;
+
+/**
+ * Offerpath's assistant (docs/assistant.md): one conversation per user,
+ * from any page. Each message goes to the user's own Claude on their
+ * desktop with what Offerpath knows (today's learning, interviews, preps)
+ * and what the page shows; the reply may ask for actions from a fixed list,
+ * which run here, each checked, and are reported under the reply.
+ */
+@Injectable()
+export class AssistantService {
+  private readonly logger = new Logger(AssistantService.name);
+
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly settings: AISettingsService,
+    private readonly routines: RoutinesService,
+    private readonly calendar: CalendarService,
+    private readonly preps: InterviewPrepService,
+    private readonly hunt: HuntViewsService,
+    @Inject(AI_PROVIDER) private readonly ai: OptionalAIProvider,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  private get zone(): string {
+    return this.config.env.APP_TIMEZONE;
+  }
+
+  async messages(userId: string): Promise<AssistantMessageView[]> {
+    const rows = await this.prisma.assistantMessage.findMany({
+      where: { userId },
+      orderBy: { createdAt: 'desc' },
+      take: SHOWN,
+    });
+    return rows.reverse().map(toView);
+  }
+
+  async clear(userId: string): Promise<void> {
+    await this.prisma.assistantMessage.deleteMany({ where: { userId } });
+  }
+
+  /** Answers one message, doing what it asks for; returns the question and the answer. */
+  async ask(userId: string, input: AskInput): Promise<AssistantMessageView[]> {
+    const message = input.message.trim();
+    if (!message) throw Problems.validation({ message: ['Type a message.'] });
+    if (!this.ai) {
+      throw Problems.aiUnavailable(
+        'AI is off. Open Offerpath on your laptop with Claude signed in.',
+      );
+    }
+
+    const now = new Date();
+    const [history, context, modelOverride] = await Promise.all([
+      this.prisma.assistantMessage.findMany({
+        where: { userId },
+        orderBy: { createdAt: 'desc' },
+        take: HISTORY_TURNS,
+      }),
+      this.context(userId, now),
+      this.settings.tutorModel(userId),
+    ]);
+
+    let reply;
+    try {
+      reply = await assistantAgent.run(
+        this.ai,
+        {
+          now: localIso(now, this.zone),
+          timeZone: this.zone,
+          context,
+          page: input.page?.trim().slice(0, 80) || null,
+          // Not stored: it describes a moment, not the conversation.
+          screen: input.screen?.trim().slice(0, 6_000) || null,
+          history: history.reverse().map((m) => ({
+            role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+            content: m.content,
+          })),
+          message,
+        },
+        { userId, ...(modelOverride ? { modelOverride } : {}) },
+      );
+    } catch (error) {
+      this.logger.warn(`Assistant failed for ${userId}: ${describeAIFailure(error)}`);
+      // Thrown, not stored: "try later" is wrong for ever after in a transcript.
+      throw Problems.aiUnavailable(describeAIFailure(error));
+    }
+
+    const results: ActionResult[] = [];
+    for (const action of reply.actions) results.push(await this.run(userId, action));
+
+    const [asked, answered] = await this.prisma.$transaction([
+      this.prisma.assistantMessage.create({ data: { userId, role: 'user', content: message } }),
+      this.prisma.assistantMessage.create({
+        data: {
+          userId,
+          role: 'assistant',
+          content: reply.reply,
+          actions: results as unknown as Prisma.InputJsonArray,
+        },
+      }),
+    ]);
+    return [toView(asked), toView(answered)];
+  }
+
+  /** Runs one action the model asked for; a bad one is reported, never thrown. */
+  async run(userId: string, action: AssistantAction): Promise<ActionResult> {
+    const result = (ok: boolean, summary: string, link: ActionLink | null = null) => ({
+      type: action.type,
+      ok,
+      summary,
+      link,
+      navigate: false,
+    });
+    try {
+      switch (action.type) {
+        case 'ADD_TO_TODAY': {
+          if (!action.topic) return result(false, 'No topic was given to add.');
+          const { item, added } = await this.routines.addTopic(userId, {
+            topic: action.topic,
+            minutes: action.minutes,
+            note: action.note ?? null,
+          });
+          return result(
+            true,
+            added
+              ? `Added "${item.title}" to today's learning (${item.minutes} min).`
+              : `"${item.title}" is already on today's learning.`,
+            { page: 'today' },
+          );
+        }
+        case 'ADD_EVENT': {
+          const startsAt = action.startsAt ? new Date(action.startsAt) : null;
+          if (!action.title || !startsAt || Number.isNaN(startsAt.getTime())) {
+            return result(false, 'The event needs a title and a date and time.');
+          }
+          const endsAt = action.endsAt ? new Date(action.endsAt) : null;
+          const event = await this.calendar.createEvent(userId, {
+            title: action.title,
+            startsAt: startsAt.toISOString(),
+            endsAt: endsAt && !Number.isNaN(endsAt.getTime()) ? endsAt.toISOString() : null,
+            notes: action.note ?? null,
+            remindMinutesBefore: action.remindMinutesBefore ?? null,
+            kind: 'EVENT',
+          });
+          return result(
+            true,
+            `Added "${event.title}" to your calendar, ${sayWhen(startsAt, this.zone)}.`,
+            { page: 'calendar' },
+          );
+        }
+        case 'ADD_PREP_QUESTION': {
+          if (!action.prepId || !action.question) {
+            return result(false, 'Which prep, and which question, was not clear.');
+          }
+          await this.preps.addQuestion(userId, action.prepId, {
+            topic: action.topic ?? '',
+            question: action.question,
+            keyPoints: action.keyPoints ?? [],
+          });
+          const prep = await this.preps.get(userId, action.prepId);
+          return result(
+            true,
+            `Added a practice question to your ${prep.company ?? prep.role ?? 'interview'} prep.`,
+            { page: 'interview-prep', id: action.prepId },
+          );
+        }
+        case 'OPEN_PAGE': {
+          if (!action.page) return result(false, 'Which page to open was not clear.');
+          return {
+            ...result(true, `Opened ${action.page.replace('-', ' ')}.`, {
+              page: action.page,
+              ...(action.id ? { id: action.id } : {}),
+            }),
+            navigate: true,
+          };
+        }
+      }
+    } catch (error) {
+      const detail =
+        error instanceof Error && 'getResponse' in error
+          ? String((error as { getResponse(): { detail?: string } }).getResponse().detail ?? '')
+          : '';
+      this.logger.warn(`Assistant action ${action.type} failed for ${userId}: ${String(error)}`);
+      return result(false, detail || 'That could not be done.');
+    }
+  }
+
+  /** What Offerpath knows, as short lines for the model. */
+  private async context(userId: string, now: Date): Promise<string[]> {
+    const lines: string[] = [];
+    const until = new Date(now.getTime() + AHEAD_DAYS * DAY_MS);
+    const [routine, interviews, preps, goal] = await Promise.all([
+      this.routines.today(userId).catch(() => null),
+      this.hunt.interviewsBetween(userId, now, until).catch(() => []),
+      this.prisma.interviewPrep.findMany({
+        where: { userId, scheduledAt: { gte: new Date(now.getTime() - DAY_MS), lte: until } },
+        orderBy: { scheduledAt: 'asc' },
+        select: {
+          id: true,
+          company: true,
+          role: true,
+          scheduledAt: true,
+          status: true,
+          fit: true,
+          _count: { select: { questions: true } },
+        },
+      }),
+      this.prisma.goal.findUnique({ where: { userId }, select: { targetRoles: true } }),
+    ]);
+
+    if (goal?.targetRoles.length) lines.push(`Target roles: ${goal.targetRoles.join(', ')}`);
+    if (routine) {
+      const items = routine.items.map(
+        (i) => `${i.title} (${i.minutes} min, ${i.status === 'DONE' ? 'done' : 'to do'})`,
+      );
+      lines.push(
+        items.length > 0
+          ? `Today's learning: ${items.join('; ')}`
+          : "Today's learning: nothing planned yet",
+      );
+    }
+    for (const i of interviews) {
+      const round =
+        typeof i.interview.round === 'string' && i.interview.round
+          ? i.interview.round
+          : 'Interview';
+      lines.push(
+        `Interview: ${round} at ${i.company || 'a company'} for ${i.title || 'a role'}, ${sayWhen(new Date(String(i.interview.scheduledAt)), this.zone)}`,
+      );
+    }
+    for (const p of preps) {
+      const fit = p.fit as JobFitOutput | null;
+      lines.push(
+        `Interview prep (prepId ${p.id}): ${[p.role, p.company].filter(Boolean).join(' at ') || 'an interview'}, ${sayWhen(p.scheduledAt, this.zone)}, ${p._count.questions} practice questions` +
+          (fit ? `; missing per the job description: ${fit.skillsMissing}` : ''),
+      );
+    }
+    if (interviews.length === 0 && preps.length === 0) lines.push('No interviews coming up.');
+    return lines;
+  }
+}
+
+function toView(row: {
+  id: string;
+  role: string;
+  content: string;
+  actions: Prisma.JsonValue | null;
+  createdAt: Date;
+}): AssistantMessageView {
+  return {
+    id: row.id,
+    role: row.role === 'assistant' ? 'assistant' : 'user',
+    content: row.content,
+    actions: Array.isArray(row.actions) ? (row.actions as unknown as ActionResult[]) : [],
+    createdAt: row.createdAt.toISOString(),
+  };
+}

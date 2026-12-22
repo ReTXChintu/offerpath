@@ -589,6 +589,8 @@ export interface RoutineItemView {
   questionCount: number;
   /** Set when this is unfinished work moved forward from an earlier day. */
   carriedFrom: string | null;
+  /** "assistant" when the user had the assistant add it; null when planned. */
+  addedBy?: string | null;
 }
 
 export interface RoutineView {
