@@ -381,6 +381,15 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
     final plan = prep.plan;
     final progress = prep.progress;
     return [
+      if (prep.lessons.isNotEmpty) ...[
+        const SizedBox(height: 22),
+        SectionLabel('Learn first · ${prep.lessons.where((l) => l.learned).length}/${prep.lessons.length} learned'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Every skill in the job, in the order to learn it. Learn them, then practise the questions.', style: TextStyle(fontSize: 12.5, color: tone.muted)),
+        ),
+        for (final lesson in prep.lessons) _LessonTile(lesson: lesson, onTap: () => _openLesson(lesson)),
+      ],
       const SizedBox(height: 14),
       LearnPanel(
         child: Row(children: [
@@ -426,15 +435,6 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         _FitCard(title: 'Work overlap', text: prep.fit!.workOverlap.text, level: prep.fit!.workOverlap.level),
         _FitCard(title: 'Domain overlap', text: prep.fit!.domainOverlap.text, level: prep.fit!.domainOverlap.level),
         _FitCard(title: 'Areas to look into', text: prep.fit!.areasToStudy),
-      ],
-      if (prep.lessons.isNotEmpty) ...[
-        const SizedBox(height: 22),
-        SectionLabel('Learn first · ${prep.lessons.where((l) => l.learned).length}/${prep.lessons.length} learned'),
-        Padding(
-          padding: const EdgeInsets.only(bottom: 8),
-          child: Text('Every skill in the job, in the order to learn it. Learn them, then practise the questions.', style: TextStyle(fontSize: 12.5, color: tone.muted)),
-        ),
-        for (final lesson in prep.lessons) _LessonTile(lesson: lesson, onTap: () => _openLesson(lesson)),
       ],
       if (prep.companyBrief != null) ...[
         const SizedBox(height: 22),

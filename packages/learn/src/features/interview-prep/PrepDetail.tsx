@@ -149,6 +149,17 @@ export function PrepDetail({ prepId }: { prepId: string }) {
             >
               All preps
             </Button>
+            {prep.status === 'READY' && prep.lessons.length > 0 ? (
+              <Button
+                onClick={() =>
+                  document
+                    .getElementById('learn-first')
+                    ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+                }
+              >
+                Learn first · {prep.lessons.filter((l) => l.learnedAt).length}/{prep.lessons.length}
+              </Button>
+            ) : null}
             {prep.status === 'READY' ? <MockInterviewButton prep={prep} /> : null}
             {prep.status === 'READY' ? <PractiseLiveButton prepId={prep.id} /> : null}
             <Button icon="pencil" onClick={() => setEditing(true)}>
@@ -280,15 +291,19 @@ export function prepScreen(prep: PrepView): string {
 }
 
 /**
- * A ready prep, top to bottom: what to expect and your progress, how you fit
- * the job, "Learn first" (a lesson per skill), the company, the plan, then
- * the practice questions across the whole width, last.
+ * A ready prep, top to bottom: "Learn first" (a lesson per skill, so the
+ * user learns before answering), what to expect and your progress, how you
+ * fit the job, the company, the plan, then the practice questions across
+ * the whole width, last.
  */
 function Ready({ prep }: { prep: PrepView }) {
   const { answered, total, averageScore } = prep.progress;
   useAssistantScreen('Interview prep', prepScreen(prep));
   return (
     <div className="col g4">
+      <div id="learn-first">
+        <LearnFirst prep={prep} />
+      </div>
       <div className="prep-top">
         {prep.plan ? (
           <Panel title="What to expect">
@@ -329,7 +344,6 @@ function Ready({ prep }: { prep: PrepView }) {
         </div>
       </div>
       {prep.jobDescription ? <FitPanel prep={prep} /> : null}
-      <LearnFirst prep={prep} />
       <CompanyPanel prep={prep} />
       {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
       {prep.technologies.length > 0 ? (
