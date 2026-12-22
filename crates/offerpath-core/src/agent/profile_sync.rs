@@ -606,7 +606,6 @@ async fn sync_platform(
             .and_then(|p| std::path::Path::new(p).parent())
             .map(|d| vec![d.to_path_buf()])
             .unwrap_or_default();
-        req.file_picker = resume_path.iter().map(std::path::PathBuf::from).collect();
         // A full profile touches many sections, each with its own editor.
         req.max_turns = settings.claude.max_turns_browser.saturating_mul(2);
         if req.max_budget_usd > 0.0 {

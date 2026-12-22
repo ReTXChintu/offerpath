@@ -113,10 +113,9 @@ field limits:
   Upload straight into the page's file input. It is often hidden behind the
   upload button: `read_page` with filter `"all"` lists it with `type="file"`
   (for example `button "Upload resume" [ref_12] type="file"`); use
-  `file_upload` with that ref. Don't click the upload button. Only when the
-  page has no `type="file"` element at all and you have the `choose_file`
-  tool, click it once and call `choose_file` with `resumePath` once; if no
-  Open window appeared, report the upload as not done.
+  `file_upload` with that ref. Don't click the upload button: Chrome opens
+  no file window while Claude in Chrome drives the tab. If the page has no
+  `type="file"` element at all, report the upload as not done.
   On LinkedIn the place is Jobs → Preferences → Resumes and application data.
 - **Work abroad.** When `careerPreferences.workAbroad` is present, fill the
   site's fields for remote work, other countries, relocation and visas from

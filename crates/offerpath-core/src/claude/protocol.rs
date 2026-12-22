@@ -34,11 +34,6 @@ pub struct ClaudeRequest {
     /// can only upload files from folders the session may read, so an
     /// application must grant the folder holding its resume.
     pub add_dirs: Vec<PathBuf>,
-    /// Files the run may choose in Chrome's "Open" window, for upload
-    /// buttons without a file input (see `crate::file_picker`). The runner
-    /// adds the `choose_file` tool when this is set and the desktop helper
-    /// is available.
-    pub file_picker: Vec<PathBuf>,
     /// Resume a previous session (`--resume <id>`).
     pub resume_session: Option<String>,
     pub cwd: PathBuf,
@@ -65,7 +60,6 @@ impl ClaudeRequest {
             model: None,
             max_budget_usd: 0.0,
             add_dirs: vec![],
-            file_picker: vec![],
             resume_session: None,
             cwd,
             timeout: Duration::from_secs(600),
@@ -353,7 +347,6 @@ pub fn describe_tool_use(name: &str, input: &Value) -> String {
         "find" => format!("Looking for: {}", crate::util::truncate(&s("query"), 80)),
         "form_input" => "Filling a form field".into(),
         "file_upload" => "Uploading a file".into(),
-        "mcp__offerpath__choose_file" => "Choosing the file in Chrome's Open window".into(),
         "computer" => match s("action").as_str() {
             "screenshot" => "Taking a screenshot".into(),
             "left_click" | "click" => "Clicking".into(),

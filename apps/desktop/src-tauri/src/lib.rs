@@ -165,9 +165,6 @@ pub fn run() {
             std::process::exit(1);
         }
     };
-    if let Ok(exe) = std::env::current_exe() {
-        offerpath_core::file_picker::set_helper(exe);
-    }
     let logs = LogBuffer::new(5000, Some(paths.logs_dir()));
     logging::init(logs.clone());
     tracing::info!(version = env!("CARGO_PKG_VERSION"), "Offerpath starting");

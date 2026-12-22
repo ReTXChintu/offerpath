@@ -39,9 +39,7 @@ impl CliClaudeRunner {
         &self.cli
     }
 
-    /// `picker`: the desktop exe that serves `choose_file`, when this run
-    /// gets it (see `ClaudeRequest::file_picker`).
-    fn build_args(req: &ClaudeRequest, picker: Option<&std::path::Path>) -> Vec<String> {
+    fn build_args(req: &ClaudeRequest) -> Vec<String> {
         let mut args: Vec<String> = vec![
             "-p".into(),
             "--output-format".into(),
@@ -69,13 +67,9 @@ impl CliClaudeRunner {
                 "Read".into()
             });
         }
-        let mut allowed = req.allowed_tools.clone();
-        if picker.is_some() && !req.file_picker.is_empty() {
-            allowed.push(crate::file_picker::TOOL.into());
-        }
-        if !allowed.is_empty() {
+        if !req.allowed_tools.is_empty() {
             args.push("--allowedTools".into());
-            args.push(allowed.join(","));
+            args.push(req.allowed_tools.join(","));
         }
         if let Some(model) = req.model.as_deref().filter(|m| !m.trim().is_empty()) {
             args.push("--model".into());
@@ -114,20 +108,8 @@ impl ClaudeRunner for CliClaudeRunner {
         cancel: CancellationToken,
     ) -> CoreResult<ClaudeResponse> {
         std::fs::create_dir_all(&req.cwd)?;
-        let picker = crate::file_picker::helper().filter(|_| !req.file_picker.is_empty());
-        let mut args = Self::build_args(&req, picker.map(|p| p.as_path()));
+        let mut args = Self::build_args(&req);
         let stem = file_stem(&req.label);
-        if let Some(exe) = picker {
-            // Upload buttons without a file input open Chrome's "Open"
-            // window; this server lets the run choose the file there.
-            let mcp_path = req.cwd.join(format!("{stem}-mcp.json"));
-            std::fs::write(
-                &mcp_path,
-                serde_json::to_vec_pretty(&crate::file_picker::mcp_config(exe, &req.file_picker))?,
-            )?;
-            args.push("--mcp-config".into());
-            args.push(mcp_path.to_string_lossy().to_string());
-        }
         if !req.add_dirs.is_empty() {
             // Claude in Chrome uploads only files the session may *read*
             // under its permission rules; `--add-dir` alone doesn't grant
@@ -377,7 +359,7 @@ mod tests {
         req.allowed_tools = vec!["mcp__claude-in-chrome__navigate".into()];
         req.max_budget_usd = 2.0;
         req.timeout = Duration::from_secs(1);
-        let args = CliClaudeRunner::build_args(&req, None);
+        let args = CliClaudeRunner::build_args(&req);
         assert!(args.contains(&"--permission-mode".to_string()));
         assert!(args.contains(&"dontAsk".to_string()));
         assert!(args.contains(&"--chrome".to_string()));
@@ -411,7 +393,7 @@ mod tests {
     fn upload_folders_are_granted_with_add_dir() {
         let mut req = ClaudeRequest::new("apply", "hi".into(), PathBuf::from("."));
         req.add_dirs = vec![PathBuf::from("resumes/generated/acme/v1")];
-        let args = CliClaudeRunner::build_args(&req, None);
+        let args = CliClaudeRunner::build_args(&req);
         let i = args
             .iter()
             .position(|a| a == "--add-dir")
@@ -419,29 +401,12 @@ mod tests {
         assert!(args[i + 1].ends_with("v1"));
         let t = args.iter().position(|a| a == "--tools").unwrap();
         assert_eq!(args[t + 1], "Read", "uploads need Read available");
-        let plain = CliClaudeRunner::build_args(
-            &ClaudeRequest::new("analyze", "hi".into(), PathBuf::from(".")),
-            None,
-        );
+        let plain = CliClaudeRunner::build_args(&ClaudeRequest::new(
+            "analyze",
+            "hi".into(),
+            PathBuf::from("."),
+        ));
         let t = plain.iter().position(|a| a == "--tools").unwrap();
         assert_eq!(plain[t + 1], "", "other runs keep every built-in tool off");
-    }
-
-    #[test]
-    fn the_file_picker_tool_is_allowed_only_when_the_helper_runs() {
-        let mut req = ClaudeRequest::new("apply", "hi".into(), PathBuf::from("."));
-        req.allowed_tools = vec!["mcp__claude-in-chrome__file_upload".into()];
-        req.file_picker = vec![PathBuf::from("resume.pdf")];
-        let allowed = |args: &[String]| {
-            let i = args.iter().position(|a| a == "--allowedTools").unwrap();
-            args[i + 1].clone()
-        };
-        let exe = std::path::Path::new("offerpath-desktop.exe");
-        let with = CliClaudeRunner::build_args(&req, Some(exe));
-        assert!(allowed(&with).ends_with(",mcp__offerpath__choose_file"));
-        let without = CliClaudeRunner::build_args(&req, None);
-        assert!(!allowed(&without).contains("choose_file"));
-        req.file_picker.clear();
-        assert!(!allowed(&CliClaudeRunner::build_args(&req, Some(exe))).contains("choose_file"));
     }
 }

@@ -59,7 +59,10 @@ Most upload buttons (LinkedIn Easy Apply's "Upload resume", SmartRecruiters and 
 2. Call `file_upload` with that ref. Don't click the upload button: Claude in Chrome's clicks open no file window.
 3. Check on the page that the file name now shows (take a screenshot or read the page). Only then continue.
 
-Only when the page has no element with `type="file"` at all (Google Forms' "Add file" is one) and you have the `choose_file` tool: click the upload button once with `computer` `left_click` and call `choose_file` once with the document's full path. If it says no Open window appeared, stop trying: it is a file upload failure. The same applies to the profile's resume section in "Profile resume".
+Some pages create the file input only when the button is clicked (LinkedIn Easy Apply, Google Forms' "Add file"), so `read_page` lists none. Clicking won't help: Chrome opens no file window while Claude in Chrome drives the tab. Then:
+
+- If the form lets you pick a resume already saved on the site and one has the same file name as `documents.masterResume`, select it and carry on. It is the candidate's current master resume. Say in `stepsCompleted` that the master resume was sent because the tailored one couldn't be attached. Never pick any other saved resume.
+- Otherwise it is a file upload failure (`MANUAL_ACTION_REQUIRED`): fill everything else first, so the candidate only has to attach the file and submit.
 
 ## Profile resume
 
