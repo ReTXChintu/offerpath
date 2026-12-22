@@ -186,6 +186,43 @@ describe('CalendarService', () => {
     expect(view.google).toEqual({ linked: true, error: null });
   });
 
+  it("shows an interview that is also in Google Calendar once, with Google's details", async () => {
+    const invite = [
+      'BEGIN:VCALENDAR',
+      'VERSION:2.0',
+      'BEGIN:VEVENT',
+      'UID:invite@google.com',
+      'DTSTART:20261224T050000Z',
+      'DTEND:20261224T053000Z',
+      'SUMMARY:Biswajit Panda -Technical R1 Interview MERNSTACK Remote Gravity Company',
+      'LOCATION:https://meet.google.com/abc-defg-hij',
+      'END:VEVENT',
+      'BEGIN:VEVENT',
+      'UID:other@google.com',
+      'DTSTART:20261224T050000Z',
+      'SUMMARY:Engineering services sync',
+      'END:VEVENT',
+      'END:VCALENDAR',
+    ].join('\r\n');
+    const { service } = setup({ interviews: [interview], fetch: async () => invite });
+    await service.linkGoogle('u1', URL_OK);
+    const view = await service.events(
+      'u1',
+      new Date('2026-12-22T00:00:00Z'),
+      new Date('2026-12-31T00:00:00Z'),
+    );
+    // "Engineering services" is generic: that event is someone else's meeting.
+    expect(view.items.map((i) => [i.source, i.title])).toEqual([
+      ['INTERVIEW', 'Technical R1 · Gravity Engineering Services'],
+      ['GOOGLE', 'Engineering services sync'],
+    ]);
+    expect(view.items[0]).toMatchObject({
+      inGoogle: true,
+      endsAt: '2026-12-24T05:30:00.000Z',
+      location: 'https://meet.google.com/abc-defg-hij',
+    });
+  });
+
   it('reads Google again only after ten minutes', async () => {
     const { service, fetches } = setup();
     await service.linkGoogle('u1', URL_OK);

@@ -39,6 +39,8 @@ export interface CalendarItem {
   applicationId: string | null;
   prepId: string | null;
   eventId: string | null;
+  /** An interview or prep that is also in the user's Google Calendar (shown once). */
+  inGoogle: boolean;
 }
 
 export interface GoogleLinkView {
@@ -249,6 +251,21 @@ export class CalendarService {
     for (const event of events) items.push(eventItem(event));
     if (google.calendar) {
       for (const g of eventsBetween(google.calendar, from, to)) {
+        // The interview invite in Google and the interview recorded in
+        // Offerpath are one interview: show it once, with Google's details.
+        const same = items.find(
+          (i) =>
+            (i.source === 'INTERVIEW' || i.source === 'PREP') &&
+            !i.inGoogle &&
+            Math.abs(Date.parse(i.startsAt) - g.startsAt.getTime()) <= SAME_INTERVIEW_MS &&
+            mentions([g.title, g.notes, g.location].filter(Boolean).join(' '), i.company),
+        );
+        if (same) {
+          same.inGoogle = true;
+          same.endsAt ??= g.endsAt?.toISOString() ?? null;
+          same.location ??= g.location;
+          continue;
+        }
         items.push({
           ...blank(),
           id: `google:${g.id}`,
@@ -341,6 +358,7 @@ function blank(): Omit<CalendarItem, 'id' | 'source' | 'title' | 'startsAt'> {
     applicationId: null,
     prepId: null,
     eventId: null,
+    inGoogle: false,
   };
 }
 
@@ -400,6 +418,30 @@ function sameName(a: string, b: string): boolean {
       .replace(/[^a-z0-9]+/g, ' ')
       .trim();
   return norm(a) === norm(b);
+}
+
+/** Words that say nothing about which company it is. */
+const GENERIC = new Set(
+  'the and of company companies technologies technology tech solutions solution services service software systems labs lab group private pvt limited ltd llp inc llc corp corporation co india global consulting engineering digital infotech info it'.split(
+    ' ',
+  ),
+);
+
+/**
+ * Whether `text` (a Google event's title, description and place) names the
+ * company. Without a company, an event that says "interview" counts.
+ */
+function mentions(text: string, company: string | null): boolean {
+  const words = (s: string) =>
+    s
+      .toLowerCase()
+      .split(/[^a-z0-9]+/)
+      .filter((w) => w.length > 0);
+  const said = new Set(words(text));
+  if (!company) return said.has('interview');
+  const own = words(company).filter((w) => !GENERIC.has(w) && w.length >= 3);
+  if (own.length === 0) return words(company).every((w) => said.has(w));
+  return own.some((w) => said.has(w));
 }
 
 function readError(error: unknown): string {

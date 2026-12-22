@@ -418,7 +418,7 @@ function ItemDialog({
       description={when}
       footer={
         <>
-          {item.source !== 'GOOGLE' ? (
+          {item.source !== 'GOOGLE' && !item.inGoogle ? (
             <a
               className="btn btn-sm"
               href={googleCalendarUrl(item)}

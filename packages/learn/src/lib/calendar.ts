@@ -30,6 +30,8 @@ export interface CalendarItem {
   applicationId: string | null;
   prepId: string | null;
   eventId: string | null;
+  /** An interview or prep that is also in Google Calendar (shown once). */
+  inGoogle?: boolean;
 }
 
 export interface CalendarView {
