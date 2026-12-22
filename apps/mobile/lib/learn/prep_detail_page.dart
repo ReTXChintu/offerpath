@@ -391,6 +391,21 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         _FitCard(title: 'Domain overlap', text: prep.fit!.domainOverlap.text, level: prep.fit!.domainOverlap.level),
         _FitCard(title: 'Areas to look into', text: prep.fit!.areasToStudy),
       ],
+      if (prep.companyBrief != null) ...[
+        const SizedBox(height: 22),
+        SectionLabel('About ${prep.company ?? 'the company'}'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text(prep.companyBrief!.knownLabel, style: TextStyle(fontSize: 12, color: tone.muted)),
+        ),
+        _FitCard(title: 'What they do', text: prep.companyBrief!.overview),
+        _FitCard(title: 'Products and clients', text: prep.companyBrief!.productsAndClients),
+        _FitCard(title: 'Size and stage', text: prep.companyBrief!.sizeAndStage),
+        _FitCard(title: 'Tech and how they work', text: prep.companyBrief!.techAndWork),
+        _FitCard(title: 'Why join, for you', text: prep.companyBrief!.whyJoin),
+        _FitCard(title: 'Check before the interview', text: prep.companyBrief!.checkBefore),
+        _FitCard(title: 'Questions to ask them', text: prep.companyBrief!.questionsToAsk.map((q) => '• $q').join('\n')),
+      ],
       if (plan != null && plan.focusAreas.isNotEmpty) ...[
         const SizedBox(height: 22),
         const SectionLabel('Focus areas'),

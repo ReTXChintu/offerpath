@@ -12,6 +12,7 @@ import type {
 } from '../../lib/interview-prep';
 
 export const KIND_ORDER: PrepQuestionKind[] = [
+  'HR',
   'TECHNICAL',
   'SYSTEM_DESIGN',
   'CODING',
@@ -27,6 +28,7 @@ export const KIND_LABEL: Record<string, string> = {
   DSA: 'Data structures & algorithms',
   BEHAVIORAL: 'Behavioral',
   COMPANY: 'About the company',
+  HR: 'Introduction and HR',
 };
 
 export const kindLabel = (kind: string) => KIND_LABEL[kind] ?? kind;

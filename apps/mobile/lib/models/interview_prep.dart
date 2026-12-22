@@ -241,6 +241,47 @@ class PrepFit {
   final String areasToStudy;
 }
 
+/// A short brief on the company (written without web search).
+class CompanyBrief {
+  const CompanyBrief({
+    required this.known,
+    required this.overview,
+    required this.productsAndClients,
+    required this.sizeAndStage,
+    required this.techAndWork,
+    required this.whyJoin,
+    required this.checkBefore,
+    required this.questionsToAsk,
+  });
+
+  factory CompanyBrief.fromJson(Map<String, dynamic> j) => CompanyBrief(
+        known: str(j['known']),
+        overview: str(j['overview']),
+        productsAndClients: str(j['productsAndClients']),
+        sizeAndStage: str(j['sizeAndStage']),
+        techAndWork: str(j['techAndWork']),
+        whyJoin: str(j['whyJoin']),
+        checkBefore: str(j['checkBefore']),
+        questionsToAsk: strList(j['questionsToAsk']),
+      );
+
+  /// WELL_KNOWN, SOME or LITTLE.
+  final String known;
+  final String overview;
+  final String productsAndClients;
+  final String sizeAndStage;
+  final String techAndWork;
+  final String whyJoin;
+  final String checkBefore;
+  final List<String> questionsToAsk;
+
+  String get knownLabel => switch (known) {
+        'WELL_KNOWN' => 'Well known',
+        'SOME' => 'Partly known: check the details',
+        _ => 'Little known: from the posting only',
+      };
+}
+
 /// One interview being prepared for.
 class Prep {
   const Prep({
@@ -262,6 +303,7 @@ class Prep {
     this.mockInterviews = const [],
     this.fit,
     this.jdSource,
+    this.companyBrief,
   });
 
   factory Prep.fromJson(Map<String, dynamic> j) => Prep(
@@ -283,6 +325,7 @@ class Prep {
         mockInterviews: mapList(j['mockInterviews']).map(MockInterviewSummary.fromJson).toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
         fit: asMap(j['fit']) == null ? null : PrepFit.fromJson(asMap(j['fit'])!),
         jdSource: optStr(j['jdSource']),
+        companyBrief: asMap(j['companyBrief']) == null ? null : CompanyBrief.fromJson(asMap(j['companyBrief'])!),
       );
 
   final String id;
@@ -313,6 +356,9 @@ class Prep {
 
   /// "application" or "email" when the job description came with a recorded interview.
   final String? jdSource;
+
+  /// A short brief on the company; null until written.
+  final CompanyBrief? companyBrief;
 
   /// The mock interview still going, if any.
   MockInterviewSummary? get activeMockInterview => mockInterviews.where((m) => m.isInProgress).firstOrNull;
@@ -365,7 +411,7 @@ class Prep {
   }
 }
 
-const prepKindOrder = ['TECHNICAL', 'CODING', 'DSA', 'SYSTEM_DESIGN', 'BEHAVIORAL', 'COMPANY'];
+const prepKindOrder = ['HR', 'TECHNICAL', 'CODING', 'DSA', 'SYSTEM_DESIGN', 'BEHAVIORAL', 'COMPANY'];
 
 int _kindRank(String kind) {
   final i = prepKindOrder.indexOf(kind);
@@ -379,6 +425,7 @@ String prepKindLabel(String kind) => switch (kind) {
       'DSA' => 'DSA',
       'BEHAVIORAL' => 'Behavioural',
       'COMPANY' => 'About the company',
+      'HR' => 'Introduction and HR',
       _ => kind.isEmpty ? 'Other' : kind[0] + kind.substring(1).toLowerCase().replaceAll('_', ' '),
     };
 

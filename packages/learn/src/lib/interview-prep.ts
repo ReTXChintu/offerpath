@@ -16,7 +16,22 @@ import { todayKey, type ModelOption } from './plan';
 export type PrepStatus = 'GENERATING' | 'READY' | 'FAILED';
 export type PrepAiSource = 'desktop' | 'openai';
 export type PrepQuestionKind =
-  'TECHNICAL' | 'SYSTEM_DESIGN' | 'CODING' | 'DSA' | 'BEHAVIORAL' | 'COMPANY';
+  'TECHNICAL' | 'SYSTEM_DESIGN' | 'CODING' | 'DSA' | 'BEHAVIORAL' | 'COMPANY' | 'HR';
+
+/** How much is known about the company beyond the posting (there is no web search). */
+export type CompanyKnown = 'WELL_KNOWN' | 'SOME' | 'LITTLE';
+
+/** A short brief on the company, each part under 100 words. */
+export interface CompanyBrief {
+  known: CompanyKnown;
+  overview: string;
+  productsAndClients: string;
+  sizeAndStage: string;
+  techAndWork: string;
+  whyJoin: string;
+  checkBefore: string;
+  questionsToAsk: string[];
+}
 
 /** Where a prep's CV came from: a file, the synced Offerpath profile, or pasted text. */
 export type ResumeSource = 'upload' | 'profile' | 'pasted';
@@ -101,6 +116,8 @@ export interface PrepView {
   plan: PrepPlan | null;
   /** Null until written (just after the plan), or without a job description. */
   fit: PrepFit | null;
+  /** Null until written, just after the plan. */
+  companyBrief: CompanyBrief | null;
   jdSource: JdSource | null;
   /** The application whose interview this prep was made for, if any. */
   applicationId: string | null;
@@ -330,6 +347,16 @@ export function fitPending(prep: PrepView, now = Date.now()): boolean {
   return now - since < FIT_WAIT_MS;
 }
 
+/** When the user last asked for a prep's basics to be written, per prep. */
+const basicsAskedAt = new Map<string, number>();
+
+/** Whether the company brief and the HR questions are still being written. */
+export function basicsPending(prep: PrepView, now = Date.now()): boolean {
+  if (prep.status !== 'READY' || prep.companyBrief) return false;
+  const since = Math.max(Date.parse(prep.createdAt), basicsAskedAt.get(prep.id) ?? 0);
+  return now - since < FIT_WAIT_MS * 2;
+}
+
 /** One prep. Polls every few seconds while it is GENERATING or its fit is being written. */
 export function useInterviewPrep(id: string): UseQueryResult<PrepView> {
   const api = useApi();
@@ -339,7 +366,9 @@ export function useInterviewPrep(id: string): UseQueryResult<PrepView> {
     enabled: id.length > 0,
     refetchInterval: (query) => {
       const prep = query.state.data;
-      return prep && (prep.status === 'GENERATING' || fitPending(prep)) ? PREP_POLL_MS : false;
+      return prep && (prep.status === 'GENERATING' || fitPending(prep) || basicsPending(prep))
+        ? PREP_POLL_MS
+        : false;
     },
   });
 }
@@ -401,6 +430,19 @@ export function useRewriteFit(id: string) {
     mutationFn: () => {
       fitAskedAt.set(id, Date.now());
       return api<PrepView>(`${prepPath(id)}/fit`, { method: 'POST' });
+    },
+    onSuccess: store,
+  });
+}
+
+/** Writes the company brief and the HR questions again; they follow. */
+export function useRewriteBasics(id: string) {
+  const api = useApi();
+  const store = useStorePrep();
+  return useMutation({
+    mutationFn: () => {
+      basicsAskedAt.set(id, Date.now());
+      return api<PrepView>(`${prepPath(id)}/basics`, { method: 'POST' });
     },
     onSuccess: store,
   });

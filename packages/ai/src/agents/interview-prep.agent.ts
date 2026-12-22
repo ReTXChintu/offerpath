@@ -96,6 +96,7 @@ Rules:
 - Order focus areas by how likely they are to be tested and how costly a gap would be (priority 1 = highest).
 - The schedule fits the days left. With one day, it is one focused day. Never more days than are left.
 - No trick questions, no trivia about version numbers.
+- Introduction, project walk-throughs and HR questions (why switch, why this company, salary, notice period) are written separately: don't include them.
 - When a CV is given, tie some questions to what it claims (a project, a technology, a number) the way a real interviewer probes a CV, and weigh the focus areas by the gap between the CV and the job.
 - When DSA is asked for, include 3 or 4 questions of kind DSA: algorithm and data-structure problems at the level this role's interviews use (arrays, hashing, two pointers, trees, graphs, heaps, dynamic programming...). State each like an interview problem with a small example; the key points are the approach, its time and space complexity, and the edge cases. Without DSA, use no DSA questions.
 

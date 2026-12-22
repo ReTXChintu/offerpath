@@ -93,6 +93,7 @@ function prep(over: Partial<PrepView> = {}): PrepView {
     resume: null,
     mockInterviews: [],
     fit: null,
+    companyBrief: null,
     jdSource: null,
     applicationId: null,
     createdAt: new Date().toISOString(),
@@ -320,6 +321,50 @@ describe('a prep', () => {
 
     await user.click(within(panel).getByRole('button', { name: 'Compare again' }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/fit', { method: 'POST' });
+  });
+
+  it('briefs on the company, says how much is known, and puts the basics first', async () => {
+    const user = userEvent.setup();
+    const companyBrief = {
+      known: 'LITTLE' as const,
+      overview: 'Builds web apps for enterprise clients, as far as the posting says.',
+      productsAndClients: 'The posting does not say.',
+      sizeAndStage: 'Not known.',
+      techAndWork: 'MERN, Next.js, AWS; remote.',
+      whyJoin: 'Your client delivery at iBoon fits their enterprise work.',
+      checkBefore: 'Their website: clients and case studies.',
+      questionsToAsk: ['What does the first month look like?'],
+    };
+    const hr = question({
+      id: 'q3',
+      order: 2,
+      kind: 'HR',
+      topic: 'Introduction',
+      question: 'Tell me about yourself.',
+    });
+    const request = router((path, options) =>
+      path === '/interview-preps/p1/basics' && options?.method === 'POST'
+        ? prep({ companyBrief, questions: [question(), hr] })
+        : prep({ companyBrief, questions: [question(), hr] }),
+    );
+    renderLearn(<PrepDetail prepId="p1" />, { request });
+
+    const panel = (await screen.findByRole('heading', { name: 'About Acme' })).closest('section')!;
+    expect(within(panel).getByText('Little known: from the posting only')).toBeInTheDocument();
+    expect(within(panel).getByRole('region', { name: 'Why join, for you' })).toHaveTextContent(
+      'client delivery',
+    );
+    expect(within(panel).getByText('What does the first month look like?')).toBeInTheDocument();
+
+    // The basics come before the technical questions.
+    const groups = screen
+      .getAllByRole('region')
+      .map((r) => r.getAttribute('aria-label'))
+      .filter((l) => l === 'Introduction and HR' || l === 'Technical');
+    expect(groups).toEqual(['Introduction and HR', 'Technical']);
+
+    await user.click(within(panel).getByRole('button', { name: 'Write again' }));
+    expect(request).toHaveBeenCalledWith('/interview-preps/p1/basics', { method: 'POST' });
   });
 
   it('says the fit is being written while it is on its way', async () => {

@@ -11,6 +11,24 @@ desktop, the web app and the phone). It holds:
   - whether your work overlaps (strong, some, none);
   - whether your domain overlaps;
   - the areas to look into before the interview.
+- **About the company**: what it does, products and clients, size and stage,
+  tech and how they work, why it fits you (for "why us"), what to check
+  before the interview, and questions to ask them. There is no web search,
+  so the brief comes from the posting and what Claude already knows. It says
+  how much that is (well known, partly known, or little known), and it never
+  invents facts.
+- **Introduction and HR questions**, shown first:
+  - introduce yourself;
+  - walk through your most relevant project, and a second one;
+  - why you're switching, and why this company;
+  - why they should hire you;
+  - strengths and a weakness, and where you see yourself;
+  - salary, and notice period;
+  - your questions for them.
+
+  Key points come from your CV and from your own saved application answers
+  (notice period, salary and so on). They never make up a number or a reason.
+  **Write again** on the company panel rewrites the brief and these questions.
 - **A plan**: what to expect, focus areas by priority, and a day-by-day schedule
   up to the interview.
 - **Likely questions**: practise each one, and AI grades your answer against the

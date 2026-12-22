@@ -1514,6 +1514,8 @@ enum PrepQuestionKind {
   BEHAVIORAL
   COMPANY
   DSA
+  /// Introduction, projects and HR questions ("why switch", salary, notice).
+  HR
 }
 
 /// One real interview the user is preparing for: a job description and/or
@@ -1545,6 +1547,9 @@ model InterviewPrep {
   /// skillsMissing, workOverlap, domainOverlap, areasToStudy } from the
   /// job-fit agent; null without a job description or until it is written.
   fit            Json?
+  /// A short brief on the company (what it does, size, tech, why join, what
+  /// to check, questions to ask) from the prep-basics agent; null until written.
+  companyBrief   Json?
   /// Where the job description came from: "application" (the job Offerpath
   /// applied to), "email" (the interview invite) or null (typed by the user).
   jdSource       String?

@@ -18,14 +18,17 @@ import { useAssistantScreen } from '../../components/OfferpathAssistant';
 import { Spinner } from '../../components/ui';
 import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import {
+  basicsPending,
   fitPending,
   useDeletePrep,
   useInterviewPrep,
   usePrepAiSource,
   useRegeneratePrep,
+  useRewriteBasics,
   useRewriteFit,
   useStartMockInterview,
   useUpdatePrep,
+  type CompanyKnown,
   type FitLevel,
   type MockInterviewSummary,
   type PrepFit,
@@ -278,6 +281,7 @@ function Ready({ prep }: { prep: PrepView }) {
   return (
     <>
       {prep.jobDescription ? <FitPanel prep={prep} /> : null}
+      <CompanyPanel prep={prep} />
       <div className="prep-layout">
         <div className="col g4" style={{ minWidth: 0 }}>
           <MockInterviewsPanel prep={prep} />
@@ -343,6 +347,107 @@ const FIT_PARTS: {
   { key: 'domainOverlap', title: 'Domain overlap' },
   { key: 'areasToStudy', title: 'Areas to look into' },
 ];
+
+const KNOWN: Record<CompanyKnown, { label: string; variant: BadgeVariant }> = {
+  WELL_KNOWN: { label: 'Well known', variant: 'success' },
+  SOME: { label: 'Partly known: check the details', variant: 'warning' },
+  LITTLE: { label: 'Little known: from the posting only', variant: 'warning' },
+};
+
+const BRIEF_PARTS = [
+  { key: 'overview', title: 'What they do' },
+  { key: 'productsAndClients', title: 'Products and clients' },
+  { key: 'sizeAndStage', title: 'Size and stage' },
+  { key: 'techAndWork', title: 'Tech and how they work' },
+  { key: 'whyJoin', title: 'Why join, for you' },
+  { key: 'checkBefore', title: 'Check before the interview' },
+] as const;
+
+/**
+ * A short brief on the company. Written without web search, from the
+ * posting and what Claude knows, so it says how much it knows.
+ */
+export function CompanyPanel({ prep }: { prep: PrepView }) {
+  const rewrite = useRewriteBasics(prep.id);
+  const brief = prep.companyBrief;
+  const pending = basicsPending(prep);
+  const name = prep.company ?? 'the company';
+
+  return (
+    <Panel
+      title={`About ${name}`}
+      className="mb4"
+      action={
+        <div className="row g2 wrap items-center">
+          {brief ? (
+            <Badge variant={KNOWN[brief.known].variant} size="sm">
+              {KNOWN[brief.known].label}
+            </Badge>
+          ) : null}
+          {brief || !pending ? (
+            <Button
+              size="sm"
+              icon="refresh"
+              loading={rewrite.isPending}
+              onClick={() => rewrite.mutate()}
+            >
+              {brief ? 'Write again' : 'Write now'}
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      {rewrite.error ? (
+        <Alert status="error" className="mb3">
+          {describeError(rewrite.error)}
+        </Alert>
+      ) : null}
+      {brief ? (
+        <>
+          <div className="prep-fit">
+            {BRIEF_PARTS.map(({ key, title }) => (
+              <section key={key} aria-label={title} className="prep-fit-part">
+                <h3 className="t-h4" style={{ fontSize: 13.5, margin: 0 }}>
+                  {title}
+                </h3>
+                <p className="t-small" style={{ margin: '6px 0 0' }}>
+                  {brief[key]}
+                </p>
+              </section>
+            ))}
+          </div>
+          <section aria-label="Questions to ask them" className="mt3">
+            <h3 className="t-h4" style={{ fontSize: 13.5, margin: 0 }}>
+              Questions to ask them
+            </h3>
+            <ul className="t-small" style={{ margin: '6px 0 0', paddingLeft: 18 }}>
+              {brief.questionsToAsk.map((q) => (
+                <li key={q}>{q}</li>
+              ))}
+            </ul>
+          </section>
+          <p className="t-caption mt3" style={{ marginBottom: 0 }}>
+            Written from the job posting and what Claude already knows, without searching the web.
+            Check the details on their website before the interview.
+          </p>
+        </>
+      ) : pending ? (
+        <div className="row items-center g3" role="status" aria-live="polite">
+          <UiSpinner label="Writing" />
+          <span className="t-small">
+            Writing a brief on {name} and your introduction and HR questions…
+          </span>
+        </div>
+      ) : (
+        <p className="t-small" style={{ margin: 0 }}>
+          Not written yet. Write it now for a brief on {name}, and practice questions for your
+          introduction, your projects and HR (why you&apos;re switching, why this company, salary,
+          notice period).
+        </p>
+      )}
+    </Panel>
+  );
+}
 
 /** How the user fits the job, from its description and their CV, written by AI. */
 export function FitPanel({ prep }: { prep: PrepView }) {

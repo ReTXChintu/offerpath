@@ -167,6 +167,18 @@ export class InterviewPrepController {
     return this.preps.rewriteFit(user.userId, id);
   }
 
+  @Post(':id/basics')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Write the company brief and the introduction, project and HR questions again',
+  })
+  rewriteBasics(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ): Promise<PrepView> {
+    return this.preps.rewriteBasics(user.userId, id);
+  }
+
   @Post(':id/questions/:questionId/answer')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Answer a practice question; AI grades it against the key points' })
