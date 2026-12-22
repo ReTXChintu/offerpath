@@ -73,6 +73,21 @@ export interface PrepPlan {
   schedule: { day: number; focus: string }[];
 }
 
+export type FitLevel = 'STRONG' | 'PARTIAL' | 'NONE' | 'UNKNOWN';
+
+/** How the user fits the job, from its description and their CV; each part under 100 words. */
+export interface PrepFit {
+  skillsRequired: string;
+  skillsMatched: string;
+  skillsMissing: string;
+  workOverlap: { level: FitLevel; text: string };
+  domainOverlap: { level: FitLevel; text: string };
+  areasToStudy: string;
+}
+
+/** Where a prep's job description came from; null when the user typed it. */
+export type JdSource = 'application' | 'email';
+
 export interface PrepView {
   id: string;
   company: string | null;
@@ -84,6 +99,11 @@ export interface PrepView {
   error: string | null;
   generatedBy: PrepAiSource | null;
   plan: PrepPlan | null;
+  /** Null until written (just after the plan), or without a job description. */
+  fit: PrepFit | null;
+  jdSource: JdSource | null;
+  /** The application whose interview this prep was made for, if any. */
+  applicationId: string | null;
   questions: PrepQuestionView[];
   progress: { answered: number; total: number; averageScore: number | null };
   /** Whether DSA questions are in the prep and DSA problems in its mock interviews. */
@@ -294,14 +314,33 @@ export function useInterviewPreps(): UseQueryResult<PrepView[]> {
   });
 }
 
-/** One prep. Polls every few seconds while it is GENERATING. */
+/** When the user last asked for a prep's fit to be written, per prep. */
+const fitAskedAt = new Map<string, number>();
+/** How long a fit is waited for after the plan, or after asking. */
+const FIT_WAIT_MS = 5 * 60_000;
+
+/**
+ * Whether the fit is still being written: the plan is ready, there is a job
+ * description and no fit yet, and the prep (or the request to write the fit)
+ * is recent.
+ */
+export function fitPending(prep: PrepView, now = Date.now()): boolean {
+  if (prep.status !== 'READY' || !prep.jobDescription || prep.fit) return false;
+  const since = Math.max(Date.parse(prep.createdAt), fitAskedAt.get(prep.id) ?? 0);
+  return now - since < FIT_WAIT_MS;
+}
+
+/** One prep. Polls every few seconds while it is GENERATING or its fit is being written. */
 export function useInterviewPrep(id: string): UseQueryResult<PrepView> {
   const api = useApi();
   return useQuery({
     queryKey: prepKeys.detail(id),
     queryFn: () => api<PrepView>(prepPath(id)),
     enabled: id.length > 0,
-    refetchInterval: (query) => (query.state.data?.status === 'GENERATING' ? PREP_POLL_MS : false),
+    refetchInterval: (query) => {
+      const prep = query.state.data;
+      return prep && (prep.status === 'GENERATING' || fitPending(prep)) ? PREP_POLL_MS : false;
+    },
   });
 }
 
@@ -350,6 +389,19 @@ export function useRegeneratePrep(id: string) {
   const store = useStorePrep();
   return useMutation({
     mutationFn: () => api<PrepView>(`${prepPath(id)}/regenerate`, { method: 'POST' }),
+    onSuccess: store,
+  });
+}
+
+/** Writes the fit again; the prep comes back at once and the fit follows. */
+export function useRewriteFit(id: string) {
+  const api = useApi();
+  const store = useStorePrep();
+  return useMutation({
+    mutationFn: () => {
+      fitAskedAt.set(id, Date.now());
+      return api<PrepView>(`${prepPath(id)}/fit`, { method: 'POST' });
+    },
     onSuccess: store,
   });
 }

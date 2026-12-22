@@ -373,6 +373,24 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         const SectionLabel('What to expect'),
         Text(plan.summary, style: TextStyle(fontSize: 14, color: tone.body, height: 1.6)),
       ],
+      if (prep.fit != null) ...[
+        const SizedBox(height: 22),
+        const SectionLabel('How you fit this job'),
+        if (prep.jdSource != null)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 8),
+            child: Text(
+              prep.jdSource == 'email' ? 'Job description from the invite email' : 'Job description from your application',
+              style: TextStyle(fontSize: 12, color: tone.muted),
+            ),
+          ),
+        _FitCard(title: 'Skills the job asks for', text: prep.fit!.skillsRequired),
+        _FitCard(title: 'What you have', text: prep.fit!.skillsMatched),
+        _FitCard(title: "What's missing", text: prep.fit!.skillsMissing),
+        _FitCard(title: 'Work overlap', text: prep.fit!.workOverlap.text, level: prep.fit!.workOverlap.level),
+        _FitCard(title: 'Domain overlap', text: prep.fit!.domainOverlap.text, level: prep.fit!.domainOverlap.level),
+        _FitCard(title: 'Areas to look into', text: prep.fit!.areasToStudy),
+      ],
       if (plan != null && plan.focusAreas.isNotEmpty) ...[
         const SizedBox(height: 22),
         const SectionLabel('Focus areas'),
@@ -433,6 +451,41 @@ class _Header extends StatelessWidget {
         Text(source, style: TextStyle(fontSize: 12, color: tone.muted)),
       ],
     ]);
+  }
+}
+
+class _FitCard extends StatelessWidget {
+  const _FitCard({required this.title, required this.text, this.level});
+
+  final String title;
+  final String text;
+  final FitLevel? level;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = LearnTone.of(context);
+    final tag = switch (level) {
+      FitLevel.strong => ('Strong overlap', LearnTone.pass),
+      FitLevel.partial => ('Some overlap', LearnTone.warn),
+      FitLevel.none => ('No overlap', tone.fail),
+      FitLevel.unknown => ('Not stated', tone.muted),
+      null => null,
+    };
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(color: tone.card, border: Border.all(color: tone.line), borderRadius: BorderRadius.circular(12)),
+      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Row(children: [
+          Expanded(child: Text(title, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.strong))),
+          if (tag != null) Tag(tag.$1, color: tag.$2),
+        ]),
+        if (text.isNotEmpty) ...[
+          const SizedBox(height: 4),
+          Text(text, style: TextStyle(fontSize: 13, color: tone.body, height: 1.45)),
+        ],
+      ]),
+    );
   }
 }
 

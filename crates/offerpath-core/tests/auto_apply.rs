@@ -228,3 +228,58 @@ async fn an_incomplete_reply_reopens_an_application_counted_as_sent() {
     let mut ready: Application = ctx.store.require(&prepared(&ctx)[1].0.id).unwrap();
     assert!(!inbox::reopen_if_incomplete(&mut ready, &reply("INCOMPLETE")).unwrap());
 }
+
+#[test]
+fn an_interview_invite_with_a_time_becomes_an_interview_once() {
+    let mut application = Application::new("u1", "j1", "https://example.com/job", "linkedin");
+    let at = chrono::Utc::now() + chrono::Duration::days(2);
+    let invite = |value: serde_json::Value| -> EmailReply {
+        let mut base = serde_json::json!({
+            "from": "Aarushi <aarushi@example.com>",
+            "subject": "Technical R1 Interview",
+            "receivedAt": "Dec 22, 2026, 9:00 AM",
+            "folder": "INBOX",
+            "kind": "INTERVIEW",
+            "summary": "Technical round on Google Meet.",
+        });
+        base.as_object_mut()
+            .unwrap()
+            .extend(value.as_object().unwrap().clone());
+        serde_json::from_value(base).unwrap()
+    };
+    let reply = invite(serde_json::json!({
+        "interviewAt": at.with_timezone(&chrono::FixedOffset::east_opt(19_800).unwrap()).to_rfc3339(),
+        "interviewMode": "video",
+        "interviewRound": "Technical R1",
+        "jobDescription": "Build APIs in Node.js.",
+    }));
+    assert_eq!(reply.job_description, "Build APIs in Node.js.");
+
+    let input = inbox::interview_from_reply(&application, &reply).unwrap();
+    assert_eq!(input.scheduled_at.unwrap().timestamp(), at.timestamp());
+    assert_eq!(input.mode, "VIDEO");
+    assert_eq!(input.round, "Technical R1");
+    assert!(input.contact.contains("aarushi@example.com"));
+
+    // Already recorded (by hand, at nearly the same time): nothing new.
+    application.interviews.push(Interview {
+        id: "i1".into(),
+        scheduled_at: Some(at + chrono::Duration::minutes(30)),
+        mode: String::new(),
+        round: String::new(),
+        contact: String::new(),
+        notes: String::new(),
+        recorded_at: chrono::Utc::now(),
+    });
+    assert!(inbox::interview_from_reply(&application, &reply).is_none());
+
+    // No exact time, a bad time, or not an invite: nothing.
+    let empty = Application::new("u1", "j1", "https://example.com/job", "linkedin");
+    assert!(inbox::interview_from_reply(&empty, &invite(serde_json::json!({}))).is_none());
+    let bad = invite(serde_json::json!({ "interviewAt": "Thursday 10:30" }));
+    assert!(bad.interview_at.is_none());
+    assert!(inbox::interview_from_reply(&empty, &bad).is_none());
+    let mut ack = reply.clone();
+    ack.kind = "ACKNOWLEDGEMENT".into();
+    assert!(inbox::interview_from_reply(&empty, &ack).is_none());
+}

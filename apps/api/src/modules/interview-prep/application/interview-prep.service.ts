@@ -8,11 +8,13 @@ import {
 import {
   describeAIFailure,
   interviewPrepAgent,
+  jobFitAgent,
   prepAnswerGraderAgent,
   type InterviewPrepOutput,
+  type JobFitOutput,
   type PrepAnswerGradeOutput,
 } from '@offerpath/ai';
-import type { InterviewPrep, InterviewPrepQuestion, Prisma } from '@offerpath/database';
+import { Prisma, type InterviewPrepQuestion } from '@offerpath/database';
 
 import { Problems } from '../../../common/http/problem-details.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
@@ -36,6 +38,9 @@ export interface PrepInput {
 }
 
 export type ResumeSource = 'upload' | 'profile' | 'pasted';
+
+/** Where an automatic prep's job description came from. */
+export type JdSource = 'application' | 'email';
 
 export interface PrepResumeInput {
   text: string;
@@ -71,6 +76,12 @@ export interface PrepView {
   error: string | null;
   generatedBy: PrepAiSource | null;
   plan: Pick<InterviewPrepOutput, 'summary' | 'focusAreas' | 'schedule'> | null;
+  /** How the user fits the job; null until written, or without a job description. */
+  fit: JobFitOutput | null;
+  /** "application" or "email" for a prep made for a recorded interview; null when typed. */
+  jdSource: JdSource | null;
+  /** The application whose interview this prep is for, if any. */
+  applicationId: string | null;
   questions: PrepQuestionView[];
   /** Answered questions and their average score, 0-10. */
   progress: { answered: number; total: number; averageScore: number | null };
@@ -80,6 +91,14 @@ export interface PrepView {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** A fit that could not be written is tried again after this long. */
+const FIT_RETRY_MS = 60 * 60 * 1000;
+
+const withLinks = {
+  questions: { orderBy: { order: 'asc' } },
+  links: { select: { applicationId: true } },
+} satisfies Prisma.InterviewPrepInclude;
+type PrepRow = Prisma.InterviewPrepGetPayload<{ include: typeof withLinks }>;
 
 /**
  * Interview prep: the user adds a job description and/or technologies and
@@ -96,6 +115,9 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDestroy {
   private readonly logger = new Logger(InterviewPrepService.name);
   private readonly running = new Set<string>();
+  private readonly fitRunning = new Set<string>();
+  /** When a fit last failed, per prep, so a broken one isn't retried in a loop. */
+  private readonly fitFailedAt = new Map<string, number>();
   private unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -108,12 +130,17 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
 
   onApplicationBootstrap(): void {
     this.unsubscribe = this.hub.onDesktopPresence((userId, online) => {
-      if (online) void this.resumeWaiting(userId);
+      if (online) void this.resumeWaiting(userId).then(() => this.fillMissingFits(userId));
     });
     // Anything left GENERATING by a restart is picked up again.
     void this.prisma.interviewPrep
       .findMany({ where: { status: 'GENERATING' }, select: { id: true, userId: true } })
       .then((rows) => rows.forEach((r) => void this.generate(r.userId, r.id)))
+      .catch(() => undefined);
+    // Preps made before the fit existed, or whose fit failed, get one.
+    void this.prisma.interviewPrep
+      .findMany({ where: missingFit(), select: { userId: true }, distinct: ['userId'] })
+      .then((rows) => rows.forEach((r) => void this.fillMissingFits(r.userId)))
       .catch(() => undefined);
   }
 
@@ -123,7 +150,11 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
 
   // -- Preps ----------------------------------------------------------------
 
-  async create(userId: string, input: PrepInput): Promise<PrepView> {
+  async create(
+    userId: string,
+    input: PrepInput,
+    options: { jdSource?: JdSource } = {},
+  ): Promise<PrepView> {
     const technologies = cleanTechnologies(input.technologies);
     const jobDescription = input.jobDescription?.trim() || null;
     assertSomethingToPrepare(jobDescription, technologies);
@@ -137,6 +168,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         includeDsa: input.includeDsa ?? false,
         ...resumeData(input.resume ?? null),
         scheduledAt: new Date(input.scheduledAt),
+        jdSource: jobDescription ? (options.jdSource ?? null) : null,
       },
     });
     void this.generate(userId, prep.id);
@@ -147,27 +179,32 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     const preps = await this.prisma.interviewPrep.findMany({
       where: { userId },
       orderBy: { scheduledAt: 'asc' },
-      include: { questions: { orderBy: { order: 'asc' } } },
+      include: withLinks,
     });
     const mocks = await this.mocks.summaries(preps.map((p) => p.id));
-    return preps.map((p) => toView(p, p.questions, mocks.get(p.id) ?? []));
+    return preps.map((p) => toView(p, mocks.get(p.id) ?? []));
   }
 
   async get(userId: string, id: string): Promise<PrepView> {
     const prep = await this.prisma.interviewPrep.findFirst({
       where: { id, userId },
-      include: { questions: { orderBy: { order: 'asc' } } },
+      include: withLinks,
     });
     if (!prep) throw Problems.notFound('Interview prep');
     const mocks = await this.mocks.summaries([prep.id]);
-    return toView(prep, prep.questions, mocks.get(prep.id) ?? []);
+    return toView(prep, mocks.get(prep.id) ?? []);
   }
 
   /**
    * Company, role and date change in place. A new job description,
    * technologies, DSA choice or CV rewrites the plan and the questions.
    */
-  async update(userId: string, id: string, input: Partial<PrepInput>): Promise<PrepView> {
+  async update(
+    userId: string,
+    id: string,
+    input: Partial<PrepInput>,
+    options: { jdSource?: JdSource } = {},
+  ): Promise<PrepView> {
     const prep = await this.prisma.interviewPrep.findFirst({ where: { id, userId } });
     if (!prep) throw Problems.notFound('Interview prep');
 
@@ -176,7 +213,12 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     const content: Prisma.InterviewPrepUpdateInput = {};
     if (input.jobDescription !== undefined) {
       const next = input.jobDescription?.trim() || null;
-      if (next !== prep.jobDescription) content.jobDescription = jobDescription = next;
+      if (next !== prep.jobDescription) {
+        content.jobDescription = jobDescription = next;
+        // Typed by the user unless it came from an application or an email.
+        content.jdSource = next ? (options.jdSource ?? null) : null;
+        content.fit = Prisma.DbNull;
+      }
     }
     if (input.technologies !== undefined) {
       const next = cleanTechnologies(input.technologies);
@@ -285,6 +327,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       ]);
       this.logger.log(`Prep ${prepId} ready (${result.questions.length} questions via ${source})`);
       this.announce(userId, prepId, prep.company, prep.role, result.questions.length);
+      if (prep.jobDescription) await this.writeFit(userId, prepId);
     } catch (error) {
       const message =
         error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 500);
@@ -295,6 +338,70 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
     } finally {
       this.running.delete(prepId);
+    }
+  }
+
+  /**
+   * Writes how the user fits the job (from the job description and the CV)
+   * and tells the phones. Runs in the background; never throws. A failure
+   * leaves the fit empty, to be tried again later.
+   */
+  async writeFit(userId: string, prepId: string): Promise<void> {
+    if (this.fitRunning.has(prepId)) return;
+    this.fitRunning.add(prepId);
+    try {
+      const prep = await this.prisma.interviewPrep.findFirst({ where: { id: prepId, userId } });
+      if (!prep?.jobDescription) return;
+      const { result } = await this.ai.run(userId, (provider) =>
+        jobFitAgent.run(
+          provider,
+          {
+            company: prep.company,
+            role: prep.role,
+            jobDescription: prep.jobDescription!,
+            resume: prep.resumeText,
+          },
+          { userId },
+        ),
+      );
+      // The description may have changed while the fit was being written.
+      const { count } = await this.prisma.interviewPrep.updateMany({
+        where: { id: prepId, jobDescription: prep.jobDescription, resumeText: prep.resumeText },
+        data: { fit: result as unknown as Prisma.InputJsonObject },
+      });
+      this.fitFailedAt.delete(prepId);
+      if (count > 0)
+        this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+    } catch (error) {
+      this.fitFailedAt.set(prepId, Date.now());
+      const message =
+        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+      this.logger.warn(`Fit for prep ${prepId} not written: ${message}`);
+    } finally {
+      this.fitRunning.delete(prepId);
+    }
+  }
+
+  /** Writes the fit again (the user asked); answers at once, the fit follows. */
+  async rewriteFit(userId: string, id: string): Promise<PrepView> {
+    const prep = await this.get(userId, id);
+    if (!prep.jobDescription) {
+      throw Problems.validation({ jobDescription: ['Add the job description first.'] });
+    }
+    this.fitFailedAt.delete(id);
+    void this.writeFit(userId, id);
+    return prep;
+  }
+
+  /** Upcoming preps with a job description and no fit get one, one at a time. */
+  async fillMissingFits(userId: string): Promise<void> {
+    const preps = await this.prisma.interviewPrep
+      .findMany({ where: { userId, ...missingFit() }, select: { id: true } })
+      .catch(() => []);
+    for (const { id } of preps) {
+      const failed = this.fitFailedAt.get(id);
+      if (failed !== undefined && Date.now() - failed < FIT_RETRY_MS) continue;
+      await this.writeFit(userId, id);
     }
   }
 
@@ -436,11 +543,18 @@ function resumeData(resume: PrepResumeInput | null): {
   };
 }
 
-function toView(
-  prep: InterviewPrep,
-  questions: InterviewPrepQuestion[],
-  mockInterviews: MockInterviewSummary[],
-): PrepView {
+/** Ready, upcoming preps with a job description and no fit yet. */
+function missingFit(): Prisma.InterviewPrepWhereInput {
+  return {
+    status: 'READY',
+    jobDescription: { not: null },
+    fit: { equals: Prisma.DbNull },
+    scheduledAt: { gt: new Date(Date.now() - DAY_MS) },
+  };
+}
+
+function toView(prep: PrepRow, mockInterviews: MockInterviewSummary[]): PrepView {
+  const questions = prep.questions;
   const answered = questions.filter((q) => q.score !== null);
   return {
     id: prep.id,
@@ -462,6 +576,9 @@ function toView(
     error: prep.error,
     generatedBy: (prep.generatedBy as PrepAiSource | null) ?? null,
     plan: (prep.plan as PrepView['plan']) ?? null,
+    fit: (prep.fit as PrepView['fit']) ?? null,
+    jdSource: (prep.jdSource as JdSource | null) ?? null,
+    applicationId: prep.links[0]?.applicationId ?? null,
     questions: questions.map(toQuestionView),
     progress: {
       answered: answered.length,

@@ -207,6 +207,13 @@ async fn check_inbox(step: &StepCtx, tracked: &[(Application, Job)]) -> CoreResu
         let reopened = reopen_if_incomplete(&mut application, &reply)?;
         app.store.put(&application)?;
         found += 1;
+        if let Some(input) = interview_from_reply(&application, &reply) {
+            if let Err(error) =
+                super::orchestrator::record_interview(app.clone(), &application.id, input).await
+            {
+                tracing::warn!(%error, application_id = %application.id, "interview from email not recorded");
+            }
+        }
         if reopened {
             if let Ok(mut job) = app.store.require::<Job>(&application.job_id) {
                 job.status = JobStatus::ManualActionRequired;
@@ -258,6 +265,41 @@ async fn check_inbox(step: &StepCtx, tracked: &[(Application, Job)]) -> CoreResu
         },
     );
     Ok(found)
+}
+
+/// An interview invite with an exact date and time becomes an interview on
+/// the application (so the calendar, the reminders and interview prep see
+/// it), unless one is already recorded within three hours of it.
+pub fn interview_from_reply(
+    application: &Application,
+    reply: &EmailReply,
+) -> Option<InterviewInput> {
+    if reply.kind != "INTERVIEW" {
+        return None;
+    }
+    let at = reply.interview_at?;
+    if at < now() - Duration::hours(12) {
+        return None;
+    }
+    let close = application.interviews.iter().any(|i| {
+        i.scheduled_at
+            .is_some_and(|t| (t - at).num_minutes().abs() <= 180)
+    });
+    if close {
+        return None;
+    }
+    let mode = reply.interview_mode.trim().to_uppercase();
+    Some(InterviewInput {
+        scheduled_at: Some(at),
+        mode: if INTERVIEW_MODES.contains(&mode.as_str()) {
+            mode
+        } else {
+            String::new()
+        },
+        round: reply.interview_round.trim().chars().take(80).collect(),
+        contact: reply.from.trim().to_string(),
+        notes: format!("From the email \"{}\"", reply.subject.trim()),
+    })
 }
 
 /// An `INCOMPLETE` reply to an application counted as sent moves it back to

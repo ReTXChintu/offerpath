@@ -5,7 +5,7 @@ app) shows four things together:
 
 - **Interviews** recorded on applications (an application → record an
   interview). They come from the hunt data the desktop syncs.
-- **Interview preps** (Grow → Interview prep). A prep for an interview that is
+- **Interview preps** (Grow → Interview prep; see `interview-prep.md`). A prep for an interview that is
   also recorded on an application appears once, with links to both.
 - **Your own events**: anything added with **Add event**, such as a follow-up,
   a reminder or a call. Each has an optional reminder (at the start, 10 or 30

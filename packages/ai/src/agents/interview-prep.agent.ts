@@ -151,8 +151,8 @@ export const prepAnswerGradeSchema = z.object({
   score: wholeNumber(0, 10),
   covered: list(text(240), 0, 7),
   missed: list(text(240), 0, 7),
-  /** Two or three sentences the user can act on in the next attempt. */
-  feedback: text(900),
+  /** A few sentences the user can act on in the next attempt. */
+  feedback: text(1_600),
 });
 
 export type PrepAnswerGradeOutput = z.infer<typeof prepAnswerGradeSchema>;
@@ -183,7 +183,9 @@ Rules:
 - Grade against the key points. Score 10 means every point is covered correctly; 0 means nothing relevant.
 - List which key points were covered and which were missed, in the key points' own words.
 - Feedback is specific and actionable: what to add or fix next time. Do not write the full answer for them.
-- A spoken-style, informal answer is fine; judge substance, not grammar.`,
+- A spoken-style, informal answer is fine; judge substance, not grammar.
+
+Sizes: feedback is at most 5 sentences and under 150 words; name what to add, don't explain each point at length (the missed list already names them). Each covered or missed item is one short phrase.`,
         },
         {
           role: 'user',

@@ -92,6 +92,9 @@ function prep(over: Partial<PrepView> = {}): PrepView {
     includeDsa: false,
     resume: null,
     mockInterviews: [],
+    fit: null,
+    jdSource: null,
+    applicationId: null,
     createdAt: new Date().toISOString(),
     ...over,
   };
@@ -275,6 +278,56 @@ describe('a prep', () => {
     expect(screen.getByRole('group', { name: 'Question 1' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Technical' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Behavioral' })).toBeInTheDocument();
+  });
+
+  it('shows how you fit the job, where its description came from, and compares again', async () => {
+    const user = userEvent.setup();
+    const fit = {
+      skillsRequired: 'Node.js, PostgreSQL and queues; 3 years.',
+      skillsMatched: 'Node.js and PostgreSQL at iBoon.',
+      skillsMissing: 'Kafka is not shown.',
+      workOverlap: { level: 'STRONG' as const, text: 'You build APIs every day.' },
+      domainOverlap: { level: 'UNKNOWN' as const, text: 'The description names no domain.' },
+      areasToStudy: 'Kafka basics, then query plans.',
+    };
+    const request = router((path, options) =>
+      path === '/interview-preps/p1/fit' && options?.method === 'POST'
+        ? prep({ fit, jdSource: 'email' })
+        : prep({ fit, jdSource: 'email' }),
+    );
+    renderLearn(<PrepDetail prepId="p1" />, { request });
+
+    const panel = (await screen.findByRole('heading', { name: 'How you fit this job' })).closest(
+      'section',
+    )!;
+    for (const name of [
+      'Skills the job asks for',
+      'What you have',
+      "What's missing",
+      'Work overlap',
+      'Domain overlap',
+      'Areas to look into',
+    ]) {
+      expect(within(panel).getByRole('region', { name })).toBeInTheDocument();
+    }
+    expect(within(panel).getByText('Kafka is not shown.')).toBeInTheDocument();
+    expect(within(panel).getByText('Strong overlap')).toBeInTheDocument();
+    expect(within(panel).getByText('Not stated')).toBeInTheDocument();
+    expect(screen.getByText('Job description from the invite email')).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Show the job description' }));
+    expect(within(panel).getByText('Node.js and PostgreSQL.')).toBeInTheDocument();
+
+    await user.click(within(panel).getByRole('button', { name: 'Compare again' }));
+    expect(request).toHaveBeenCalledWith('/interview-preps/p1/fit', { method: 'POST' });
+  });
+
+  it('says the fit is being written while it is on its way', async () => {
+    renderLearn(<PrepDetail prepId="p1" />, { request: router(() => prep()) });
+    expect(
+      await screen.findByText(/Comparing the job description with your CV/),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Compare now' })).not.toBeInTheDocument();
   });
 
   it('practises a question: answer, then score, covered, missed and key points', async () => {

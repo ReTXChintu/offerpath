@@ -43,6 +43,7 @@ model User {
   dailyPlans        DailyPlan[]
   aiFallbackKey     AiFallbackKey?
   interviewPreps    InterviewPrep[]
+  interviewPrepLinks InterviewPrepLink[]
   calendarLink      CalendarLink?
   calendarEvents    CalendarEvent[]
   mockInterviews    MockInterview[]
@@ -1536,12 +1537,20 @@ model InterviewPrep {
   plan           Json?
   /// "desktop" (Claude) or "openai" (the fallback), for the UI.
   generatedBy    String?
+  /// How the user fits the job: { skillsRequired, skillsMatched,
+  /// skillsMissing, workOverlap, domainOverlap, areasToStudy } from the
+  /// job-fit agent; null without a job description or until it is written.
+  fit            Json?
+  /// Where the job description came from: "application" (the job Offerpath
+  /// applied to), "email" (the interview invite) or null (typed by the user).
+  jdSource       String?
   createdAt      DateTime            @default(now())
   updatedAt      DateTime            @updatedAt
 
   questions      InterviewPrepQuestion[]
   mockInterviews MockInterview[]
   livePractice   LivePracticeSession[]
+  links          InterviewPrepLink[]
 
   @@index([userId, scheduledAt])
   @@map("interview_preps")
@@ -1613,6 +1622,24 @@ model MockInterviewTurn {
 
   @@unique([interviewId, order])
   @@map("mock_interview_turns")
+}
+
+/// An interview recorded on an application, and the prep made for it. The
+/// link stays when the user deletes the prep (prepId becomes null), so a
+/// deleted prep is never made again.
+model InterviewPrepLink {
+  id            String         @id @default(cuid())
+  userId        String
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  applicationId String
+  interviewId   String
+  prepId        String?
+  prep          InterviewPrep? @relation(fields: [prepId], references: [id], onDelete: SetNull)
+  createdAt     DateTime       @default(now())
+
+  @@unique([userId, applicationId, interviewId])
+  @@index([prepId])
+  @@map("interview_prep_links")
 }
 
 model InterviewPrepQuestion {

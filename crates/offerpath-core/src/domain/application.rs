@@ -296,8 +296,37 @@ pub struct EmailReply {
     /// One or two sentences: what they want and by when.
     #[serde(default)]
     pub summary: String,
+    /// An interview invite's exact date and time, when the email states one.
+    #[serde(
+        default,
+        deserialize_with = "lenient_time",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub interview_at: Option<DateTime<Utc>>,
+    /// An interview invite's mode (one of [`INTERVIEW_MODES`]) and round, as stated.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub interview_mode: String,
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub interview_round: String,
+    /// The job description, word for word, when the email contains one.
+    #[serde(default, skip_serializing_if = "String::is_empty")]
+    pub job_description: String,
     #[serde(default = "now")]
     pub found_at: DateTime<Utc>,
+}
+
+/// A date-time the agent wrote: anything that isn't RFC 3339 is left out
+/// instead of failing the whole inbox check.
+fn lenient_time<'de, D>(deserializer: D) -> Result<Option<DateTime<Utc>>, D::Error>
+where
+    D: serde::Deserializer<'de>,
+{
+    let raw = serde_json::Value::deserialize(deserializer)?;
+    Ok(raw.as_str().and_then(|s| {
+        DateTime::parse_from_rfc3339(s.trim())
+            .ok()
+            .map(|t| t.with_timezone(&Utc))
+    }))
 }
 
 impl EmailReply {

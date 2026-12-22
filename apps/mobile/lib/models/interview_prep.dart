@@ -194,6 +194,53 @@ class PrepResume {
   bool sameAs(PrepResume? other) => other != null && other.source == source && other.text.trim() == text.trim() && (other.fileName ?? '') == (fileName ?? '');
 }
 
+/// How much the user's work or domain overlaps the job's.
+enum FitLevel { strong, partial, none, unknown }
+
+FitLevel _fitLevel(Object? v) => switch (v) {
+      'STRONG' => FitLevel.strong,
+      'PARTIAL' => FitLevel.partial,
+      'NONE' => FitLevel.none,
+      _ => FitLevel.unknown,
+    };
+
+class FitOverlap {
+  const FitOverlap({required this.level, required this.text});
+
+  factory FitOverlap.fromJson(Map<String, dynamic> j) => FitOverlap(level: _fitLevel(j['level']), text: str(j['text']));
+
+  final FitLevel level;
+  final String text;
+}
+
+/// How the user fits the job, from its description and their CV; each part under 100 words.
+class PrepFit {
+  const PrepFit({
+    required this.skillsRequired,
+    required this.skillsMatched,
+    required this.skillsMissing,
+    required this.workOverlap,
+    required this.domainOverlap,
+    required this.areasToStudy,
+  });
+
+  factory PrepFit.fromJson(Map<String, dynamic> j) => PrepFit(
+        skillsRequired: str(j['skillsRequired']),
+        skillsMatched: str(j['skillsMatched']),
+        skillsMissing: str(j['skillsMissing']),
+        workOverlap: FitOverlap.fromJson(mapOrEmpty(j['workOverlap'])),
+        domainOverlap: FitOverlap.fromJson(mapOrEmpty(j['domainOverlap'])),
+        areasToStudy: str(j['areasToStudy']),
+      );
+
+  final String skillsRequired;
+  final String skillsMatched;
+  final String skillsMissing;
+  final FitOverlap workOverlap;
+  final FitOverlap domainOverlap;
+  final String areasToStudy;
+}
+
 /// One interview being prepared for.
 class Prep {
   const Prep({
@@ -213,6 +260,8 @@ class Prep {
     this.includeDsa = false,
     this.resume,
     this.mockInterviews = const [],
+    this.fit,
+    this.jdSource,
   });
 
   factory Prep.fromJson(Map<String, dynamic> j) => Prep(
@@ -232,6 +281,8 @@ class Prep {
         includeDsa: boolOf(j['includeDsa']),
         resume: asMap(j['resume']) == null || str(asMap(j['resume'])!['text']).trim().isEmpty ? null : PrepResume.fromJson(asMap(j['resume'])!),
         mockInterviews: mapList(j['mockInterviews']).map(MockInterviewSummary.fromJson).toList()..sort((a, b) => b.startedAt.compareTo(a.startedAt)),
+        fit: asMap(j['fit']) == null ? null : PrepFit.fromJson(asMap(j['fit'])!),
+        jdSource: optStr(j['jdSource']),
       );
 
   final String id;
@@ -256,6 +307,12 @@ class Prep {
 
   /// Newest first.
   final List<MockInterviewSummary> mockInterviews;
+
+  /// How the user fits the job; null until written, or without a job description.
+  final PrepFit? fit;
+
+  /// "application" or "email" when the job description came with a recorded interview.
+  final String? jdSource;
 
   /// The mock interview still going, if any.
   MockInterviewSummary? get activeMockInterview => mockInterviews.where((m) => m.isInProgress).firstOrNull;

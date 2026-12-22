@@ -24,7 +24,11 @@
               "OTHER"
             ]
           },
-          "summary": { "type": "string" }
+          "summary": { "type": "string" },
+          "interviewAt": { "type": "string" },
+          "interviewMode": { "type": "string", "enum": ["PHONE", "VIDEO", "ON_SITE", "OTHER", ""] },
+          "interviewRound": { "type": "string" },
+          "jobDescription": { "type": "string" }
         },
         "required": ["applicationId", "from", "subject", "folder", "kind", "summary"]
       }

@@ -11,5 +11,6 @@ export * from './engineering.agent.js';
 export * from './concept.agent.js';
 export * from './practice-set.agent.js';
 export * from './interview-prep.agent.js';
+export * from './job-fit.agent.js';
 export * from './mock-interview.agent.js';
 export * from './live-practice.agent.js';

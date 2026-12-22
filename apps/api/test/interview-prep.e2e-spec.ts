@@ -76,6 +76,15 @@ const GRADE = {
   feedback: 'Good on write cost; add when the planner skips a low-selectivity index.',
 };
 
+const FIT = {
+  skillsRequired: 'Node.js, PostgreSQL and queues.',
+  skillsMatched: 'No CV was given.',
+  skillsMissing: 'No CV was given.',
+  workOverlap: { level: 'UNKNOWN', text: 'No CV to compare with.' },
+  domainOverlap: { level: 'UNKNOWN', text: 'The description names no domain.' },
+  areasToStudy: 'Queues that survive a crash, then PostgreSQL indexes.',
+};
+
 /** What `claude -p --output-format json --json-schema` prints. */
 const envelope = (data: unknown) =>
   JSON.stringify({
@@ -179,7 +188,11 @@ describe('on the desktop', () => {
       if (frame.type !== 'ai_job') return;
       const { job } = frame.payload as { job: CliJob };
       jobs.push(job);
-      const data = job.conversation.includes('Answer:') ? GRADE : PLAN;
+      const data = job.conversation.includes('Answer:')
+        ? GRADE
+        : job.system?.includes('You compare one job description')
+          ? FIT
+          : PLAN;
       ws.send(
         JSON.stringify({
           v: 1,
@@ -233,6 +246,13 @@ describe('on the desktop', () => {
       expect(prep).toMatchObject({ status: 'READY', generatedBy: 'desktop' });
       expect(prep.plan.summary).toContain('backend role');
       expect(prep.questions).toHaveLength(4);
+      // How the user fits the job is written just after the plan.
+      const withFit = await waitFor(async () => {
+        const p = (await http.get(`/api/v1/interview-preps/${created.body.id}`).set(auth())).body;
+        return p.fit ? p : undefined;
+      });
+      expect(withFit.fit).toEqual(FIT);
+      expect(withFit.jdSource).toBeNull();
       // Key points stay hidden until the question has been answered.
       expect(prep.questions[0].keyPoints).toBeNull();
       const acme = jobs.find((j) => j.conversation.includes('Company: Acme'));

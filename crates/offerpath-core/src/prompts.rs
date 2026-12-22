@@ -703,7 +703,11 @@ Follow the inbox-tracking skill exactly. Read-only: never reply, send, delete, a
     s.push_str(&section("Skill: inbox-tracking", skills::INBOX_TRACKING));
     s.push_str(&section(
         "Inputs",
-        &json_block(&json!({ "sinceDays": since_days, "applications": applications })),
+        &json_block(&json!({
+            "sinceDays": since_days,
+            "timeZone": chrono::Local::now().format("%:z").to_string(),
+            "applications": applications,
+        })),
     ));
     s.push_str(
         "

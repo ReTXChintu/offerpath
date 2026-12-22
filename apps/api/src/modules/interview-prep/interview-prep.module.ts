@@ -2,6 +2,7 @@ import { Module } from '@nestjs/common';
 
 import { SyncModule } from '../sync/sync.module.js';
 
+import { AutoPrepService } from './application/auto-prep.service.js';
 import { CvService } from './application/cv.service.js';
 import { InterviewPrepService } from './application/interview-prep.service.js';
 import { LivePracticeService } from './application/live-practice.service.js';
@@ -14,7 +15,8 @@ import { MockInterviewController } from './http/mock-interview.controller.js';
 /**
  * Preparing for a real interview: a job description or technologies, a CV
  * and a date in; a plan, likely questions, graded practice and live mock
- * interviews out; live practice with a partner. AI on the desktop first,
+ * interviews out; live practice with a partner. Every interview recorded on
+ * an application gets its prep by itself (`AutoPrepService`). AI on the desktop first,
  * the user's OpenAI key as the fallback; live practice is OpenAI only.
  */
 @Module({
@@ -22,6 +24,7 @@ import { MockInterviewController } from './http/mock-interview.controller.js';
   controllers: [InterviewPrepController, MockInterviewController, LivePracticeController],
   providers: [
     InterviewPrepService,
+    AutoPrepService,
     MockInterviewService,
     LivePracticeService,
     CvService,

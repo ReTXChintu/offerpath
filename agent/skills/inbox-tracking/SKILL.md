@@ -13,6 +13,8 @@ You are operating a real user's browser, signed in to their real Gmail.
   `appliedAt`, `source`, and `knownReplies` (already found; don't report them
   again).
 - `sinceDays`: how far back to look.
+- `timeZone`: the candidate's time zone as a UTC offset (`+05:30`), for
+  interview times that name no zone.
 
 ## Procedure
 
@@ -51,6 +53,23 @@ You are operating a real user's browser, signed in to their real Gmail.
    - `OTHER`.
      `summary`: one or two sentences with what they want and any deadline,
      date or link the candidate needs.
+5. For an `INTERVIEW` message, also read the whole email (and the calendar
+   invite's details if Gmail shows them) and return:
+   - `interviewAt`: the interview's start as an RFC 3339 date-time with its
+     offset (`2026-12-24T10:30:00+05:30`), only when the email states an
+     exact date and time. Use the time zone the email names; when it names
+     none, use the candidate's time zone from the inputs. Leave it out when
+     the email only proposes slots, asks for availability or gives no time.
+   - `interviewMode`: `PHONE`, `VIDEO`, `ON_SITE` or `OTHER`, only when stated
+     (a Meet, Zoom or Teams link is `VIDEO`).
+   - `interviewRound`: the round as the email names it ("Technical R1",
+     "HR screening"), short; empty when not named.
+   - `jobDescription`: the job description, copied word for word from the
+     email body or its text attachment preview, when the email contains one
+     (the role's responsibilities, requirements or skills). Up to about
+     8,000 characters, keeping its headings and bullet lines. Never write
+     one yourself and never copy it from somewhere other than the email:
+     leave it out when the email has none.
 
 ## Never
 

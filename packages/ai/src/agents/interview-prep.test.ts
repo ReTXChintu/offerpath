@@ -68,11 +68,11 @@ describe('interview prep contract', () => {
       score: 12,
       covered: ['State changes'],
       missed: Array.from({ length: 9 }, () => 'Something'),
-      feedback: 'f'.repeat(1_000),
+      feedback: 'f'.repeat(2_000),
     });
     expect(parsed.score).toBe(10);
     expect(parsed.missed).toHaveLength(7);
-    expect(parsed.feedback).toHaveLength(900);
+    expect(parsed.feedback).toHaveLength(1_600);
   });
 
   it('still converts to a strict JSON schema for the model', () => {

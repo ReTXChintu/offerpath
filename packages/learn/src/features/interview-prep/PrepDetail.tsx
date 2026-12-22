@@ -17,13 +17,17 @@ import { describeError } from '../../components/AiOffline';
 import { Spinner } from '../../components/ui';
 import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import {
+  fitPending,
   useDeletePrep,
   useInterviewPrep,
   usePrepAiSource,
   useRegeneratePrep,
+  useRewriteFit,
   useStartMockInterview,
   useUpdatePrep,
+  type FitLevel,
   type MockInterviewSummary,
+  type PrepFit,
   type PrepPlan,
   type PrepUpdate,
   type PrepView,
@@ -120,6 +124,13 @@ export function PrepDetail({ prepId }: { prepId: string }) {
             {by && prep.status !== 'GENERATING' ? (
               <Badge variant="neutral" size="sm" icon="sparkles">
                 {by}
+              </Badge>
+            ) : null}
+            {prep.jdSource ? (
+              <Badge variant="neutral" size="sm">
+                {prep.jdSource === 'email'
+                  ? 'Job description from the invite email'
+                  : 'Job description from your application'}
               </Badge>
             ) : null}
           </span>
@@ -242,49 +253,147 @@ function Generating() {
 function Ready({ prep }: { prep: PrepView }) {
   const { answered, total, averageScore } = prep.progress;
   return (
-    <div className="prep-layout">
-      <div className="col g4" style={{ minWidth: 0 }}>
-        <MockInterviewsPanel prep={prep} />
-        <Panel title="Your practice">
-          <div className="grid grid-2 g3">
-            <Stat label="Answered" value={`${answered}/${total}`} />
-            <Stat
-              label="Average score"
-              value={formatScore(averageScore)}
-              tone={
-                averageScore === null
-                  ? 'default'
-                  : averageScore >= 7
-                    ? 'success'
-                    : averageScore >= 4
-                      ? 'warning'
-                      : 'error'
-              }
-            />
-          </div>
-          <div className="mt3">
-            <ProgressBar
-              pct={total > 0 ? (answered / total) * 100 : 0}
-              thin
-              label={`${answered} of ${total} questions answered`}
-            />
-          </div>
-        </Panel>
-        {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
-        {prep.technologies.length > 0 ? (
-          <Panel title="Technologies">
-            <div className="row g2 wrap">
-              {prep.technologies.map((t) => (
-                <span key={t} className="chip chip-sm">
-                  {t}
-                </span>
-              ))}
+    <>
+      {prep.jobDescription ? <FitPanel prep={prep} /> : null}
+      <div className="prep-layout">
+        <div className="col g4" style={{ minWidth: 0 }}>
+          <MockInterviewsPanel prep={prep} />
+          <Panel title="Your practice">
+            <div className="grid grid-2 g3">
+              <Stat label="Answered" value={`${answered}/${total}`} />
+              <Stat
+                label="Average score"
+                value={formatScore(averageScore)}
+                tone={
+                  averageScore === null
+                    ? 'default'
+                    : averageScore >= 7
+                      ? 'success'
+                      : averageScore >= 4
+                        ? 'warning'
+                        : 'error'
+                }
+              />
+            </div>
+            <div className="mt3">
+              <ProgressBar
+                pct={total > 0 ? (answered / total) * 100 : 0}
+                thin
+                label={`${answered} of ${total} questions answered`}
+              />
             </div>
           </Panel>
-        ) : null}
+          {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
+          {prep.technologies.length > 0 ? (
+            <Panel title="Technologies">
+              <div className="row g2 wrap">
+                {prep.technologies.map((t) => (
+                  <span key={t} className="chip chip-sm">
+                    {t}
+                  </span>
+                ))}
+              </div>
+            </Panel>
+          ) : null}
+        </div>
+        <Questions prep={prep} />
       </div>
-      <Questions prep={prep} />
-    </div>
+    </>
+  );
+}
+
+const LEVEL: Record<FitLevel, { label: string; variant: BadgeVariant }> = {
+  STRONG: { label: 'Strong overlap', variant: 'success' },
+  PARTIAL: { label: 'Some overlap', variant: 'warning' },
+  NONE: { label: 'No overlap', variant: 'error' },
+  UNKNOWN: { label: 'Not stated', variant: 'neutral' },
+};
+
+const FIT_PARTS: {
+  key: keyof PrepFit;
+  title: string;
+}[] = [
+  { key: 'skillsRequired', title: 'Skills the job asks for' },
+  { key: 'skillsMatched', title: 'What you have' },
+  { key: 'skillsMissing', title: "What's missing" },
+  { key: 'workOverlap', title: 'Work overlap' },
+  { key: 'domainOverlap', title: 'Domain overlap' },
+  { key: 'areasToStudy', title: 'Areas to look into' },
+];
+
+/** How the user fits the job, from its description and their CV, written by AI. */
+export function FitPanel({ prep }: { prep: PrepView }) {
+  const rewrite = useRewriteFit(prep.id);
+  const [showJd, setShowJd] = useState(false);
+  const pending = fitPending(prep);
+  const fit = prep.fit;
+
+  return (
+    <Panel
+      title="How you fit this job"
+      className="mb4"
+      action={
+        <div className="row g2 wrap">
+          <Button size="sm" variant="ghost" onClick={() => setShowJd((v) => !v)}>
+            {showJd ? 'Hide the job description' : 'Show the job description'}
+          </Button>
+          {fit || !pending ? (
+            <Button
+              size="sm"
+              icon="refresh"
+              loading={rewrite.isPending}
+              onClick={() => rewrite.mutate()}
+            >
+              {fit ? 'Compare again' : 'Compare now'}
+            </Button>
+          ) : null}
+        </div>
+      }
+    >
+      {rewrite.error ? (
+        <Alert status="error" className="mb3">
+          {describeError(rewrite.error)}
+        </Alert>
+      ) : null}
+      {fit ? (
+        <div className="prep-fit">
+          {FIT_PARTS.map(({ key, title }) => {
+            const part = fit[key];
+            const level = typeof part === 'string' ? null : LEVEL[part.level];
+            return (
+              <section key={key} aria-label={title} className="prep-fit-part">
+                <div className="row items-center g2 wrap">
+                  <h3 className="t-h4" style={{ fontSize: 13.5, margin: 0 }}>
+                    {title}
+                  </h3>
+                  {level ? (
+                    <Badge variant={level.variant} size="sm">
+                      {level.label}
+                    </Badge>
+                  ) : null}
+                </div>
+                <p className="t-small" style={{ margin: '6px 0 0' }}>
+                  {typeof part === 'string' ? part : part.text}
+                </p>
+              </section>
+            );
+          })}
+        </div>
+      ) : pending ? (
+        <div className="row items-center g3" role="status" aria-live="polite">
+          <UiSpinner label="Comparing" />
+          <span className="t-small">
+            Comparing the job description with your CV. This takes about a minute.
+          </span>
+        </div>
+      ) : (
+        <p className="t-small" style={{ margin: 0 }}>
+          Not written yet. Compare now to see which skills the job asks for, which you have,
+          what&apos;s missing and what to look into.
+        </p>
+      )}
+      {showJd ? <pre className="prep-jd-text">{prep.jobDescription}</pre> : null}
+    </Panel>
   );
 }
 

@@ -160,6 +160,13 @@ export class InterviewPrepController {
     return this.preps.regenerate(user.userId, id);
   }
 
+  @Post(':id/fit')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Write how you fit the job again, from its description and your CV' })
+  rewriteFit(@CurrentUser() user: AuthenticatedUser, @Param('id') id: string): Promise<PrepView> {
+    return this.preps.rewriteFit(user.userId, id);
+  }
+
   @Post(':id/questions/:questionId/answer')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({ summary: 'Answer a practice question; AI grades it against the key points' })
