@@ -1,6 +1,6 @@
 {
   "name": "@offerpath/learn",
-  "version": "0.10.14",
+  "version": "0.10.15",
   "private": true,
   "description": "The learning side of Offerpath: ForgeRoutine's pages on @offerpath/ui, over an injected API client, plus Today.",
   "type": "module",
