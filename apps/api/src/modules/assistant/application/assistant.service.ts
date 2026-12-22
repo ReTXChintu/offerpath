@@ -89,7 +89,7 @@ export class AssistantService {
   async messages(userId: string): Promise<AssistantMessageView[]> {
     const rows = await this.prisma.assistantMessage.findMany({
       where: { userId },
-      orderBy: { createdAt: 'desc' },
+      orderBy: [{ createdAt: 'desc' }, { role: 'asc' }],
       take: SHOWN,
     });
     return rows.reverse().map(toView);
@@ -113,7 +113,7 @@ export class AssistantService {
     const [history, context, modelOverride] = await Promise.all([
       this.prisma.assistantMessage.findMany({
         where: { userId },
-        orderBy: { createdAt: 'desc' },
+        orderBy: [{ createdAt: 'desc' }, { role: 'asc' }],
         take: HISTORY_TURNS,
       }),
       this.context(userId, now),
@@ -148,13 +148,19 @@ export class AssistantService {
     const results: ActionResult[] = [];
     for (const action of reply.actions) results.push(await this.run(userId, action));
 
+    const answeredAt = new Date();
     const [asked, answered] = await this.prisma.$transaction([
-      this.prisma.assistantMessage.create({ data: { userId, role: 'user', content: message } }),
+      // Stamped a millisecond apart: with one timestamp the two could come
+      // back in either order, putting the reply above its question.
+      this.prisma.assistantMessage.create({
+        data: { userId, role: 'user', content: message, createdAt: answeredAt },
+      }),
       this.prisma.assistantMessage.create({
         data: {
           userId,
           role: 'assistant',
           content: reply.reply,
+          createdAt: new Date(answeredAt.getTime() + 1),
           actions: results as unknown as Prisma.InputJsonArray,
         },
       }),
