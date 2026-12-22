@@ -1,0 +1,214 @@
+import { z } from 'zod';
+
+import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provider.port.js';
+
+import { words } from './job-fit.agent.js';
+import { list, optionalText, text } from './lenient.js';
+import { PROMPT_VERSION } from './policy.js';
+
+/**
+ * "Learn first" in an interview prep: before answering questions, the user
+ * learns each skill the job asks for.
+ *
+ * Two agents. The first turns the job description into a learning order of
+ * topics (every skill it names, grouped sensibly, foundations first). The
+ * second writes one topic's lesson when the user opens it, so a prep costs
+ * only the lessons actually read.
+ */
+
+// -- The topics --------------------------------------------------------------
+
+export const LESSON_FAMILIARITY = ['NEW', 'REFRESH'] as const;
+
+export const prepTopicsSchema = z.object({
+  topics: list(
+    z.object({
+      /** A short name: "GraphQL", "AWS for a Node app", "Automated testing". */
+      topic: text(80),
+      /** Why this job needs it, in one sentence. */
+      why: text(240),
+      /** What the lesson will cover, as a short phrase list. */
+      covers: text(300),
+      /** NEW when the CV doesn't show it; REFRESH when it does. */
+      familiarity: z.enum(LESSON_FAMILIARITY),
+    }),
+    3,
+    14,
+  ),
+});
+
+export type PrepTopicsOutput = z.infer<typeof prepTopicsSchema>;
+
+export interface PrepTopicsInput {
+  company: string | null;
+  role: string | null;
+  jobDescription: string | null;
+  technologies: readonly string[];
+  resume: string | null;
+  /** The skills the fit summary found missing, when written. */
+  missing?: string | null;
+}
+
+const TOPICS_SYSTEM = `You plan what a candidate should learn before an interview, from the job description, so they can answer the questions with real understanding.
+
+Rules:
+- Cover every skill, tool and practice the job description names (and the listed technologies). Group closely related ones into one topic ("Node.js and Express", "REST and GraphQL" may be two topics if both matter), 6 to 12 topics in all, at most 14.
+- Order them for learning: foundations first, then what builds on them, then the broad practices (testing, cloud, AI integration, delivery).
+- familiarity: REFRESH when the CV shows real use of it, NEW when it doesn't. Be honest: a skill only listed in a skills section, with no project using it, is NEW.
+- why: one sentence on why this job needs it. covers: the 3-6 ideas the lesson will teach, as a short phrase list.
+- Only skills and practices, not soft skills or HR topics (those are practised separately).`;
+
+export const prepTopicsAgent = {
+  name: 'prep-topics' as const,
+  promptVersion: PROMPT_VERSION,
+  contract: prepTopicsSchema,
+
+  buildPrompt(input: PrepTopicsInput): PromptSpec {
+    return {
+      model: 'reasoning',
+      temperature: 0.2,
+      maxTokens: 2_500,
+      messages: [
+        { role: 'system', content: TOPICS_SYSTEM },
+        {
+          role: 'user',
+          content: [
+            input.company ? `Company: ${input.company}` : '',
+            input.role ? `Role: ${input.role}` : '',
+            input.technologies.length > 0 ? `Technologies: ${input.technologies.join(', ')}` : '',
+            input.jobDescription
+              ? `Job description:\n"""\n${input.jobDescription.slice(0, 10_000)}\n"""`
+              : '',
+            input.missing ? `Missing from the CV, per the fit summary: ${input.missing}` : '',
+            input.resume
+              ? `The candidate's CV:\n"""\n${input.resume.slice(0, 8_000)}\n"""`
+              : 'No CV was given.',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        },
+      ],
+    };
+  },
+
+  async run(
+    provider: AIProvider,
+    input: PrepTopicsInput,
+    context: Omit<CallContext, 'agent' | 'promptVersion'>,
+  ): Promise<PrepTopicsOutput> {
+    const result = await provider.structured({
+      prompt: prepTopicsAgent.buildPrompt(input),
+      schema: prepTopicsSchema,
+      schemaName: 'PrepTopics',
+      context: { ...context, agent: 'prep-topics', promptVersion: PROMPT_VERSION },
+    });
+    return result.data;
+  },
+};
+
+// -- One lesson --------------------------------------------------------------
+
+export const prepLessonSchema = z.object({
+  /** What it is, in two or three plain sentences. */
+  summary: words(90),
+  /** Why it matters, for this job. */
+  whyItMatters: words(90),
+  /** The core ideas, each explained plainly. */
+  keyIdeas: list(z.object({ title: text(100), explanation: words(130) }), 2, 7),
+  /** One worked example: a scenario, and how the ideas apply to it. */
+  example: z.object({
+    title: text(120),
+    explanation: words(170),
+    /** A few lines of illustrative code, or empty when code doesn't help. */
+    code: optionalText(1_800),
+    language: optionalText(24),
+  }),
+  /** How interviewers ask about it, and what they listen for. */
+  inTheInterview: words(120),
+  /** How the candidate's own experience connects, honestly. */
+  yourAngle: words(100),
+  /** Mistakes and trade-offs people get wrong. */
+  pitfalls: list(text(240), 1, 6),
+  /** Quick questions to check understanding, with short answers. */
+  checkYourself: list(z.object({ question: text(240), answer: words(80) }), 2, 5),
+  /** Where to read more: names of official docs or well-known resources, no URLs. */
+  learnMore: list(text(160), 0, 4),
+});
+
+export type PrepLessonOutput = z.infer<typeof prepLessonSchema>;
+
+export interface PrepLessonInput {
+  topic: string;
+  why: string;
+  covers: string;
+  familiarity: (typeof LESSON_FAMILIARITY)[number];
+  role: string | null;
+  company: string | null;
+  jobDescription: string | null;
+  resume: string | null;
+}
+
+const LESSON_SYSTEM = `You teach one topic to an experienced engineer before a job interview. They told you they feel they know nothing after trying the interview questions, so teach properly: clear, concrete and correct, building from the basics to what an interviewer will probe. No fluff, no motivational talk.
+
+Write the lesson in these parts:
+- summary: what it is, in plain words.
+- whyItMatters: why this job needs it.
+- keyIdeas: the 3-6 core ideas, each explained so it is understood, not just named (how it works, when to use it, the trade-off).
+- example: one realistic scenario from this kind of job, worked through. "code" may hold a few lines of illustrative code when it makes the idea clear (otherwise leave it empty); never a full solution to an exercise.
+- inTheInterview: how interviewers ask about it and what a strong answer shows.
+- yourAngle: how the candidate's own experience (from the CV) connects; when it doesn't, say so plainly and how to talk about learning it, without pretending.
+- pitfalls: common mistakes and misconceptions.
+- checkYourself: 2-5 short questions with short answers, to test the core ideas.
+- learnMore: names of official docs or well-known resources (no URLs).
+
+Be accurate. Prefer current, mainstream practice. When "familiarity" is REFRESH, move faster through the basics and go deeper; when NEW, start from zero. Plain sentences; no markdown inside the fields.`;
+
+export const prepLessonAgent = {
+  name: 'prep-lesson' as const,
+  promptVersion: PROMPT_VERSION,
+  contract: prepLessonSchema,
+
+  buildPrompt(input: PrepLessonInput): PromptSpec {
+    return {
+      model: 'reasoning',
+      temperature: 0.3,
+      maxTokens: 5_000,
+      messages: [
+        { role: 'system', content: LESSON_SYSTEM },
+        {
+          role: 'user',
+          content: [
+            `Topic: ${input.topic}`,
+            `Why this job needs it: ${input.why}`,
+            `Cover: ${input.covers}`,
+            `Familiarity: ${input.familiarity}`,
+            input.role ? `Role: ${input.role}` : '',
+            input.company ? `Company: ${input.company}` : '',
+            input.jobDescription
+              ? `Job description:\n"""\n${input.jobDescription.slice(0, 6_000)}\n"""`
+              : '',
+            input.resume
+              ? `The candidate's CV:\n"""\n${input.resume.slice(0, 6_000)}\n"""`
+              : 'No CV was given.',
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        },
+      ],
+    };
+  },
+
+  async run(
+    provider: AIProvider,
+    input: PrepLessonInput,
+    context: Omit<CallContext, 'agent' | 'promptVersion'>,
+  ): Promise<PrepLessonOutput> {
+    const result = await provider.structured({
+      prompt: prepLessonAgent.buildPrompt(input),
+      schema: prepLessonSchema,
+      schemaName: 'PrepLesson',
+      context: { ...context, agent: 'prep-lesson', promptVersion: PROMPT_VERSION },
+    });
+    return result.data;
+  },
+};

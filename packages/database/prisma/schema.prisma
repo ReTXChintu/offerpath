@@ -1560,6 +1560,7 @@ model InterviewPrep {
   mockInterviews MockInterview[]
   livePractice   LivePracticeSession[]
   links          InterviewPrepLink[]
+  lessons        InterviewPrepLesson[]
 
   @@index([userId, scheduledAt])
   @@map("interview_preps")
@@ -1648,6 +1649,39 @@ model AssistantMessage {
 
   @@index([userId, createdAt])
   @@map("assistant_messages")
+}
+
+enum PrepLessonStatus {
+  /// Listed, not written yet: written when the user opens it.
+  PENDING
+  WRITING
+  READY
+  FAILED
+}
+
+/// "Learn first": one skill from the job description, taught before the
+/// practice questions (docs/interview-prep.md). The list comes with the prep;
+/// each lesson is written when the user opens it.
+model InterviewPrepLesson {
+  id          String           @id @default(cuid())
+  prepId      String
+  prep        InterviewPrep    @relation(fields: [prepId], references: [id], onDelete: Cascade)
+  order       Int
+  topic       String
+  why         String
+  covers      String
+  /// "NEW" (the CV doesn't show it) or "REFRESH".
+  familiarity String
+  status      PrepLessonStatus @default(PENDING)
+  error       String?
+  /// The lesson (summary, key ideas, example, ...) from the prep-lesson agent.
+  content     Json?
+  learnedAt   DateTime?
+  createdAt   DateTime         @default(now())
+  updatedAt   DateTime         @updatedAt
+
+  @@index([prepId, order])
+  @@map("interview_prep_lessons")
 }
 
 /// An interview recorded on an application, and the prep made for it. The

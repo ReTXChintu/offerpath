@@ -969,3 +969,52 @@ pub fn show_notification(app: tauri::AppHandle, title: String, body: Option<Stri
         &serde_json::json!({ "title": title, "body": body.unwrap_or_default() }),
     );
 }
+
+/// Starts Windows voice typing (the same as pressing Win+H) in the field
+/// that has the focus, for the "Speak" buttons: the user talks and Windows
+/// types it. Elsewhere it is refused with a sentence the UI can show.
+#[tauri::command]
+pub fn start_voice_typing() -> Result<(), String> {
+    #[cfg(windows)]
+    {
+        use windows_sys::Win32::UI::Input::KeyboardAndMouse::{
+            SendInput, INPUT, INPUT_0, INPUT_KEYBOARD, KEYBDINPUT, KEYEVENTF_KEYUP, VK_LWIN,
+        };
+        const VK_H: u16 = 0x48;
+        let key = |vk: u16, up: bool| INPUT {
+            r#type: INPUT_KEYBOARD,
+            Anonymous: INPUT_0 {
+                ki: KEYBDINPUT {
+                    wVk: vk,
+                    wScan: 0,
+                    dwFlags: if up { KEYEVENTF_KEYUP } else { 0 },
+                    time: 0,
+                    dwExtraInfo: 0,
+                },
+            },
+        };
+        let inputs = [
+            key(VK_LWIN, false),
+            key(VK_H, false),
+            key(VK_H, true),
+            key(VK_LWIN, true),
+        ];
+        // SAFETY: a fixed array of well-formed keyboard inputs, with its own size.
+        let sent = unsafe {
+            SendInput(
+                inputs.len() as u32,
+                inputs.as_ptr(),
+                std::mem::size_of::<INPUT>() as i32,
+            )
+        };
+        if sent as usize == inputs.len() {
+            Ok(())
+        } else {
+            Err("Windows didn't start voice typing. Press Win+H in the answer box.".into())
+        }
+    }
+    #[cfg(not(windows))]
+    {
+        Err("Voice typing here is on Windows only.".into())
+    }
+}

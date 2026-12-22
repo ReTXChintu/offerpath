@@ -11,7 +11,10 @@ import {
   jobFitAgent,
   prepAnswerGraderAgent,
   prepBasicsAgent,
+  prepLessonAgent,
+  prepTopicsAgent,
   type CompanyBriefOutput,
+  type PrepLessonOutput,
   type InterviewPrepOutput,
   type JobFitOutput,
   type PrepAnswerGradeOutput,
@@ -70,6 +73,20 @@ export interface PrepQuestionView {
   answeredAt: string | null;
 }
 
+/** "Learn first": one skill from the job, taught before the questions. */
+export interface PrepLessonView {
+  id: string;
+  order: number;
+  topic: string;
+  why: string;
+  covers: string;
+  familiarity: 'NEW' | 'REFRESH';
+  status: 'PENDING' | 'WRITING' | 'READY' | 'FAILED';
+  error: string | null;
+  content: PrepLessonOutput | null;
+  learnedAt: string | null;
+}
+
 export interface PrepView {
   id: string;
   company: string | null;
@@ -87,6 +104,8 @@ export interface PrepView {
   fit: JobFitOutput | null;
   /** A short brief on the company; null until written. */
   companyBrief: CompanyBriefOutput | null;
+  /** "Learn first": the job's skills in learning order; empty until listed. */
+  lessons: PrepLessonView[];
   /** "application" or "email" for a prep made for a recorded interview; null when typed. */
   jdSource: JdSource | null;
   /** The application whose interview this prep is for, if any. */
@@ -106,6 +125,7 @@ const FIT_RETRY_MS = 60 * 60 * 1000;
 const withLinks = {
   questions: { orderBy: { order: 'asc' } },
   links: { select: { applicationId: true } },
+  lessons: { orderBy: { order: 'asc' } },
 } satisfies Prisma.InterviewPrepInclude;
 type PrepRow = Prisma.InterviewPrepGetPayload<{ include: typeof withLinks }>;
 
@@ -129,6 +149,9 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
   private readonly fitFailedAt = new Map<string, number>();
   private readonly basicsRunning = new Set<string>();
   private readonly basicsFailedAt = new Map<string, number>();
+  private readonly topicsRunning = new Set<string>();
+  private readonly topicsFailedAt = new Map<string, number>();
+  private readonly lessonsRunning = new Set<string>();
   private unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -150,11 +173,19 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       .findMany({ where: { status: 'GENERATING' }, select: { id: true, userId: true } })
       .then((rows) => rows.forEach((r) => void this.generate(r.userId, r.id)))
       .catch(() => undefined);
-    // Preps made before the fit and the basics existed, or whose fit or
-    // basics failed, get them.
+    // Lessons left WRITING by a restart are written again.
+    void this.prisma.interviewPrepLesson
+      .findMany({
+        where: { status: 'WRITING' },
+        select: { id: true, prep: { select: { id: true, userId: true } } },
+      })
+      .then((rows) => rows.forEach((r) => void this.writeLesson(r.prep.userId, r.prep.id, r.id)))
+      .catch(() => undefined);
+    // Preps made before the fit, the basics and the lessons existed, or
+    // whose writing failed, get them.
     void this.prisma.interviewPrep
       .findMany({
-        where: { OR: [missingFit(), missingBasics()] },
+        where: { OR: [missingFit(), missingBasics(), missingTopics()] },
         select: { userId: true },
         distinct: ['userId'],
       })
@@ -233,6 +264,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       const next = input.jobDescription?.trim() || null;
       if (next !== prep.jobDescription) {
         content.jobDescription = jobDescription = next;
+        content.lessons = { deleteMany: {} };
         // Typed by the user unless it came from an application or an email.
         content.jdSource = next ? (options.jdSource ?? null) : null;
         content.fit = Prisma.DbNull;
@@ -242,6 +274,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       const next = cleanTechnologies(input.technologies);
       if (next.join('\n') !== prep.technologies.join('\n')) {
         content.technologies = technologies = next;
+        content.lessons = { deleteMany: {} };
       }
     }
     if (input.includeDsa !== undefined && input.includeDsa !== prep.includeDsa) {
@@ -347,6 +380,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       this.announce(userId, prepId, prep.company, prep.role, result.questions.length);
       if (prep.jobDescription) await this.writeFit(userId, prepId);
       await this.writeBasics(userId, prepId);
+      await this.writeTopics(userId, prepId);
     } catch (error) {
       const message =
         error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 500);
@@ -419,12 +453,15 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
   async fillMissingFits(userId: string): Promise<void> {
     const recent = (failed: number | undefined) =>
       failed !== undefined && Date.now() - failed < FIT_RETRY_MS;
-    const [fits, basics] = await Promise.all([
+    const [fits, basics, topics] = await Promise.all([
       this.prisma.interviewPrep
         .findMany({ where: { userId, ...missingFit() }, select: { id: true } })
         .catch(() => []),
       this.prisma.interviewPrep
         .findMany({ where: { userId, ...missingBasics() }, select: { id: true } })
+        .catch(() => []),
+      this.prisma.interviewPrep
+        .findMany({ where: { userId, ...missingTopics() }, select: { id: true } })
         .catch(() => []),
     ]);
     for (const { id } of fits) {
@@ -433,6 +470,157 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     for (const { id } of basics) {
       if (!recent(this.basicsFailedAt.get(id))) await this.writeBasics(userId, id);
     }
+    for (const { id } of topics) {
+      if (!recent(this.topicsFailedAt.get(id))) await this.writeTopics(userId, id);
+    }
+  }
+
+  // -- Learn first ------------------------------------------------------------
+
+  /**
+   * Lists what to learn before the questions: every skill the job names, in
+   * learning order, as lessons not yet written. Kept if already listed.
+   * Never throws.
+   */
+  async writeTopics(userId: string, prepId: string, replace = false): Promise<void> {
+    if (this.topicsRunning.has(prepId)) return;
+    this.topicsRunning.add(prepId);
+    try {
+      const prep = await this.prisma.interviewPrep.findFirst({
+        where: { id: prepId, userId },
+        include: { _count: { select: { lessons: true } } },
+      });
+      if (!prep || prep.status !== 'READY') return;
+      if (prep._count.lessons > 0 && !replace) return;
+      const fit = prep.fit as JobFitOutput | null;
+      const { result } = await this.ai.run(userId, (provider) =>
+        prepTopicsAgent.run(
+          provider,
+          {
+            company: prep.company,
+            role: prep.role,
+            jobDescription: prep.jobDescription,
+            technologies: prep.technologies,
+            resume: prep.resumeText,
+            missing: fit?.skillsMissing ?? null,
+          },
+          { userId },
+        ),
+      );
+      await this.prisma.$transaction([
+        this.prisma.interviewPrepLesson.deleteMany({ where: { prepId } }),
+        this.prisma.interviewPrepLesson.createMany({
+          data: result.topics.map((t, order) => ({
+            prepId,
+            order,
+            topic: t.topic,
+            why: t.why,
+            covers: t.covers,
+            familiarity: t.familiarity,
+          })),
+        }),
+      ]);
+      this.topicsFailedAt.delete(prepId);
+      this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+    } catch (error) {
+      this.topicsFailedAt.set(prepId, Date.now());
+      const message =
+        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+      this.logger.warn(`Lessons for prep ${prepId} not listed: ${message}`);
+    } finally {
+      this.topicsRunning.delete(prepId);
+    }
+  }
+
+  /** Lists the lessons again (the user asked); learned marks go with them. */
+  async rewriteTopics(userId: string, id: string): Promise<PrepView> {
+    const prep = await this.get(userId, id);
+    if (prep.status !== 'READY') {
+      throw Problems.conflict('The prep is still being written. Try again once it is ready.');
+    }
+    this.topicsFailedAt.delete(id);
+    void this.writeTopics(userId, id, true);
+    return prep;
+  }
+
+  /** Starts writing one lesson; the prep comes back at once with it WRITING. */
+  async startLesson(userId: string, prepId: string, lessonId: string): Promise<PrepView> {
+    const lesson = await this.prisma.interviewPrepLesson.findFirst({
+      where: { id: lessonId, prepId, prep: { userId } },
+    });
+    if (!lesson) throw Problems.notFound('Lesson');
+    if (lesson.status !== 'WRITING') {
+      await this.prisma.interviewPrepLesson.update({
+        where: { id: lessonId },
+        data: { status: 'WRITING', error: null },
+      });
+      void this.writeLesson(userId, prepId, lessonId);
+    }
+    return this.get(userId, prepId);
+  }
+
+  /** Writes one lesson. Never throws: a failure is kept on the lesson. */
+  async writeLesson(userId: string, prepId: string, lessonId: string): Promise<void> {
+    if (this.lessonsRunning.has(lessonId)) return;
+    this.lessonsRunning.add(lessonId);
+    try {
+      const lesson = await this.prisma.interviewPrepLesson.findFirst({
+        where: { id: lessonId, prepId, prep: { userId } },
+        include: { prep: true },
+      });
+      if (!lesson) return;
+      const { prep } = lesson;
+      const { result } = await this.ai.run(userId, (provider) =>
+        prepLessonAgent.run(
+          provider,
+          {
+            topic: lesson.topic,
+            why: lesson.why,
+            covers: lesson.covers,
+            familiarity: lesson.familiarity === 'REFRESH' ? 'REFRESH' : 'NEW',
+            role: prep.role,
+            company: prep.company,
+            jobDescription: prep.jobDescription,
+            resume: prep.resumeText,
+          },
+          { userId },
+        ),
+      );
+      await this.prisma.interviewPrepLesson.update({
+        where: { id: lessonId },
+        data: {
+          status: 'READY',
+          error: null,
+          content: result as unknown as Prisma.InputJsonObject,
+        },
+      });
+      this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+    } catch (error) {
+      const message =
+        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+      this.logger.warn(`Lesson ${lessonId} not written: ${message}`);
+      await this.prisma.interviewPrepLesson
+        .update({ where: { id: lessonId }, data: { status: 'FAILED', error: message } })
+        .catch(() => undefined);
+      this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+    } finally {
+      this.lessonsRunning.delete(lessonId);
+    }
+  }
+
+  /** Marks a lesson learned, or not. */
+  async markLesson(
+    userId: string,
+    prepId: string,
+    lessonId: string,
+    learned: boolean,
+  ): Promise<PrepView> {
+    const { count } = await this.prisma.interviewPrepLesson.updateMany({
+      where: { id: lessonId, prepId, prep: { userId } },
+      data: { learnedAt: learned ? new Date() : null },
+    });
+    if (count === 0) throw Problems.notFound('Lesson');
+    return this.get(userId, prepId);
   }
 
   /**
@@ -664,6 +852,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
             keyPoints: question.keyPoints,
             answer,
             role: prep.role,
+            resume: prep.resumeText,
           },
           { userId },
         ),
@@ -732,6 +921,15 @@ function resumeData(resume: PrepResumeInput | null): {
   };
 }
 
+/** Ready, upcoming preps with no lessons listed yet. */
+function missingTopics(): Prisma.InterviewPrepWhereInput {
+  return {
+    status: 'READY',
+    lessons: { none: {} },
+    scheduledAt: { gt: new Date(Date.now() - DAY_MS) },
+  };
+}
+
 /** Ready, upcoming preps without their basics yet. */
 function missingBasics(): Prisma.InterviewPrepWhereInput {
   return {
@@ -776,6 +974,18 @@ function toView(prep: PrepRow, mockInterviews: MockInterviewSummary[]): PrepView
     plan: (prep.plan as PrepView['plan']) ?? null,
     fit: (prep.fit as PrepView['fit']) ?? null,
     companyBrief: (prep.companyBrief as PrepView['companyBrief']) ?? null,
+    lessons: prep.lessons.map((l) => ({
+      id: l.id,
+      order: l.order,
+      topic: l.topic,
+      why: l.why,
+      covers: l.covers,
+      familiarity: l.familiarity === 'REFRESH' ? 'REFRESH' : 'NEW',
+      status: l.status,
+      error: l.error,
+      content: (l.content as PrepLessonOutput | null) ?? null,
+      learnedAt: l.learnedAt?.toISOString() ?? null,
+    })),
     jdSource: (prep.jdSource as JdSource | null) ?? null,
     applicationId: prep.links[0]?.applicationId ?? null,
     questions: questions.map(toQuestionView),

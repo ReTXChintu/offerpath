@@ -68,6 +68,12 @@ export interface LearnClient {
    * Optional: a client without it can't set up the voice.
    */
   download?(path: string, options?: DownloadOptions): Promise<ArrayBuffer>;
+  /**
+   * Starts the operating system's voice typing in the focused text field
+   * (Windows: Win+H). Optional: the web app uses the browser's speech
+   * recognition instead, when it has one.
+   */
+  voiceTyping?(): Promise<void>;
 }
 
 export interface FetchClientOptions {

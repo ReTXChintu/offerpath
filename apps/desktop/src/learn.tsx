@@ -75,6 +75,10 @@ export function tauriLearnClient(call: Invoke = invoke as Invoke): LearnClient {
       }
       return (reply.body ?? undefined) as T;
     },
+    /** Windows voice typing (Win+H) in the field that has the focus. */
+    async voiceTyping(): Promise<void> {
+      await call('start_voice_typing', {});
+    },
     /**
      * A file's bytes (the live-practice speaker model), fetched by the Rust
      * side (`learn_api_download`) and handed over as raw bytes. No progress:

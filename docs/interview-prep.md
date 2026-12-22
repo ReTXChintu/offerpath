@@ -29,10 +29,27 @@ desktop, the web app and the phone). It holds:
   Key points come from your CV and from your own saved application answers
   (notice period, salary and so on). They never make up a number or a reason.
   **Write again** on the company panel rewrites the brief and these questions.
+- **Learn first**: every skill the job description names, as lessons in
+  learning order, marked "new to you" or "refresh" against your CV. The list
+  comes with the prep. A lesson is written when you open it, and covers:
+  - what it is, and why this job needs it;
+  - the key ideas, and a worked example (with a little code when it helps);
+  - how interviewers ask about it, and your own angle on it;
+  - the pitfalls, a quick self-check with answers, and what to read next.
+
+  Mark each lesson learned, then practise the questions. On the phone, a
+  lesson you've opened also reads offline.
 - **A plan**: what to expect, focus areas by priority, and a day-by-day schedule
   up to the interview.
-- **Likely questions**: practise each one, and AI grades your answer against the
-  key points.
+- **Likely questions**: practise each one, typed or spoken, and AI grades your
+  answer against the key points.
+  - **Speak**: on the desktop it starts Windows voice typing (Win+H), in the
+    web app the browser's speech recognition, and on the phone the phone's
+    dictation.
+  - **Show the answer**: shows what a strong answer covers, without grading.
+  - The grader sees your CV. It never counts a point as missed when that point
+    assumes experience you don't have, such as foreign clients or other time
+    zones, and it never suggests you claim it.
 - **Mock interviews** and **live practice** (see `mock-interview.md` and
   `live-practice.md`).
 

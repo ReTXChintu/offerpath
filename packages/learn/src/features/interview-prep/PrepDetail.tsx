@@ -15,6 +15,7 @@ import { useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
 import { useAssistantScreen } from '../../components/OfferpathAssistant';
+import { LearnFirst } from './LearnFirst';
 import { Spinner } from '../../components/ui';
 import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import {
@@ -259,6 +260,9 @@ export function prepScreen(prep: PrepView): string {
   const lines = [
     `Interview prep: ${prepTitle(prep)}, ${formatWhen(prep.scheduledAt)}`,
     prep.fit ? `Missing per the job description: ${prep.fit.skillsMissing}` : '',
+    (prep.lessons ?? []).length > 0
+      ? `Learn first: ${prep.lessons.map((l) => `${l.topic}${l.learnedAt ? ' (learned)' : ''}`).join(', ')}`
+      : '',
     ...prep.questions.map((q, i) => {
       const head = `Q${i + 1} (${q.topic}): ${q.question}`;
       if (q.score === null) return `${head}\n  Not answered yet.`;
@@ -277,8 +281,8 @@ export function prepScreen(prep: PrepView): string {
 
 /**
  * A ready prep, top to bottom: what to expect and your progress, how you fit
- * the job, the company, the plan, then the practice questions across the
- * whole width, last.
+ * the job, "Learn first" (a lesson per skill), the company, the plan, then
+ * the practice questions across the whole width, last.
  */
 function Ready({ prep }: { prep: PrepView }) {
   const { answered, total, averageScore } = prep.progress;
@@ -325,6 +329,7 @@ function Ready({ prep }: { prep: PrepView }) {
         </div>
       </div>
       {prep.jobDescription ? <FitPanel prep={prep} /> : null}
+      <LearnFirst prep={prep} />
       <CompanyPanel prep={prep} />
       {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
       {prep.technologies.length > 0 ? (
@@ -638,7 +643,8 @@ function Questions({ prep }: { prep: PrepView }) {
         <h2 className="t-h3">Practise the questions</h2>
         <div className="t-small mt1">
           Answer as you would out loud. AI scores it out of 10 and shows what you covered and what
-          you missed. Try first; &quot;Show the answer&quot; shows what a strong answer covers.
+          you missed. New to some of it? Do &quot;Learn first&quot; above. &quot;Show the
+          answer&quot; shows what a strong answer covers.
         </div>
       </div>
       {groups.map((group) => {

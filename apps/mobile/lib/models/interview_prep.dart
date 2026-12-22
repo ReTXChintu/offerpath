@@ -241,6 +241,99 @@ class PrepFit {
   final String areasToStudy;
 }
 
+/// One lesson of "Learn first": a skill from the job, taught before the questions.
+class PrepLesson {
+  const PrepLesson({
+    required this.id,
+    required this.order,
+    required this.topic,
+    required this.why,
+    required this.covers,
+    required this.familiarity,
+    required this.status,
+    this.error,
+    this.content,
+    this.learnedAt,
+  });
+
+  factory PrepLesson.fromJson(Map<String, dynamic> j) => PrepLesson(
+        id: str(j['id']),
+        order: intOf(j['order']),
+        topic: str(j['topic']),
+        why: str(j['why']),
+        covers: str(j['covers']),
+        familiarity: str(j['familiarity']),
+        status: str(j['status']),
+        error: optStr(j['error']),
+        content: asMap(j['content']) == null ? null : PrepLessonContent.fromJson(asMap(j['content'])!),
+        learnedAt: dateOf(j['learnedAt']),
+      );
+
+  final String id;
+  final int order;
+  final String topic;
+  final String why;
+  final String covers;
+
+  /// NEW (the CV doesn't show it) or REFRESH.
+  final String familiarity;
+
+  /// PENDING (not written yet), WRITING, READY or FAILED.
+  final String status;
+  final String? error;
+  final PrepLessonContent? content;
+  final DateTime? learnedAt;
+
+  bool get isNew => familiarity != 'REFRESH';
+  bool get isWriting => status == 'WRITING';
+  bool get learned => learnedAt != null;
+}
+
+class PrepLessonContent {
+  const PrepLessonContent({
+    required this.summary,
+    required this.whyItMatters,
+    required this.keyIdeas,
+    required this.exampleTitle,
+    required this.exampleExplanation,
+    required this.exampleCode,
+    required this.inTheInterview,
+    required this.yourAngle,
+    required this.pitfalls,
+    required this.checkYourself,
+    required this.learnMore,
+  });
+
+  factory PrepLessonContent.fromJson(Map<String, dynamic> j) {
+    final example = mapOrEmpty(j['example']);
+    return PrepLessonContent(
+      summary: str(j['summary']),
+      whyItMatters: str(j['whyItMatters']),
+      keyIdeas: [for (final k in mapList(j['keyIdeas'])) (str(k['title']), str(k['explanation']))],
+      exampleTitle: str(example['title']),
+      exampleExplanation: str(example['explanation']),
+      exampleCode: str(example['code']),
+      inTheInterview: str(j['inTheInterview']),
+      yourAngle: str(j['yourAngle']),
+      pitfalls: strList(j['pitfalls']),
+      checkYourself: [for (final c in mapList(j['checkYourself'])) (str(c['question']), str(c['answer']))],
+      learnMore: strList(j['learnMore']),
+    );
+  }
+
+  final String summary;
+  final String whyItMatters;
+  final List<(String, String)> keyIdeas;
+  final String exampleTitle;
+  final String exampleExplanation;
+  final String exampleCode;
+  final String inTheInterview;
+  final String yourAngle;
+  final List<String> pitfalls;
+  final List<(String, String)> checkYourself;
+  final List<String> learnMore;
+}
+
 /// A short brief on the company (written without web search).
 class CompanyBrief {
   const CompanyBrief({
@@ -304,6 +397,7 @@ class Prep {
     this.fit,
     this.jdSource,
     this.companyBrief,
+    this.lessons = const [],
   });
 
   factory Prep.fromJson(Map<String, dynamic> j) => Prep(
@@ -326,6 +420,7 @@ class Prep {
         fit: asMap(j['fit']) == null ? null : PrepFit.fromJson(asMap(j['fit'])!),
         jdSource: optStr(j['jdSource']),
         companyBrief: asMap(j['companyBrief']) == null ? null : CompanyBrief.fromJson(asMap(j['companyBrief'])!),
+        lessons: mapList(j['lessons']).map(PrepLesson.fromJson).toList()..sort((a, b) => a.order.compareTo(b.order)),
       );
 
   final String id;
@@ -359,6 +454,9 @@ class Prep {
 
   /// A short brief on the company; null until written.
   final CompanyBrief? companyBrief;
+
+  /// "Learn first", in learning order; empty until listed.
+  final List<PrepLesson> lessons;
 
   /// The mock interview still going, if any.
   MockInterviewSummary? get activeMockInterview => mockInterviews.where((m) => m.isInProgress).firstOrNull;
@@ -407,6 +505,10 @@ class Prep {
       includeDsa: includeDsa,
       resume: resume,
       mockInterviews: mockInterviews,
+      fit: fit,
+      jdSource: jdSource,
+      companyBrief: companyBrief,
+      lessons: lessons,
     );
   }
 }

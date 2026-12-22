@@ -1,7 +1,8 @@
 import { Alert, Badge, Button, Card, Field, Icon, Textarea } from '@offerpath/ui';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
+import { appendSpoken, SpeakButton } from '../../components/SpeakButton';
 import { ApiError, isAiUnavailable } from '../../lib/api';
 import { useAnswerPrepQuestion, type PrepQuestionView } from '../../lib/interview-prep';
 
@@ -37,6 +38,7 @@ export function PrepQuestionCard({
   const answered = question.answeredAt !== null && question.score !== null;
   const [open, setOpen] = useState(false);
   const [draft, setDraft] = useState('');
+  const box = useRef<HTMLTextAreaElement>(null);
   // The answer is there to read, but behind a tap: trying first is the practice.
   const [reveal, setReveal] = useState(false);
 
@@ -84,8 +86,12 @@ export function PrepQuestionCard({
 
       {open ? (
         <div className="col g3 mt4">
-          <Field label="Your answer" hint="Write it as you would say it in the interview.">
+          <Field
+            label="Your answer"
+            hint="Say it or write it as you would in the interview. Speak types what you say."
+          >
             <Textarea
+              ref={box}
               rows={7}
               value={draft}
               onChange={(e) => setDraft(e.target.value)}
@@ -108,6 +114,11 @@ export function PrepQuestionCard({
             >
               {answer.isPending ? 'Grading…' : 'Submit answer'}
             </Button>
+            <SpeakButton
+              target={box}
+              disabled={answer.isPending}
+              onText={(spoken) => setDraft((d) => appendSpoken(d, spoken))}
+            />
             <Button
               variant="ghost"
               disabled={answer.isPending}

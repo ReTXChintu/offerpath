@@ -100,6 +100,34 @@ export interface PrepFit {
   areasToStudy: string;
 }
 
+/** One lesson of "Learn first", written when opened. */
+export interface PrepLessonContent {
+  summary: string;
+  whyItMatters: string;
+  keyIdeas: { title: string; explanation: string }[];
+  example: { title: string; explanation: string; code: string; language: string };
+  inTheInterview: string;
+  yourAngle: string;
+  pitfalls: string[];
+  checkYourself: { question: string; answer: string }[];
+  learnMore: string[];
+}
+
+/** "Learn first": one skill from the job, taught before the questions. */
+export interface PrepLesson {
+  id: string;
+  order: number;
+  topic: string;
+  why: string;
+  covers: string;
+  /** NEW: the CV doesn't show it. REFRESH: it does. */
+  familiarity: 'NEW' | 'REFRESH';
+  status: 'PENDING' | 'WRITING' | 'READY' | 'FAILED';
+  error: string | null;
+  content: PrepLessonContent | null;
+  learnedAt: string | null;
+}
+
 /** Where a prep's job description came from; null when the user typed it. */
 export type JdSource = 'application' | 'email';
 
@@ -118,6 +146,8 @@ export interface PrepView {
   fit: PrepFit | null;
   /** Null until written, just after the plan. */
   companyBrief: CompanyBrief | null;
+  /** "Learn first", in learning order; empty until listed (just after the plan). */
+  lessons: PrepLesson[];
   jdSource: JdSource | null;
   /** The application whose interview this prep was made for, if any. */
   applicationId: string | null;
@@ -347,6 +377,18 @@ export function fitPending(prep: PrepView, now = Date.now()): boolean {
   return now - since < FIT_WAIT_MS;
 }
 
+/** When the user last asked for a prep's lessons to be listed, per prep. */
+const lessonsAskedAt = new Map<string, number>();
+
+/** Whether a lesson is being written, or the list of lessons is on its way. */
+export function lessonsPending(prep: PrepView, now = Date.now()): boolean {
+  const lessons = prep.lessons ?? [];
+  if (lessons.some((l) => l.status === 'WRITING')) return true;
+  if (prep.status !== 'READY' || lessons.length > 0) return false;
+  const since = Math.max(Date.parse(prep.createdAt), lessonsAskedAt.get(prep.id) ?? 0);
+  return now - since < FIT_WAIT_MS * 3;
+}
+
 /** When the user last asked for a prep's basics to be written, per prep. */
 const basicsAskedAt = new Map<string, number>();
 
@@ -366,7 +408,11 @@ export function useInterviewPrep(id: string): UseQueryResult<PrepView> {
     enabled: id.length > 0,
     refetchInterval: (query) => {
       const prep = query.state.data;
-      return prep && (prep.status === 'GENERATING' || fitPending(prep) || basicsPending(prep))
+      return prep &&
+        (prep.status === 'GENERATING' ||
+          fitPending(prep) ||
+          basicsPending(prep) ||
+          lessonsPending(prep))
         ? PREP_POLL_MS
         : false;
     },
@@ -444,6 +490,45 @@ export function useRewriteBasics(id: string) {
       basicsAskedAt.set(id, Date.now());
       return api<PrepView>(`${prepPath(id)}/basics`, { method: 'POST' });
     },
+    onSuccess: store,
+  });
+}
+
+/** Lists what to learn first again, from the job description. */
+export function useRewriteLessons(id: string) {
+  const api = useApi();
+  const store = useStorePrep();
+  return useMutation({
+    mutationFn: () => {
+      lessonsAskedAt.set(id, Date.now());
+      return api<PrepView>(`${prepPath(id)}/lessons`, { method: 'POST' });
+    },
+    onSuccess: store,
+  });
+}
+
+/** Starts writing one lesson; the page polls until it is READY. */
+export function useWriteLesson(id: string) {
+  const api = useApi();
+  const store = useStorePrep();
+  return useMutation({
+    mutationFn: (lessonId: string) =>
+      api<PrepView>(`${prepPath(id)}/lessons/${encodeURIComponent(lessonId)}/write`, {
+        method: 'POST',
+      }),
+    onSuccess: store,
+  });
+}
+
+export function useMarkLesson(id: string) {
+  const api = useApi();
+  const store = useStorePrep();
+  return useMutation({
+    mutationFn: ({ lessonId, learned }: { lessonId: string; learned: boolean }) =>
+      api<PrepView>(`${prepPath(id)}/lessons/${encodeURIComponent(lessonId)}`, {
+        method: 'PATCH',
+        body: { learned },
+      }),
     onSuccess: store,
   });
 }

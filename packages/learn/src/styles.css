@@ -392,6 +392,47 @@ a.prep-card {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.prep-lessons {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+  gap: 10px;
+}
+.prep-lesson-card {
+  width: 100%;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-primary);
+  font: inherit;
+  cursor: pointer;
+}
+.prep-lesson-card:hover,
+.prep-lesson-card.is-open {
+  border-color: var(--primary);
+}
+.prep-lesson-card:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
+.prep-lesson {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+}
+.prep-lesson-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 340px), 1fr));
+  gap: 12px 16px;
+  align-items: start;
+}
 .prep-fit {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

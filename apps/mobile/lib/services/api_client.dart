@@ -358,6 +358,14 @@ class ApiClient {
 
   Future<void> deletePrep(String id) => delete(_prepPath(id));
 
+  /// Starts writing one "Learn first" lesson; the prep comes back with it WRITING.
+  Future<Prep> writeLesson(String prepId, String lessonId) async =>
+      _prep(await post('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}/write'));
+
+  /// Marks a lesson learned, or not.
+  Future<Prep> markLesson(String prepId, String lessonId, {required bool learned}) async =>
+      _prep(await patch('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}', body: {'learned': learned}));
+
   /// Writes the plan and questions again (after a failure).
   Future<Prep> regeneratePrep(String id) async => _prep(await post('${_prepPath(id)}/regenerate'));
 

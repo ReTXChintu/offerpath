@@ -98,6 +98,7 @@ Rules:
 - No trick questions, no trivia about version numbers.
 - Introduction, project walk-throughs and HR questions (why switch, why this company, salary, notice period) are written separately: don't include them.
 - When a CV is given, tie some questions to what it claims (a project, a technology, a number) the way a real interviewer probes a CV, and weigh the focus areas by the gap between the CV and the job.
+- Key points for questions about the candidate's own experience must fit what the CV shows. Never assume experience it doesn't show (foreign clients, time zones, team sizes, tools): write such a point as "if asked about X, answer honestly and say how you would handle it".
 - When DSA is asked for, include 3 or 4 questions of kind DSA: algorithm and data-structure problems at the level this role's interviews use (arrays, hashing, two pointers, trees, graphs, heaps, dynamic programming...). State each like an interview problem with a small example; the key points are the approach, its time and space complexity, and the edge cases. Without DSA, use no DSA questions.
 
 Sizes (longer text is cut off):
@@ -163,6 +164,8 @@ export interface PrepAnswerInput {
   keyPoints: readonly string[];
   answer: string;
   role: string | null;
+  /** The candidate's CV, so experience questions are judged against their real history. */
+  resume?: string | null;
 }
 
 export const prepAnswerGraderAgent = {
@@ -183,7 +186,10 @@ export const prepAnswerGraderAgent = {
 Rules:
 - Grade against the key points. Score 10 means every point is covered correctly; 0 means nothing relevant.
 - List which key points were covered and which were missed, in the key points' own words.
-- Feedback is specific and actionable: what to add or fix next time. Do not write the full answer for them.
+- Judge by meaning, not wording: credit a point when the answer shows it in other words (taking ownership of a problem and buying the team time IS protecting the team).
+- Honesty comes first. When a key point assumes experience the candidate's story and CV don't show (for example a foreign client, another time zone, a team size, a tool they never used), it is not "missed": leave it out of both lists, don't lower the score for it, and never suggest they claim it. At most, say in one sentence how to answer truthfully if they are asked about it ("I haven't yet; here is how I would...").
+- Never contradict yourself: a point can't be both covered and missed.
+- Feedback is specific and actionable: what to add or fix next time, within what really happened. Do not write the full answer for them.
 - A spoken-style, informal answer is fine; judge substance, not grammar.
 
 Sizes: feedback is plain sentences (no markdown, no asterisks, no bullet lists), at most 5 sentences and under 150 words; name what to add, don't explain each point at length (the missed list already names them). Each covered or missed item is one short phrase.`,
@@ -192,6 +198,9 @@ Sizes: feedback is plain sentences (no markdown, no asterisks, no bullet lists),
           role: 'user',
           content: [
             input.role ? `Role: ${input.role}` : '',
+            input.resume
+              ? `The candidate's CV (their real experience):\n"""\n${input.resume.slice(0, 6_000)}\n"""`
+              : '',
             `Question: ${input.question}`,
             `Key points:\n${input.keyPoints.map((p) => `- ${p}`).join('\n')}`,
             `Answer:\n"""\n${input.answer.slice(0, 6_000)}\n"""`,

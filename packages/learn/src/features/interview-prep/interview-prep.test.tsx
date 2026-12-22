@@ -94,6 +94,7 @@ function prep(over: Partial<PrepView> = {}): PrepView {
     mockInterviews: [],
     fit: null,
     companyBrief: null,
+    lessons: [],
     jdSource: null,
     applicationId: null,
     createdAt: new Date().toISOString(),
@@ -321,6 +322,69 @@ describe('a prep', () => {
 
     await user.click(within(panel).getByRole('button', { name: 'Compare again' }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/fit', { method: 'POST' });
+  });
+
+  it('learn first: lists the skills, writes a lesson when opened, and marks it learned', async () => {
+    const user = userEvent.setup();
+    const lesson = (over: Record<string, unknown> = {}) => ({
+      id: 'l1',
+      order: 0,
+      topic: 'GraphQL',
+      why: 'The job lists REST and GraphQL.',
+      covers: 'schemas, resolvers, N+1 and DataLoader',
+      familiarity: 'NEW' as const,
+      status: 'PENDING' as const,
+      error: null,
+      content: null,
+      learnedAt: null,
+      ...over,
+    });
+    const content = {
+      summary: 'A query language for APIs.',
+      whyItMatters: 'Their clients fetch exactly what they need.',
+      keyIdeas: [{ title: 'Resolvers', explanation: 'Functions that fetch each field.' }],
+      example: { title: 'Orders', explanation: 'Batch with DataLoader.', code: '', language: '' },
+      inTheInterview: 'They ask about N+1.',
+      yourAngle: 'You built REST APIs at iBoon.',
+      pitfalls: ['Unbounded query depth'],
+      checkYourself: [{ question: 'What is N+1?', answer: 'One query per item.' }],
+      learnMore: ['GraphQL docs: Learn'],
+    };
+    let state: 'PENDING' | 'READY' = 'PENDING';
+    let learned: string | null = null;
+    const request = router((path, options) => {
+      if (path === '/interview-preps/p1/lessons/l1/write') state = 'READY';
+      if (path === '/interview-preps/p1/lessons/l1' && options?.method === 'PATCH') {
+        learned = new Date().toISOString();
+      }
+      return prep({
+        lessons: [
+          lesson(state === 'READY' ? { status: 'READY', content, learnedAt: learned } : {}),
+          lesson({ id: 'l2', order: 1, topic: 'AWS', why: 'They deploy on AWS.' }),
+        ],
+      });
+    });
+    renderLearn(<PrepDetail prepId="p1" />, { request });
+
+    const list = await screen.findByRole('list', { name: 'Lessons' });
+    expect(within(list).getAllByRole('listitem')).toHaveLength(2);
+    expect(screen.getByText('0/2 learned')).toBeInTheDocument();
+
+    await user.click(within(list).getByRole('button', { name: /GraphQL/ }));
+    expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/write', {
+      method: 'POST',
+    });
+    const lessonView = await screen.findByRole('region', { name: 'Lesson: GraphQL' });
+    expect(await within(lessonView).findByText('A query language for APIs.')).toBeInTheDocument();
+    await user.click(within(lessonView).getByRole('button', { name: 'Show the answer' }));
+    expect(within(lessonView).getByText('One query per item.')).toBeInTheDocument();
+
+    await user.click(within(lessonView).getByRole('button', { name: 'Mark as learned' }));
+    expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1', {
+      method: 'PATCH',
+      body: { learned: true },
+    });
+    expect(await screen.findByText('1/2 learned')).toBeInTheDocument();
   });
 
   it('shows the answer to an unanswered question on request, without grading', async () => {

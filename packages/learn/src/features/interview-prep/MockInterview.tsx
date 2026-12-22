@@ -18,6 +18,7 @@ import {
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
 import { describeError, RequestError } from '../../components/AiOffline';
+import { appendSpoken, SpeakButton } from '../../components/SpeakButton';
 import { CodeBlock } from '../../components/CodeBlock';
 import { Markdown } from '../../components/Markdown';
 import { Spinner, Tabs } from '../../components/ui';
@@ -637,6 +638,8 @@ function Composer({
   );
 
   const [text, setText] = useState('');
+
+  const answerBox = useRef<HTMLTextAreaElement>(null);
   const [code, setCode] = useState('');
   const [sentCode, setSentCode] = useState('');
   const [language, setLanguage] = useState<string | null>(null);
@@ -733,6 +736,7 @@ function Composer({
           </div>
         ) : null}
         <Textarea
+          ref={answerBox}
           aria-label="Your answer"
           rows={coding ? 3 : 4}
           value={text}
@@ -753,8 +757,15 @@ function Composer({
           }}
         />
         <div className="row items-center justify-between g3 wrap">
-          <span className="t-caption">
-            <span className="kbd">Ctrl</span> + <span className="kbd">Enter</span> to send
+          <span className="row items-center g3 wrap">
+            <SpeakButton
+              target={answerBox}
+              disabled={disabled}
+              onText={(spoken) => setText((t) => appendSpoken(t, spoken))}
+            />
+            <span className="t-caption">
+              <span className="kbd">Ctrl</span> + <span className="kbd">Enter</span> to send
+            </span>
           </span>
           <Button
             variant="primary"

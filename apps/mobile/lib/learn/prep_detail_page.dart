@@ -16,6 +16,7 @@ import 'mock_interview_page.dart';
 import 'prep_create_page.dart';
 import 'prep_cv_field.dart';
 import 'prep_practice_page.dart';
+import 'prep_lesson_page.dart';
 import 'prep_study_page.dart';
 import 'prep_widgets.dart';
 import 'ui.dart';
@@ -194,6 +195,19 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(prepErrorMessage(error))));
       }
     }
+  }
+
+  Future<void> _openLesson(PrepLesson lesson) async {
+    await Navigator.of(context).push(MaterialPageRoute<void>(
+      builder: (_) => PrepLessonPage(
+        api: widget.api,
+        prepId: widget.prepId,
+        lesson: lesson,
+        onChanged: (prep) {
+          if (mounted) _show(prep);
+        },
+      ),
+    ));
   }
 
   Future<void> _practise(PrepQuestion question) async {
@@ -413,6 +427,15 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         _FitCard(title: 'Domain overlap', text: prep.fit!.domainOverlap.text, level: prep.fit!.domainOverlap.level),
         _FitCard(title: 'Areas to look into', text: prep.fit!.areasToStudy),
       ],
+      if (prep.lessons.isNotEmpty) ...[
+        const SizedBox(height: 22),
+        SectionLabel('Learn first · ${prep.lessons.where((l) => l.learned).length}/${prep.lessons.length} learned'),
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8),
+          child: Text('Every skill in the job, in the order to learn it. Learn them, then practise the questions.', style: TextStyle(fontSize: 12.5, color: tone.muted)),
+        ),
+        for (final lesson in prep.lessons) _LessonTile(lesson: lesson, onTap: () => _openLesson(lesson)),
+      ],
       if (prep.companyBrief != null) ...[
         const SizedBox(height: 22),
         SectionLabel('About ${prep.company ?? 'the company'}'),
@@ -488,6 +511,32 @@ class _Header extends StatelessWidget {
         Text(source, style: TextStyle(fontSize: 12, color: tone.muted)),
       ],
     ]);
+  }
+}
+
+class _LessonTile extends StatelessWidget {
+  const _LessonTile({required this.lesson, required this.onTap});
+
+  final PrepLesson lesson;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = LearnTone.of(context);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      decoration: BoxDecoration(color: tone.card, border: Border.all(color: tone.line), borderRadius: BorderRadius.circular(12)),
+      child: ListTile(
+        onTap: onTap,
+        title: Text(lesson.topic, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.strong)),
+        subtitle: Text(lesson.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: tone.muted)),
+        trailing: lesson.learned
+            ? const Icon(Icons.check_circle, color: LearnTone.pass)
+            : lesson.isWriting
+                ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
+                : Tag(lesson.isNew ? 'New' : 'Refresh', color: lesson.isNew ? LearnTone.warn : tone.muted),
+      ),
+    );
   }
 }
 

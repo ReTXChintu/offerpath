@@ -249,6 +249,7 @@ pub fn run() {
             commands::get_sync_status,
             commands::learn_api_request,
             commands::show_notification,
+            commands::start_voice_typing,
             commands::learn_api_download,
             commands::get_candidate_profile,
             commands::save_candidate_profile,

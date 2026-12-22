@@ -3,7 +3,11 @@ import { zodToJsonSchema } from 'zod-to-json-schema';
 
 import { toStrictSchema } from '../provider/schema/strict-schema.js';
 
-import { interviewPrepSchema, prepAnswerGradeSchema } from './interview-prep.agent.js';
+import {
+  interviewPrepSchema,
+  prepAnswerGradeSchema,
+  prepAnswerGraderAgent,
+} from './interview-prep.agent.js';
 
 /**
  * The model never sees length or range limits (strict structured output drops
@@ -83,5 +87,20 @@ describe('interview prep contract', () => {
     const { schema } = toStrictSchema(json);
     expect(JSON.stringify(schema)).toContain('"focusAreas"');
     expect(JSON.stringify(schema)).toContain('"SYSTEM_DESIGN"');
+  });
+
+  it('grades against the CV and never asks the candidate to claim experience they lack', () => {
+    const prompt = prepAnswerGraderAgent.buildPrompt({
+      question: 'Describe a time a client changed requirements late.',
+      keyPoints: ['Working with a remote global client across time zones'],
+      answer: 'At Adani in Ahmedabad...',
+      role: 'Senior Full Stack Developer',
+      resume: 'AI-LMS for Adani Renewables, Ahmedabad',
+    });
+    const [system, user] = prompt.messages;
+    expect(system!.content).toContain('Honesty comes first');
+    expect(system!.content).toContain('never suggest they claim it');
+    expect(system!.content).toContain('IS protecting the team');
+    expect(user!.content).toContain('AI-LMS for Adani Renewables, Ahmedabad');
   });
 });

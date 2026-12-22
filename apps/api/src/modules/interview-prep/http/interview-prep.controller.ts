@@ -73,6 +73,8 @@ const startMockSchema = z.object({ restart: z.boolean().optional() });
 
 const answerSchema = z.object({ answer: z.string().trim().min(1).max(6_000) });
 
+const markLessonSchema = z.object({ learned: z.boolean() });
+
 @ApiTags('interview-prep')
 @Controller('interview-preps')
 @UseGuards(JwtAuthGuard)
@@ -177,6 +179,38 @@ export class InterviewPrepController {
     @Param('id') id: string,
   ): Promise<PrepView> {
     return this.preps.rewriteBasics(user.userId, id);
+  }
+
+  @Post(':id/lessons')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'List what to learn first again, from the job description' })
+  rewriteTopics(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+  ): Promise<PrepView> {
+    return this.preps.rewriteTopics(user.userId, id);
+  }
+
+  @Post(':id/lessons/:lessonId/write')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Write one lesson; it comes back WRITING and READY follows' })
+  writeLesson(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('lessonId') lessonId: string,
+  ): Promise<PrepView> {
+    return this.preps.startLesson(user.userId, id, lessonId);
+  }
+
+  @Patch(':id/lessons/:lessonId')
+  @ApiOperation({ summary: 'Mark a lesson learned, or not' })
+  markLesson(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('lessonId') lessonId: string,
+    @Body(new ZodValidationPipe(markLessonSchema)) body: z.infer<typeof markLessonSchema>,
+  ): Promise<PrepView> {
+    return this.preps.markLesson(user.userId, id, lessonId, body.learned);
   }
 
   @Post(':id/questions/:questionId/answer')

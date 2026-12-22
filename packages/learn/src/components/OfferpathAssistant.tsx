@@ -21,6 +21,7 @@ import {
 
 import { describeError } from './AiOffline';
 import { Markdown } from './Markdown';
+import { appendSpoken, SpeakButton } from './SpeakButton';
 import { Spinner } from './ui';
 
 /**
@@ -322,9 +323,16 @@ function AssistantPanel({
           }}
           placeholder="Ask, or tell it what to do…"
         />
-        <Button size="sm" icon="send" onClick={() => send(draft)} disabled={ask.isPending}>
-          Send
-        </Button>
+        <div className="row g2 items-start">
+          <SpeakButton
+            target={inputRef}
+            disabled={ask.isPending}
+            onText={(spoken) => setDraft((d) => appendSpoken(d, spoken))}
+          />
+          <Button size="sm" icon="send" onClick={() => send(draft)} disabled={ask.isPending}>
+            Send
+          </Button>
+        </div>
       </div>
     </aside>
   );
