@@ -1,6 +1,6 @@
 {
   "name": "@offerpath/hunt",
-  "version": "0.10.16",
+  "version": "0.10.17",
   "private": true,
   "description": "The hunt side of Offerpath: Job Hunter's pages and components on @offerpath/ui, over an injected client.",
   "type": "module",
