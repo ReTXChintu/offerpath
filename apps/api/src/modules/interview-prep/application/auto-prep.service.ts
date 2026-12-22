@@ -51,6 +51,9 @@ export class AutoPrepService implements OnApplicationBootstrap, OnModuleDestroy 
   private readonly again = new Set<string>();
   private unsubscribe: (() => void) | null = null;
   private interval: NodeJS.Timeout | null = null;
+  private startup: NodeJS.Timeout | null = null;
+  /** Set on shutdown: no new sweep starts, and one under way stops early. */
+  private stopped = false;
 
   constructor(
     private readonly prisma: PrismaService,
@@ -66,14 +69,19 @@ export class AutoPrepService implements OnApplicationBootstrap, OnModuleDestroy 
     });
     this.interval = setInterval(() => void this.sweepEveryone(), SWEEP_EVERY_MS);
     this.interval.unref();
-    setTimeout(() => void this.sweepEveryone(), 5_000).unref();
+    this.startup = setTimeout(() => void this.sweepEveryone(), 5_000);
+    this.startup.unref();
   }
 
-  onModuleDestroy(): void {
+  /** Waits for a sweep under way, so nothing writes after the app has closed. */
+  async onModuleDestroy(): Promise<void> {
+    this.stopped = true;
     this.unsubscribe?.();
     if (this.interval) clearInterval(this.interval);
+    if (this.startup) clearTimeout(this.startup);
     for (const timer of this.timers.values()) clearTimeout(timer);
     this.timers.clear();
+    await Promise.allSettled([...this.sweeping.values()]);
   }
 
   /** Looks at this user's interviews once their writes settle. */
@@ -95,11 +103,15 @@ export class AutoPrepService implements OnApplicationBootstrap, OnModuleDestroy 
         distinct: ['userId'],
       })
       .catch(() => []);
-    for (const { userId } of users) await this.sweep(userId);
+    for (const { userId } of users) {
+      if (this.stopped) return;
+      await this.sweep(userId);
+    }
   }
 
   /** Never throws. */
   async sweep(userId: string): Promise<void> {
+    if (this.stopped) return;
     const current = this.sweeping.get(userId);
     if (current) {
       this.again.add(userId);
@@ -138,6 +150,7 @@ export class AutoPrepService implements OnApplicationBootstrap, OnModuleDestroy 
     let resume: string | null | undefined;
 
     for (const { application, job, interviewId, at } of interviews) {
+      if (this.stopped) return;
       const applicationId = application.id as string;
       const company = str(job.company);
       const role = str(job.title);
