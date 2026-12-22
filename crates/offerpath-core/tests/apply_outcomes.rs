@@ -83,9 +83,10 @@ async fn the_same_form_reached_twice_leaves_one_application_for_the_user() {
     let (ctx, _dir, ready) = prepared().await;
     assert!(ready.len() >= 2, "two applications to compare");
     // Two listings of one company's job, e.g. from Naukri and Instahyre.
-    let company: String = ctx.store.require::<Job>(&ready[0].job_id).unwrap().company;
+    let first_job: Job = ctx.store.require(&ready[0].job_id).unwrap();
     let mut second: Job = ctx.store.require(&ready[1].job_id).unwrap();
-    second.company = format!(" {} ", company.to_uppercase());
+    second.company = format!(" {} ", first_job.company.to_uppercase());
+    second.title = format!("{} (Remote)", first_job.title);
     ctx.store.put(&second).unwrap();
 
     let form = "https://acme.keka.com/careers/applyjob/146550";
@@ -152,4 +153,66 @@ async fn a_profile_left_with_the_tailored_resume_is_updated_next() {
         Some("current"),
         "the site is behind now"
     );
+}
+
+/// Gives both prepared applications' jobs one company and these titles.
+fn same_company(ctx: &Arc<AppContext>, ready: &[Application], titles: [&str; 2]) {
+    let company: String = ctx.store.require::<Job>(&ready[0].job_id).unwrap().company;
+    for (app, title) in ready.iter().zip(titles) {
+        let mut job: Job = ctx.store.require(&app.job_id).unwrap();
+        job.company = company.clone();
+        job.title = title.into();
+        ctx.store.put(&job).unwrap();
+    }
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn two_jobs_behind_one_sign_in_page_are_not_copies() {
+    let (ctx, _dir, ready) = prepared().await;
+    assert!(ready.len() >= 2);
+    same_company(
+        &ctx,
+        &ready,
+        [
+            "Full Stack Engineer",
+            "Lead Associate | Full Stack Developer",
+        ],
+    );
+    // Deloitte: every job's Apply now ends on the same SuccessFactors sign-in.
+    let sign_in = "https://career44.sapsf.com/careers?company=deloittesh";
+    apply(
+        &ctx,
+        &ready[0].id,
+        &format!("MANUAL_ACTION_REQUIRED url={sign_in}"),
+    )
+    .await;
+    let other = apply(
+        &ctx,
+        &ready[1].id,
+        &format!("MANUAL_ACTION_REQUIRED url={sign_in}"),
+    )
+    .await;
+    assert_eq!(other.status, ApplicationStatus::ManualActionRequired);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn the_job_named_in_the_query_keeps_two_forms_apart() {
+    let (ctx, _dir, ready) = prepared().await;
+    assert!(ready.len() >= 2);
+    same_company(&ctx, &ready, ["Software Engineer", "Software Engineer"]);
+    // Greenhouse: one board path, the job in `gh_jid`.
+    let board = "https://job-boards.greenhouse.io/acme/jobs";
+    apply(
+        &ctx,
+        &ready[0].id,
+        &format!("MANUAL_ACTION_REQUIRED url={board}?gh_jid=1&utm_source=x"),
+    )
+    .await;
+    let other = apply(
+        &ctx,
+        &ready[1].id,
+        &format!("MANUAL_ACTION_REQUIRED url={board}?gh_jid=2"),
+    )
+    .await;
+    assert_eq!(other.status, ApplicationStatus::ManualActionRequired);
 }

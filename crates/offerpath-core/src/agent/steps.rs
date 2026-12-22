@@ -1927,21 +1927,66 @@ pub const DUPLICATE_REASON: &str = "same job as another application";
 /// fragment, lower-cased, so the same form reached from two job sites
 /// compares equal (`…/applyjob/146550?utm_source=instahyre`).
 fn form_address(url: &str) -> Option<String> {
-    let url = url.trim();
-    let base = url
-        .split(['?', '#'])
-        .next()
-        .unwrap_or("")
-        .trim_end_matches('/');
+    let url = url.trim().split('#').next().unwrap_or("");
+    let (base, query) = url.split_once('?').unwrap_or((url, ""));
+    let base = base.trim_end_matches('/');
     let rest = base
         .strip_prefix("https://")
         .or_else(|| base.strip_prefix("http://"))?;
     // A bare site ("https://careers.example.com") isn't one job's form.
-    rest.contains('/').then(|| rest.to_lowercase())
+    if !rest.contains('/') {
+        return None;
+    }
+    // The query often names the job (Greenhouse's `gh_jid`, Workday and
+    // SuccessFactors ids), so it stays; only tracking parameters go.
+    let mut params: Vec<String> = query
+        .split('&')
+        .filter(|p| !p.is_empty())
+        .filter(|p| {
+            let key = p.split('=').next().unwrap_or("").to_lowercase();
+            !(key.starts_with("utm_")
+                || matches!(
+                    key.as_str(),
+                    "ref"
+                        | "src"
+                        | "source"
+                        | "trk"
+                        | "refid"
+                        | "gh_src"
+                        | "lever-source"
+                        | "lever-origin"
+                ))
+        })
+        .map(|p| p.to_lowercase())
+        .collect();
+    params.sort();
+    let mut address = rest.to_lowercase();
+    if !params.is_empty() {
+        address.push('?');
+        address.push_str(&params.join("&"));
+    }
+    Some(address)
 }
 
-/// Another application of the same company that already reached the same
-/// form and is still open or was sent: this one is a second copy of it.
+/// Words of a job title, for telling two listings of one job apart from two
+/// jobs that happen to pass through the same page (a sign-in page).
+fn title_words(title: &str) -> String {
+    title
+        .to_lowercase()
+        .split(|c: char| !c.is_alphanumeric())
+        .filter(|w| !w.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+fn same_title(a: &str, b: &str) -> bool {
+    let (a, b) = (title_words(a), title_words(b));
+    !a.is_empty() && !b.is_empty() && (a == b || a.contains(&b) || b.contains(&a))
+}
+
+/// Another application for the same job (same company and title) that
+/// already reached the same form and is still open or was sent: this one is
+/// a second copy of it.
 fn same_form_elsewhere(
     step: &StepCtx,
     application: &Application,
@@ -1949,11 +1994,10 @@ fn same_form_elsewhere(
     let Some(form) = form_address(&application.application_url) else {
         return Ok(None);
     };
-    let company = step
-        .app
-        .store
-        .get::<Job>(&application.job_id)?
-        .map(|j| j.company.trim().to_lowercase());
+    let Some(job) = step.app.store.get::<Job>(&application.job_id)? else {
+        return Ok(None);
+    };
+    let company = job.company.trim().to_lowercase();
     for other in step.app.store.list::<Application>()? {
         if other.id == application.id
             || matches!(
@@ -1964,13 +2008,14 @@ fn same_form_elsewhere(
         {
             continue;
         }
-        let other_company = step
-            .app
-            .store
-            .get::<Job>(&other.job_id)?
-            .map(|j| j.company.trim().to_lowercase());
-        if other_company == company {
-            return Ok(Some(other));
+        // Same company and the same job: one sign-in page or careers site
+        // can front many different jobs.
+        if let Some(other_job) = step.app.store.get::<Job>(&other.job_id)? {
+            if other_job.company.trim().to_lowercase() == company
+                && same_title(&other_job.title, &job.title)
+            {
+                return Ok(Some(other));
+            }
         }
     }
     Ok(None)
