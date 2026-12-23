@@ -23,9 +23,9 @@ class PrepStudyPage extends StatelessWidget {
         padding: const EdgeInsets.fromLTRB(16, 12, 16, 40),
         children: [
           Text('Try each one out loud first, then read what a strong answer covers.', style: TextStyle(fontSize: 13, color: tone.muted, height: 1.45)),
-          for (final (kind, questions) in prep.questionsByKind) ...[
-            const SizedBox(height: 22),
-            SectionLabel('${prepKindLabel(kind)} · ${questions.length}'),
+          for (final (title, _, questions) in prep.questionSections) ...[
+            if (questions.isEmpty) const SizedBox.shrink() else const SizedBox(height: 22),
+            if (questions.isNotEmpty) SectionLabel('$title · ${questions.length}'),
             for (final q in questions) _StudyCard(question: q, number: ++number),
           ],
         ],

@@ -107,7 +107,7 @@ void main() {
   });
 
   group('prep screen', () {
-    testWidgets('ready: summary, focus areas, schedule and questions by kind; practising updates progress', (tester) async {
+    testWidgets('ready: summary, focus areas, schedule and the questions; practising updates progress', (tester) async {
       tallScreen(tester);
       final fake = FakeApi()
         ..on('GET', '/api/v1/interview-preps/p1', FakeReply.ok(prepJson()))
@@ -120,12 +120,9 @@ void main() {
       expect(find.text('Rendering'), findsOneWidget);
       expect(find.text('Day 1'), findsOneWidget);
       expect(find.text('Re-read React rendering'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('TECHNICAL · 1'), 200);
-      expect(find.text('TECHNICAL · 1'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('SYSTEM DESIGN · 1'), 200);
-      expect(find.text('SYSTEM DESIGN · 1'), findsOneWidget);
-      await tester.scrollUntilVisible(find.text('BEHAVIOURAL · 1'), 200);
-      expect(find.text('BEHAVIOURAL · 1'), findsOneWidget);
+      // Without lessons, the questions are the mixed round.
+      await tester.scrollUntilVisible(find.text('MIXED ROUND · 0/3'), 200);
+      expect(find.text('MIXED ROUND · 0/3'), findsOneWidget);
       await tester.scrollUntilVisible(find.text('0 of 3 practised'), -200);
       expect(find.text('0 of 3 practised'), findsOneWidget);
 

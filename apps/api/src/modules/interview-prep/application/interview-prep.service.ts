@@ -13,6 +13,7 @@ import {
   prepBasicsAgent,
   prepLessonAgent,
   prepTopicsAgent,
+  topicQuestionsAgent,
   type CompanyBriefOutput,
   type PrepLessonOutput,
   type InterviewPrepOutput,
@@ -58,6 +59,8 @@ export interface PrepResumeInput {
 export interface PrepQuestionView {
   id: string;
   order: number;
+  /** The lesson whose practice section it is in; null for HR and the mixed round. */
+  lessonId: string | null;
   kind: string;
   topic: string;
   question: string;
@@ -85,6 +88,9 @@ export interface PrepLessonView {
   error: string | null;
   content: PrepLessonOutput | null;
   learnedAt: string | null;
+  /** Its practice questions: null (none yet), WRITING, READY or FAILED. */
+  questionsStatus: 'WRITING' | 'READY' | 'FAILED' | null;
+  questionsError: string | null;
 }
 
 export interface PrepView {
@@ -119,6 +125,9 @@ export interface PrepView {
 }
 
 const DAY_MS = 24 * 60 * 60 * 1000;
+/** Practice questions per lesson: written with it, and at most. */
+const LESSON_QUESTIONS = 6;
+const LESSON_QUESTIONS_MAX = 10;
 /** A fit that could not be written is tried again after this long. */
 const FIT_RETRY_MS = 60 * 60 * 1000;
 
@@ -152,6 +161,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
   private readonly topicsRunning = new Set<string>();
   private readonly topicsFailedAt = new Map<string, number>();
   private readonly lessonsRunning = new Set<string>();
+  private readonly lessonQuestionsRunning = new Set<string>();
+  private readonly lessonQuestionsFailedAt = new Map<string, number>();
   private unsubscribe: (() => void) | null = null;
 
   constructor(
@@ -173,6 +184,16 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       .findMany({ where: { status: 'GENERATING' }, select: { id: true, userId: true } })
       .then((rows) => rows.forEach((r) => void this.generate(r.userId, r.id)))
       .catch(() => undefined);
+    // A lesson's practice questions left WRITING by a restart are written again.
+    void this.prisma.interviewPrepLesson
+      .findMany({
+        where: { questionsStatus: 'WRITING' },
+        select: { id: true, prep: { select: { id: true, userId: true } } },
+      })
+      .then((rows) =>
+        rows.forEach((r) => void this.writeLessonQuestions(r.prep.userId, r.prep.id, r.id)),
+      )
+      .catch(() => undefined);
     // Lessons left WRITING by a restart are written again.
     void this.prisma.interviewPrepLesson
       .findMany({
@@ -181,11 +202,18 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       })
       .then((rows) => rows.forEach((r) => void this.writeLesson(r.prep.userId, r.prep.id, r.id)))
       .catch(() => undefined);
-    // Preps made before the fit, the basics and the lessons existed, or
-    // whose writing failed, get them.
+    // Preps made before the fit, the basics, the lessons and their practice
+    // sections existed, or whose writing failed, get them.
     void this.prisma.interviewPrep
       .findMany({
-        where: { OR: [missingFit(), missingBasics(), missingTopics()] },
+        where: {
+          OR: [
+            missingFit(),
+            missingBasics(),
+            missingTopics(),
+            { lessons: { some: { status: 'READY', questionsStatus: null } } },
+          ],
+        },
         select: { userId: true },
         distinct: ['userId'],
       })
@@ -350,7 +378,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       );
 
       await this.prisma.$transaction([
-        this.prisma.interviewPrepQuestion.deleteMany({ where: { prepId } }),
+        // The lessons' practice sections stay; HR comes back with the basics.
+        this.prisma.interviewPrepQuestion.deleteMany({ where: { prepId, lessonId: null } }),
         this.prisma.interviewPrepQuestion.createMany({
           data: result.questions.map((q, order) => ({
             prepId,
@@ -472,6 +501,23 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     }
     for (const { id } of topics) {
       if (!recent(this.topicsFailedAt.get(id))) await this.writeTopics(userId, id);
+    }
+    // Lessons written before practice sections existed get theirs.
+    const unpractised = await this.prisma.interviewPrepLesson
+      .findMany({
+        where: {
+          status: 'READY',
+          questionsStatus: null,
+          prep: { userId, scheduledAt: { gt: new Date(Date.now() - DAY_MS) } },
+        },
+        select: { id: true, prepId: true },
+        orderBy: { order: 'asc' },
+      })
+      .catch(() => []);
+    for (const { id, prepId } of unpractised) {
+      if (!recent(this.lessonQuestionsFailedAt.get(id))) {
+        await this.writeLessonQuestions(userId, prepId, id);
+      }
     }
   }
 
@@ -595,6 +641,12 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         },
       });
       this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+      // Its practice section follows, so learning leads straight into practice.
+      await this.prisma.interviewPrepLesson.update({
+        where: { id: lessonId },
+        data: { questionsStatus: 'WRITING', questionsError: null },
+      });
+      void this.writeLessonQuestions(userId, prepId, lessonId);
     } catch (error) {
       const message =
         error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
@@ -605,6 +657,120 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
     } finally {
       this.lessonsRunning.delete(lessonId);
+    }
+  }
+
+  /** Starts writing (more) practice questions for one lesson's section. */
+  async startLessonQuestions(
+    userId: string,
+    prepId: string,
+    lessonId: string,
+    count = LESSON_QUESTIONS,
+  ): Promise<PrepView> {
+    const lesson = await this.prisma.interviewPrepLesson.findFirst({
+      where: { id: lessonId, prepId, prep: { userId } },
+      include: { _count: { select: { questions: true } } },
+    });
+    if (!lesson) throw Problems.notFound('Lesson');
+    if (lesson._count.questions >= LESSON_QUESTIONS_MAX) {
+      throw Problems.conflict(`This section already has ${LESSON_QUESTIONS_MAX} questions.`);
+    }
+    if (lesson.questionsStatus !== 'WRITING') {
+      await this.prisma.interviewPrepLesson.update({
+        where: { id: lessonId },
+        data: { questionsStatus: 'WRITING', questionsError: null },
+      });
+      this.lessonQuestionsFailedAt.delete(lessonId);
+      void this.writeLessonQuestions(userId, prepId, lessonId, count);
+    }
+    return this.get(userId, prepId);
+  }
+
+  /**
+   * Writes practice questions for one lesson's section, added to those it
+   * has (at most ten in all), easy to hard. Never throws.
+   */
+  async writeLessonQuestions(
+    userId: string,
+    prepId: string,
+    lessonId: string,
+    count = LESSON_QUESTIONS,
+  ): Promise<void> {
+    if (this.lessonQuestionsRunning.has(lessonId)) return;
+    this.lessonQuestionsRunning.add(lessonId);
+    try {
+      const lesson = await this.prisma.interviewPrepLesson.findFirst({
+        where: { id: lessonId, prepId, prep: { userId } },
+        include: { prep: true, questions: { select: { question: true } } },
+      });
+      if (!lesson) return;
+      const wanted = Math.min(count, LESSON_QUESTIONS_MAX - lesson.questions.length);
+      if (wanted <= 0) {
+        await this.prisma.interviewPrepLesson.update({
+          where: { id: lessonId },
+          data: { questionsStatus: 'READY', questionsError: null },
+        });
+        return;
+      }
+      const content = lesson.content as PrepLessonOutput | null;
+      const { prep } = lesson;
+      const { result } = await this.ai.run(userId, (provider) =>
+        topicQuestionsAgent.run(
+          provider,
+          {
+            topic: lesson.topic,
+            covers: lesson.covers,
+            familiarity: lesson.familiarity === 'REFRESH' ? 'REFRESH' : 'NEW',
+            keyIdeas: content?.keyIdeas.map((k) => k.title) ?? [],
+            role: prep.role,
+            jobDescription: prep.jobDescription,
+            resume: prep.resumeText,
+            existing: lesson.questions.map((q) => q.question),
+            count: wanted,
+          },
+          { userId },
+        ),
+      );
+      const last = await this.prisma.interviewPrepQuestion.findFirst({
+        where: { prepId },
+        orderBy: { order: 'desc' },
+        select: { order: true },
+      });
+      const start = (last?.order ?? -1) + 1;
+      await this.prisma.$transaction([
+        this.prisma.interviewPrepQuestion.createMany({
+          data: result.questions.slice(0, wanted).map((q, i) => ({
+            prepId,
+            lessonId,
+            order: start + i,
+            kind: q.kind,
+            topic: q.topic,
+            question: q.question,
+            keyPoints: q.keyPoints,
+            difficulty: q.difficulty,
+          })),
+        }),
+        this.prisma.interviewPrepLesson.update({
+          where: { id: lessonId },
+          data: { questionsStatus: 'READY', questionsError: null },
+        }),
+      ]);
+      this.lessonQuestionsFailedAt.delete(lessonId);
+      this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+    } catch (error) {
+      this.lessonQuestionsFailedAt.set(lessonId, Date.now());
+      const message =
+        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+      this.logger.warn(`Questions for lesson ${lessonId} not written: ${message}`);
+      await this.prisma.interviewPrepLesson
+        .update({
+          where: { id: lessonId },
+          data: { questionsStatus: 'FAILED', questionsError: message },
+        })
+        .catch(() => undefined);
+      this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
+    } finally {
+      this.lessonQuestionsRunning.delete(lessonId);
     }
   }
 
@@ -883,6 +1049,7 @@ function toQuestionView(q: InterviewPrepQuestion): PrepQuestionView {
   return {
     id: q.id,
     order: q.order,
+    lessonId: q.lessonId,
     kind: q.kind,
     topic: q.topic,
     question: q.question,
@@ -985,6 +1152,8 @@ function toView(prep: PrepRow, mockInterviews: MockInterviewSummary[]): PrepView
       error: l.error,
       content: (l.content as PrepLessonOutput | null) ?? null,
       learnedAt: l.learnedAt?.toISOString() ?? null,
+      questionsStatus: (l.questionsStatus as PrepLessonView['questionsStatus']) ?? null,
+      questionsError: l.questionsError,
     })),
     jdSource: (prep.jdSource as JdSource | null) ?? null,
     applicationId: prep.links[0]?.applicationId ?? null,

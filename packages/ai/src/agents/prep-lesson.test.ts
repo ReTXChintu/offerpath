@@ -8,6 +8,8 @@ import {
   prepLessonSchema,
   prepTopicsAgent,
   prepTopicsSchema,
+  topicQuestionsAgent,
+  topicQuestionsSchema,
 } from './prep-lesson.agent.js';
 
 describe('learn first', () => {
@@ -70,5 +72,24 @@ describe('learn first', () => {
     });
     expect(prompt.messages[0]!.content).toContain('when NEW, start from zero');
     expect(prompt.messages[1]!.content).toContain('Familiarity: NEW');
+  });
+
+  it('writes a section of questions easy to hard, on one topic, without repeats', () => {
+    expect(() => toStrictSchema(zodToJsonSchema(topicQuestionsSchema) as never)).not.toThrow();
+    const [system, user] = topicQuestionsAgent.buildPrompt({
+      topic: 'GraphQL',
+      covers: 'resolvers, N+1',
+      familiarity: 'NEW',
+      keyIdeas: ['Resolvers', 'DataLoader'],
+      role: 'Backend',
+      jobDescription: 'GraphQL APIs.',
+      resume: null,
+      existing: ['What is a resolver?'],
+      count: 4,
+    }).messages;
+    expect(system!.content).toContain('from easy to hard');
+    expect(system!.content).toContain('never assume they used it');
+    expect(user!.content).toContain('- What is a resolver?');
+    expect(user!.content).toContain('Write 4 questions.');
   });
 });

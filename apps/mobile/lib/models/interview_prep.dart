@@ -107,11 +107,13 @@ class PrepQuestion {
     this.score,
     this.feedback,
     this.answeredAt,
+    this.lessonId,
   });
 
   factory PrepQuestion.fromJson(Map<String, dynamic> j) => PrepQuestion(
         id: str(j['id']),
         order: intOf(j['order']),
+        lessonId: optStr(j['lessonId']),
         kind: str(j['kind'], 'TECHNICAL'),
         topic: str(j['topic']),
         question: str(j['question']),
@@ -142,6 +144,9 @@ class PrepQuestion {
   final double? score;
   final PrepFeedback? feedback;
   final DateTime? answeredAt;
+
+  /// The lesson whose practice section it is in; null for HR and the mixed round.
+  final String? lessonId;
 
   bool get isAnswered => score != null;
 }
@@ -254,6 +259,8 @@ class PrepLesson {
     this.error,
     this.content,
     this.learnedAt,
+    this.questionsStatus,
+    this.questionsError,
   });
 
   factory PrepLesson.fromJson(Map<String, dynamic> j) => PrepLesson(
@@ -267,6 +274,8 @@ class PrepLesson {
         error: optStr(j['error']),
         content: asMap(j['content']) == null ? null : PrepLessonContent.fromJson(asMap(j['content'])!),
         learnedAt: dateOf(j['learnedAt']),
+        questionsStatus: optStr(j['questionsStatus']),
+        questionsError: optStr(j['questionsError']),
       );
 
   final String id;
@@ -284,6 +293,11 @@ class PrepLesson {
   final PrepLessonContent? content;
   final DateTime? learnedAt;
 
+  /// Its practice section: null (none yet), WRITING, READY or FAILED.
+  final String? questionsStatus;
+  final String? questionsError;
+
+  bool get questionsWriting => questionsStatus == 'WRITING';
   bool get isNew => familiarity != 'REFRESH';
   bool get isWriting => status == 'WRITING';
   bool get learned => learnedAt != null;
@@ -475,6 +489,22 @@ class Prep {
   }
 
   /// The questions grouped by kind, in [prepKindOrder].
+  /// The practice questions in sections: introduction and HR, then one per
+  /// "Learn first" lesson in learning order, then the mixed round. Each is
+  /// (title, its lesson or null, its questions); lessons show even when empty.
+  List<(String, PrepLesson?, List<PrepQuestion>)> get questionSections {
+    final ids = {for (final l in lessons) l.id};
+    bool inLesson(PrepQuestion q) => q.lessonId != null && ids.contains(q.lessonId);
+    int byOrder(PrepQuestion a, PrepQuestion b) => a.order.compareTo(b.order);
+    final hr = questions.where((q) => q.kind == 'HR' && !inLesson(q)).toList()..sort(byOrder);
+    final mixed = questions.where((q) => q.kind != 'HR' && !inLesson(q)).toList()..sort(byOrder);
+    return [
+      if (hr.isNotEmpty) (prepKindLabel('HR'), null, hr),
+      for (final (i, lesson) in lessons.indexed) ('${i + 1}. ${lesson.topic}', lesson, questions.where((q) => q.lessonId == lesson.id).toList()..sort(byOrder)),
+      if (mixed.isNotEmpty) ('Mixed round', null, mixed),
+    ];
+  }
+
   List<(String, List<PrepQuestion>)> get questionsByKind {
     final groups = <String, List<PrepQuestion>>{};
     for (final q in questions) {

@@ -362,6 +362,10 @@ class ApiClient {
   Future<Prep> writeLesson(String prepId, String lessonId) async =>
       _prep(await post('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}/write'));
 
+  /// Writes (more) practice questions for a lesson's section; it comes back WRITING.
+  Future<Prep> writeLessonQuestions(String prepId, String lessonId, {int count = 6}) async =>
+      _prep(await post('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}/questions', body: {'count': count}));
+
   /// Marks a lesson learned, or not.
   Future<Prep> markLesson(String prepId, String lessonId, {required bool learned}) async =>
       _prep(await patch('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}', body: {'learned': learned}));

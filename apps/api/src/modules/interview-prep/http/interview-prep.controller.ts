@@ -74,6 +74,7 @@ const startMockSchema = z.object({ restart: z.boolean().optional() });
 const answerSchema = z.object({ answer: z.string().trim().min(1).max(6_000) });
 
 const markLessonSchema = z.object({ learned: z.boolean() });
+const lessonQuestionsSchema = z.object({ count: z.number().int().min(1).max(10).optional() });
 
 @ApiTags('interview-prep')
 @Controller('interview-preps')
@@ -200,6 +201,18 @@ export class InterviewPrepController {
     @Param('lessonId') lessonId: string,
   ): Promise<PrepView> {
     return this.preps.startLesson(user.userId, id, lessonId);
+  }
+
+  @Post(':id/lessons/:lessonId/questions')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: "Write (more) practice questions for a lesson's section" })
+  writeLessonQuestions(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('lessonId') lessonId: string,
+    @Body(new ZodValidationPipe(lessonQuestionsSchema)) body: z.infer<typeof lessonQuestionsSchema>,
+  ): Promise<PrepView> {
+    return this.preps.startLessonQuestions(user.userId, id, lessonId, body.count ?? 6);
   }
 
   @Patch(':id/lessons/:lessonId')

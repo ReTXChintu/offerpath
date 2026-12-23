@@ -97,11 +97,13 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
     }
   }
 
-  /// While AI writes the plan, check again every few seconds (the hub frame
-  /// usually gets here first).
+  /// While AI writes the plan, a lesson or a section's questions, check again
+  /// every few seconds (the hub frame usually gets here first).
   void _schedulePoll() {
     _poll?.cancel();
-    if (!mounted || _prep == null || !_prep!.isGenerating) return;
+    final prep = _prep;
+    final writing = prep != null && (prep.isGenerating || prep.lessons.any((l) => l.isWriting || l.questionsWriting));
+    if (!mounted || !writing) return;
     _poll = Timer(widget.pollEvery, _load);
   }
 
@@ -194,6 +196,15 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         setState(() => _busy = false);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(prepErrorMessage(error))));
       }
+    }
+  }
+
+  Future<void> _writeQuestions(PrepLesson lesson, int count) async {
+    try {
+      _show(await widget.api.writeLessonQuestions(widget.prepId, lesson.id, count: count));
+      _schedulePoll();
+    } catch (error) {
+      if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(prepErrorMessage(error))));
     }
   }
 
@@ -464,9 +475,23 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
           child: Column(children: [for (final day in plan.schedule) _DayRow(day: day, scheduledAt: prep.scheduledAt, total: plan.schedule.length)]),
         ),
       ],
-      for (final (kind, questions) in prep.questionsByKind) ...[
+      for (final (title, lesson, questions) in prep.questionSections) ...[
         const SizedBox(height: 22),
-        SectionLabel('${prepKindLabel(kind)} · ${questions.length}'),
+        Row(children: [
+          Expanded(child: SectionLabel('$title · ${questions.where((q) => q.isAnswered).length}/${questions.length}')),
+          if (lesson != null && lesson.questionsWriting)
+            const Padding(padding: EdgeInsets.only(bottom: 8), child: SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)))
+          else if (lesson != null && questions.length < 10)
+            Padding(
+              padding: const EdgeInsets.only(bottom: 6),
+              child: TextButton(
+                onPressed: () => _writeQuestions(lesson, questions.isEmpty ? 6 : (10 - questions.length).clamp(1, 4)),
+                child: Text(questions.isEmpty ? 'Write questions' : 'More'),
+              ),
+            ),
+        ]),
+        if (lesson != null && lesson.questionsStatus == 'FAILED' && !lesson.questionsWriting)
+          Padding(padding: const EdgeInsets.only(bottom: 6), child: Text(lesson.questionsError ?? "They couldn't be written.", style: TextStyle(fontSize: 12.5, color: LearnTone.warn))),
         for (final q in questions) _QuestionCard(question: q, onTap: () => _practise(q)),
       ],
     ];

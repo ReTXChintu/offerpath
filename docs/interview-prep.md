@@ -37,8 +37,18 @@ desktop, the web app and the phone). It holds:
   - how interviewers ask about it, and your own angle on it;
   - the pitfalls, a quick self-check with answers, and what to read next.
 
-  Mark each lesson learned, then practise the questions. On the phone, a
+  Mark each lesson learned, then practise its questions. On the phone, a
   lesson you've opened also reads offline.
+- **Practice in sections**, in this order:
+  1. introduction and HR;
+  2. one section per lesson, in the same order;
+  3. a mixed round with the plan's own questions.
+
+  A lesson's section is written with the lesson: 6 questions, easy to hard,
+  ending with a design or trade-off question. Where your CV shows the topic,
+  one question is about how you used it. **More questions** adds up to 10 per
+  section. "Read the lesson" and "Practise this topic" link each lesson to its
+  section.
 - **A plan**: what to expect, focus areas by priority, and a day-by-day schedule
   up to the interview.
 - **Likely questions**: practise each one, typed or spoken, and AI grades your

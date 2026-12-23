@@ -1,5 +1,5 @@
 import { Alert, Badge, Button, Panel, ProgressBar, Spinner as UiSpinner } from '@offerpath/ui';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
 import { CodeBlock } from '../../components/CodeBlock';
@@ -32,6 +32,17 @@ export function LearnFirst({ prep }: { prep: PrepView }) {
     setOpenId(lesson.id);
     if (lesson.status === 'PENDING') write.mutate(lesson.id);
   };
+
+  // "Read the lesson" from a practice section opens it here.
+  useEffect(() => {
+    const onOpen = (event: Event) => {
+      const id = (event as CustomEvent<string>).detail;
+      const lesson = (prep.lessons ?? []).find((l) => l.id === id);
+      if (lesson) openLesson(lesson);
+    };
+    window.addEventListener('offerpath:open-lesson', onOpen);
+    return () => window.removeEventListener('offerpath:open-lesson', onOpen);
+  });
 
   return (
     <Panel
@@ -192,6 +203,23 @@ function LessonView({
               onClick={() => mark.mutate({ lessonId: lesson.id, learned: !lesson.learnedAt })}
             >
               {lesson.learnedAt ? 'Learned' : 'Mark as learned'}
+            </Button>
+          ) : null}
+          {lesson.content ? (
+            <Button
+              size="sm"
+              variant="ghost"
+              onClick={() =>
+                document
+                  .getElementById(`practice-${lesson.id}`)
+                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+              }
+            >
+              Practise this topic
+              {(() => {
+                const n = prep.questions.filter((q) => q.lessonId === lesson.id).length;
+                return n > 0 ? ` (${n})` : '';
+              })()}
             </Button>
           ) : null}
           <Button size="sm" variant="ghost" onClick={onNext}>

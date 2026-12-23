@@ -74,4 +74,22 @@ void main() {
     expect(fake.requests.last.body, {'learned': true});
     expect(find.text('Learned'), findsWidgets);
   });
+
+  test('questions come in sections: HR, one per lesson, then the mixed round', () {
+    final prep = Prep.fromJson({
+      ...prepJson(questions: [
+        prepQuestionJson(id: 'q1', kind: 'TECHNICAL', question: 'Mixed.'),
+        prepQuestionJson(id: 'q2', order: 1, kind: 'HR', question: 'Tell me about yourself.'),
+        {...prepQuestionJson(id: 'q3', order: 2, question: 'What is a resolver?'), 'lessonId': 'l1'},
+      ]),
+      'lessons': [
+        lessonJson(status: 'READY', content: true),
+        {...lessonJson(), 'id': 'l2', 'order': 1, 'topic': 'AWS'},
+      ],
+    });
+    final sections = prep.questionSections;
+    expect(sections.map((s) => s.$1), ['Introduction and HR', '1. GraphQL', '2. AWS', 'Mixed round']);
+    expect(sections[1].$3.single.question, 'What is a resolver?');
+    expect(sections[2].$3, isEmpty);
+  });
 }

@@ -278,8 +278,8 @@ describe('a prep', () => {
     expect(screen.getByText('Top priority')).toBeInTheDocument();
     expect(screen.getByText('Indexes and EXPLAIN')).toBeInTheDocument();
     expect(screen.getByRole('group', { name: 'Question 1' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Technical' })).toBeInTheDocument();
-    expect(screen.getByRole('region', { name: 'Behavioral' })).toBeInTheDocument();
+    // Questions without a lesson are the mixed round.
+    expect(screen.getByRole('region', { name: 'Mixed round' })).toBeInTheDocument();
   });
 
   it('shows how you fit the job, where its description came from, and compares again', async () => {
@@ -387,6 +387,58 @@ describe('a prep', () => {
     expect(await screen.findByText('1/2 learned')).toBeInTheDocument();
   });
 
+  it('puts questions in sections: HR, one per lesson in learning order, then the mixed round', async () => {
+    const user = userEvent.setup();
+    const lesson = (
+      id: string,
+      order: number,
+      topic: string,
+      over: Record<string, unknown> = {},
+    ) => ({
+      id,
+      order,
+      topic,
+      why: `Needed: ${topic}.`,
+      covers: 'basics',
+      familiarity: 'NEW' as const,
+      status: 'READY' as const,
+      error: null,
+      content: null,
+      learnedAt: null,
+      questionsStatus: 'READY' as const,
+      questionsError: null,
+      ...over,
+    });
+    const request = router(() =>
+      prep({
+        lessons: [lesson('l1', 0, 'GraphQL'), lesson('l2', 1, 'AWS', { questionsStatus: null })],
+        questions: [
+          question({ id: 'q1', order: 0, kind: 'TECHNICAL', question: 'Mixed one.' }),
+          question({ id: 'q2', order: 1, kind: 'HR', question: 'Tell me about yourself.' }),
+          question({ id: 'q3', order: 2, lessonId: 'l1', question: 'What is a resolver?' }),
+        ],
+      }),
+    );
+    renderLearn(<PrepDetail prepId="p1" />, { request });
+
+    const practice = await screen.findByRole('region', { name: 'Practise the questions' });
+    const names = within(practice)
+      .getAllByRole('region')
+      .map((r) => r.getAttribute('aria-label'));
+    expect(names).toEqual(['Introduction and HR', '1. GraphQL', '2. AWS', 'Mixed round']);
+    expect(
+      within(screen.getByRole('region', { name: '1. GraphQL' })).getByText('What is a resolver?'),
+    ).toBeInTheDocument();
+
+    // A section without questions offers to write them.
+    const aws = screen.getByRole('region', { name: '2. AWS' });
+    await user.click(within(aws).getByRole('button', { name: 'Write questions' }));
+    expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l2/questions', {
+      method: 'POST',
+      body: { count: 6 },
+    });
+  });
+
   it('shows the answer to an unanswered question on request, without grading', async () => {
     const user = userEvent.setup();
     const request = router(() =>
@@ -440,8 +492,8 @@ describe('a prep', () => {
     const groups = screen
       .getAllByRole('region')
       .map((r) => r.getAttribute('aria-label'))
-      .filter((l) => l === 'Introduction and HR' || l === 'Technical');
-    expect(groups).toEqual(['Introduction and HR', 'Technical']);
+      .filter((l) => l === 'Introduction and HR' || l === 'Mixed round');
+    expect(groups).toEqual(['Introduction and HR', 'Mixed round']);
 
     await user.click(within(panel).getByRole('button', { name: 'Write again' }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/basics', { method: 'POST' });
@@ -512,7 +564,7 @@ describe('a prep', () => {
     expect(within(card).getByLabelText('Your answer')).toHaveValue(
       'EXPLAIN ANALYZE, then an index.',
     );
-    expect(await screen.findByText('1/2')).toBeInTheDocument();
+    expect((await screen.findAllByText('1/2')).length).toBeGreaterThan(0);
   });
 
   it('explains when no AI can grade the answer', async () => {

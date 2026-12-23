@@ -35,41 +35,41 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  devices           Device[]
-  pairingCodes      PairingCode[]
-  syncDocuments     SyncDocument[]
-  aiJobs            AiJob[]
-  goal              Goal?
-  dailyPlans        DailyPlan[]
-  aiFallbackKey     AiFallbackKey?
-  interviewPreps    InterviewPrep[]
+  devices            Device[]
+  pairingCodes       PairingCode[]
+  syncDocuments      SyncDocument[]
+  aiJobs             AiJob[]
+  goal               Goal?
+  dailyPlans         DailyPlan[]
+  aiFallbackKey      AiFallbackKey?
+  interviewPreps     InterviewPrep[]
   interviewPrepLinks InterviewPrepLink[]
   assistantMessages  AssistantMessage[]
-  calendarLink      CalendarLink?
-  calendarEvents    CalendarEvent[]
-  mockInterviews    MockInterview[]
-  livePractice      LivePracticeSession[]
-  liveVoice         LivePracticeVoice?
-  portfolio         Portfolio?
-  conceptChats      ConceptChatMessage[]
-  questionAnswers   ConceptQuestionAnswer[]
-  assignments       PracticeAssignment[]
-  preferences       UserPreferences?
-  refreshTokens     RefreshToken[]
-  technologies      UserTechnology[]
-  skills            Skill[]
-  skillEvents       SkillEvent[]
-  attempts          ExerciseAttempt[]
-  submissions       CodeSubmission[]
-  sessions          LearningSession[]
-  routines          Routine[]
-  reviewSchedules   ReviewSchedule[]
-  aiInteractions    AIInteraction[]
-  tokenUsage        TokenUsageDaily[]
-  progressSnapshots ProgressSnapshot[]
-  interviews        Interview[]
-  roadmaps          Roadmap[]
-  generationJobs    GenerationJob[]
+  calendarLink       CalendarLink?
+  calendarEvents     CalendarEvent[]
+  mockInterviews     MockInterview[]
+  livePractice       LivePracticeSession[]
+  liveVoice          LivePracticeVoice?
+  portfolio          Portfolio?
+  conceptChats       ConceptChatMessage[]
+  questionAnswers    ConceptQuestionAnswer[]
+  assignments        PracticeAssignment[]
+  preferences        UserPreferences?
+  refreshTokens      RefreshToken[]
+  technologies       UserTechnology[]
+  skills             Skill[]
+  skillEvents        SkillEvent[]
+  attempts           ExerciseAttempt[]
+  submissions        CodeSubmission[]
+  sessions           LearningSession[]
+  routines           Routine[]
+  reviewSchedules    ReviewSchedule[]
+  aiInteractions     AIInteraction[]
+  tokenUsage         TokenUsageDaily[]
+  progressSnapshots  ProgressSnapshot[]
+  interviews         Interview[]
+  roadmaps           Roadmap[]
+  generationJobs     GenerationJob[]
 
   @@index([archivedAt])
   @@map("users")
@@ -1663,22 +1663,27 @@ enum PrepLessonStatus {
 /// practice questions (docs/interview-prep.md). The list comes with the prep;
 /// each lesson is written when the user opens it.
 model InterviewPrepLesson {
-  id          String           @id @default(cuid())
-  prepId      String
-  prep        InterviewPrep    @relation(fields: [prepId], references: [id], onDelete: Cascade)
-  order       Int
-  topic       String
-  why         String
-  covers      String
+  id              String           @id @default(cuid())
+  prepId          String
+  prep            InterviewPrep    @relation(fields: [prepId], references: [id], onDelete: Cascade)
+  order           Int
+  topic           String
+  why             String
+  covers          String
   /// "NEW" (the CV doesn't show it) or "REFRESH".
-  familiarity String
-  status      PrepLessonStatus @default(PENDING)
-  error       String?
+  familiarity     String
+  status          PrepLessonStatus @default(PENDING)
+  error           String?
   /// The lesson (summary, key ideas, example, ...) from the prep-lesson agent.
-  content     Json?
-  learnedAt   DateTime?
-  createdAt   DateTime         @default(now())
-  updatedAt   DateTime         @updatedAt
+  content         Json?
+  learnedAt       DateTime?
+  /// The section's practice questions: null (none yet), WRITING, READY or FAILED.
+  questionsStatus String?
+  questionsError  String?
+  createdAt       DateTime         @default(now())
+  updatedAt       DateTime         @updatedAt
+
+  questions InterviewPrepQuestion[]
 
   @@index([prepId, order])
   @@map("interview_prep_lessons")
@@ -1703,9 +1708,13 @@ model InterviewPrepLink {
 }
 
 model InterviewPrepQuestion {
-  id         String           @id @default(cuid())
+  id         String               @id @default(cuid())
   prepId     String
-  prep       InterviewPrep    @relation(fields: [prepId], references: [id], onDelete: Cascade)
+  prep       InterviewPrep        @relation(fields: [prepId], references: [id], onDelete: Cascade)
+  /// The "Learn first" lesson whose practice section this is in; null for
+  /// the introduction and HR questions and the mixed round.
+  lessonId   String?
+  lesson     InterviewPrepLesson? @relation(fields: [lessonId], references: [id], onDelete: Cascade)
   order      Int
   kind       PrepQuestionKind
   topic      String
@@ -1718,9 +1727,10 @@ model InterviewPrepQuestion {
   /// { covered[], missed[], feedback } from the grader.
   feedback   Json?
   answeredAt DateTime?
-  createdAt  DateTime         @default(now())
+  createdAt  DateTime             @default(now())
 
   @@index([prepId, order])
+  @@index([lessonId])
   @@map("interview_prep_questions")
 }
 

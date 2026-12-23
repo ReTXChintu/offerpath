@@ -60,6 +60,8 @@ export interface PrepFeedback {
 export interface PrepQuestionView {
   id: string;
   order: number;
+  /** The lesson whose practice section it is in; null for HR and the mixed round. */
+  lessonId?: string | null;
   kind: PrepQuestionKind | string;
   topic: string;
   question: string;
@@ -126,6 +128,9 @@ export interface PrepLesson {
   error: string | null;
   content: PrepLessonContent | null;
   learnedAt: string | null;
+  /** Its practice section: null (none yet), WRITING, READY or FAILED. */
+  questionsStatus?: 'WRITING' | 'READY' | 'FAILED' | null;
+  questionsError?: string | null;
 }
 
 /** Where a prep's job description came from; null when the user typed it. */
@@ -383,7 +388,7 @@ const lessonsAskedAt = new Map<string, number>();
 /** Whether a lesson is being written, or the list of lessons is on its way. */
 export function lessonsPending(prep: PrepView, now = Date.now()): boolean {
   const lessons = prep.lessons ?? [];
-  if (lessons.some((l) => l.status === 'WRITING')) return true;
+  if (lessons.some((l) => l.status === 'WRITING' || l.questionsStatus === 'WRITING')) return true;
   if (prep.status !== 'READY' || lessons.length > 0) return false;
   const since = Math.max(Date.parse(prep.createdAt), lessonsAskedAt.get(prep.id) ?? 0);
   return now - since < FIT_WAIT_MS * 3;
@@ -515,6 +520,20 @@ export function useWriteLesson(id: string) {
     mutationFn: (lessonId: string) =>
       api<PrepView>(`${prepPath(id)}/lessons/${encodeURIComponent(lessonId)}/write`, {
         method: 'POST',
+      }),
+    onSuccess: store,
+  });
+}
+
+/** Writes (more) practice questions for one lesson's section. */
+export function useWriteLessonQuestions(id: string) {
+  const api = useApi();
+  const store = useStorePrep();
+  return useMutation({
+    mutationFn: ({ lessonId, count }: { lessonId: string; count?: number }) =>
+      api<PrepView>(`${prepPath(id)}/lessons/${encodeURIComponent(lessonId)}/questions`, {
+        method: 'POST',
+        body: count ? { count } : {},
       }),
     onSuccess: store,
   });

@@ -3,7 +3,7 @@ import { z } from 'zod';
 import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provider.port.js';
 
 import { words } from './job-fit.agent.js';
-import { list, optionalText, text } from './lenient.js';
+import { list, optionalText, text, wholeNumber } from './lenient.js';
 import { PROMPT_VERSION } from './policy.js';
 
 /**
@@ -208,6 +208,103 @@ export const prepLessonAgent = {
       schema: prepLessonSchema,
       schemaName: 'PrepLesson',
       context: { ...context, agent: 'prep-lesson', promptVersion: PROMPT_VERSION },
+    });
+    return result.data;
+  },
+};
+
+// -- One topic's practice questions -----------------------------------------
+
+export const TOPIC_QUESTION_KINDS = ['TECHNICAL', 'SYSTEM_DESIGN', 'CODING', 'BEHAVIORAL'] as const;
+
+export const topicQuestionsSchema = z.object({
+  questions: list(
+    z.object({
+      kind: z.enum(TOPIC_QUESTION_KINDS),
+      /** The idea it tests, short: "Event loop", "Indexes". */
+      topic: text(80),
+      question: text(600),
+      keyPoints: list(text(240), 1, 7),
+      difficulty: wholeNumber(1, 5),
+    }),
+    1,
+    10,
+  ),
+});
+
+export type TopicQuestionsOutput = z.infer<typeof topicQuestionsSchema>;
+
+export interface TopicQuestionsInput {
+  topic: string;
+  covers: string;
+  familiarity: (typeof LESSON_FAMILIARITY)[number];
+  /** The lesson's key ideas, when written, so questions test what was taught. */
+  keyIdeas: readonly string[];
+  role: string | null;
+  jobDescription: string | null;
+  resume: string | null;
+  /** Questions this section already has; new ones must differ. */
+  existing: readonly string[];
+  count: number;
+}
+
+const TOPIC_QUESTIONS_SYSTEM = `You write practice interview questions on ONE technology or topic, for a candidate who has just studied it, before a real interview for the role given.
+
+Rules:
+- Order them from easy to hard: first the fundamentals an interviewer checks quickly, then realistic scenarios from this kind of job, then a design or trade-off question. For a topic the CV shows (REFRESH), make one question about how they used it in their own work; for a NEW topic, never assume they used it.
+- Each question gets 2-6 key points: what a strong answer covers, as short phrases. Key points must not assume experience the CV doesn't show.
+- Stay on this topic. Don't repeat or reword the existing questions.
+- kind: TECHNICAL for concept and scenario questions, SYSTEM_DESIGN for design, CODING only when the answer is a short piece of code to talk through, BEHAVIORAL for how they used it in their own work.
+- No trick questions, no trivia about version numbers. Difficulty 1-5.`;
+
+export const topicQuestionsAgent = {
+  name: 'prep-topic-questions' as const,
+  promptVersion: PROMPT_VERSION,
+  contract: topicQuestionsSchema,
+
+  buildPrompt(input: TopicQuestionsInput): PromptSpec {
+    return {
+      model: 'reasoning',
+      temperature: 0.3,
+      maxTokens: 4_000,
+      messages: [
+        { role: 'system', content: TOPIC_QUESTIONS_SYSTEM },
+        {
+          role: 'user',
+          content: [
+            `Topic: ${input.topic}`,
+            `It covers: ${input.covers}`,
+            `Familiarity: ${input.familiarity}`,
+            input.keyIdeas.length > 0 ? `Key ideas taught: ${input.keyIdeas.join('; ')}` : '',
+            input.role ? `Role: ${input.role}` : '',
+            input.jobDescription
+              ? `Job description:\n"""\n${input.jobDescription.slice(0, 5_000)}\n"""`
+              : '',
+            input.resume
+              ? `The candidate's CV:\n"""\n${input.resume.slice(0, 5_000)}\n"""`
+              : 'No CV was given.',
+            input.existing.length > 0
+              ? `Existing questions (don't repeat):\n${input.existing.map((q) => `- ${q}`).join('\n')}`
+              : '',
+            `Write ${input.count} questions.`,
+          ]
+            .filter(Boolean)
+            .join('\n\n'),
+        },
+      ],
+    };
+  },
+
+  async run(
+    provider: AIProvider,
+    input: TopicQuestionsInput,
+    context: Omit<CallContext, 'agent' | 'promptVersion'>,
+  ): Promise<TopicQuestionsOutput> {
+    const result = await provider.structured({
+      prompt: topicQuestionsAgent.buildPrompt(input),
+      schema: topicQuestionsSchema,
+      schemaName: 'TopicQuestions',
+      context: { ...context, agent: 'prep-topic-questions', promptVersion: PROMPT_VERSION },
     });
     return result.data;
   },

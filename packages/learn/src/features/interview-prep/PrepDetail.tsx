@@ -29,11 +29,14 @@ import {
   useRewriteFit,
   useStartMockInterview,
   useUpdatePrep,
+  useWriteLessonQuestions,
   type CompanyKnown,
   type FitLevel,
   type MockInterviewSummary,
   type PrepFit,
+  type PrepLesson,
   type PrepPlan,
+  type PrepQuestionView,
   type PrepUpdate,
   type PrepView,
 } from '../../lib/interview-prep';
@@ -62,7 +65,6 @@ import {
   AiSourceNotice,
   formatScore,
   generatedByLabel,
-  KIND_ORDER,
   kindLabel,
   MockStatusBadge,
   PrepStatusBadge,
@@ -638,65 +640,169 @@ function PlanPanels({ plan, scheduledAt }: { plan: PrepPlan; scheduledAt: string
   );
 }
 
-function Questions({ prep }: { prep: PrepView }) {
-  const known = new Set<string>(KIND_ORDER);
-  const kinds = [
-    ...KIND_ORDER,
-    ...new Set(prep.questions.map((q) => q.kind).filter((k) => !known.has(k))),
+interface QuestionSection {
+  key: string;
+  title: string;
+  lesson: PrepLesson | null;
+  questions: PrepQuestionView[];
+}
+
+/**
+ * The practice questions in sections: introduction and HR first, then one
+ * section per "Learn first" lesson, in the same order (easy to hard within
+ * each), then the mixed round.
+ */
+export function questionSections(prep: PrepView): QuestionSection[] {
+  const lessons = prep.lessons ?? [];
+  const lessonIds = new Set(lessons.map((l) => l.id));
+  const byOrder = (a: PrepQuestionView, b: PrepQuestionView) => a.order - b.order;
+  const inLesson = (q: PrepQuestionView) => !!q.lessonId && lessonIds.has(q.lessonId);
+  const sections: QuestionSection[] = [
+    {
+      key: 'hr',
+      title: kindLabel('HR'),
+      lesson: null,
+      questions: prep.questions.filter((q) => q.kind === 'HR' && !inLesson(q)).sort(byOrder),
+    },
+    ...lessons.map((lesson, i) => ({
+      key: lesson.id,
+      title: `${i + 1}. ${lesson.topic}`,
+      lesson,
+      questions: prep.questions.filter((q) => q.lessonId === lesson.id).sort(byOrder),
+    })),
+    {
+      key: 'mixed',
+      title: 'Mixed round',
+      lesson: null,
+      questions: prep.questions.filter((q) => q.kind !== 'HR' && !inLesson(q)).sort(byOrder),
+    },
   ];
-  const groups = kinds
-    .map((kind) => ({
-      kind,
-      questions: prep.questions.filter((q) => q.kind === kind).sort((a, b) => a.order - b.order),
-    }))
-    .filter((g) => g.questions.length > 0);
+  return sections.filter((s) => s.lesson !== null || s.questions.length > 0);
+}
+
+function Questions({ prep }: { prep: PrepView }) {
+  const sections = questionSections(prep);
+  let number = 0;
 
   return (
     <section className="col g5 mt2" style={{ minWidth: 0 }} aria-label="Practise the questions">
       <div>
         <h2 className="t-h3">Practise the questions</h2>
         <div className="t-small mt1">
-          Answer as you would out loud. AI scores it out of 10 and shows what you covered and what
-          you missed. New to some of it? Do &quot;Learn first&quot; above. &quot;Show the
+          One section per topic, in the same order as Learn first: read a lesson, then practise its
+          section. Answer out loud with Speak, or type; AI scores it out of 10. &quot;Show the
           answer&quot; shows what a strong answer covers.
         </div>
       </div>
-      {groups.map((group) => {
-        const answered = group.questions.filter((q) => q.answeredAt !== null);
+      {sections.map((section) => {
+        const answered = section.questions.filter((q) => q.answeredAt !== null);
         const avg =
           answered.length > 0
             ? answered.reduce((sum, q) => sum + (q.score ?? 0), 0) / answered.length
             : null;
         return (
-          <section key={group.kind} aria-label={kindLabel(group.kind)} className="col g3">
-            <div className="row items-center justify-between g2">
-              <h3 className="t-h4">
-                {kindLabel(group.kind)}{' '}
+          <section
+            key={section.key}
+            id={section.lesson ? `practice-${section.lesson.id}` : undefined}
+            aria-label={section.title}
+            className="col g3"
+          >
+            <div className="row items-center justify-between g2 wrap">
+              <h3 className="t-h4 row items-center g2 wrap" style={{ margin: 0 }}>
+                {section.title}
                 <span className="t-caption">
-                  {answered.length}/{group.questions.length}
+                  {answered.length}/{section.questions.length}
                 </span>
+                {section.lesson?.learnedAt ? (
+                  <Badge size="sm" variant="success" icon="check">
+                    Learned
+                  </Badge>
+                ) : null}
               </h3>
-              {avg !== null ? (
-                <Badge variant={scoreVariant(avg)} size="sm">
-                  Average {formatScore(avg)}
-                </Badge>
-              ) : null}
+              <div className="row items-center g2 wrap">
+                {avg !== null ? (
+                  <Badge variant={scoreVariant(avg)} size="sm">
+                    Average {formatScore(avg)}
+                  </Badge>
+                ) : null}
+                {section.lesson ? (
+                  <SectionActions
+                    prepId={prep.id}
+                    lesson={section.lesson}
+                    count={section.questions.length}
+                  />
+                ) : null}
+              </div>
             </div>
-            <div className="prep-question-grid">
-              {group.questions.map((question) => (
-                <PrepQuestionCard
-                  key={question.id}
-                  prepId={prep.id}
-                  question={question}
-                  number={prep.questions.indexOf(question) + 1}
-                />
-              ))}
-            </div>
+            {section.questions.length > 0 ? (
+              <div className="prep-question-grid">
+                {section.questions.map((question) => (
+                  <PrepQuestionCard
+                    key={question.id}
+                    prepId={prep.id}
+                    question={question}
+                    number={++number}
+                  />
+                ))}
+              </div>
+            ) : null}
           </section>
         );
       })}
     </section>
   );
+}
+
+/** A lesson's section: read the lesson, and write (more) questions, up to ten. */
+function SectionActions({
+  prepId,
+  lesson,
+  count,
+}: {
+  prepId: string;
+  lesson: PrepLesson;
+  count: number;
+}) {
+  const write = useWriteLessonQuestions(prepId);
+  const writing = lesson.questionsStatus === 'WRITING' || write.isPending;
+  return (
+    <>
+      <Button size="sm" variant="ghost" onClick={() => openLesson(lesson.id)}>
+        Read the lesson
+      </Button>
+      {writing ? (
+        <span className="row items-center g2 t-caption" role="status">
+          <UiSpinner label="Writing questions" /> Writing questions…
+        </span>
+      ) : count < 10 ? (
+        <Button
+          size="sm"
+          icon={count === 0 ? 'sparkles' : 'plus'}
+          onClick={() =>
+            write.mutate({ lessonId: lesson.id, count: count === 0 ? 6 : Math.min(4, 10 - count) })
+          }
+        >
+          {count === 0 ? 'Write questions' : 'More questions'}
+        </Button>
+      ) : null}
+      {lesson.questionsStatus === 'FAILED' && !writing ? (
+        <span className="t-caption" style={{ color: 'var(--warning)' }}>
+          {lesson.questionsError ?? "They couldn't be written."}
+        </span>
+      ) : null}
+      {write.error ? (
+        <span className="t-caption" style={{ color: 'var(--error)' }}>
+          {describeError(write.error)}
+        </span>
+      ) : null}
+    </>
+  );
+}
+
+/** Opens a lesson in Learn first and scrolls to it. */
+export function openLesson(lessonId: string) {
+  window.dispatchEvent(new CustomEvent('offerpath:open-lesson', { detail: lessonId }));
+  document.getElementById('learn-first')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 }
 
 /**
