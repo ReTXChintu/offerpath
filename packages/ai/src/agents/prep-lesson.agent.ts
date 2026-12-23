@@ -20,6 +20,19 @@ import { PROMPT_VERSION } from './policy.js';
 
 export const LESSON_FAMILIARITY = ['NEW', 'REFRESH'] as const;
 
+/** The areas lessons are grouped under, in this order. */
+export const LESSON_AREAS = [
+  'Languages',
+  'Frontend',
+  'Backend',
+  'Databases',
+  'APIs',
+  'Cloud and DevOps',
+  'Testing and quality',
+  'AI',
+  'Architecture and practice',
+] as const;
+
 export const prepTopicsSchema = z.object({
   topics: list(
     z.object({
@@ -31,9 +44,11 @@ export const prepTopicsSchema = z.object({
       covers: text(300),
       /** NEW when the CV doesn't show it; REFRESH when it does. */
       familiarity: z.enum(LESSON_FAMILIARITY),
+      /** Which area it belongs to, for grouping. */
+      area: z.enum(LESSON_AREAS).optional(),
     }),
     3,
-    14,
+    20,
   ),
 });
 
@@ -52,7 +67,10 @@ export interface PrepTopicsInput {
 const TOPICS_SYSTEM = `You plan what a candidate should learn before an interview, from the job description, so they can answer the questions with real understanding.
 
 Rules:
-- Cover every skill, tool and practice the job description names (and the listed technologies). Group closely related ones into one topic ("Node.js and Express", "REST and GraphQL" may be two topics if both matter), 6 to 12 topics in all, at most 14.
+- Cover every skill, tool and practice the job description names (and the listed technologies), one technology or practice per lesson. Never join two technologies in one lesson: React and Next.js are two lessons, MongoDB and SQL two, Node.js and Express two, REST and GraphQL two, JavaScript and TypeScript two. Name each lesson after its one technology ("PostgreSQL and SQL" is fine: one database and its language).
+- When the job involves databases, add a lesson on ORMs and ODMs (Prisma, TypeORM, Mongoose and the like): how they map data to code, migrations, the N+1 problem, when to drop to raw queries.
+- 8 to 18 lessons in all.
+- area: one of Languages, Frontend, Backend, Databases (ORMs too), APIs, Cloud and DevOps (Git too), Testing and quality, AI, Architecture and practice. Keep each area's lessons together in the order.
 - Order them for learning: foundations first, then what builds on them, then the broad practices (testing, cloud, AI integration, delivery).
 - familiarity: REFRESH when the CV shows real use of it, NEW when it doesn't. Be honest: a skill only listed in a skills section, with no project using it, is NEW.
 - why: one sentence on why this job needs it. covers: the 3-6 ideas the lesson will teach, as a short phrase list.

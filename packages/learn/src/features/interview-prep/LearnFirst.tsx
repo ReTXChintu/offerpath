@@ -102,40 +102,57 @@ export function LearnFirst({ prep }: { prep: PrepView }) {
             thin
             label={`${learned} of ${lessons.length} lessons learned`}
           />
-          <ul className="prep-lessons mt3" aria-label="Lessons">
-            {lessons.map((lesson, index) => (
-              <li key={lesson.id}>
-                <button
-                  type="button"
-                  className={`prep-lesson-card${lesson.id === openId ? ' is-open' : ''}`}
-                  aria-pressed={lesson.id === openId}
-                  onClick={() => openLesson(lesson)}
-                >
-                  <span className="row items-center g2 wrap">
-                    <span className="t-caption">{index + 1}</span>
-                    <span className="t-h4" style={{ fontSize: 13.5 }}>
-                      {lesson.topic}
+          <div className="col g4 mt3" aria-label="Lessons" role="group">
+            {lessonAreas(lessons).map((area) => (
+              <section key={area.name} aria-label={area.name} className="col g2">
+                {area.name ? (
+                  <h3 className="kv-label row items-center g2" style={{ margin: 0 }}>
+                    {area.name}
+                    <span className="t-caption">
+                      {area.lessons.filter((l) => l.learnedAt).length}/{area.lessons.length} learned
                     </span>
-                  </span>
-                  <span className="row g2 wrap mt1">
-                    <Badge size="sm" variant={lesson.familiarity === 'NEW' ? 'warning' : 'neutral'}>
-                      {lesson.familiarity === 'NEW' ? 'New to you' : 'Refresh'}
-                    </Badge>
-                    {lesson.learnedAt ? (
-                      <Badge size="sm" variant="success" icon="check">
-                        Learned
-                      </Badge>
-                    ) : lesson.status === 'WRITING' ? (
-                      <Badge size="sm" variant="info">
-                        Writing…
-                      </Badge>
-                    ) : null}
-                  </span>
-                  <span className="t-caption mt1">{lesson.why}</span>
-                </button>
-              </li>
+                  </h3>
+                ) : null}
+                <ul className="prep-lessons">
+                  {area.lessons.map((lesson) => (
+                    <li key={lesson.id}>
+                      <button
+                        type="button"
+                        className={`prep-lesson-card${lesson.id === openId ? ' is-open' : ''}`}
+                        aria-pressed={lesson.id === openId}
+                        onClick={() => openLesson(lesson)}
+                      >
+                        <span className="row items-center g2 wrap">
+                          <span className="t-caption">{lessons.indexOf(lesson) + 1}</span>
+                          <span className="t-h4" style={{ fontSize: 13.5 }}>
+                            {lesson.topic}
+                          </span>
+                        </span>
+                        <span className="row g2 wrap mt1">
+                          <Badge
+                            size="sm"
+                            variant={lesson.familiarity === 'NEW' ? 'warning' : 'neutral'}
+                          >
+                            {lesson.familiarity === 'NEW' ? 'New to you' : 'Refresh'}
+                          </Badge>
+                          {lesson.learnedAt ? (
+                            <Badge size="sm" variant="success" icon="check">
+                              Learned
+                            </Badge>
+                          ) : lesson.status === 'WRITING' ? (
+                            <Badge size="sm" variant="info">
+                              Writing…
+                            </Badge>
+                          ) : null}
+                        </span>
+                        <span className="t-caption mt1">{lesson.why}</span>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
           {open ? (
             <LessonView
               prep={prep}
@@ -401,4 +418,22 @@ function Part({ title, children }: { title: string; children: string }) {
       </p>
     </section>
   );
+}
+
+/**
+ * Lessons grouped by area ("Languages", "Databases"...), in the order the
+ * areas first appear; a list written before areas existed is one group.
+ */
+export function lessonAreas(lessons: PrepLesson[]): { name: string; lessons: PrepLesson[] }[] {
+  const groups: { name: string; lessons: PrepLesson[] }[] = [];
+  for (const lesson of lessons) {
+    const name = lesson.area ?? '';
+    let group = groups.find((g) => g.name === name);
+    if (!group) {
+      group = { name, lessons: [] };
+      groups.push(group);
+    }
+    group.lessons.push(lesson);
+  }
+  return groups;
 }

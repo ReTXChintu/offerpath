@@ -278,6 +278,7 @@ class PrepLesson {
     this.questionsStatus,
     this.questionsError,
     this.technologies = const [],
+    this.area,
   });
 
   factory PrepLesson.fromJson(Map<String, dynamic> j) => PrepLesson(
@@ -294,6 +295,7 @@ class PrepLesson {
         questionsStatus: optStr(j['questionsStatus']),
         questionsError: optStr(j['questionsError']),
         technologies: [for (final t in mapList(j['technologies'])) (str(t['id']), str(t['name']))],
+        area: optStr(j['area']),
       );
 
   final String id;
@@ -319,6 +321,9 @@ class PrepLesson {
 
   /// Technologies in Learn this lesson is about (id, name), for "Read in depth".
   final List<(String, String)> technologies;
+
+  /// The area it is grouped under ("Databases", "APIs"...); null for older lists.
+  final String? area;
   bool get isNew => familiarity != 'REFRESH';
   bool get isWriting => status == 'WRITING';
   bool get learned => learnedAt != null;

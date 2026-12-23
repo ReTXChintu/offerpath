@@ -1672,6 +1672,8 @@ model InterviewPrepLesson {
   covers          String
   /// "NEW" (the CV doesn't show it) or "REFRESH".
   familiarity     String
+  /// The area it is grouped under ("Databases", "APIs", ...).
+  area            String?
   status          PrepLessonStatus @default(PENDING)
   error           String?
   /// The lesson (summary, key ideas, example, ...) from the prep-lesson agent.

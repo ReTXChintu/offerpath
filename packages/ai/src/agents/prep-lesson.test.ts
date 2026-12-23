@@ -15,14 +15,15 @@ import {
 describe('learn first', () => {
   it('lists topics in learning order and converts to strict schemas', () => {
     const parsed = prepTopicsSchema.parse({
-      topics: Array.from({ length: 16 }, (_, i) => ({
+      topics: Array.from({ length: 24 }, (_, i) => ({
         topic: `Topic ${i}`,
         why: 'Listed in the JD.',
         covers: 'a, b, c',
         familiarity: i % 2 ? 'NEW' : 'REFRESH',
+        area: 'Backend',
       })),
     });
-    expect(parsed.topics).toHaveLength(14);
+    expect(parsed.topics).toHaveLength(20);
     expect(() => toStrictSchema(zodToJsonSchema(prepTopicsSchema) as never)).not.toThrow();
     expect(() => toStrictSchema(zodToJsonSchema(prepLessonSchema) as never)).not.toThrow();
   });
@@ -37,6 +38,8 @@ describe('learn first', () => {
       missing: 'GraphQL, AWS',
     }).messages;
     expect(system!.content).toContain('Cover every skill');
+    expect(system!.content).toContain('React and Next.js are two lessons');
+    expect(system!.content).toContain('ORMs and ODMs');
     expect(system!.content).toContain('is NEW');
     expect(user!.content).toContain('Missing from the CV, per the fit summary: GraphQL, AWS');
   });

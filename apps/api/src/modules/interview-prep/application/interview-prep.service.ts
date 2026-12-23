@@ -29,6 +29,7 @@ import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import { SyncService } from '../../sync/application/sync.service.js';
 import { TechnologiesService } from '../../technologies/application/technologies.service.js';
+import { planLessonMerge } from '../domain/lesson-merge.js';
 import { matchTechnologies } from '../domain/lesson-technologies.js';
 
 import { MockInterviewService, type MockInterviewSummary } from './mock-interview.service.js';
@@ -104,6 +105,8 @@ export interface PrepLessonView {
   questionsError: string | null;
   /** Technologies in Learn this lesson is about ("Read in depth"); may be empty. */
   technologies: { id: string; name: string }[];
+  /** The area it is grouped under ("Databases", "APIs"...); null for older lists. */
+  area: string | null;
 }
 
 export interface PrepView {
@@ -573,19 +576,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
           { userId },
         ),
       );
-      await this.prisma.$transaction([
-        this.prisma.interviewPrepLesson.deleteMany({ where: { prepId } }),
-        this.prisma.interviewPrepLesson.createMany({
-          data: result.topics.map((t, order) => ({
-            prepId,
-            order,
-            topic: t.topic,
-            why: t.why,
-            covers: t.covers,
-            familiarity: t.familiarity,
-          })),
-        }),
-      ]);
+      await this.applyTopics(prepId, result.topics);
       this.topicsFailedAt.delete(prepId);
       this.hub.pushToMobiles(userId, 'changed', { collections: ['interview_preps'] });
     } catch (error) {
@@ -598,7 +589,83 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     }
   }
 
-  /** Lists the lessons again (the user asked); learned marks go with them. */
+  /**
+   * Puts a new list of lessons in place, keeping the user's progress: a
+   * lesson that stays keeps its content, learned mark and questions; a
+   * lesson split in parts passes its learned mark to each part and each
+   * question (answered or not) to the part it is about (`planLessonMerge`).
+   */
+  private async applyTopics(
+    prepId: string,
+    topics: {
+      topic: string;
+      why: string;
+      covers: string;
+      familiarity: string;
+      area?: string | null;
+    }[],
+  ): Promise<void> {
+    await this.prisma.$transaction(async (tx) => {
+      const old = await tx.interviewPrepLesson.findMany({
+        where: { prepId },
+        select: { id: true, topic: true, learnedAt: true },
+      });
+      const questions = await tx.interviewPrepQuestion.findMany({
+        where: { prepId, lessonId: { not: null } },
+        select: { id: true, lessonId: true, topic: true, question: true },
+      });
+      const plan = planLessonMerge(old, topics, questions);
+      const created = new Map<string, string>();
+      for (const c of plan.create) {
+        const row = await tx.interviewPrepLesson.create({
+          data: {
+            prepId,
+            order: c.order,
+            topic: c.topic.topic,
+            why: c.topic.why,
+            covers: c.topic.covers,
+            familiarity: c.topic.familiarity,
+            area: c.topic.area ?? null,
+            learnedAt: c.learnedAt,
+          },
+          select: { id: true },
+        });
+        created.set(c.key, row.id);
+      }
+      for (const m of plan.moves) {
+        await tx.interviewPrepQuestion.update({
+          where: { id: m.questionId },
+          data: { lessonId: created.get(m.to)! },
+        });
+      }
+      for (const k of plan.keep) {
+        await tx.interviewPrepLesson.update({
+          where: { id: k.oldId },
+          data: {
+            order: k.order,
+            topic: k.topic.topic,
+            why: k.topic.why,
+            covers: k.topic.covers,
+            familiarity: k.topic.familiarity,
+            area: k.topic.area ?? null,
+          },
+        });
+      }
+      for (const l of plan.leftover) {
+        await tx.interviewPrepLesson.update({ where: { id: l.oldId }, data: { order: l.order } });
+      }
+      // Lessons that gave their place (and questions) to others, last.
+      if (plan.remove.length > 0) {
+        await tx.interviewPrepLesson.deleteMany({ where: { id: { in: plan.remove } } });
+      }
+      // Parts that already hold questions moved from the old lesson count as started.
+      for (const id of new Set(plan.moves.map((m) => created.get(m.to)!))) {
+        await tx.interviewPrepLesson.update({ where: { id }, data: { questionsStatus: 'READY' } });
+      }
+    });
+  }
+
+  /** Lists the lessons again (the user asked); progress stays with them. */
   async rewriteTopics(userId: string, id: string): Promise<PrepView> {
     const prep = await this.get(userId, id);
     if (prep.status !== 'READY') {
@@ -1228,6 +1295,7 @@ function toView(
       questionsStatus: (l.questionsStatus as PrepLessonView['questionsStatus']) ?? null,
       questionsError: l.questionsError,
       technologies: matchTechnologies(l.topic, catalogue).map((t) => ({ id: t.id, name: t.name })),
+      area: l.area,
     })),
     jdSource: (prep.jdSource as JdSource | null) ?? null,
     applicationId: prep.links[0]?.applicationId ?? null,

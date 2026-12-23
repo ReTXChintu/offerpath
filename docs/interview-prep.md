@@ -30,7 +30,18 @@ desktop, the web app and the phone). It holds:
   (notice period, salary and so on). They never make up a number or a reason.
   **Write again** on the company panel rewrites the brief and these questions.
 - **Learn first**: every skill the job description names, as lessons in
-  learning order, marked "new to you" or "refresh" against your CV. The list
+  learning order, marked "new to you" or "refresh" against your CV.
+  - **One technology per lesson:** React and Next.js, or MongoDB and SQL, are
+    separate lessons. A job that involves databases also gets a lesson on ORMs
+    and ODMs (Prisma, TypeORM, Mongoose).
+  - **Grouped by area:** Languages, Frontend, Backend, Databases, APIs, Cloud
+    and DevOps, Testing, AI, and Architecture, each with its own progress.
+  - **"List again" keeps your progress:**
+    - a lesson that stays keeps its content, learned mark and questions;
+    - a lesson that is split passes its learned mark to each part, and each of
+      its questions, answered or not, to the part it is about;
+    - an old lesson that matches nothing stays at the end while it holds
+      progress. The list
   comes with the prep. A lesson is written when you open it, and covers:
   - what it is, and why this job needs it;
   - the key ideas, and a worked example (with a little code when it helps);

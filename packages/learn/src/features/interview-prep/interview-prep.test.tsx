@@ -366,7 +366,7 @@ describe('a prep', () => {
     });
     renderLearn(<PrepDetail prepId="p1" />, { request });
 
-    const list = await screen.findByRole('list', { name: 'Lessons' });
+    const list = await screen.findByRole('group', { name: 'Lessons' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText('0/2 learned')).toBeInTheDocument();
 
@@ -439,6 +439,48 @@ describe('a prep', () => {
     });
   });
 
+  it('groups lessons by area, with progress per area', async () => {
+    const base = {
+      why: 'Needed.',
+      covers: 'basics',
+      familiarity: 'NEW' as const,
+      status: 'READY' as const,
+      error: null,
+      content: null,
+    };
+    const request = router(() =>
+      prep({
+        lessons: [
+          {
+            ...base,
+            id: 'a',
+            order: 0,
+            topic: 'React',
+            area: 'Frontend',
+            learnedAt: '2026-12-23T00:00:00Z',
+          },
+          { ...base, id: 'b', order: 1, topic: 'Next.js', area: 'Frontend', learnedAt: null },
+          { ...base, id: 'c', order: 2, topic: 'MongoDB', area: 'Databases', learnedAt: null },
+          {
+            ...base,
+            id: 'd',
+            order: 3,
+            topic: 'ORMs and ODMs',
+            area: 'Databases',
+            learnedAt: null,
+          },
+        ],
+      }),
+    );
+    renderLearn(<PrepDetail prepId="p1" />, { request });
+    const lessons = await screen.findByRole('group', { name: 'Lessons' });
+    const frontend = within(lessons).getByRole('region', { name: 'Frontend' });
+    expect(within(frontend).getByText('1/2 learned')).toBeInTheDocument();
+    expect(within(frontend).getByRole('button', { name: /Next\.js/ })).toBeInTheDocument();
+    const databases = within(lessons).getByRole('region', { name: 'Databases' });
+    expect(within(databases).getByRole('button', { name: /ORMs and ODMs/ })).toBeInTheDocument();
+  });
+
   it('read in depth opens the technology in Learn, adding it when needed', async () => {
     const user = userEvent.setup();
     const lesson = {
@@ -466,7 +508,7 @@ describe('a prep', () => {
     );
     const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
 
-    const list = await screen.findByRole('list', { name: 'Lessons' });
+    const list = await screen.findByRole('group', { name: 'Lessons' });
     await user.click(within(list).getByRole('button', { name: /Node\.js and Express/ }));
     const view = await screen.findByRole('region', { name: 'Lesson: Node.js and Express.js' });
     await user.click(within(view).getByRole('button', { name: 'Node.js' }));

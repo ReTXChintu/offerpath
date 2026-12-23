@@ -399,7 +399,15 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
           padding: const EdgeInsets.only(bottom: 8),
           child: Text('Every skill in the job, in the order to learn it. Learn them, then practise the questions.', style: TextStyle(fontSize: 12.5, color: tone.muted)),
         ),
-        for (final lesson in prep.lessons) _LessonTile(lesson: lesson, onTap: () => _openLesson(lesson)),
+        for (final (area, lessons) in _byArea(prep.lessons)) ...[
+          if (area.isNotEmpty)
+            Padding(
+              padding: const EdgeInsets.only(top: 8, bottom: 6),
+              child: Text('$area · ${lessons.where((l) => l.learned).length}/${lessons.length} learned',
+                  style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700, color: tone.muted)),
+            ),
+          for (final lesson in lessons) _LessonTile(lesson: lesson, onTap: () => _openLesson(lesson)),
+        ],
       ],
       const SizedBox(height: 14),
       LearnPanel(
@@ -537,6 +545,15 @@ class _Header extends StatelessWidget {
       ],
     ]);
   }
+}
+
+/// Lessons grouped by area, in the order areas first appear.
+List<(String, List<PrepLesson>)> _byArea(List<PrepLesson> lessons) {
+  final groups = <String, List<PrepLesson>>{};
+  for (final l in lessons) {
+    groups.putIfAbsent(l.area ?? '', () => []).add(l);
+  }
+  return [for (final e in groups.entries) (e.key, e.value)];
 }
 
 class _LessonTile extends StatelessWidget {

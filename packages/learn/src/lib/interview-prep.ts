@@ -139,6 +139,8 @@ export interface PrepLesson {
   questionsError?: string | null;
   /** Technologies in Learn this lesson is about, for "Read in depth". */
   technologies?: { id: string; name: string }[];
+  /** The area it is grouped under ("Databases", "APIs"...); null for older lists. */
+  area?: string | null;
 }
 
 /** Where a prep's job description came from; null when the user typed it. */
