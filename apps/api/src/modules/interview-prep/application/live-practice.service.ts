@@ -58,7 +58,10 @@ export interface LivePracticeInput {
 
 export interface VoiceProfile {
   model: string;
+  /** The voiceprint: the takes' average. */
   embedding: number[];
+  /** Each take's own embedding; empty for voiceprints saved before they were kept. */
+  examples: number[][];
   threshold: number;
   updatedAt: string;
 }
@@ -66,6 +69,8 @@ export interface VoiceProfile {
 export interface VoiceInput {
   model: string;
   embedding: number[];
+  /** Each take's embedding; left out, the old ones are dropped. */
+  examples?: number[][];
   threshold?: number;
 }
 
@@ -220,6 +225,7 @@ export class LivePracticeService {
     const data = {
       model: input.model,
       embedding: input.embedding,
+      examples: (input.examples ?? []).filter((e) => e.length === input.embedding.length),
       ...(input.threshold !== undefined ? { threshold: input.threshold } : {}),
     };
     const voice = await this.prisma.livePracticeVoice.upsert({
@@ -291,12 +297,7 @@ export class LivePracticeService {
               // Cuts the conversation into turns. The phone decides which
               // turns get an answer (the interviewer's, by voice), so no
               // automatic responses, and nothing interrupts one.
-              turn_detection: {
-                type: 'server_vad',
-                silence_duration_ms: 700,
-                create_response: false,
-                interrupt_response: false,
-              },
+              turn_detection: turnDetection(this.config.env.OPENAI_REALTIME_TURN_DETECTION),
               // The phone lies on the table between two people.
               noise_reduction: { type: 'far_field' },
             },
@@ -348,6 +349,37 @@ export class LivePracticeService {
     }
   }
 
+  /**
+   * The question's words, when they arrived after the exchange was saved
+   * (the transcript is slower than the answer). Allowed after the session
+   * ended: the end doesn't wait for late transcripts.
+   */
+  async updateExchange(
+    userId: string,
+    id: string,
+    exchangeId: string,
+    input: { question: string },
+  ): Promise<LiveExchangeView> {
+    await this.load(userId, id);
+    const { count } = await this.prisma.livePracticeExchange.updateMany({
+      where: { id: exchangeId, sessionId: id },
+      data: { question: input.question.trim() },
+    });
+    if (count === 0) throw Problems.notFound('Exchange');
+    return toExchangeView(
+      await this.prisma.livePracticeExchange.findUniqueOrThrow({ where: { id: exchangeId } }),
+    );
+  }
+
+  /** An answer to the user's own words ("That was me"): it goes. */
+  async removeExchange(userId: string, id: string, exchangeId: string): Promise<void> {
+    await this.load(userId, id);
+    const { count } = await this.prisma.livePracticeExchange.deleteMany({
+      where: { id: exchangeId, sessionId: id },
+    });
+    if (count === 0) throw Problems.notFound('Exchange');
+  }
+
   private async load(userId: string, id: string): Promise<Full> {
     const session = await this.prisma.livePracticeSession.findFirst({
       where: { id, userId },
@@ -364,10 +396,44 @@ function assertActive(session: LivePracticeSession): void {
   }
 }
 
+/**
+ * How OpenAI cuts the audio into turns. Never a response by itself
+ * (`create_response: false`) and nothing interrupts one: the app decides
+ * which turns get an answer (the interviewer's, by voice). semantic_vad ends
+ * a turn where a thought ends, so a question with a pause in the middle stays
+ * one turn; OpenAI documents `create_response` and `interrupt_response` for
+ * it too.
+ */
+export function turnDetection(kind: 'semantic' | 'server'): Record<string, unknown> {
+  return kind === 'server'
+    ? {
+        type: 'server_vad',
+        silence_duration_ms: 700,
+        create_response: false,
+        interrupt_response: false,
+      }
+    : {
+        type: 'semantic_vad',
+        eagerness: 'auto',
+        create_response: false,
+        interrupt_response: false,
+      };
+}
+
+/** The stored examples, as number[][] (anything else in the column is dropped). */
+function examplesOf(value: unknown, dim: number): number[][] {
+  if (!Array.isArray(value)) return [];
+  return value.filter(
+    (e): e is number[] =>
+      Array.isArray(e) && e.length === dim && e.every((x) => typeof x === 'number'),
+  );
+}
+
 function toVoiceView(voice: LivePracticeVoice): VoiceProfile {
   return {
     model: voice.model,
     embedding: voice.embedding,
+    examples: examplesOf(voice.examples, voice.embedding.length),
     threshold: voice.threshold,
     updatedAt: voice.updatedAt.toISOString(),
   };

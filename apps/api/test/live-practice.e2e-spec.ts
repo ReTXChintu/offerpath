@@ -151,7 +151,7 @@ describe('a session for a prep', () => {
     });
     expect(session.audio.input.format).toEqual({ type: 'audio/pcm', rate: 24_000 });
     expect(session.audio.input.turn_detection).toMatchObject({
-      type: 'server_vad',
+      type: 'semantic_vad',
       create_response: false,
       interrupt_response: false,
     });
@@ -162,6 +162,7 @@ describe('a session for a prep', () => {
     });
     expect(session.instructions).toContain(CV);
     expect(session.instructions).toContain('Answer the question itself, directly');
+    expect(session.instructions).toContain('Always answer in English');
   });
 
   it('keeps the questions and answers, and carries them into the next pass', async () => {
@@ -180,6 +181,35 @@ describe('a session for a prep', () => {
     expect(b.status).toBe(201);
     expect([a.body.order, b.body.order].sort()).toEqual([0, 1]);
     expect(a.body).toMatchObject({ answerFor: 'me' });
+
+    // The question's words came after the answer was saved.
+    const late = await http
+      .post(`/api/v1/live-practice/${sessionId}/exchanges`)
+      .set(auth())
+      .send({ question: '(question not captured)', answer: 'An answer to my own words.' })
+      .expect(201);
+    const fixed = (
+      await http
+        .patch(`/api/v1/live-practice/${sessionId}/exchanges/${late.body.id}`)
+        .set(auth())
+        .send({ question: '  What did you build?  ' })
+        .expect(200)
+    ).body;
+    expect(fixed).toMatchObject({ id: late.body.id, question: 'What did you build?' });
+    await http
+      .patch(`/api/v1/live-practice/${sessionId}/exchanges/${late.body.id}`)
+      .set(auth())
+      .send({ question: '' })
+      .expect(400);
+    // "That was me": the answer goes.
+    await http
+      .delete(`/api/v1/live-practice/${sessionId}/exchanges/${late.body.id}`)
+      .set(auth())
+      .expect(204);
+    await http
+      .delete(`/api/v1/live-practice/${sessionId}/exchanges/${late.body.id}`)
+      .set(auth())
+      .expect(404);
 
     await http
       .patch(`/api/v1/live-practice/${sessionId}`)
@@ -268,6 +298,18 @@ describe("the interviewee's voice", () => {
     });
     expect(saved.embedding).toHaveLength(256);
     expect(saved.embedding[1]).toBeCloseTo(embedding[1]!, 10);
+    expect(saved.examples).toEqual([]);
+
+    const takes = [embedding, embedding.map((x) => x / 2)];
+    const withTakes = (
+      await http
+        .put('/api/v1/live-practice/voice')
+        .set(auth())
+        .send({ model: 'wespeaker_en_voxceleb_resnet34_LM.onnx', embedding, examples: takes })
+        .expect(200)
+    ).body;
+    expect(withTakes.examples).toHaveLength(2);
+    expect(withTakes.examples[1][1]).toBeCloseTo(embedding[1]! / 2, 10);
 
     const tuned = (
       await http

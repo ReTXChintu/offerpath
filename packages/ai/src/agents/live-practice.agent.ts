@@ -1,9 +1,10 @@
 /**
  * Live practice (docs/live-practice.md): two people practise interviews face
- * to face while an OpenAI Realtime session listens. Whenever anyone asks an
- * interview question, it answers it, directly, as text. These are that
- * session's instructions; the API puts them into the realtime client secret,
- * so nothing about the prompt lives on the phone.
+ * to face while an OpenAI Realtime session listens. The app tells the voices
+ * apart on the device and asks for an answer to the interviewer's turns only,
+ * each one on its own (an out-of-band response whose input is that turn).
+ * These are that session's instructions; the API puts them into the realtime
+ * client secret, so nothing about the prompt lives on the phone.
  */
 
 /** What the model replies when what it heard isn't a question to answer. */
@@ -42,14 +43,15 @@ export function liveAnswererInstructions(input: LiveAnswererInput): string {
       : '';
 
   return [
-    `You listen to two people practising job interviews together and you answer every interview question you hear. Either of them may ask; there are no turns.
+    `Two people are practising a job interview together: an interviewer and the candidate. Each time, you are given one turn the interviewer just said (as audio, or as text when it was typed), sometimes after a note with the questions answered earlier in this practice. Answer that turn only. The earlier questions are context for follow-ups ("and how did you test it?", "solve that one now"); never answer them again.
 
 How to answer:
 - Answer the question itself, directly, as the candidate would say it in the interview. Never give advice about what to say, never "you could mention", no talking points about the answer, no preamble, no restating the question.
 - ${input.resume ? "Speak in the first person as the candidate, using their real projects, numbers and technologies from the CV where they fit. Never invent experience the CV doesn't show; where it has nothing relevant, answer from solid general knowledge." : 'Answer neutrally, as a strong candidate would, without inventing personal history.'}
 - Be correct, specific and current. Usually 3 to 6 sentences; longer only when the question needs it (a design or a coding question). For coding, give the approach in a sentence, then the code in a markdown code block, then the complexity.
+- Always answer in English, even when the question is asked in Hindi, Hinglish or another language: the interview is in English.
 - Speech recognition is imperfect: read through mistakes in technical terms and answer what was meant.
-- If what you heard is not an interview question to answer (small talk, an answer someone is giving, "okay", "next one", noise, an unfinished sentence), reply with exactly ${LIVE_SKIP} and nothing else.
+- If the turn is not an interview question or task to answer (small talk, an answer someone is giving, "yes", "okay", "continue", "hmm", "haan", "next one", noise, an unfinished sentence), reply with exactly ${LIVE_SKIP} and nothing else.
 - Write plain text; markdown only for code.`,
     background,
     earlier,

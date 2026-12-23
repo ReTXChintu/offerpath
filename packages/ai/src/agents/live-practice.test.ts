@@ -20,7 +20,12 @@ describe('live practice instructions', () => {
     const text = liveAnswererInstructions(input);
     expect(text).toContain('Answer the question itself, directly');
     expect(text).toContain('Never give advice about what to say');
-    expect(text).toContain('there are no turns');
+    expect(text).toContain('Answer that turn only');
+  });
+
+  it('answers in English, whatever language the question is in', () => {
+    expect(liveAnswererInstructions(input)).toContain('Always answer in English');
+    expect(liveAnswererInstructions(input)).toContain('Hindi, Hinglish');
   });
 
   it('answers as the candidate from the CV, or neutrally without one', () => {
@@ -32,7 +37,9 @@ describe('live practice instructions', () => {
   });
 
   it('skips what is not a question with a marker the phone drops', () => {
-    expect(liveAnswererInstructions(input)).toContain(`reply with exactly ${LIVE_SKIP}`);
+    const text = liveAnswererInstructions(input);
+    expect(text).toContain(`reply with exactly ${LIVE_SKIP}`);
+    expect(text).toContain('"continue"');
   });
 
   it('carries earlier answers across a reconnect', () => {

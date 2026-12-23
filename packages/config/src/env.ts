@@ -91,6 +91,12 @@ export const envSchema = z
     /** Live practice: the Realtime model, and its captions' speech to text. */
     OPENAI_REALTIME_MODEL: z.string().default('gpt-realtime-2.1'),
     OPENAI_TRANSCRIBE_MODEL: z.string().default('gpt-transcribe'),
+    /**
+     * How live practice cuts speech into turns: `semantic` (OpenAI's
+     * semantic_vad, a turn ends where a thought ends) or `server` (700 ms of
+     * silence, the old way). Either way the app decides what gets an answer.
+     */
+    OPENAI_REALTIME_TURN_DETECTION: z.enum(['semantic', 'server']).default('semantic'),
 
     /** A phone's pairing code, shown on the desktop as a QR code, lives this long. */
     PAIRING_CODE_TTL_SECS: z.coerce.number().int().min(30).max(3_600).default(300),

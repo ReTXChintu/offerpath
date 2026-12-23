@@ -49,6 +49,8 @@ const threshold = z.number().min(0).max(1);
 const voiceSchema = z.object({
   model: z.string().trim().min(1).max(200),
   embedding,
+  /** Each take's embedding (five today). */
+  examples: z.array(embedding).max(12).optional(),
   threshold: threshold.optional(),
 });
 
@@ -57,6 +59,10 @@ const thresholdSchema = z.object({ threshold });
 const exchangeSchema = z.object({
   question: z.string().trim().min(1).max(2_000),
   answer: z.string().trim().min(1).max(8_000),
+});
+
+const exchangeUpdateSchema = z.object({
+  question: z.string().trim().min(1).max(2_000),
 });
 
 /** Live practice with a partner (docs/live-practice.md). OpenAI Realtime only. */
@@ -149,6 +155,28 @@ export class LivePracticeController {
     @Body(new ZodValidationPipe(exchangeSchema)) body: z.infer<typeof exchangeSchema>,
   ): Promise<LiveExchangeView> {
     return this.live.addExchange(user.userId, id, body);
+  }
+
+  @Patch(':id/exchanges/:exchangeId')
+  @ApiOperation({ summary: "Set a saved exchange's question (its transcript came late)" })
+  updateExchange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('exchangeId') exchangeId: string,
+    @Body(new ZodValidationPipe(exchangeUpdateSchema)) body: z.infer<typeof exchangeUpdateSchema>,
+  ): Promise<LiveExchangeView> {
+    return this.live.updateExchange(user.userId, id, exchangeId, body);
+  }
+
+  @Delete(':id/exchanges/:exchangeId')
+  @HttpCode(HttpStatus.NO_CONTENT)
+  @ApiOperation({ summary: "Remove an exchange that answered the user's own words" })
+  removeExchange(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('exchangeId') exchangeId: string,
+  ): Promise<void> {
+    return this.live.removeExchange(user.userId, id, exchangeId);
   }
 
   @Post(':id/end')

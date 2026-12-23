@@ -1790,7 +1790,11 @@ model LivePracticeVoice {
   user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
   /// The speaker model's file name.
   model     String
+  /// The average of the takes (normalised): the voiceprint.
   embedding Float[]
+  /// Each take's own embedding (number[][]), so a turn can be compared with
+  /// the best of them. Empty for voiceprints saved before 2026-12-24.
+  examples  Json     @default("[]")
   /// Cosine similarity at or above which a turn is this user's.
   threshold Float    @default(0.5)
   createdAt DateTime @default(now())
