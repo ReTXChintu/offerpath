@@ -75,4 +75,16 @@ describe('listing the lessons again', () => {
       'integration',
     ]);
   });
+
+  it('keeps the learned mark when two lessons become one', () => {
+    const merged = planLessonMerge(
+      [
+        { id: 'a', topic: 'Scalable web application design', learnedAt: null },
+        { id: 'b', topic: 'Enterprise Application Architecture', learnedAt: learned },
+      ],
+      [t('Scalable web application architecture')],
+      [],
+    );
+    expect(merged.create[0]!.learnedAt).toEqual(learned);
+  });
 });

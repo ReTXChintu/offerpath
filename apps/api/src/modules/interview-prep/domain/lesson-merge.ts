@@ -101,12 +101,13 @@ export function planLessonMerge(
   topics.forEach((topic, j) => {
     if (keptNew.has(j)) return;
     const from = cameFrom[j]!.map((i) => old[i]!);
-    const learned = from.length > 0 && from.every((l) => l.learnedAt);
+    // Learned when any lesson it comes from was: progress is never dropped.
+    const learnedFrom = from.find((l) => l.learnedAt);
     plan.create.push({
       key: `new-${j}`,
       order: j,
       topic,
-      learnedAt: learned ? (from[0]!.learnedAt ?? null) : null,
+      learnedAt: learnedFrom?.learnedAt ?? null,
     });
   });
 
