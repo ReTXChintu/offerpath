@@ -59,8 +59,11 @@ desktop, the web app and the phone). It holds:
   up to the interview.
 - **Likely questions**: practise each one, typed or spoken, and AI grades your
   answer against the key points.
-  - **Speak**: on the desktop it starts Windows voice typing (Win+H), in the
-    web app the browser's speech recognition, and on the phone the phone's
+  - **Speak**: Offerpath records your answer and writes it down with your
+    OpenAI key (`POST /interview-preps/speech/transcribe`). The question's
+    words and common tech terms help it spell names right. The audio isn't
+    kept. Without a key it falls back to Windows voice typing (Win+H) on the
+    desktop, or the browser's speech recognition. The phone uses its own
     dictation.
   - **Show the answer**: shows what a strong answer covers, without grading.
   - Every grade goes **line by line**: your words that are wrong, contradict

@@ -9,6 +9,7 @@ import { InterviewPrepService } from './application/interview-prep.service.js';
 import { LivePracticeService } from './application/live-practice.service.js';
 import { MockInterviewService } from './application/mock-interview.service.js';
 import { PrepAiRouter } from './application/prep-ai.router.js';
+import { SpeechService } from './application/speech.service.js';
 import { InterviewPrepController } from './http/interview-prep.controller.js';
 import { LivePracticeController } from './http/live-practice.controller.js';
 import { MockInterviewController } from './http/mock-interview.controller.js';
@@ -30,6 +31,7 @@ import { MockInterviewController } from './http/mock-interview.controller.js';
     LivePracticeService,
     CvService,
     PrepAiRouter,
+    SpeechService,
   ],
   exports: [InterviewPrepService, PrepAiRouter],
 })

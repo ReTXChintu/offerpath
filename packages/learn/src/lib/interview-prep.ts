@@ -575,6 +575,27 @@ export function useMarkLesson(id: string) {
   });
 }
 
+/** Whether a spoken answer can be written down here (an OpenAI key is saved). */
+export function useSpeechAvailable(enabled: boolean): UseQueryResult<boolean> {
+  const api = useApi();
+  return useQuery({
+    queryKey: ['interview-preps', 'speech'],
+    queryFn: async () =>
+      (await api<{ available: boolean }>('/interview-preps/speech')).available === true,
+    enabled,
+    staleTime: 5 * 60_000,
+  });
+}
+
+/** A recorded answer to text, with the user's OpenAI key. */
+export function useTranscribe() {
+  const api = useApi();
+  return useMutation({
+    mutationFn: (input: { audioBase64: string; mimeType: string; context?: string | null }) =>
+      api<{ text: string }>('/interview-preps/speech/transcribe', { method: 'POST', body: input }),
+  });
+}
+
 export function useDeletePrep() {
   const api = useApi();
   const queryClient = useQueryClient();

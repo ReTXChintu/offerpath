@@ -91,6 +91,43 @@ export class OpenAIProvider implements AIProvider {
   }
 
   /**
+   * Speech to text: a recorded answer (webm/opus, wav, mp3...) to its words.
+   * `prompt` lists words the speaker is likely to use (tech terms), so they
+   * come back spelled right.
+   */
+  async transcribe(req: {
+    audio: Uint8Array;
+    mimeType: string;
+    model: string;
+    prompt?: string;
+    language?: string;
+  }): Promise<string> {
+    const extension = req.mimeType.includes('mp4')
+      ? 'mp4'
+      : req.mimeType.includes('ogg')
+        ? 'ogg'
+        : req.mimeType.includes('wav')
+          ? 'wav'
+          : req.mimeType.includes('mpeg')
+            ? 'mp3'
+            : 'webm';
+    try {
+      const file = await OpenAI.toFile(Buffer.from(req.audio), `answer.${extension}`, {
+        type: req.mimeType.split(';')[0] || 'audio/webm',
+      });
+      const result = await this.client.audio.transcriptions.create({
+        file,
+        model: req.model,
+        ...(req.prompt ? { prompt: req.prompt.slice(0, 900) } : {}),
+        ...(req.language ? { language: req.language } : {}),
+      });
+      return (result as { text?: string }).text?.trim() ?? '';
+    } catch (error) {
+      throw new AIUnavailable('speech', error);
+    }
+  }
+
+  /**
    * The model for one call.
    *
    * A caller-supplied `modelOverride` wins over the prompt's tier. The agent

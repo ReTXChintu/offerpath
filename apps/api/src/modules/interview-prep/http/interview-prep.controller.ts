@@ -25,6 +25,7 @@ import {
   type PrepView,
 } from '../application/interview-prep.service.js';
 import { CvService, type ExtractedCv } from '../application/cv.service.js';
+import { SpeechService } from '../application/speech.service.js';
 import {
   MockInterviewService,
   type MockInterviewView,
@@ -74,6 +75,11 @@ const startMockSchema = z.object({ restart: z.boolean().optional() });
 const answerSchema = z.object({ answer: z.string().trim().min(1).max(6_000) });
 
 const markLessonSchema = z.object({ learned: z.boolean() });
+const transcribeSchema = z.object({
+  audioBase64: z.string().min(1).max(5_600_000),
+  mimeType: z.string().trim().min(1).max(80),
+  context: z.string().max(2_000).nullish(),
+});
 const readInDepthSchema = z.object({ technologyId: z.string().min(1).max(64).optional() });
 const lessonQuestionsSchema = z.object({ count: z.number().int().min(1).max(10).optional() });
 
@@ -86,6 +92,7 @@ export class InterviewPrepController {
     private readonly ai: PrepAiRouter,
     private readonly cv: CvService,
     private readonly mocks: MockInterviewService,
+    private readonly speechService: SpeechService,
   ) {}
 
   @Get()
@@ -98,6 +105,24 @@ export class InterviewPrepController {
   @ApiOperation({ summary: 'Where prep AI would run right now: desktop, openai, or nowhere' })
   async ai_(@CurrentUser() user: AuthenticatedUser): Promise<{ source: PrepAiSource | null }> {
     return { source: await this.ai.canRun(user.userId) };
+  }
+
+  @Get('speech')
+  @ApiOperation({ summary: 'Whether a spoken answer can be written down (an OpenAI key is saved)' })
+  async speech(@CurrentUser() user: AuthenticatedUser): Promise<{ available: boolean }> {
+    return { available: await this.speechService.available(user.userId) };
+  }
+
+  @Post('speech/transcribe')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'A recorded answer to text, with your OpenAI key; the audio is not kept',
+  })
+  transcribe(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(transcribeSchema)) body: z.infer<typeof transcribeSchema>,
+  ): Promise<{ text: string }> {
+    return this.speechService.transcribe(user.userId, body);
   }
 
   @Post('cv/extract')

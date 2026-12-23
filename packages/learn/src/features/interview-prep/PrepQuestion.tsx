@@ -116,6 +116,7 @@ export function PrepQuestionCard({
             </Button>
             <SpeakButton
               target={box}
+              context={question.question}
               disabled={answer.isPending}
               onText={(spoken) => setDraft((d) => appendSpoken(d, spoken))}
             />
