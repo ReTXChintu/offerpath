@@ -89,18 +89,71 @@ export function appendAudioEvent(pcm: Uint8Array): Record<string, unknown> {
   return { type: 'input_audio_buffer.append', audio: toBase64(pcm) };
 }
 
-/**
- * Asks for an answer. The session never answers by itself
- * (`create_response: false`): the app sends this for the interviewer's turns only.
- */
-export const RESPONSE_CREATE_EVENT = { type: 'response.create' } as const;
+/** What an answer is asked for: a spoken turn (its audio item, by id) or text (typed, or an older connection's transcript). */
+export type AnswerInput = { itemId: string } | { text: string };
 
-/** A typed question as a user item. */
-export function typedQuestionItem(text: string): Record<string, unknown> {
+/** The metadata key that ties a response to the request that asked for it. */
+export const ANSWER_REQUEST_KEY = 'offerpath_request';
+
+/**
+ * Asks for an answer to exactly `inputs`: an out-of-band response
+ * (`conversation: 'none'`) whose input is the interviewer's turn(s), by
+ * reference to their audio items, after an optional note with the earlier
+ * questions. The session never answers by itself (`create_response: false`),
+ * and the rest of the conversation (the user's own words above all) is never
+ * part of the answer's input. `metadata` comes back on `response.created`
+ * and `response.done`, so the answer finds its turns.
+ */
+export function answerRequestEvent(
+  requestId: string,
+  inputs: AnswerInput[],
+  context: string | null = null,
+): Record<string, unknown> {
   return {
-    type: 'conversation.item.create',
-    item: { type: 'message', role: 'user', content: [{ type: 'input_text', text }] },
+    type: 'response.create',
+    response: {
+      conversation: 'none',
+      output_modalities: ['text'],
+      metadata: { [ANSWER_REQUEST_KEY]: requestId },
+      input: [
+        ...(context
+          ? [{ type: 'message', role: 'system', content: [{ type: 'input_text', text: context }] }]
+          : []),
+        ...inputs.map((i) =>
+          'itemId' in i
+            ? { type: 'item_reference', id: i.itemId }
+            : { type: 'message', role: 'user', content: [{ type: 'input_text', text: i.text }] },
+        ),
+      ],
+    },
   };
+}
+
+/** Stops an answer being written (`response_id` is needed: it isn't in the default conversation). */
+export function cancelResponseEvent(responseId: string): Record<string, unknown> {
+  return { type: 'response.cancel', response_id: responseId };
+}
+
+/** How many earlier answers go with a request, for follow-ups. */
+export const ANSWER_CONTEXT_EXCHANGES = 3;
+
+/**
+ * The note before a turn: the last few questions and answers of this
+ * practice, so "solve that one now" or "and how did you test it?" make
+ * sense. Null when there are none.
+ */
+export function answerContext(
+  earlier: readonly { question: string; answer: string }[],
+): string | null {
+  const recent = earlier
+    .filter((e) => e.question.trim().length > 0 && e.answer.trim().length > 0)
+    .slice(-ANSWER_CONTEXT_EXCHANGES);
+  if (recent.length === 0) return null;
+  return [
+    "Earlier in this practice (context for follow-ups only; don't answer these again):",
+    ...recent.map((e) => `Q: ${e.question.trim()}\nA: ${e.answer.trim().slice(0, 500)}`),
+    "Answer only the interviewer's turn that follows.",
+  ].join('\n\n');
 }
 
 /** The model's reply when what was said isn't a question (`LIVE_SKIP`). */
@@ -108,6 +161,9 @@ export function isNotAQuestion(answer: string): boolean {
   const t = answer.trim();
   return t.length === 0 || t === '-';
 }
+
+/** How long (ms) a finished answer waits for its question's transcript before it's saved without it. */
+export const LIVE_TRANSCRIPT_WAIT_MS = 8000;
 
 /** What a saved exchange says when the question's words weren't caught. */
 export const LIVE_QUESTION_NOT_CAPTURED = '(question not captured)';
@@ -120,17 +176,35 @@ export type LiveSaveState = 'none' | 'saving' | 'saved' | 'failed';
 /** Who spoke a turn. The account owner is the interviewee for the whole session. */
 export type LiveRole = 'interviewer' | 'interviewee';
 
+/**
+ * Why a turn has its role: the voice check, too short to check, no
+ * voiceprint, a correction, or typed. `filler`: too short and only "yes",
+ * "okay", "hmm", ...: not answered, whoever said it.
+ */
+export type LiveTurnReason = 'voice' | 'short' | 'noVoice' | 'filler' | 'corrected' | 'typed';
+
 /** One spoken (or typed) turn: a user item in OpenAI's conversation. */
 export class LiveTurn {
+  /** The mean similarity with the user's voice; null when it wasn't checked. */
+  score: number | null = null;
+  /** The mean similarity with the partner's voice; null when their voice isn't known. */
+  partnerScore: number | null = null;
+  reason: LiveTurnReason | null = null;
+
   constructor(
     readonly itemId: string | null = null,
     /** The transcript so far. */
     public text = '',
     /** The transcript is complete (or failed: nothing more is coming). */
     public done = false,
-    /** Null while it isn't known yet (the voice check is running). */
+    /** Null while it isn't known yet (the voice check is running), and for filler. */
     public role: LiveRole | null = null,
   ) {}
+
+  /** Not answered: the user's own words, or filler. */
+  get unanswered(): boolean {
+    return this.role === 'interviewee' || this.reason === 'filler';
+  }
 }
 
 /** One answer on screen, and the turns it answers. */
@@ -145,12 +219,19 @@ export class LiveCard {
   saveError: string | null = null;
   /** The saved exchange's id. */
   exchangeId: string | null = null;
+  /** The question as it was saved (a late transcript updates it). */
+  savedQuestion: string | null = null;
 
   constructor(
     /** Local; unique on this screen. */
     readonly id: string,
     readonly responseId: string | null = null,
   ) {}
+
+  /** Every turn it answers turned out to be the user's ("That was me"): it isn't shown or kept. */
+  get hidden(): boolean {
+    return this.turns.length > 0 && this.turns.every((t) => t.role === 'interviewee');
+  }
 
   /** The question as heard so far (several turns when they were answered together). */
   get question(): string {
@@ -179,11 +260,11 @@ const str = (v: unknown): string | null => (typeof v === 'string' ? v : null);
 /**
  * Turns OpenAI Realtime's server events into captions and cards. Every
  * answer becomes a card once it has real text; a reply of exactly `-` (not
- * a question) never shows. A card's question is the turns its answer was
- * asked for (`expectAnswer`), else the interviewer's turns nobody answered
- * yet. A finished card goes to `onFinished` (to be saved) when its
- * question's transcript is in, or after `transcriptWait` ms with what was
- * heard so far.
+ * a question) never shows. A card's question is exactly the turns its answer
+ * was asked for (`expectAnswer`, matched by the response's metadata). A
+ * finished card goes to `onFinished` (to be saved) when its question's
+ * transcript is in, or after `transcriptWait` ms with what was heard so far;
+ * a transcript that comes later still goes to `onQuestionChanged`.
  */
 export class LiveConversation {
   /** Oldest first, including cards with nothing to show yet. */
@@ -195,10 +276,10 @@ export class LiveConversation {
   private readonly turns = new Map<string, LiveTurn>();
   /** Spoken turns, oldest first (the last 100). */
   private readonly lines: LiveTurn[] = [];
-  /** Turns that no response has picked up yet. */
-  private readonly waiting: LiveTurn[] = [];
-  /** The turns of each answer asked for and not started yet, in order. */
-  private readonly expected: LiveTurn[][] = [];
+  /** The answers asked for and not started yet, in order: their request id and turns. */
+  private readonly expected: { requestId: string; turns: LiveTurn[] }[] = [];
+  /** Waiting for transcripts (`whenTranscribed`). */
+  private readonly transcriptWaiters = new Set<() => void>();
   private readonly byResponse = new Map<string, LiveCard>();
   private readonly waits = new Map<LiveCard, ReturnType<typeof setTimeout>>();
   private current: LiveCard | null = null;
@@ -209,6 +290,8 @@ export class LiveConversation {
     private readonly options: {
       onChanged: () => void;
       onFinished: (card: LiveCard) => void;
+      /** A finished card's question changed (its transcript came after it was handed over). */
+      onQuestionChanged?: (card: LiveCard) => void;
       /** An `error` event (or a failed response): OpenAI's message as it is, and its code. */
       onError: (message: string, code: string | null) => void;
       /**
@@ -223,7 +306,36 @@ export class LiveConversation {
 
   /** The cards worth showing, oldest first. */
   get visibleCards(): LiveCard[] {
-    return this.cards.filter((c) => c.hasAnswer);
+    return this.cards.filter((c) => c.hasAnswer && !c.hidden);
+  }
+
+  /** The finished questions and answers on screen, oldest first (context for the next answer). */
+  get answered(): { question: string; answer: string }[] {
+    return this.cards
+      .filter((c) => c.answerDone && c.hasAnswer && !c.hidden)
+      .map((c) => ({ question: c.question, answer: c.answer }));
+  }
+
+  /** The cards that answer `turn`. */
+  cardsFor(turn: LiveTurn): LiveCard[] {
+    return this.cards.filter((c) => c.turns.includes(turn));
+  }
+
+  /** Resolves when every one of `turns` has its transcript, or after `ms`. */
+  whenTranscribed(turns: LiveTurn[], ms: number): Promise<void> {
+    if (turns.every((t) => t.done) || this.disposed) return Promise.resolve();
+    return new Promise((resolve) => {
+      const done = () => {
+        clearTimeout(timer);
+        this.transcriptWaiters.delete(check);
+        resolve();
+      };
+      const check = () => {
+        if (turns.every((t) => t.done) || this.disposed) done();
+      };
+      const timer = setTimeout(done, ms);
+      this.transcriptWaiters.add(check);
+    });
   }
 
   /** An answer is being written now. */
@@ -241,27 +353,36 @@ export class LiveConversation {
     return this.turnFor(itemId);
   }
 
-  /** Who spoke `itemId`. The interviewee's turns are never answered. */
-  setRole(itemId: unknown, role: LiveRole): void {
+  /**
+   * Who spoke `itemId`, and why it's thought so. The interviewee's turns
+   * (and filler, whose role stays unknown) are never answered.
+   */
+  setRole(
+    itemId: unknown,
+    role: LiveRole | null,
+    reason: LiveTurnReason,
+    scores: { score?: number | null; partnerScore?: number | null } = {},
+  ): void {
     const turn = this.turnFor(itemId);
-    if (!turn || turn.role === role) return;
+    if (!turn) return;
     turn.role = role;
-    if (role === 'interviewee') {
-      remove(this.waiting, turn);
-      if (this.speech === 'thinking' && !this.current) this.speech = 'quiet';
-    }
+    turn.reason = reason;
+    if (scores.score !== undefined) turn.score = scores.score;
+    if (scores.partnerScore !== undefined) turn.partnerScore = scores.partnerScore;
+    if (turn.unanswered && this.speech === 'thinking' && !this.current) this.speech = 'quiet';
     this.options.onChanged();
   }
 
-  /** An answer was asked for `turns`: the next response is theirs. */
-  expectAnswer(turns: LiveTurn[]): void {
-    this.expected.push(turns);
-    for (const t of turns) remove(this.waiting, t);
+  /** An answer was asked for `turns` with `requestId`: the response with that id in its metadata is theirs. */
+  expectAnswer(requestId: string, turns: LiveTurn[]): void {
+    this.expected.push({ requestId, turns });
   }
 
-  /** The last answer asked for was refused: its turns, to ask again. */
-  withdrawExpected(): LiveTurn[] {
-    return this.expected.pop() ?? [];
+  /** The answer asked for with `requestId` was refused: its turns, to ask again. */
+  withdrawExpected(requestId: string): LiveTurn[] {
+    const i = this.expected.findIndex((e) => e.requestId === requestId);
+    if (i < 0) return [];
+    return this.expected.splice(i, 1)[0]?.turns ?? [];
   }
 
   handleEvent(e: Json): void {
@@ -352,10 +473,10 @@ export class LiveConversation {
     this.options.onChanged();
   }
 
-  /** A typed question (always the interviewer's); answered by the next response unless expected. */
+  /** A typed question (always the interviewer's). */
   addTyped(text: string): LiveTurn {
     const turn = new LiveTurn(null, text, true, 'interviewer');
-    this.waiting.push(turn);
+    turn.reason = 'typed';
     return turn;
   }
 
@@ -368,7 +489,6 @@ export class LiveConversation {
     for (const card of [...this.byResponse.values()]) {
       if (!card.answerDone) this.complete(card);
     }
-    this.waiting.length = 0;
     this.expected.length = 0;
     this.speech = 'quiet';
     this.options.onChanged();
@@ -386,6 +506,7 @@ export class LiveConversation {
     this.disposed = true;
     for (const t of this.waits.values()) clearTimeout(t);
     this.waits.clear();
+    for (const check of [...this.transcriptWaiters]) check();
   }
 
   private turnFor(itemId: unknown): LiveTurn | null {
@@ -399,7 +520,6 @@ export class LiveConversation {
       this.options.checksSpeakers ? null : 'interviewer',
     );
     this.turns.set(itemId, turn);
-    this.waiting.push(turn);
     this.lines.push(turn);
     if (this.lines.length > 100) this.lines.shift();
     return turn;
@@ -420,17 +540,14 @@ export class LiveConversation {
   }
 
   private onResponseCreated(response: unknown): void {
-    const id = isObject(response) ? codeOf(response.id) : null;
+    const r = isObject(response) ? response : {};
+    const id = codeOf(r.id);
     if (id !== null && this.byResponse.has(id)) return;
     const card = new LiveCard(`c${this.n++}`, id);
-    const expected = this.expected.shift();
-    if (expected) {
-      card.turns.push(...expected);
-    } else {
-      const turns = this.waiting.filter((t) => t.role === 'interviewer');
-      card.turns.push(...turns);
-      for (const t of turns) remove(this.waiting, t);
-    }
+    const requestId = isObject(r.metadata) ? str(r.metadata[ANSWER_REQUEST_KEY]) : null;
+    const i = requestId === null ? 0 : this.expected.findIndex((e) => e.requestId === requestId);
+    const expected = i >= 0 ? this.expected.splice(i, 1)[0] : undefined;
+    if (expected) card.turns.push(...expected.turns);
     if (id !== null) this.byResponse.set(id, card);
     this.current = card;
     this.cards.push(card);
@@ -482,17 +599,21 @@ export class LiveConversation {
           if (this.disposed) return;
           this.finish(card);
           this.options.onChanged();
-        }, this.options.transcriptWait ?? 3000),
+        }, this.options.transcriptWait ?? LIVE_TRANSCRIPT_WAIT_MS),
       );
     }
   }
 
   private transcriptIn(turn: LiveTurn): void {
     for (const card of this.cards) {
-      if (card.turns.includes(turn) && card.answerDone && !card.finished && card.questionDone) {
+      if (!card.turns.includes(turn)) continue;
+      if (card.finished) {
+        this.options.onQuestionChanged?.(card);
+      } else if (card.answerDone && card.questionDone) {
         this.finish(card);
       }
     }
+    for (const check of [...this.transcriptWaiters]) check();
   }
 
   private finish(card: LiveCard): void {

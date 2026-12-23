@@ -59,7 +59,10 @@ export interface RealtimePass {
 export interface VoiceProfile {
   /** The speaker model's file name, e.g. 'wespeaker_en_voxceleb_resnet34_LM.onnx'. */
   model: string;
+  /** The voiceprint: the takes' average. */
   embedding: number[];
+  /** Each take's own embedding; empty (or missing, from an older server) before they were kept. */
+  examples?: number[][];
   /** 0-1: at or above it, a turn is the interviewee's. */
   threshold: number;
   updatedAt: string;
@@ -138,6 +141,17 @@ export function liveApi(api: ApiRequest) {
         method: 'POST',
         body: { question: question.trim().slice(0, 2000), answer: answer.trim().slice(0, 8000) },
       }),
+    /** Puts a saved exchange's question right (its transcript came late). */
+    updateExchange: (id: string, exchangeId: string, question: string) =>
+      api<LiveExchange>(`${livePath(id)}/exchanges/${encodeURIComponent(exchangeId)}`, {
+        method: 'PATCH',
+        body: { question: question.trim().slice(0, 2000) },
+      }),
+    /** Removes an answer to the user's own words ("That was me"). */
+    removeExchange: (id: string, exchangeId: string) =>
+      api<void>(`${livePath(id)}/exchanges/${encodeURIComponent(exchangeId)}`, {
+        method: 'DELETE',
+      }),
     end: (id: string) => api<LivePracticeView>(`${livePath(id)}/end`, { method: 'POST' }),
     remove: (id: string) => api<void>(livePath(id), { method: 'DELETE' }),
     // Your voice.
@@ -149,10 +163,15 @@ export function liveApi(api: ApiRequest) {
         throw error;
       }
     },
-    saveVoice: (model: string, embedding: number[], threshold = DEFAULT_VOICE_THRESHOLD) =>
+    saveVoice: (
+      model: string,
+      embedding: number[],
+      threshold = DEFAULT_VOICE_THRESHOLD,
+      examples: number[][] = [],
+    ) =>
       api<VoiceProfile>('/live-practice/voice', {
         method: 'PUT',
-        body: { model, embedding, threshold },
+        body: { model, embedding, threshold, ...(examples.length > 0 ? { examples } : {}) },
       }),
     setThreshold: (threshold: number) =>
       api<VoiceProfile>('/live-practice/voice', { method: 'PATCH', body: { threshold } }),

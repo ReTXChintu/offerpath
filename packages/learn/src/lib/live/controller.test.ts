@@ -3,7 +3,12 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiError } from '../api';
 import type { LiveExchange, LivePracticeView, RealtimePass } from '../live-practice';
 
-import { LivePracticeController, LIVE_MIC_DENIED_MESSAGE, type LiveSessionApi } from './controller';
+import {
+  LivePracticeController,
+  LIVE_MIC_DENIED_MESSAGE,
+  PARTNER_MAX_MS,
+  type LiveSessionApi,
+} from './controller';
 import { FakeMic, fakeConnector, signEmbedder, type FakeSocket } from './fakes';
 import { LiveVoice } from './speaker-embedder';
 
@@ -44,6 +49,20 @@ function setUp({ voice = true }: { voice?: boolean } = {}) {
         createdAt: '2026-11-01T10:01:00.000Z',
       } satisfies LiveExchange;
     }),
+    updateExchange: vi.fn(async (_id: string, exchangeId: string, question: string) => {
+      const i = Number(exchangeId.slice(1)) - 1;
+      const row = saved[i];
+      if (row) row.question = question;
+      return {
+        id: exchangeId,
+        order: i,
+        question,
+        answer: row?.answer ?? '',
+        answerFor: 'me',
+        createdAt: '2026-11-01T10:01:00.000Z',
+      } satisfies LiveExchange;
+    }),
+    removeExchange: vi.fn(async () => undefined),
     end: vi.fn(async () => view({ status: 'ENDED' })),
     remove: vi.fn(async () => undefined),
   } satisfies LiveSessionApi;
@@ -60,6 +79,7 @@ function setUp({ voice = true }: { voice?: boolean } = {}) {
     reconnectDelays: [1, 1],
     saveRetryDelays: [1],
     transcriptWait: 20,
+    fillerWait: 20,
   });
   return { c, api, mic, connect, embedder, saved };
 }
@@ -83,9 +103,29 @@ function turn(
   socket.emit({ type: 'input_audio_buffer.committed', item_id: id });
 }
 
-/** OpenAI answering, in deltas. */
+/** The `response.create` events sent, in order. */
+function requests(socket: FakeSocket): { response: Record<string, unknown> }[] {
+  return socket.sent.filter((e) => e.type === 'response.create') as {
+    response: Record<string, unknown>;
+  }[];
+}
+
+/** The metadata of the last `response.create`, for OpenAI to echo. */
+function lastMetadata(socket: FakeSocket): unknown {
+  return requests(socket).at(-1)?.response.metadata;
+}
+
+function transcript(socket: FakeSocket, id: string, text: string) {
+  socket.emit({
+    type: 'conversation.item.input_audio_transcription.completed',
+    item_id: id,
+    transcript: text,
+  });
+}
+
+/** OpenAI answering, in deltas (echoing the last request's metadata). */
 function answer(socket: FakeSocket, id: string, text: string) {
-  socket.emit({ type: 'response.created', response: { id } });
+  socket.emit({ type: 'response.created', response: { id, metadata: lastMetadata(socket) } });
   for (const part of text.split(/(?<= )/)) {
     socket.emit({ type: 'response.output_text.delta', response_id: id, delta: part });
   }
@@ -218,21 +258,27 @@ describe('LivePracticeController', () => {
     expect(socket.responseCreates()).toBe(2);
   });
 
-  it('sends a typed question as a user item, then response.create', async () => {
+  it("sends a typed question as the answer's input, never into the conversation", async () => {
     const { c, connect } = setUp();
     disposers.push(c);
     expect(await c.ask('  How do you scale Postgres?  ')).toBe(true);
     const socket = connect.last();
     expect(socket.sent).toEqual([
       {
-        type: 'conversation.item.create',
-        item: {
-          type: 'message',
-          role: 'user',
-          content: [{ type: 'input_text', text: 'How do you scale Postgres?' }],
+        type: 'response.create',
+        response: {
+          conversation: 'none',
+          output_modalities: ['text'],
+          metadata: { offerpath_request: 'a1' },
+          input: [
+            {
+              type: 'message',
+              role: 'user',
+              content: [{ type: 'input_text', text: 'How do you scale Postgres?' }],
+            },
+          ],
         },
       },
-      { type: 'response.create' },
     ]);
     expect(await c.ask('x'.repeat(2001))).toBe(false);
     expect(c.lastActionError).toMatch(/2,000/);
@@ -291,5 +337,247 @@ describe('LivePracticeController', () => {
     expect(connect.last().closed).toBe(true);
     expect(api.end).toHaveBeenCalledWith('s1');
     expect(c.isEnded).toBe(true);
+  });
+
+  it("answers the interviewer's turn by reference, with earlier answers as context, never the user's words", async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'q1', 0, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    expect(requests(socket)[0]?.response).toEqual({
+      conversation: 'none',
+      output_modalities: ['text'],
+      metadata: { offerpath_request: 'a1' },
+      input: [{ type: 'item_reference', id: 'q1' }],
+    });
+    transcript(socket, 'q1', 'What is MVCC?');
+    answer(socket, 'r1', 'Each transaction reads a snapshot.');
+    // The user answers out loud; then the interviewer follows up.
+    turn(socket, mic, 'me1', 1500, 3000, 0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('me1')?.role).toBe('interviewee'));
+    turn(socket, mic, 'q2', 4500, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(2));
+    const second = requests(socket)[1]?.response as { input: Record<string, unknown>[] };
+    expect(second.input).toHaveLength(2);
+    expect(second.input[0]).toMatchObject({ type: 'message', role: 'system' });
+    expect(JSON.stringify(second.input[0])).toContain('Q: What is MVCC?');
+    expect(second.input[1]).toEqual({ type: 'item_reference', id: 'q2' });
+    expect(JSON.stringify(socket.sent)).not.toContain('me1');
+  });
+
+  it('ties each answer to its own turn, even when an older one was skipped', async () => {
+    const { c, mic, connect, saved } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    // A question taken for the user's (no answer), then the interviewer's next one.
+    turn(socket, mic, 'old', 0, 1500, 0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('old')?.role).toBe('interviewee'));
+    transcript(socket, 'old', 'How do you handle pressure?');
+    turn(socket, mic, 'new', 1500, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    transcript(socket, 'new', 'Why this company?');
+    answer(socket, 'r1', 'Because of the payments work.');
+    await vi.waitFor(() => expect(saved).toHaveLength(1));
+    expect(saved[0]).toEqual({
+      question: 'Why this company?',
+      answer: 'Because of the payments work.',
+    });
+  });
+
+  it("doesn't answer a short turn that's only filler, and answers a short question", async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'yes', 0, 600, 0.2);
+    transcript(socket, 'yes', 'Yes.');
+    await vi.waitFor(() => expect(c.conversation.turn('yes')?.reason).toBe('filler'));
+    turn(socket, mic, 'haan', 600, 500, 0.2);
+    transcript(socket, 'haan', 'Haan, accha.');
+    await vi.waitFor(() => expect(c.conversation.turn('haan')?.reason).toBe('filler'));
+    expect(socket.responseCreates()).toBe(0);
+    expect(c.conversation.turn('yes')?.unanswered).toBe(true);
+
+    turn(socket, mic, 'why', 1100, 700, 0.2);
+    transcript(socket, 'why', 'Why Go?');
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    expect(c.conversation.turn('why')).toMatchObject({ role: 'interviewer', reason: 'short' });
+  });
+
+  it('saves without the question when its words are late, then puts it right', async () => {
+    const { c, api, mic, connect, saved } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'q', 0, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    answer(socket, 'r1', 'A direct answer.');
+    await vi.waitFor(() =>
+      expect(saved).toEqual([{ question: '(question not captured)', answer: 'A direct answer.' }]),
+    );
+    transcript(socket, 'q', 'How do you test it?');
+    await vi.waitFor(() =>
+      expect(api.updateExchange).toHaveBeenCalledWith('s1', 'x1', 'How do you test it?'),
+    );
+    expect(saved[0]?.question).toBe('How do you test it?');
+  });
+
+  it('shows the score of each line', async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'me', 0, 1500, 0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('me')?.role).toBe('interviewee'));
+    expect(c.conversation.turn('me')).toMatchObject({ score: 1, reason: 'voice' });
+    turn(socket, mic, 'them', 1500, 1500, -0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('them')?.role).toBe('interviewer'));
+    expect(c.conversation.turn('them')?.score).toBe(0);
+  });
+
+  it('"That was the interviewer" answers a turn taken for the user\'s', async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'mine', 0, 1500, 0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('mine')?.role).toBe('interviewee'));
+    const t = c.conversation.turn('mine');
+    if (!t) throw new Error('no turn');
+    c.markInterviewer(t);
+    expect(t).toMatchObject({ role: 'interviewer', reason: 'corrected' });
+    expect(requests(socket)[0]?.response.input).toEqual([{ type: 'item_reference', id: 'mine' }]);
+    // Its voice now counts as the partner's too.
+    expect(c.voice?.partnerExamples).toHaveLength(1);
+  });
+
+  it('"That was me" stops the answer, hides it and removes the saved one', async () => {
+    const { c, api, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'q', 0, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    transcript(socket, 'q', 'So I built the ledger.');
+    socket.emit({
+      type: 'response.created',
+      response: { id: 'r1', metadata: lastMetadata(socket) },
+    });
+    socket.emit({ type: 'response.output_text.delta', response_id: 'r1', delta: 'Half an' });
+    expect(c.cards).toHaveLength(1);
+    const t = c.conversation.turn('q');
+    if (!t) throw new Error('no turn');
+    c.markMine(t);
+    expect(socket.sent.at(-1)).toEqual({ type: 'response.cancel', response_id: 'r1' });
+    expect(c.cards).toHaveLength(0);
+    socket.emit({ type: 'response.done', response: { id: 'r1', status: 'cancelled' } });
+    expect(api.saveExchange).not.toHaveBeenCalled();
+    expect(c.voice?.userExamples).toHaveLength(2);
+  });
+
+  it('"That was me" on a saved answer removes the saved exchange', async () => {
+    const { c, api, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'q2', 0, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    transcript(socket, 'q2', 'And I tested it.');
+    answer(socket, 'r2', 'An answer to my own words.');
+    await vi.waitFor(() => expect(c.cards[0]?.save).toBe('saved'));
+    const t2 = c.conversation.turn('q2');
+    if (!t2) throw new Error('no turn');
+    c.markMine(t2);
+    await vi.waitFor(() => expect(api.removeExchange).toHaveBeenCalledWith('s1', 'x1'));
+    expect(c.cards).toHaveLength(0);
+    expect(c.earlierExchanges).toHaveLength(0);
+  });
+
+  it('asks again with the words when OpenAI refuses the reference to the audio', async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'q', 0, 1500, -0.2);
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(1));
+    socket.emit({
+      type: 'error',
+      error: { message: "Invalid value: 'item_reference'.", param: 'response.input' },
+    });
+    expect(c.banner).toBeNull();
+    transcript(socket, 'q', 'What is a B-tree?');
+    await vi.waitFor(() => expect(socket.responseCreates()).toBe(2));
+    expect(requests(socket)[1]?.response.input).toEqual([
+      {
+        type: 'message',
+        role: 'user',
+        content: [{ type: 'input_text', text: 'What is a B-tree?' }],
+      },
+    ]);
+  });
+
+  it("records the interviewer's voice without sending it, then tells voices by which is closer", async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    const appends = () => socket.types().filter((t) => t === 'input_audio_buffer.append').length;
+    expect(c.offersPartner).toBe(true);
+    await c.recordPartner();
+    expect(c.partnerStep).toBe('recording');
+    const before = appends();
+    mic.speak(5000, -0.2);
+    expect(appends()).toBe(before);
+    await c.stopPartner();
+    expect(c.partnerStep).toBe('done');
+    expect(c.voice?.knowsPartner).toBe(true);
+    expect(c.voice?.partnerRecorded).toBe(true);
+    // Listening goes on as before.
+    mic.speak(100, 0.1);
+    expect(appends()).toBe(before + 1);
+    turn(socket, mic, 'them', 100, 1500, -0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('them')?.role).toBe('interviewer'));
+    expect(c.conversation.turn('them')?.partnerScore).toBe(1);
+    turn(socket, mic, 'me', 1600, 1500, 0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('me')?.role).toBe('interviewee'));
+  });
+
+  it('records the interviewer before listening, stops by itself, and can be skipped', async () => {
+    vi.useFakeTimers();
+    try {
+      const { c, mic } = setUp();
+      disposers.push(c);
+      await c.loadVoice();
+      await c.recordPartner();
+      expect(mic.on).toBe(true);
+      mic.speak(1000, -0.2);
+      await vi.advanceTimersByTimeAsync(PARTNER_MAX_MS);
+      // Too short: read it again.
+      expect(c.partnerStep).toBe('offer');
+      expect(c.partnerError).toMatch(/too short/);
+      expect(mic.on).toBe(false);
+      c.skipPartner();
+      expect(c.partnerStep).toBe('skipped');
+      expect(c.offersPartner).toBe(false);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it("learns the partner's voice from two clear interviewer turns", async () => {
+    const { c, mic, connect } = setUp();
+    disposers.push(c);
+    await c.startListening();
+    const socket = connect.last();
+    turn(socket, mic, 'a', 0, 2500, -0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('a')?.role).toBe('interviewer'));
+    expect(c.voice?.knowsPartner).toBe(false);
+    turn(socket, mic, 'b', 2500, 2500, -0.2);
+    await vi.waitFor(() => expect(c.conversation.turn('b')?.role).toBe('interviewer'));
+    expect(c.voice?.learnedPartnerTurns).toBe(2);
+    expect(c.voice?.knowsPartner).toBe(true);
   });
 });

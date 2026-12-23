@@ -1,13 +1,19 @@
 import { describe, expect, it } from 'vitest';
 
 import { PcmRingBuffer } from './pcm-ring-buffer';
+import { answerContext, answerRequestEvent } from './realtime';
 import {
   averageVoiceprint,
+  bestSimilarity,
+  calibrate,
   checkTake,
   cosineSimilarity,
   floatToPcm16,
+  isFillerTranscript,
   isUsersTurn,
+  judgeTurn,
   l2Normalize,
+  quantile,
   pcm16ToFloat,
   pcmLevel,
   resampleLinear,
@@ -168,5 +174,140 @@ describe('PcmRingBuffer', () => {
     b.reset();
     expect(b.totalBytes).toBe(0);
     expect(b.slice(0, 10)).toBeNull();
+  });
+});
+
+describe('telling the two voices apart', () => {
+  it('compares with the best of several examples', () => {
+    expect(
+      bestSimilarity(
+        [1, 0],
+        [
+          [0, 1],
+          [1, 0.1],
+        ],
+      ),
+    ).toBeCloseTo(0.995, 3);
+    expect(bestSimilarity([1, 0], [])).toBe(-1);
+  });
+
+  it("without the partner's voice, keeps the threshold rule", () => {
+    expect(judgeTurn([{ user: 0.7, partner: null }], 0.5)).toMatchObject({
+      role: 'interviewee',
+      score: 0.7,
+      partnerScore: null,
+    });
+    const other = judgeTurn(
+      [
+        { user: 0.1, partner: null },
+        { user: 0.2, partner: null },
+      ],
+      0.5,
+    );
+    expect(other).toMatchObject({ role: 'interviewer', confident: true });
+    // Not clearly anyone's: the interviewer's, but nothing to learn from.
+    expect(judgeTurn([{ user: 0.45, partner: null }], 0.5)).toMatchObject({
+      role: 'interviewer',
+      confident: false,
+    });
+    expect(judgeTurn([], 0.5)).toMatchObject({ role: 'interviewer', score: null });
+  });
+
+  it('with it, goes by which voice each window is closer to', () => {
+    // Below the threshold, but much closer to the user than to the partner.
+    expect(judgeTurn([{ user: 0.42, partner: 0.1 }], 0.5).role).toBe('interviewee');
+    // Above the threshold, but the partner's voice is closer.
+    expect(judgeTurn([{ user: 0.6, partner: 0.8 }], 0.5)).toMatchObject({
+      role: 'interviewer',
+      partnerScore: 0.8,
+      confident: true,
+    });
+    // The user, then the partner without a pause: the interviewer's.
+    const mixed = [
+      { user: 0.8, partner: 0.2 },
+      { user: 0.8, partner: 0.2 },
+      { user: 0.2, partner: 0.8 },
+    ];
+    expect(judgeTurn(mixed, 0.5).role).toBe('interviewer');
+    // Too close to call: the interviewer's.
+    expect(judgeTurn([{ user: 0.6, partner: 0.58 }], 0.5).role).toBe('interviewer');
+    // Near neither voice (far below the threshold): the interviewer's.
+    expect(judgeTurn([{ user: 0.2, partner: 0.05 }], 0.5).role).toBe('interviewer');
+  });
+
+  it('suggests a threshold between the two voices', () => {
+    expect(quantile([1, 2, 3, 4, 5], 0.5)).toBe(3);
+    expect(quantile([1, 2], 0.25)).toBe(1.25);
+    const c = calibrate([0.7, 0.75, 0.8, 0.85, 0.9], [0.1, 0.15, 0.2, 0.3, 0.6]);
+    expect(c).toMatchObject({ user: [0.7, 0.9], partner: [0.1, 0.6], overlap: false });
+    // Halfway between the user's 20th percentile (0.74) and the partner's 80th (0.36).
+    expect(c?.suggested).toBe(0.55);
+    expect(calibrate([0.5, 0.52], [0.5, 0.55])?.overlap).toBe(true);
+    expect(calibrate([0.95], [0.9])?.suggested).toBe(0.8);
+    expect(calibrate([], [0.1])).toBeNull();
+  });
+});
+
+describe('filler', () => {
+  it('is only acknowledgements, in English, Hinglish or Hindi', () => {
+    for (const t of [
+      'Yes.',
+      'Okay, continue.',
+      'Hmm',
+      'Mm-hmm.',
+      'Haan ji',
+      'Accha, theek hai.',
+      'ठीक है।',
+      'Right, sure.',
+      '',
+    ]) {
+      expect(isFillerTranscript(t), t).toBe(true);
+    }
+  });
+
+  it('is never a question', () => {
+    for (const t of [
+      'Why?',
+      'Okay, solve that GeeksforGeeks problem now.',
+      'Yes, and how did you test it?',
+      'Continue with the design of the cache.',
+      'Tell me about yourself.',
+    ]) {
+      expect(isFillerTranscript(t), t).toBe(false);
+    }
+  });
+});
+
+describe('asking for an answer to one turn', () => {
+  it('is an out-of-band response whose input is the turn, after the earlier answers', () => {
+    const context = answerContext([
+      { question: 'What is MVCC?', answer: 'Snapshots.' },
+      { question: '', answer: 'skipped' },
+    ]);
+    expect(context).toContain('Q: What is MVCC?\nA: Snapshots.');
+    expect(context).not.toContain('skipped');
+    expect(answerContext([])).toBeNull();
+    expect(answerRequestEvent('a7', [{ itemId: 'item_1' }, { text: 'and why?' }], context)).toEqual(
+      {
+        type: 'response.create',
+        response: {
+          conversation: 'none',
+          output_modalities: ['text'],
+          metadata: { offerpath_request: 'a7' },
+          input: [
+            { type: 'message', role: 'system', content: [{ type: 'input_text', text: context }] },
+            { type: 'item_reference', id: 'item_1' },
+            { type: 'message', role: 'user', content: [{ type: 'input_text', text: 'and why?' }] },
+          ],
+        },
+      },
+    );
+  });
+
+  it('keeps only the last three answers as context', () => {
+    const many = [1, 2, 3, 4].map((n) => ({ question: `Q${n}?`, answer: `A${n}.` }));
+    const context = answerContext(many) ?? '';
+    expect(context).not.toContain('Q1?');
+    expect(context).toContain('Q4?');
   });
 });

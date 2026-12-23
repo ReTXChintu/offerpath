@@ -27,6 +27,8 @@ import {
 import {
   LIVE_VOICE_HINT,
   LivePracticeController,
+  PARTNER_MAX_MS,
+  PARTNER_SENTENCE,
   type LiveConnection,
 } from '../../lib/live/controller';
 import type { LiveTurn } from '../../lib/live/realtime';
@@ -41,7 +43,9 @@ const zero = () => 0;
 /**
  * One live-practice session: the laptop on the table between two people.
  * The mic button starts and pauses listening. What's said shows as captions
- * labelled "Interviewer" or "You"; when the interviewer asks a question, a
+ * labelled "Interviewer" or "You" with the voice score, each with a one-tap
+ * correction; the interviewer can read a sentence at the start so their
+ * voice is known too. When the interviewer asks a question, a
  * card shows it with a direct answer that fills in as it's written (newest
  * first). Listening pauses when the window is hidden. An ended session shows
  * its saved questions and answers, and Restart.
@@ -225,6 +229,9 @@ function SessionBody({
           ) : null}
           {active ? (
             <>
+              {canListen && c.offersPartner && c.partnerStep !== 'done' ? (
+                <PartnerPanel c={c} />
+              ) : null}
               {canListen ? <MicPanel c={c} /> : <NoMicNotice />}
               <AskBox c={c} />
             </>
@@ -346,7 +353,7 @@ function MicPanel({ c }: { c: LivePracticeController }) {
   const title = c.startingMic ? 'Starting…' : on ? 'Listening' : 'Paused';
   const busy = c.connection === 'connecting' || c.connection === 'reconnecting';
   const lines = c.conversation.transcript;
-  const recent = lines.slice(-4);
+  const recent = lines.slice(-6);
   return (
     <Panel>
       <div className="row items-center g4">
@@ -379,8 +386,16 @@ function MicPanel({ c }: { c: LivePracticeController }) {
       {recent.length > 0 ? (
         <div className="live-captions mt3" aria-label="What was said" aria-live="polite">
           {recent.map((line, i) => (
-            <CaptionLine key={line.itemId ?? `t${i}`} turn={line} knowsVoices={c.voice !== null} />
+            <CaptionLine key={line.itemId ?? `t${i}`} turn={line} c={c} />
           ))}
+        </div>
+      ) : null}
+      {c.partnerStep === 'done' ? (
+        <div className="row items-center g2 mt3 t-caption">
+          The interviewer&apos;s voice is recorded for this session.
+          <Button size="xs" variant="ghost" onClick={() => c.recordPartnerAgain()}>
+            Record again
+          </Button>
         </div>
       ) : null}
       <div className="t-caption mt3">
@@ -391,25 +406,127 @@ function MicPanel({ c }: { c: LivePracticeController }) {
   );
 }
 
-/** One caption: who said it, and what. */
-function CaptionLine({ turn, knowsVoices }: { turn: LiveTurn; knowsVoices: boolean }) {
-  const [label, variant] =
-    turn.role === 'interviewee'
-      ? (['You', 'success'] as const)
-      : turn.role === 'interviewer'
-        ? knowsVoices
-          ? (['Interviewer', 'primary'] as const)
-          : (['Heard', 'neutral'] as const)
-        : (['…', 'neutral'] as const);
+/** A caption's label ("You · 0.78"), its badge colour, and what the score means. */
+export function captionLabel(
+  turn: LiveTurn,
+  knowsVoices: boolean,
+): { label: string; variant: 'success' | 'primary' | 'neutral'; title: string | undefined } {
+  const score = turn.score === null ? '' : ` · ${turn.score.toFixed(2)}`;
+  const title =
+    turn.score === null
+      ? undefined
+      : turn.partnerScore === null
+        ? `Similarity to your voice: ${turn.score.toFixed(2)}`
+        : `Similarity to your voice: ${turn.score.toFixed(2)}; to the interviewer's: ${turn.partnerScore.toFixed(2)}`;
+  if (turn.reason === 'filler') {
+    return {
+      label: 'Not answered',
+      variant: 'neutral',
+      title: 'Too short: only "yes", "okay" or the like.',
+    };
+  }
+  if (turn.role === 'interviewee') return { label: `You${score}`, variant: 'success', title };
+  if (turn.role === 'interviewer') {
+    if (!knowsVoices) return { label: 'Heard', variant: 'neutral', title };
+    return {
+      label: turn.reason === 'short' ? 'Interviewer · short' : `Interviewer${score}`,
+      variant: 'primary',
+      title: turn.reason === 'short' ? 'Too short to check the voice.' : title,
+    };
+  }
+  return { label: '…', variant: 'neutral', title: undefined };
+}
+
+/** One caption: who said it (with the score), what, and a one-tap correction. */
+function CaptionLine({ turn, c }: { turn: LiveTurn; c: LivePracticeController }) {
+  const { label, variant, title } = captionLabel(turn, c.voice !== null);
+  const decided = turn.role !== null || turn.reason === 'filler';
   return (
     <div className="live-caption">
-      <span>
+      <span title={title}>
         <Badge variant={variant} size="sm">
           {label}
         </Badge>
       </span>
       <span className="live-caption-text">{turn.text.trim()}</span>
+      {decided && !c.isEnded ? (
+        <span className="live-caption-actions">
+          {turn.unanswered ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label="That was the interviewer: answer it"
+              onClick={() => c.markInterviewer(turn)}
+            >
+              That was the interviewer
+            </Button>
+          ) : (
+            <Button
+              size="xs"
+              variant="ghost"
+              aria-label="That was me: don't answer it"
+              onClick={() => c.markMine(turn)}
+            >
+              That was me
+            </Button>
+          )}
+        </span>
+      ) : null}
     </div>
+  );
+}
+
+/** At the start (optional): the interviewer reads a sentence, so the app knows both voices. */
+function PartnerPanel({ c }: { c: LivePracticeController }) {
+  const recording = c.partnerStep === 'recording';
+  const processing = c.partnerStep === 'processing';
+  return (
+    <Panel title="The interviewer's voice (optional)">
+      <div className="t-small">
+        Interviewer, please read this sentence out loud from where you sit. Then the app tells your
+        voice from the interviewee&apos;s better.
+      </div>
+      <div className="live-sentence mt2" data-testid="partner-sentence">
+        “{PARTNER_SENTENCE}”
+      </div>
+      {recording ? (
+        <div className="mt3">
+          <ProgressBar thin pct={Math.round(c.level * 100)} label="Input level" />
+          <div className="t-caption mt2" role="status">
+            Recording… {(c.partnerElapsedMs / 1000).toFixed(1)} s of{' '}
+            {Math.round(PARTNER_MAX_MS / 1000)} s
+          </div>
+        </div>
+      ) : null}
+      {c.partnerError ? (
+        <div className="t-small text-error mt2" role="alert">
+          {c.partnerError}
+        </div>
+      ) : null}
+      <div className="row items-center g2 wrap mt3">
+        {recording ? (
+          <Button variant="primary" icon="stop" onClick={() => void c.stopPartner()}>
+            Done
+          </Button>
+        ) : (
+          <Button
+            variant="primary"
+            icon="mic"
+            loading={processing}
+            onClick={() => void c.recordPartner()}
+          >
+            Record the interviewer
+          </Button>
+        )}
+        <Button variant="ghost" disabled={recording || processing} onClick={() => c.skipPartner()}>
+          Skip
+        </Button>
+      </div>
+      <div className="t-caption mt2">
+        Skipped, the app learns the interviewer&apos;s voice from their questions. It&apos;s kept
+        only for this session.
+      </div>
+    </Panel>
   );
 }
 

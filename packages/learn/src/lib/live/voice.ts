@@ -15,13 +15,16 @@ import { MicDeniedError, type LiveMic } from './mic';
 import { LiveVoice, type SpeakerEmbedder, type SpeakerEmbedderFactory } from './speaker-embedder';
 import {
   averageVoiceprint,
+  bestSimilarity,
+  calibrate,
   checkTake,
-  cosineSimilarity,
   l2Normalize,
   pcmLevel,
   REALTIME_SAMPLE_RATE,
   speakerSamples,
+  speechWindows,
   trimSilence,
+  type Calibration,
 } from './voice-math';
 
 /**
@@ -50,8 +53,13 @@ export class VoiceRepository {
     return this.api.modelInfo();
   }
 
-  save(model: string, embedding: number[], threshold = DEFAULT_VOICE_THRESHOLD) {
-    return this.api.saveVoice(model, embedding, threshold);
+  save(
+    model: string,
+    embedding: number[],
+    threshold = DEFAULT_VOICE_THRESHOLD,
+    examples: number[][] = [],
+  ) {
+    return this.api.saveVoice(model, embedding, threshold, examples);
   }
 
   setThreshold(threshold: number) {
@@ -76,7 +84,12 @@ export class VoiceRepository {
       if (!info || info.fileName !== profile.model) return null;
       const bytes = await this.models.local(info);
       if (!bytes) return null;
-      return new LiveVoice(this.createEmbedder(bytes), profile.embedding, profile.threshold);
+      return new LiveVoice(
+        this.createEmbedder(bytes),
+        profile.embedding,
+        profile.threshold,
+        profile.examples ?? [],
+      );
     } catch {
       return null;
     }
@@ -113,7 +126,13 @@ export const VOICE_SENTENCES = [
   "I'm practising for my interview, and this is how my voice sounds.",
   "I've worked on backend systems and I enjoy solving hard problems.",
   "Let me tell you about a project I'm proud of.",
+  'We had a tight deadline, so I split the work and shipped it one piece at a time.',
+  "If I don't know something, I say so, and then I find out how it works.",
 ] as const;
+
+/** Where to record from, so the voiceprint sounds like the practice. */
+export const VOICE_PLACEMENT_ADVICE =
+  'Put the phone or laptop where it will be during practice, at your normal speaking distance.';
 
 export const VOICE_MIC_DENIED_MESSAGE =
   "Offerpath can't use the microphone. Allow it for this app (Windows: Settings → Privacy & security → Microphone).";
@@ -121,14 +140,18 @@ export const VOICE_MIC_DENIED_MESSAGE =
 /** Where the voice setup is. */
 export type VoiceStep = 'loading' | 'failed' | 'model' | 'enrol' | 'ready';
 
-type Recording = 'none' | 'take' | 'test';
+type Recording = 'none' | 'take' | 'test' | 'calibrateUser' | 'calibratePartner';
+
+/** Where the threshold check is: nothing yet, the user's 10 s next, the partner's next, or done. */
+export type CalibrationStep = 'idle' | 'user' | 'partner' | 'done';
 
 const clampThreshold = (t: number) =>
   Math.min(VOICE_THRESHOLD_MAX, Math.max(VOICE_THRESHOLD_MIN, t));
 
 /**
- * "Your voice": downloads the speaker model, records the three sentences,
- * saves their averaged embedding as the user's voiceprint, and tests it.
+ * "Your voice": downloads the speaker model, records the five sentences,
+ * saves their averaged embedding (and each one) as the user's voiceprint,
+ * tests it, and checks the threshold with both voices.
  * The phone's `VoiceSetupController`.
  */
 export class VoiceSetupController {
@@ -150,6 +173,11 @@ export class VoiceSetupController {
   testSimilarity: number | null = null;
   threshold = DEFAULT_VOICE_THRESHOLD;
   savingThreshold = false;
+  /** The threshold check: 10 s of the user, then 10 s of the partner. */
+  calibrationStep: CalibrationStep = 'idle';
+  /** What the check found, with a suggested threshold. */
+  calibration: Calibration | null = null;
+  private calibrationUser: number[] = [];
   deleting = false;
   version = 0;
   /** The last failed action's sentence (threshold, delete), for a toast. */
@@ -172,6 +200,7 @@ export class VoiceSetupController {
     /** A recording stops by itself after this (ms). */
     readonly maxTakeMs = 6000,
     readonly maxTestMs = 6000,
+    readonly maxCalibrationMs = 10_000,
   ) {
     this.mic = repo.createMic();
   }
@@ -215,6 +244,10 @@ export class VoiceSetupController {
 
   get recordingTest(): boolean {
     return this.recordingKind === 'test';
+  }
+
+  get recordingCalibration(): boolean {
+    return this.recordingKind === 'calibrateUser' || this.recordingKind === 'calibratePartner';
   }
 
   /** Every take is in and only saving is left (it failed). */
@@ -303,6 +336,25 @@ export class VoiceSetupController {
     return this.start('test', this.maxTestMs);
   }
 
+  /**
+   * The threshold check: records 10 s of the user (`calibrationStep`
+   * 'idle' or 'user', or 'done' to start over), then 10 s of the partner.
+   */
+  recordCalibration(): Promise<void> {
+    if (this.calibrationStep === 'partner') {
+      return this.start('calibratePartner', this.maxCalibrationMs);
+    }
+    this.calibration = null;
+    this.calibrationUser = [];
+    this.calibrationStep = 'user';
+    return this.start('calibrateUser', this.maxCalibrationMs);
+  }
+
+  /** Saves the threshold the check suggested. */
+  async useSuggestedThreshold(): Promise<void> {
+    if (this.calibration) await this.saveThreshold(this.calibration.suggested);
+  }
+
   private async start(kind: Recording, max: number): Promise<void> {
     if (this.recording || this.processing || this.saving || !this.modelBytes) return;
     this.takeProblem = null;
@@ -359,7 +411,8 @@ export class VoiceSetupController {
     this.audioBytes = 0;
     try {
       if (kind === 'take') await this.useTake(pcm);
-      else await this.useTest(pcm);
+      else if (kind === 'test') await this.useTest(pcm);
+      else await this.useCalibration(kind, pcm);
     } finally {
       this.processing = false;
       this.notify();
@@ -396,7 +449,7 @@ export class VoiceSetupController {
     if (this.takesDone) await this.saveVoiceprint();
   }
 
-  /** Saves the three takes' average as the voiceprint (again, after a failure). */
+  /** Saves the takes' average, and each take, as the voiceprint (again, after a failure). */
   async saveVoiceprint(): Promise<void> {
     const info = this.model;
     if (!info || !this.takesDone || this.saving) return;
@@ -408,11 +461,14 @@ export class VoiceSetupController {
         info.fileName,
         Array.from(averageVoiceprint(this.takes)),
         DEFAULT_VOICE_THRESHOLD,
+        this.takes.map((t) => Array.from(t)),
       );
       if (this.disposed) return;
       this.profile = saved;
       this.threshold = clampThreshold(saved.threshold);
       this.testSimilarity = null;
+      this.calibrationStep = 'idle';
+      this.calibration = null;
       this.takes.length = 0;
       this.step = 'ready';
     } catch (e) {
@@ -430,7 +486,38 @@ export class VoiceSetupController {
     if (!speech) return;
     try {
       const embedding = await this.embedderNow().embed(speech);
-      this.testSimilarity = cosineSimilarity(embedding, current.embedding);
+      this.testSimilarity = bestSimilarity(embedding, this.examples(current));
+    } catch (e) {
+      this.takeProblem = `Couldn't recognise that recording: ${e instanceof Error ? e.message : String(e)}`;
+    }
+  }
+
+  /** The voiceprint and each take: a recording is compared with the best of them, as in a session. */
+  private examples(profile: VoiceProfile): Float32Array[] {
+    return [profile.embedding, ...(profile.examples ?? [])]
+      .filter((e) => e.length === profile.embedding.length)
+      .map((e) => l2Normalize(e));
+  }
+
+  private async useCalibration(kind: Recording, pcm: Uint8Array): Promise<void> {
+    const current = this.profile;
+    if (!current) return;
+    const speech = this.speech(pcm, 3);
+    if (!speech) return;
+    try {
+      const examples = this.examples(current);
+      const scores: number[] = [];
+      for (const window of speechWindows(speech)) {
+        scores.push(bestSimilarity(await this.embedderNow().embed(window), examples));
+      }
+      if (this.disposed) return;
+      if (kind === 'calibrateUser') {
+        this.calibrationUser = scores;
+        this.calibrationStep = 'partner';
+      } else {
+        this.calibration = calibrate(this.calibrationUser, scores);
+        this.calibrationStep = 'done';
+      }
     } catch (e) {
       this.takeProblem = `Couldn't recognise that recording: ${e instanceof Error ? e.message : String(e)}`;
     }
@@ -465,7 +552,7 @@ export class VoiceSetupController {
     }
   }
 
-  /** Records the three sentences again (the voiceprint is replaced once they're in). */
+  /** Records the sentences again (the voiceprint is replaced once they're in). */
   recordAgain(): void {
     if (this.recording || this.processing || this.saving) return;
     this.takes.length = 0;
@@ -494,6 +581,8 @@ export class VoiceSetupController {
       if (this.disposed) return true;
       this.profile = null;
       this.testSimilarity = null;
+      this.calibrationStep = 'idle';
+      this.calibration = null;
       this.threshold = DEFAULT_VOICE_THRESHOLD;
       this.takes.length = 0;
       this.step = 'enrol';

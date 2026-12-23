@@ -334,7 +334,7 @@ describe('Your voice', () => {
     );
   });
 
-  it('records three sentences and saves their average with the model name', async () => {
+  it('records five sentences and saves their average, and each one, with the model name', async () => {
     const { deps, mic } = fakeDeps();
     const request = api({
       'GET /live-practice/voice': () => {
@@ -348,8 +348,9 @@ describe('Your voice', () => {
       </LiveDepsProvider>,
       { request },
     );
-    expect(await screen.findByText('Step 2 of 2: read three sentences')).toBeVisible();
-    for (let i = 0; i < 3; i++) {
+    expect(await screen.findByText('Step 2 of 2: read five sentences')).toBeVisible();
+    expect(screen.getByText(/at your normal speaking distance/)).toBeVisible();
+    for (let i = 0; i < 5; i++) {
       await userEvent.click(screen.getByRole('button', { name: /^Record/ }));
       mic.speak(3000, 0.3);
       await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
@@ -358,9 +359,103 @@ describe('Your voice', () => {
     await waitFor(() =>
       expect(request).toHaveBeenCalledWith('/live-practice/voice', {
         method: 'PUT',
-        body: { model: modelInfo.fileName, embedding: [1, 0], threshold: 0.5 },
+        body: {
+          model: modelInfo.fileName,
+          embedding: [1, 0],
+          threshold: 0.5,
+          examples: [
+            [1, 0],
+            [1, 0],
+            [1, 0],
+            [1, 0],
+            [1, 0],
+          ],
+        },
       }),
     );
     expect(await screen.findByText('Your voice is set up')).toBeVisible();
+  });
+
+  it('checks the threshold with both voices and saves the suggestion', async () => {
+    const { deps, mic } = fakeDeps();
+    const request = api({
+      'PATCH /live-practice/voice': (o) => ({ ...voiceProfile, ...(o?.body as object) }),
+    });
+    renderLearn(
+      <LiveDepsProvider deps={deps}>
+        <VoiceSetupPage />
+      </LiveDepsProvider>,
+      { request },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Record me' }));
+    mic.speak(4000, 0.3);
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Record my partner' }));
+    mic.speak(4000, -0.3);
+    await userEvent.click(screen.getByRole('button', { name: 'Stop' }));
+    expect(await screen.findByTestId('voice-calibration')).toHaveTextContent(
+      'You scored 1.00 to 1.00. Your partner scored 0.00 to 0.00.',
+    );
+    // Halfway is 0.50.
+    expect(screen.getByText('Suggested threshold: 0.50')).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Use 0.50' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/live-practice/voice', {
+        method: 'PATCH',
+        body: { threshold: 0.5 },
+      }),
+    );
+  });
+});
+
+describe('Live practice corrections', () => {
+  it('labels each line with its score, and answers a line corrected to the interviewer', async () => {
+    const { deps, mic, connect } = fakeDeps();
+    renderLearn(
+      <LiveDepsProvider deps={deps}>
+        <LivePracticeSession sessionId="new" />
+      </LiveDepsProvider>,
+      { request: api() },
+    );
+    await userEvent.click(await screen.findByRole('button', { name: 'Start listening' }));
+    await screen.findByRole('button', { name: 'Pause listening' });
+    const socket = connect.last();
+    socket.emit({ type: 'input_audio_buffer.speech_started', item_id: 'i1', audio_start_ms: 0 });
+    mic.speak(1500, 0.2);
+    socket.emit({ type: 'input_audio_buffer.speech_stopped', item_id: 'i1', audio_end_ms: 1500 });
+    socket.emit({ type: 'input_audio_buffer.committed', item_id: 'i1' });
+    socket.emit({
+      type: 'conversation.item.input_audio_transcription.completed',
+      item_id: 'i1',
+      transcript: 'Tell me about Kafka.',
+    });
+    await waitFor(() =>
+      expect(screen.getByLabelText('What was said')).toHaveTextContent('You · 1.00'),
+    );
+    const said = screen.getByLabelText('What was said');
+    expect(socket.responseCreates()).toBe(0);
+    await userEvent.click(
+      within(said).getByRole('button', { name: 'That was the interviewer: answer it' }),
+    );
+    expect(socket.responseCreates()).toBe(1);
+    expect(said).toHaveTextContent('Interviewer');
+    expect(
+      within(said).getByRole('button', { name: "That was me: don't answer it" }),
+    ).toBeVisible();
+  });
+
+  it("offers to record the interviewer's voice, and can skip it", async () => {
+    const { deps } = fakeDeps();
+    renderLearn(
+      <LiveDepsProvider deps={deps}>
+        <LivePracticeSession sessionId="new" />
+      </LiveDepsProvider>,
+      { request: api() },
+    );
+    expect(await screen.findByText("The interviewer's voice (optional)")).toBeVisible();
+    expect(screen.getByTestId('partner-sentence')).toHaveTextContent('Thanks for coming in today');
+    expect(screen.getByRole('button', { name: 'Record the interviewer' })).toBeVisible();
+    await userEvent.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(screen.queryByText("The interviewer's voice (optional)")).toBeNull();
   });
 });

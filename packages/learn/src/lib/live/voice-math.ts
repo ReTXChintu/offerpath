@@ -276,3 +276,170 @@ export function toBase64(bytes: Uint8Array): string {
   }
   return btoa(binary);
 }
+
+/** The best cosine similarity of `embedding` with any of `examples`; -1 when there are none. */
+export function bestSimilarity(
+  embedding: ArrayLike<number>,
+  examples: readonly ArrayLike<number>[],
+): number {
+  let best = -1;
+  for (const e of examples) best = Math.max(best, cosineSimilarity(embedding, e));
+  return best;
+}
+
+/**
+ * With the partner's voice known too, a window is someone's when it's at
+ * least this much closer to their examples than to the other person's.
+ */
+export const SPEAKER_PARTNER_MARGIN = 0.05;
+
+/** One speech window's scores: its best similarity with the user's voice, and the partner's (null when unknown). */
+export interface WindowScore {
+  user: number;
+  partner: number | null;
+}
+
+/** Whose turn it is, how sure, and its scores (means over the windows). */
+export interface SpeakerVerdict {
+  role: 'interviewee' | 'interviewer';
+  /** The mean similarity with the user's voice; null when nothing was heard. */
+  score: number | null;
+  /** The mean similarity with the partner's voice; null when it isn't known. */
+  partnerScore: number | null;
+  /**
+   * Clearly someone else's: every window well below the threshold (or, with
+   * the partner's voice known, closer to the partner's by the margin).
+   */
+  confident: boolean;
+}
+
+const mean = (xs: number[]) => xs.reduce((a, b) => a + b, 0) / xs.length;
+
+/**
+ * Whose turn it is from its windows' scores. Without the partner's voice,
+ * the fixed rule (`isUsersTurn`). With it, by which voice each window is
+ * closer to: the user's when on average closer to the user's by
+ * `partnerMargin`, no window clearly closer to the partner's, and the turn
+ * still near the user's voice (mean at least `threshold - margin`). A turn
+ * where both spoke is the interviewer's, so the question in it gets an answer.
+ */
+export function judgeTurn(
+  windows: WindowScore[],
+  threshold: number,
+  { margin = SPEAKER_OTHER_MARGIN, partnerMargin = SPEAKER_PARTNER_MARGIN } = {},
+): SpeakerVerdict {
+  if (windows.length === 0) {
+    return { role: 'interviewer', score: null, partnerScore: null, confident: false };
+  }
+  const user = windows.map((w) => w.user);
+  const score = mean(user);
+  const partners = windows.map((w) => w.partner);
+  if (partners.some((p) => p === null)) {
+    const mine = isUsersTurn(user, threshold, margin);
+    return {
+      role: mine ? 'interviewee' : 'interviewer',
+      score,
+      partnerScore: null,
+      confident: !mine && user.every((s) => s < threshold - margin),
+    };
+  }
+  const partner = partners as number[];
+  const diffs = user.map((u, i) => u - (partner[i] ?? 0));
+  const mine =
+    score >= threshold - margin &&
+    mean(diffs) >= partnerMargin &&
+    diffs.every((d) => d >= -partnerMargin);
+  return {
+    role: mine ? 'interviewee' : 'interviewer',
+    score,
+    partnerScore: mean(partner),
+    confident: !mine && diffs.every((d) => d <= -partnerMargin),
+  };
+}
+
+/** The `p` quantile (0 to 1) of `values`, linearly interpolated; NaN for none. */
+export function quantile(values: readonly number[], p: number): number {
+  if (values.length === 0) return Number.NaN;
+  const sorted = [...values].sort((a, b) => a - b);
+  const pos = Math.min(1, Math.max(0, p)) * (sorted.length - 1);
+  const lo = Math.floor(pos);
+  const hi = Math.ceil(pos);
+  const a = sorted[lo] ?? 0;
+  const b = sorted[hi] ?? a;
+  return a + (b - a) * (pos - lo);
+}
+
+/** What the voice test's calibration found. */
+export interface Calibration {
+  /** The lowest and highest window scores of each recording. */
+  user: [number, number];
+  partner: [number, number];
+  /** A threshold between the two, within the slider's range, to two decimals. */
+  suggested: number;
+  /** The two ranges overlap enough that no threshold separates them well. */
+  overlap: boolean;
+}
+
+/**
+ * A threshold between the user's scores and the partner's (each window's
+ * similarity with the user's voice): halfway between the user's low end
+ * (20th percentile) and the partner's high end (80th percentile), so an odd
+ * window on either side doesn't move it. Null when either has no windows.
+ */
+export function calibrate(
+  userScores: readonly number[],
+  partnerScores: readonly number[],
+  { min = 0.2, max = 0.8 } = {},
+): Calibration | null {
+  if (userScores.length === 0 || partnerScores.length === 0) return null;
+  const userLow = quantile(userScores, 0.2);
+  const partnerHigh = quantile(partnerScores, 0.8);
+  const mid = (userLow + partnerHigh) / 2;
+  return {
+    user: [Math.min(...userScores), Math.max(...userScores)],
+    partner: [Math.min(...partnerScores), Math.max(...partnerScores)],
+    suggested: Math.round(Math.min(max, Math.max(min, mid)) * 100) / 100,
+    overlap: userLow - partnerHigh < 0.05,
+  };
+}
+
+/**
+ * Words that only acknowledge or fill ("yes", "okay", "continue", "hmm",
+ * "haan", "accha", ...), in English, Hinglish and Hindi script. A short
+ * turn made only of these isn't a question.
+ */
+export const FILLER_WORDS: ReadonlySet<string> = new Set(
+  [
+    // English
+    'yes yeah yep yup ya yah no nope ok okay okey k alright all right sure fine good great',
+    'nice cool perfect continue go on ahead next carry got it i see understood correct',
+    'exactly true thanks thank you so and then well hmm hm hmmm mm mmm mhm mmhmm uh um umm',
+    'uhh ah oh huh uhhuh aha wow',
+    // Hinglish
+    'haan han haa ha haanji ji accha acha achha achcha theek thik hai hain thikhai theekhai',
+    'chalo chal bas sahi badhiya aage bolo boliye',
+    // Hindi script
+    'हाँ हां हा जी अच्छा ठीक है ओके चलो सही बढ़िया आगे बोलो',
+  ]
+    .join(' ')
+    .split(' '),
+);
+
+/** At most this many words for a turn to count as filler. */
+export const FILLER_MAX_WORDS = 4;
+
+/**
+ * Whether a transcript is only an acknowledgement or filler ("Yes.",
+ * "Okay, continue.", "Hmm", "Haan ji"): at most `FILLER_MAX_WORDS` words,
+ * every one of them in `FILLER_WORDS`. Nothing said counts too.
+ */
+export function isFillerTranscript(text: string): boolean {
+  const words = text
+    .toLowerCase()
+    .replace(/[^\p{L}\p{M}\p{N}\s'-]/gu, ' ')
+    .replace(/['-]/g, '')
+    .split(/\s+/)
+    .filter((w) => w.length > 0);
+  if (words.length > FILLER_MAX_WORDS) return false;
+  return words.every((w) => FILLER_WORDS.has(w));
+}

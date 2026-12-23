@@ -15,7 +15,11 @@ import { useEffect, useState, useSyncExternalStore } from 'react';
 import { Spinner } from '../../components/ui';
 import { learnPaths, useLearnNavigate } from '../../context';
 import { liveKeys, VOICE_THRESHOLD_MAX, VOICE_THRESHOLD_MIN } from '../../lib/live-practice';
-import { VOICE_SENTENCES, VoiceSetupController } from '../../lib/live/voice';
+import {
+  VOICE_PLACEMENT_ADVICE,
+  VOICE_SENTENCES,
+  VoiceSetupController,
+} from '../../lib/live/voice';
 import { formatWhen } from '../../lib/when';
 
 import { useLiveDeps } from './deps';
@@ -34,8 +38,8 @@ function megabytes(bytes: number): string {
 /**
  * "Your voice": the app learns the user's voice so that, in live practice,
  * only the interviewer's questions get answers. Downloads the speaker model
- * once, records three sentences, and then tests the voiceprint and tunes its
- * threshold. The voiceprint is the account's, shared with the phone.
+ * once, records five sentences, and then tests the voiceprint and checks its
+ * threshold with both voices. The voiceprint is the account's, shared with the phone.
  */
 export function VoiceSetupPage() {
   const deps = useLiveDeps();
@@ -210,21 +214,21 @@ function RecordButton({
   );
 }
 
-/** Step 2: three sentences. */
+/** Step 2: five sentences. */
 function EnrolStep({ c }: { c: VoiceSetupController }) {
   return (
-    <Panel title="Step 2 of 2: read three sentences">
+    <Panel title="Step 2 of 2: read five sentences">
       {c.profileOutdated ? (
         <Alert status="warning" title="Record your voice again" className="mb3">
           The voice model changed, so your old voiceprint no longer matches.
         </Alert>
       ) : null}
-      <div className="t-small">
-        Read each one out loud in your normal voice, from about where you&apos;ll sit in the
-        practice.
-      </div>
+      <div className="t-small">{VOICE_PLACEMENT_ADVICE}</div>
+      <div className="t-small mt1">Read each sentence out loud in your normal voice.</div>
       <div className="t-caption mt3">
-        {c.takesDone ? 'All three recorded' : `Sentence ${c.take + 1} of ${VOICE_SENTENCES.length}`}
+        {c.takesDone
+          ? `All ${VOICE_SENTENCES.length} recorded`
+          : `Sentence ${c.take + 1} of ${VOICE_SENTENCES.length}`}
       </div>
       {c.takesDone ? null : (
         <div className="live-sentence mt2" data-testid="voice-sentence">
@@ -336,39 +340,105 @@ function ReadyStep({ c, onDelete }: { c: VoiceSetupController; onDelete: () => v
           </div>
         </Panel>
       </div>
-      <Panel title="Test it">
-        <div className="t-small">
-          Say a phrase, or ask your partner to, and see whether it sounds like you.
-        </div>
-        <div className="mt3">
-          <Meter c={c} maxMs={c.maxTestMs} />
-        </div>
-        {c.takeProblem ? (
-          <div className="t-small text-error mt2" role="alert">
-            {c.takeProblem}
+      <div className="col g4">
+        <Panel title="Test it">
+          <div className="t-small">
+            Say a phrase, or ask your partner to, and see whether it sounds like you.
           </div>
-        ) : null}
-        {similarity !== null && recognised !== null ? (
-          <Alert
-            status={recognised ? 'success' : 'info'}
-            title={recognised ? 'Recognised as you' : 'Another voice'}
-            className="mt3"
-          >
-            <span data-testid="voice-verdict">
-              Similarity {similarity.toFixed(2)} · threshold {c.threshold.toFixed(2)}
-            </span>
-          </Alert>
-        ) : null}
-        <div className="mt3">
-          <RecordButton
-            recording={c.recordingTest}
-            busy={c.processing}
-            label="Test"
-            onRecord={() => void c.recordTest()}
-            onStop={() => void c.stopRecording()}
-          />
-        </div>
-      </Panel>
+          <div className="mt3">
+            <Meter c={c} maxMs={c.maxTestMs} />
+          </div>
+          {c.takeProblem ? (
+            <div className="t-small text-error mt2" role="alert">
+              {c.takeProblem}
+            </div>
+          ) : null}
+          {similarity !== null && recognised !== null ? (
+            <Alert
+              status={recognised ? 'success' : 'info'}
+              title={recognised ? 'Recognised as you' : 'Another voice'}
+              className="mt3"
+            >
+              <span data-testid="voice-verdict">
+                Similarity {similarity.toFixed(2)} · threshold {c.threshold.toFixed(2)}
+              </span>
+            </Alert>
+          ) : null}
+          <div className="mt3">
+            <RecordButton
+              recording={c.recordingTest}
+              busy={c.processing && !c.recordingCalibration}
+              label="Test"
+              onRecord={() => void c.recordTest()}
+              onStop={() => void c.stopRecording()}
+            />
+          </div>
+        </Panel>
+        <CalibrationPanel c={c} />
+      </div>
     </div>
+  );
+}
+
+const range = ([low, high]: [number, number]) => `${low.toFixed(2)} to ${high.toFixed(2)}`;
+
+/** The threshold check: 10 s of the user, 10 s of the partner, and a threshold between them. */
+function CalibrationPanel({ c }: { c: VoiceSetupController }) {
+  const step = c.calibrationStep;
+  const result = c.calibration;
+  const seconds = Math.round(c.maxCalibrationMs / 1000);
+  const who = step === 'partner' ? 'Your partner' : 'You';
+  return (
+    <Panel title="Check the threshold with both voices">
+      <div className="t-small">
+        {step === 'partner'
+          ? `Now your partner talks for ${seconds} seconds, from where they will sit.`
+          : `First you talk for ${seconds} seconds about anything, then your partner does. ${VOICE_PLACEMENT_ADVICE}`}
+      </div>
+      {c.recordingCalibration || (c.processing && step !== 'done') ? (
+        <div className="mt3">
+          <div className="t-caption mb1">{who}</div>
+          <Meter c={c} maxMs={c.maxCalibrationMs} />
+        </div>
+      ) : null}
+      {result ? (
+        <Alert
+          status={result.overlap ? 'warning' : 'success'}
+          title={`Suggested threshold: ${result.suggested.toFixed(2)}`}
+          className="mt3"
+        >
+          <div data-testid="voice-calibration">
+            You scored {range(result.user)}. Your partner scored {range(result.partner)}.
+          </div>
+          {result.overlap ? (
+            <div className="mt1">
+              Your voices score close together here. Try recording your voice again from where you
+              will sit, or move the device so it&apos;s about as far from both of you.
+            </div>
+          ) : null}
+          <div className="mt2">
+            <Button
+              size="sm"
+              variant="primary"
+              loading={c.savingThreshold}
+              onClick={() => void c.useSuggestedThreshold()}
+            >
+              Use {result.suggested.toFixed(2)}
+            </Button>
+          </div>
+        </Alert>
+      ) : null}
+      <div className="mt3">
+        <RecordButton
+          recording={c.recordingCalibration}
+          busy={c.processing && c.recordingCalibration}
+          label={
+            step === 'partner' ? 'Record my partner' : step === 'done' ? 'Check again' : 'Record me'
+          }
+          onRecord={() => void c.recordCalibration()}
+          onStop={() => void c.stopRecording()}
+        />
+      </div>
+    </Panel>
   );
 }

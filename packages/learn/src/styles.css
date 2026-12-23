@@ -973,11 +973,25 @@ a.prep-card {
 }
 .live-caption {
   display: grid;
-  grid-template-columns: 96px minmax(0, 1fr);
+  grid-template-columns: 150px minmax(0, 1fr) auto;
   gap: 8px;
   align-items: start;
   padding: 3px 0;
   font-size: 13px;
+}
+.live-caption-actions {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+@media (max-width: 640px) {
+  .live-caption {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .live-caption-actions {
+    justify-content: flex-start;
+  }
 }
 .live-caption-text {
   font-style: italic;
