@@ -206,15 +206,24 @@ class VoiceProfile {
     required this.model,
     required this.embedding,
     required this.threshold,
+    this.examples = const [],
     this.updatedAt,
   });
 
   factory VoiceProfile.fromJson(Map<String, dynamic> j) {
     final raw = j['embedding'];
+    final embedding = raw is List
+        ? raw.map(doubleOrNull).whereType<double>().toList()
+        : const <double>[];
+    final rawExamples = j['examples'];
     return VoiceProfile(
       model: str(j['model']),
-      embedding: raw is List
-          ? raw.map(doubleOrNull).whereType<double>().toList()
+      embedding: embedding,
+      examples: rawExamples is List
+          ? [
+              for (final e in rawExamples.whereType<List>())
+                e.map(doubleOrNull).whereType<double>().toList(),
+            ].where((e) => e.length == embedding.length).toList()
           : const [],
       threshold: doubleOrNull(j['threshold']) ?? defaultVoiceThreshold,
       updatedAt: dateOf(j['updatedAt']),
@@ -223,7 +232,12 @@ class VoiceProfile {
 
   /// The speaker model's file name; a different model means recording again.
   final String model;
+
+  /// The voiceprint: the takes' average.
   final List<double> embedding;
+
+  /// Each take's own embedding; empty before they were kept.
+  final List<List<double>> examples;
 
   /// 0-1: at or above it, a turn is the user's.
   final double threshold;
@@ -232,6 +246,7 @@ class VoiceProfile {
   Map<String, Object?> toJson() => {
     'model': model,
     'embedding': embedding,
+    'examples': examples,
     'threshold': threshold,
     'updatedAt': updatedAt?.toIso8601String(),
   };

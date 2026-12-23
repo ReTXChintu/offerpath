@@ -133,11 +133,13 @@ class VoiceRepository {
     required String model,
     required List<double> embedding,
     double threshold = defaultVoiceThreshold,
+    List<List<double>> examples = const [],
   }) async {
     final profile = await api.saveVoiceProfile(
       model: model,
       embedding: embedding,
       threshold: threshold,
+      examples: examples,
     );
     await _cacheWrite(profile);
     return profile;
@@ -170,6 +172,7 @@ class VoiceRepository {
         embedder: createEmbedder(path),
         voiceprint: profile.embedding,
         threshold: profile.threshold,
+        examples: profile.examples,
       );
     } catch (_) {
       return null;

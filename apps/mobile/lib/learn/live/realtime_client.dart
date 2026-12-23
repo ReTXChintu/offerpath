@@ -123,28 +123,91 @@ Map<String, Object?> appendAudioEvent(List<int> pcm) => {
   'audio': base64Encode(pcm),
 };
 
-/// Asks for an answer. The session never answers by itself
-/// (`create_response: false`): the phone sends this for the interviewer's
-/// turns only.
-const Map<String, Object?> responseCreateEvent = {'type': 'response.create'};
+/// What an answer is asked for: a spoken turn (its audio item, by id) or
+/// text (typed, or an older connection's transcript).
+class AnswerInput {
+  const AnswerInput.item(String this.itemId) : text = null;
+  const AnswerInput.text(String this.text) : itemId = null;
 
-/// A typed question as a user item.
-Map<String, Object?> typedQuestionItem(String text) => {
-  'type': 'conversation.item.create',
-  'item': {
-    'type': 'message',
-    'role': 'user',
-    'content': [
-      {'type': 'input_text', 'text': text},
+  final String? itemId;
+  final String? text;
+}
+
+/// The metadata key that ties a response to the request that asked for it.
+const answerRequestKey = 'offerpath_request';
+
+/// Asks for an answer to exactly [inputs]: an out-of-band response
+/// (`conversation: 'none'`) whose input is the interviewer's turn(s), by
+/// reference to their audio items, after an optional note with the earlier
+/// questions. The session never answers by itself (`create_response:
+/// false`), and the rest of the conversation (the user's own words above
+/// all) is never part of the answer's input. `metadata` comes back on
+/// `response.created` and `response.done`, so the answer finds its turns.
+Map<String, Object?> answerRequestEvent(
+  String requestId,
+  List<AnswerInput> inputs, [
+  String? context,
+]) => {
+  'type': 'response.create',
+  'response': {
+    'conversation': 'none',
+    'output_modalities': ['text'],
+    'metadata': {answerRequestKey: requestId},
+    'input': [
+      if (context != null)
+        {
+          'type': 'message',
+          'role': 'system',
+          'content': [
+            {'type': 'input_text', 'text': context},
+          ],
+        },
+      for (final i in inputs)
+        if (i.itemId != null)
+          {'type': 'item_reference', 'id': i.itemId}
+        else
+          {
+            'type': 'message',
+            'role': 'user',
+            'content': [
+              {'type': 'input_text', 'text': i.text},
+            ],
+          },
     ],
   },
 };
 
-/// A typed question: the user item, then a request for the answer.
-List<Map<String, Object?>> typedQuestionEvents(String text) => [
-  typedQuestionItem(text),
-  responseCreateEvent,
-];
+/// Stops an answer being written (`response_id` is needed: it isn't in the
+/// default conversation).
+Map<String, Object?> cancelResponseEvent(String responseId) => {
+  'type': 'response.cancel',
+  'response_id': responseId,
+};
+
+/// How many earlier answers go with a request, for follow-ups.
+const answerContextExchanges = 3;
+
+/// The note before a turn: the last few questions and answers of this
+/// practice, so "solve that one now" or "and how did you test it?" make
+/// sense. Null when there are none.
+String? answerContext(List<({String question, String answer})> earlier) {
+  final usable = earlier
+      .where((e) => e.question.trim().isNotEmpty && e.answer.trim().isNotEmpty)
+      .toList();
+  final recent = usable.length > answerContextExchanges
+      ? usable.sublist(usable.length - answerContextExchanges)
+      : usable;
+  if (recent.isEmpty) return null;
+  return [
+    "Earlier in this practice (context for follow-ups only; don't answer "
+        'these again):',
+    for (final e in recent)
+      'Q: ${e.question.trim()}\nA: ${_cut(e.answer.trim(), 500)}',
+    "Answer only the interviewer's turn that follows.",
+  ].join('\n\n');
+}
+
+String _cut(String s, int n) => s.length <= n ? s : s.substring(0, n);
 
 /// The loudness of a stretch of PCM16 audio, 0 (silence, -60 dBFS and
 /// below) to 1 (full scale), for a level meter.
@@ -169,6 +232,10 @@ bool isNotAQuestion(String answer) {
   return t.isEmpty || t == '-';
 }
 
+/// How long a finished answer waits for its question's transcript before
+/// it's saved without it.
+const liveTranscriptWait = Duration(seconds: 8);
+
 /// What a saved exchange says when the question's words weren't caught.
 const liveQuestionNotCaptured = '(question not captured)';
 
@@ -190,13 +257,19 @@ enum LiveSaveState { none, saving, saved, failed }
 /// session; every other voice is the interviewer.
 enum LiveRole { interviewer, interviewee }
 
+/// Why a turn has its role: the voice check, too short to check, no
+/// voiceprint, a correction, or typed. [filler]: too short and only "yes",
+/// "okay", "hmm", ...: not answered, whoever said it.
+enum LiveTurnReason { voice, short, noVoice, filler, corrected, typed }
+
 /// One spoken (or typed) turn: a user item in OpenAI's conversation.
 class LiveTurn {
   LiveTurn({this.itemId, this.text = '', this.done = false, this.role});
 
   final String? itemId;
 
-  /// Null while it isn't known yet (the voice check is running).
+  /// Null while it isn't known yet (the voice check is running), and for
+  /// filler.
   LiveRole? role;
 
   /// The transcript so far.
@@ -204,6 +277,18 @@ class LiveTurn {
 
   /// The transcript is complete (or failed: nothing more is coming).
   bool done;
+
+  /// The mean similarity with the user's voice; null when it wasn't checked.
+  double? score;
+
+  /// The mean similarity with the partner's voice; null when their voice
+  /// isn't known.
+  double? partnerScore;
+  LiveTurnReason? reason;
+
+  /// Not answered: the user's own words, or filler.
+  bool get unanswered =>
+      role == LiveRole.interviewee || reason == LiveTurnReason.filler;
 }
 
 /// One answer on screen, and the turns it answers.
@@ -227,6 +312,14 @@ class LiveCard {
   /// The saved exchange's id.
   String? exchangeId;
 
+  /// The question as it was saved (a late transcript updates it).
+  String? savedQuestion;
+
+  /// Every turn it answers turned out to be the user's ("That was me"): it
+  /// isn't shown or kept.
+  bool get hidden =>
+      turns.isNotEmpty && turns.every((t) => t.role == LiveRole.interviewee);
+
   /// The question as heard so far (several turns when they were answered
   /// together).
   String get question =>
@@ -242,21 +335,27 @@ class LiveCard {
 
 /// Turns OpenAI Realtime's server events into captions and cards. Every
 /// answer becomes a card once it has real text; a reply of exactly `-` (not a
-/// question) never shows. A card's question is the turns its answer was asked
-/// for ([expectAnswer]), else the interviewer's turns nobody answered yet. A
+/// question) never shows. A card's question is exactly the turns its answer
+/// was asked for ([expectAnswer], matched by the response's metadata). A
 /// finished card goes to [onFinished] (to be saved) when its question's
-/// transcript is in, or after [transcriptWait] with what was heard so far.
+/// transcript is in, or after [transcriptWait] with what was heard so far; a
+/// transcript that comes later still goes to [onQuestionChanged].
 class LiveConversation {
   LiveConversation({
     required this.onChanged,
     required this.onFinished,
     required this.onError,
+    this.onQuestionChanged,
     this.checksSpeakers = false,
-    this.transcriptWait = const Duration(seconds: 3),
+    this.transcriptWait = liveTranscriptWait,
   });
 
   final void Function() onChanged;
   final void Function(LiveCard card) onFinished;
+
+  /// A finished card's question changed (its transcript came after it was
+  /// handed over).
+  final void Function(LiveCard card)? onQuestionChanged;
 
   /// An `error` event (or a failed response): OpenAI's message as it is, and
   /// its code.
@@ -281,11 +380,12 @@ class LiveConversation {
   final List<LiveTurn> _lines = [];
   static const _keepLines = 100;
 
-  /// Turns that no response has picked up yet.
-  final List<LiveTurn> _waiting = [];
+  /// The answers asked for and not started yet, in order: their request id
+  /// and turns.
+  final List<({String requestId, List<LiveTurn> turns})> _expected = [];
 
-  /// The turns of each answer asked for and not started yet, in order.
-  final List<List<LiveTurn>> _expected = [];
+  /// Waiting for transcripts ([whenTranscribed]).
+  final Set<void Function()> _transcriptWaiters = {};
   final Map<String, LiveCard> _byResponse = {};
   final Map<LiveCard, Timer> _waits = {};
   LiveCard? _current;
@@ -293,7 +393,41 @@ class LiveConversation {
   bool _disposed = false;
 
   /// The cards worth showing, oldest first.
-  List<LiveCard> get visibleCards => cards.where((c) => c.hasAnswer).toList();
+  List<LiveCard> get visibleCards =>
+      cards.where((c) => c.hasAnswer && !c.hidden).toList();
+
+  /// The finished questions and answers on screen, oldest first (context
+  /// for the next answer).
+  List<({String question, String answer})> get answered => [
+    for (final c in cards)
+      if (c.answerDone && c.hasAnswer && !c.hidden)
+        (question: c.question, answer: c.answer),
+  ];
+
+  /// The cards that answer [turn].
+  List<LiveCard> cardsFor(LiveTurn turn) =>
+      cards.where((c) => c.turns.contains(turn)).toList();
+
+  /// Completes when every one of [turns] has its transcript, or after
+  /// [wait].
+  Future<void> whenTranscribed(List<LiveTurn> turns, Duration wait) {
+    if (turns.every((t) => t.done) || _disposed) return Future.value();
+    final completer = Completer<void>();
+    late final Timer timer;
+    late final void Function() check;
+    void done() {
+      timer.cancel();
+      _transcriptWaiters.remove(check);
+      if (!completer.isCompleted) completer.complete();
+    }
+
+    check = () {
+      if (turns.every((t) => t.done) || _disposed) done();
+    };
+    timer = Timer(wait, done);
+    _transcriptWaiters.add(check);
+    return completer.future;
+  }
 
   /// An answer is being written now.
   bool get answering => _current != null;
@@ -305,31 +439,44 @@ class LiveConversation {
   /// The spoken turn [itemId] (created when it's new).
   LiveTurn? turn(Object? itemId) => _turnFor(itemId);
 
-  /// Who spoke [itemId]. The interviewee's turns are never answered.
-  void setRole(Object? itemId, LiveRole role) {
+  /// Who spoke [itemId], and why it's thought so. The interviewee's turns
+  /// (and filler, whose role stays unknown) are never answered. [score] and
+  /// [partnerScore] change only when given.
+  void setRole(
+    Object? itemId,
+    LiveRole? role,
+    LiveTurnReason reason, {
+    double? score,
+    double? partnerScore,
+    bool setScores = false,
+  }) {
     final turn = _turnFor(itemId);
-    if (turn == null || turn.role == role) return;
+    if (turn == null) return;
     turn.role = role;
-    if (role == LiveRole.interviewee) {
-      _waiting.remove(turn);
-      if (speech == LiveSpeech.thinking && _current == null) {
-        speech = LiveSpeech.quiet;
-      }
+    turn.reason = reason;
+    if (setScores) {
+      turn.score = score;
+      turn.partnerScore = partnerScore;
+    }
+    if (turn.unanswered && speech == LiveSpeech.thinking && _current == null) {
+      speech = LiveSpeech.quiet;
     }
     onChanged();
   }
 
-  /// An answer was asked for [turns]: the next response is theirs.
-  void expectAnswer(List<LiveTurn> turns) {
-    _expected.add(turns);
-    for (final t in turns) {
-      _waiting.remove(t);
-    }
+  /// An answer was asked for [turns] with [requestId]: the response with
+  /// that id in its metadata is theirs.
+  void expectAnswer(String requestId, List<LiveTurn> turns) {
+    _expected.add((requestId: requestId, turns: turns));
   }
 
-  /// The last answer asked for was refused: its turns, to ask again.
-  List<LiveTurn> withdrawExpected() =>
-      _expected.isEmpty ? const [] : _expected.removeLast();
+  /// The answer asked for with [requestId] was refused: its turns, to ask
+  /// again.
+  List<LiveTurn> withdrawExpected(String requestId) {
+    final i = _expected.indexWhere((e) => e.requestId == requestId);
+    if (i < 0) return const [];
+    return _expected.removeAt(i).turns;
+  }
 
   /// One message from the socket.
   void handle(String raw) {
@@ -418,13 +565,10 @@ class LiveConversation {
     onChanged();
   }
 
-  /// A typed question (always the interviewer's); the next response
-  /// answers it unless it's asked for with [expectAnswer].
-  LiveTurn addTyped(String text) {
-    final turn = LiveTurn(text: text, done: true, role: LiveRole.interviewer);
-    _waiting.add(turn);
-    return turn;
-  }
+  /// A typed question (always the interviewer's).
+  LiveTurn addTyped(String text) =>
+      LiveTurn(text: text, done: true, role: LiveRole.interviewer)
+        ..reason = LiveTurnReason.typed;
 
   /// The connection dropped: an answer being written is kept as it is (and
   /// saved), and turns nobody answered are forgotten.
@@ -434,7 +578,6 @@ class LiveConversation {
     for (final card in [..._byResponse.values]) {
       if (!card.answerDone) _complete(card);
     }
-    _waiting.clear();
     _expected.clear();
     speech = LiveSpeech.quiet;
     onChanged();
@@ -455,6 +598,9 @@ class LiveConversation {
       t.cancel();
     }
     _waits.clear();
+    for (final check in [..._transcriptWaiters]) {
+      check();
+    }
   }
 
   LiveTurn? _turnFor(Object? itemId) {
@@ -466,7 +612,6 @@ class LiveConversation {
       role: checksSpeakers ? null : LiveRole.interviewer,
     );
     _turns[itemId] = turn;
-    _waiting.add(turn);
     _lines.add(turn);
     if (_lines.length > _keepLines) _lines.removeAt(0);
     return turn;
@@ -495,18 +640,16 @@ class LiveConversation {
   }
 
   void _onResponseCreated(Object? response) {
-    final id = response is Map ? response['id']?.toString() : null;
+    final r = response is Map ? response : const {};
+    final id = r['id']?.toString();
     if (id != null && _byResponse.containsKey(id)) return;
     final card = LiveCard(id: 'c${_n++}', responseId: id);
-    if (_expected.isNotEmpty) {
-      card.turns.addAll(_expected.removeAt(0));
-    } else {
-      final turns = _waiting
-          .where((t) => t.role == LiveRole.interviewer)
-          .toList();
-      card.turns.addAll(turns);
-      _waiting.removeWhere(turns.contains);
-    }
+    final metadata = r['metadata'];
+    final requestId = metadata is Map ? metadata[answerRequestKey] : null;
+    final i = requestId is String
+        ? _expected.indexWhere((e) => e.requestId == requestId)
+        : (_expected.isEmpty ? -1 : 0);
+    if (i >= 0) card.turns.addAll(_expected.removeAt(i).turns);
     if (id != null) _byResponse[id] = card;
     _current = card;
     cards.add(card);
@@ -577,13 +720,16 @@ class LiveConversation {
   }
 
   void _transcriptIn(LiveTurn turn) {
-    for (final card in cards) {
-      if (card.turns.contains(turn) &&
-          card.answerDone &&
-          !card.finished &&
-          card.questionDone) {
+    for (final card in [...cards]) {
+      if (!card.turns.contains(turn)) continue;
+      if (card.finished) {
+        onQuestionChanged?.call(card);
+      } else if (card.answerDone && card.questionDone) {
         _finish(card);
       }
+    }
+    for (final check in [..._transcriptWaiters]) {
+      check();
     }
   }
 

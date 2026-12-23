@@ -63,7 +63,7 @@ void main() {
   }
 
   testWidgets(
-    'download the model, read three sentences, and the voice is saved',
+    'download the model, read five sentences, and the voice is saved',
     (tester) async {
       final fake = server();
       await open(tester, fake);
@@ -73,23 +73,25 @@ void main() {
       await tester.pumpAndSettle();
       expect(models.downloads, 1);
 
-      expect(find.text('Sentence 1 of 3'), findsOneWidget);
+      expect(find.text('Sentence 1 of 5'), findsOneWidget);
       expect(find.text('“${voiceSentences[0]}”'), findsOneWidget);
 
       // Too quiet: read it again.
       await speak(tester, 'Record', tone(4000, 0.001));
       expect(find.byKey(const ValueKey('voice-take-problem')), findsOneWidget);
-      expect(find.text('Sentence 1 of 3'), findsOneWidget);
+      expect(find.text('Sentence 1 of 5'), findsOneWidget);
 
       await speak(tester, 'Record', tone(4000, ownerVoice));
-      expect(find.text('Sentence 2 of 3'), findsOneWidget);
+      expect(find.text('Sentence 2 of 5'), findsOneWidget);
       expect(find.text('“${voiceSentences[1]}”'), findsOneWidget);
-      await speak(tester, 'Record the next one', tone(4000, ownerVoice));
-      await speak(tester, 'Record the next one', tone(4000, ownerVoice));
+      for (var i = 1; i < voiceSentences.length; i++) {
+        await speak(tester, 'Record the next one', tone(4000, ownerVoice));
+      }
 
       final put = fake.requests.singleWhere((r) => r.method == 'PUT');
       expect((put.body as Map)['model'], speakerModelFile);
       expect((put.body as Map)['embedding'], [1.0, 0.0]);
+      expect((put.body as Map)['examples'], hasLength(5));
       expect(find.text('Your voice is set up'), findsOneWidget);
     },
   );
@@ -126,7 +128,7 @@ void main() {
       await tester.tap(find.widgetWithText(FilledButton, 'Delete'));
       await tester.pumpAndSettle();
       expect(fake.requests.last.method, 'DELETE');
-      expect(find.text('Sentence 1 of 3'), findsOneWidget);
+      expect(find.text('Sentence 1 of 5'), findsOneWidget);
     },
   );
 
@@ -136,6 +138,6 @@ void main() {
     models.path = '/models/$speakerModelFile';
     await open(tester, server(profile: voiceProfileJson(model: 'old.onnx')));
     expect(find.text('Record your voice again'), findsOneWidget);
-    expect(find.text('Sentence 1 of 3'), findsOneWidget);
+    expect(find.text('Sentence 1 of 5'), findsOneWidget);
   });
 }

@@ -55,6 +55,14 @@ class _Rig {
   final cache = MemoryVoiceCache();
   late final VoiceSetupController c;
 
+  /// Records [audio] for the threshold check and stops.
+  Future<void> calibrate(List<int> audio) async {
+    await c.recordCalibration();
+    mic.push(audio);
+    await pumpEventQueue();
+    await c.stopRecording();
+  }
+
   /// Records [audio] as one take (or test) and stops.
   Future<void> record(List<int> audio, {bool test = false}) async {
     await (test ? c.recordTest() : c.recordTake());
@@ -70,13 +78,15 @@ class _Rig {
 
 void main() {
   test(
-    'three takes are embedded and saved as one averaged, normalised voiceprint',
+    'five takes are embedded and saved as one averaged, normalised voiceprint, with each take',
     () async {
       final rig = _Rig(
         embeddings: [
           [3, 4, 0],
           [0, 10, 0],
           [0, 0, 2],
+          [1, 0, 0],
+          [0, 1, 0],
         ],
       );
       addTearDown(rig.c.dispose);
@@ -95,6 +105,9 @@ void main() {
 
       await rig.record(tone(4500, 0.4));
       await rig.record(tone(5000, 0.4));
+      await rig.record(tone(4000, 0.4));
+      expect(rig.sent('PUT'), isEmpty);
+      await rig.record(tone(4000, 0.4));
 
       final put = rig.sent('PUT').single.body as Map;
       expect(put['model'], speakerModelFile);
@@ -103,7 +116,17 @@ void main() {
         [3, 4, 0],
         [0, 10, 0],
         [0, 0, 2],
+        [1, 0, 0],
+        [0, 1, 0],
       ]);
+      final examples = (put['examples'] as List).cast<List>();
+      expect(examples, hasLength(5));
+      expect(examples.first.cast<double>(), [
+        closeTo(0.6, 1e-6),
+        closeTo(0.8, 1e-6),
+        closeTo(0, 1e-6),
+      ]);
+      expect(rig.c.profile!.examples, hasLength(5));
       final embedding = (put['embedding'] as List).cast<double>();
       expect(embedding, [for (final v in expected) closeTo(v, 1e-6)]);
       expect(cosineSimilarity(embedding, embedding), closeTo(1, 1e-6));
@@ -112,7 +135,7 @@ void main() {
       expect(rig.c.profile!.model, speakerModelFile);
       // Kept on the phone too.
       expect(rig.cache.profile!.embedding, embedding);
-      expect(rig.mic.starts, 3);
+      expect(rig.mic.starts, 5);
     },
   );
 
@@ -210,6 +233,56 @@ void main() {
     // Out of range is kept in range.
     await rig.c.saveThreshold(0.95);
     expect(rig.sent('PATCH').last.body, {'threshold': 0.8});
+  });
+
+  test('a test is compared with the best of the voiceprint and its takes', () async {
+    final rig = _Rig(
+      profile: {
+        ...voiceProfileJson(embedding: const [0, 1]),
+        'examples': [
+          [1, 0],
+          [1, 2, 3], // another length: ignored
+        ],
+      },
+    );
+    addTearDown(rig.c.dispose);
+    await rig.c.load();
+    expect(rig.c.profile!.examples, [
+      [1.0, 0.0],
+    ]);
+    await rig.record(tone(2000, ownerVoice), test: true);
+    expect(rig.c.testSimilarity, closeTo(1, 1e-6));
+  });
+
+  test('the threshold check: 10 s of each voice, and a suggested threshold to save', () async {
+    final rig = _Rig(profile: voiceProfileJson(threshold: 0.5));
+    addTearDown(rig.c.dispose);
+    await rig.c.load();
+    expect(rig.c.calibrationStep, CalibrationStep.idle);
+
+    await rig.calibrate(tone(6000, ownerVoice));
+    expect(rig.c.calibrationStep, CalibrationStep.partner);
+    expect(rig.c.calibration, isNull);
+    await rig.calibrate(tone(6000, otherVoice));
+    expect(rig.c.calibrationStep, CalibrationStep.done);
+    final result = rig.c.calibration!;
+    expect(result.user.$1, closeTo(1, 1e-6));
+    expect(result.user.$2, closeTo(1, 1e-6));
+    expect(result.partner.$2, closeTo(0, 1e-6));
+    expect(result.suggested, 0.5);
+    expect(result.overlap, isFalse);
+
+    await rig.c.useSuggestedThreshold();
+    expect(rig.sent('PATCH').single.body, {'threshold': 0.5});
+
+    // Too short for a check: read again, nothing changes.
+    await rig.c.recordCalibration();
+    expect(rig.c.calibrationStep, CalibrationStep.user);
+    rig.mic.push(tone(1000, ownerVoice));
+    await pumpEventQueue();
+    await rig.c.stopRecording();
+    expect(rig.c.takeProblem, contains('too short'));
+    expect(rig.c.calibrationStep, CalibrationStep.user);
   });
 
   test('a failed threshold save goes back and says why', () async {

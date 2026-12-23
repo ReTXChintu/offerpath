@@ -20,8 +20,8 @@ Future<void> openVoiceSetup(
 
 /// "Your voice": the phone learns the user's voice so that, in live
 /// practice, only the interviewer's questions get answers. Downloads the
-/// speaker model once, records three sentences, and then tests the
-/// voiceprint and tunes its threshold.
+/// speaker model once, records five sentences, and then tests the
+/// voiceprint and checks its threshold with both voices.
 class VoiceSetupPage extends StatefulWidget {
   const VoiceSetupPage({
     required this.voice,
@@ -289,7 +289,7 @@ class _RecordButton extends StatelessWidget {
   }
 }
 
-/// Step 2: three sentences.
+/// Step 2: five sentences.
 class _EnrolStep extends StatelessWidget {
   const _EnrolStep({required this.controller});
 
@@ -303,7 +303,7 @@ class _EnrolStep extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const _Heading('Step 2 of 2: read three sentences'),
+          const _Heading('Step 2 of 2: read five sentences'),
           if (c.profileOutdated)
             Callout(
               icon: Icons.update,
@@ -313,13 +313,18 @@ class _EnrolStep extends StatelessWidget {
             ),
           const SizedBox(height: 6),
           Text(
-            'Read each one out loud in your normal voice, about where the phone will be.',
+            voicePlacementAdvice,
+            style: TextStyle(fontSize: 13, color: tone.body, height: 1.5),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            'Read each sentence out loud in your normal voice.',
             style: TextStyle(fontSize: 13, color: tone.body, height: 1.5),
           ),
           const SizedBox(height: 14),
           Text(
             c.takesDone
-                ? 'All three recorded'
+                ? 'All ${voiceSentences.length} recorded'
                 : 'Sentence ${c.take + 1} of ${voiceSentences.length}',
             style: TextStyle(
               fontSize: 12,
@@ -502,7 +507,7 @@ class _ReadyStep extends StatelessWidget {
               const SizedBox(height: 12),
               _RecordButton(
                 recording: c.recordingTest,
-                busy: c.processing,
+                busy: c.processing && !c.recordingCalibration,
                 label: 'Test',
                 onRecord: c.recordTest,
                 onStop: c.stopRecording,
@@ -554,6 +559,8 @@ class _ReadyStep extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 16),
+        _CalibrationPanel(controller: c),
+        const SizedBox(height: 16),
         Row(
           children: [
             Expanded(
@@ -575,6 +582,119 @@ class _ReadyStep extends StatelessWidget {
           ],
         ),
       ],
+    );
+  }
+}
+
+/// The threshold check: 10 s of the user, 10 s of the partner, and a
+/// threshold between them.
+class _CalibrationPanel extends StatelessWidget {
+  const _CalibrationPanel({required this.controller});
+
+  final VoiceSetupController controller;
+
+  static String _range((double, double) r) =>
+      '${r.$1.toStringAsFixed(2)} to ${r.$2.toStringAsFixed(2)}';
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = LearnTone.of(context);
+    final c = controller;
+    final step = c.calibrationStep;
+    final result = c.calibration;
+    final seconds = c.maxCalibration.inSeconds;
+    final color = result == null
+        ? tone.accent
+        : result.overlap
+        ? LearnTone.warn
+        : LearnTone.pass;
+    return LearnPanel(
+      key: const ValueKey('voice-calibration-panel'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const _Heading('Check the threshold with both voices'),
+          const SizedBox(height: 6),
+          Text(
+            step == CalibrationStep.partner
+                ? 'Now your partner talks for $seconds seconds, from where '
+                      'they will sit.'
+                : 'First you talk for $seconds seconds about anything, then '
+                      'your partner does. $voicePlacementAdvice',
+            style: TextStyle(fontSize: 13, color: tone.body, height: 1.5),
+          ),
+          if (c.recordingCalibration ||
+              (c.processing && step != CalibrationStep.done)) ...[
+            const SizedBox(height: 12),
+            Text(
+              step == CalibrationStep.partner ? 'Your partner' : 'You',
+              style: TextStyle(fontSize: 12, color: tone.muted),
+            ),
+            const SizedBox(height: 4),
+            _Meter(controller: c, max: c.maxCalibration),
+          ],
+          if (result != null) ...[
+            const SizedBox(height: 12),
+            Container(
+              key: const ValueKey('voice-calibration'),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: 0.1),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Suggested threshold: '
+                    '${result.suggested.toStringAsFixed(2)}',
+                    style: TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                      color: tone.strong,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    'You scored ${_range(result.user)}. Your partner scored '
+                    '${_range(result.partner)}.',
+                    style: TextStyle(fontSize: 13, color: tone.body),
+                  ),
+                  if (result.overlap) ...[
+                    const SizedBox(height: 4),
+                    Text(
+                      'Your voices score close together here. Try recording '
+                      'your voice again from where you will sit, or move the '
+                      "device so it's about as far from both of you.",
+                      style: TextStyle(fontSize: 13, color: tone.body),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  FilledButton(
+                    key: const ValueKey('voice-use-suggested'),
+                    onPressed: c.savingThreshold
+                        ? null
+                        : c.useSuggestedThreshold,
+                    child: Text('Use ${result.suggested.toStringAsFixed(2)}'),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          const SizedBox(height: 12),
+          _RecordButton(
+            recording: c.recordingCalibration,
+            busy: c.processing && c.recordingCalibration,
+            label: switch (step) {
+              CalibrationStep.partner => 'Record my partner',
+              CalibrationStep.done => 'Check again',
+              _ => 'Record me',
+            },
+            onRecord: c.recordCalibration,
+            onStop: c.stopRecording,
+          ),
+        ],
+      ),
     );
   }
 }

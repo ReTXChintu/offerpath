@@ -534,6 +534,24 @@ class ApiClient {
     return LiveExchange.fromJson(j.cast<String, dynamic>());
   }
 
+  /// Puts a saved exchange's question right (its transcript came late).
+  Future<LiveExchange> updateLivePracticeExchange(
+    String id,
+    String exchangeId, {
+    required String question,
+  }) async {
+    final q = question.trim();
+    final j = await patch(
+      '${_livePath(id)}/exchanges/${Uri.encodeComponent(exchangeId)}',
+      body: {'question': q.length > 2000 ? q.substring(0, 2000) : q},
+    );
+    return LiveExchange.fromJson((j as Map).cast<String, dynamic>());
+  }
+
+  /// Removes an answer to the user's own words ("That was me").
+  Future<void> deleteLivePracticeExchange(String id, String exchangeId) =>
+      delete('${_livePath(id)}/exchanges/${Uri.encodeComponent(exchangeId)}');
+
   /// Ends the session.
   Future<LivePracticeView> endLivePractice(String id) async => _live(await post('${_livePath(id)}/end', timeout: const Duration(seconds: 60)));
 
@@ -570,8 +588,22 @@ class ApiClient {
   }
 
   /// Saves (replaces) the user's voiceprint, made with the speaker model [model].
-  Future<VoiceProfile> saveVoiceProfile({required String model, required List<double> embedding, double threshold = defaultVoiceThreshold}) async =>
-      _voice(await put('/live-practice/voice', body: {'model': model, 'embedding': embedding, 'threshold': threshold}));
+  Future<VoiceProfile> saveVoiceProfile({
+    required String model,
+    required List<double> embedding,
+    double threshold = defaultVoiceThreshold,
+    List<List<double>> examples = const [],
+  }) async => _voice(
+    await put(
+      '/live-practice/voice',
+      body: {
+        'model': model,
+        'embedding': embedding,
+        'threshold': threshold,
+        if (examples.isNotEmpty) 'examples': examples,
+      },
+    ),
+  );
 
   Future<VoiceProfile> setVoiceThreshold(double threshold) async => _voice(await patch('/live-practice/voice', body: {'threshold': threshold}));
 

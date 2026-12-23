@@ -174,6 +174,28 @@ void main() {
     expect((body['answer'] as String).length, 8000);
   });
 
+  test('a late question is a PATCH of the exchange; "That was me" deletes it', () async {
+    final fake = FakeApi()
+      ..on(
+        'PATCH',
+        '$base/s1/exchanges/x1',
+        FakeReply.ok(liveExchangeJson(question: 'What is a mutex?')),
+      )
+      ..on('DELETE', '$base/s1/exchanges/x1', const FakeReply(204));
+    final api = fake.client();
+    final fixed = await api.updateLivePracticeExchange(
+      's1',
+      'x1',
+      question: '  What is a mutex?  ',
+    );
+    expect(fixed.question, 'What is a mutex?');
+    expect(fake.requests.single.method, 'PATCH');
+    expect(fake.requests.single.body, {'question': 'What is a mutex?'});
+    await api.deleteLivePracticeExchange('s1', 'x1');
+    expect(fake.requests.last.method, 'DELETE');
+    expect(fake.requests.last.path, '$base/s1/exchanges/x1');
+  });
+
   group('your voice', () {
     const voice = '$base/voice';
     const model = '/api/v1/downloads/speaker-model';
@@ -224,6 +246,8 @@ void main() {
       expect(got.embedding, [0.6, 0.8]);
       expect(got.threshold, 0.55);
       expect(got.updatedAt, DateTime.utc(2026, 10, 21, 9));
+      // Saved before each take was kept: no examples.
+      expect(got.examples, isEmpty);
 
       await api.saveVoiceProfile(model: 'm.onnx', embedding: [0.6, 0.8]);
       expect(fake.requests.last.body, {
@@ -231,12 +255,25 @@ void main() {
         'embedding': [0.6, 0.8],
         'threshold': 0.5,
       });
+      await api.saveVoiceProfile(
+        model: 'm.onnx',
+        embedding: [0.6, 0.8],
+        examples: [
+          [0.6, 0.8],
+          [1, 0],
+        ],
+      );
+      expect((fake.requests.last.body as Map)['examples'], [
+        [0.6, 0.8],
+        [1, 0],
+      ]);
       expect((await api.setVoiceThreshold(0.4)).threshold, 0.4);
       expect(fake.requests.last.body, {'threshold': 0.4});
       await api.deleteVoiceProfile();
       expect(fake.requests.map((r) => r.method), [
         'GET',
         'GET',
+        'PUT',
         'PUT',
         'PATCH',
         'DELETE',

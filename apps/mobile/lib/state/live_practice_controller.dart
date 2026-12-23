@@ -17,12 +17,30 @@ const liveMicDeniedMessage =
     '(Apps → Offerpath → Permissions), or type a question below.';
 
 /// What the screen says when the phone can't tell the user's voice apart.
-const liveVoiceHint =
-    'Set up your voice so only the interviewer gets answers';
+const liveVoiceHint = 'Set up your voice so only the interviewer gets answers';
 
-/// A turn shorter than this is too short to tell whose voice it is; it
-/// counts as the interviewer's.
+/// A turn shorter than this is too short to tell whose voice it is: the
+/// interviewer's, unless its transcript is only filler ("yes", "okay").
 const liveMinCheckedTurn = Duration(seconds: 1);
+
+/// How long a short turn waits for its transcript, to tell filler from a
+/// question.
+const liveFillerWait = Duration(milliseconds: 2500);
+
+/// A turn judged the interviewer's with confidence teaches the partner's
+/// voice when it's at least this long.
+const liveLearnPartnerTurn = Duration(seconds: 2);
+
+/// What the interviewer reads so the app learns their voice (about 6 s).
+const partnerSentence =
+    "Thanks for coming in today. Let's start with a short introduction, and "
+    "then tell me about a project you're proud of.";
+
+/// The interviewer's reading stops by itself after this.
+const partnerMaxDuration = Duration(seconds: 8);
+
+/// Where reading the interviewer's voice is.
+enum PartnerStep { offer, recording, processing, done, skipped }
 
 /// Loads what a session needs to recognise the user's voice; null when it
 /// can't (then every turn is answered).
@@ -33,11 +51,33 @@ enum LiveConnection { offline, connecting, connected, reconnecting }
 
 /// One spoken turn's voice check, by OpenAI's item id.
 class _TurnCheck {
+  _TurnCheck(this.connectionNo);
+
   int? startMs;
   int? endMs;
   bool committed = false;
+
+  /// Decided (a role, or filler).
+  bool decided = false;
   LiveRole? role;
   bool asked = false;
+
+  /// The windows' average embedding, for corrections.
+  Float32List? embedding;
+
+  /// The connection it was heard on: its audio item only exists there.
+  final int connectionNo;
+}
+
+/// The answer asked for and not done yet.
+class _AnswerRequest {
+  _AnswerRequest(this.id, this.turns, {required this.references});
+
+  final String id;
+  final List<LiveTurn> turns;
+
+  /// It referred to audio items (not text).
+  final bool references;
 }
 
 /// One live-practice session on screen. Listening gets a realtime pass from
@@ -63,13 +103,15 @@ class LivePracticeController extends ChangeNotifier {
       Duration(seconds: 4),
     ],
     this.saveRetryDelays = const [Duration(seconds: 1), Duration(seconds: 3)],
-    Duration transcriptWait = const Duration(seconds: 3),
+    Duration transcriptWait = liveTranscriptWait,
+    this.fillerWait = liveFillerWait,
   }) : view = initial,
        mic = mic ?? PlatformLiveMic(),
        _connector = connect ?? connectRealtimeSocket {
     conversation = LiveConversation(
       onChanged: _notify,
       onFinished: (card) => unawaited(_save(card)),
+      onQuestionChanged: (card) => unawaited(_updateQuestion(card)),
       onError: _onRealtimeError,
       checksSpeakers: true,
       transcriptWait: transcriptWait,
@@ -87,6 +129,9 @@ class LivePracticeController extends ChangeNotifier {
 
   /// Waits between attempts to save an exchange.
   final List<Duration> saveRetryDelays;
+
+  /// How long a short turn waits for its transcript.
+  final Duration fillerWait;
   late final LiveConversation conversation;
 
   LivePracticeView? view;
@@ -127,6 +172,20 @@ class LivePracticeController extends ChangeNotifier {
   /// The last failed action, for a snack bar ([takeActionError]).
   String? _actionError;
 
+  /// Reading the interviewer's voice at the start (optional).
+  PartnerStep partnerStep = PartnerStep.offer;
+
+  /// Why the interviewer's reading can't be used.
+  String? partnerError;
+
+  /// How long the interviewer's reading is so far.
+  Duration partnerElapsed = Duration.zero;
+  final BytesBuilder _partnerAudio = BytesBuilder();
+  Timer? _partnerTimer;
+
+  /// The mic was started only for the interviewer's reading.
+  bool _partnerMicOnly = false;
+
   RealtimeSocket? _socket;
   StreamSubscription<String>? _socketSub;
   Future<bool>? _connecting;
@@ -153,6 +212,12 @@ class LivePracticeController extends ChangeNotifier {
 
   /// ... and hasn't started either.
   bool _answerRequested = false;
+  _AnswerRequest? _request;
+  int _requests = 0;
+
+  /// OpenAI refused a request that referred to audio items: ask with the
+  /// transcripts' text instead.
+  bool _textOnly = false;
   final Set<Future<void>> _saves = {};
   final Set<Timer> _timers = {};
   bool _disposed = false;
@@ -266,31 +331,52 @@ class LivePracticeController extends ChangeNotifier {
       case 'input_audio_buffer.committed':
         if (itemId is! String) return;
         final check = _checkFor(itemId)..committed = true;
-        if (check.role == null && check.endMs == null) {
+        if (!check.decided && check.endMs == null) {
           // No end of speech was seen: nothing to check.
-          _decide(itemId, check, LiveRole.interviewer);
+          _decide(itemId, check, LiveRole.interviewer, LiveTurnReason.short);
         } else {
           _askIfReady(itemId, check);
         }
       case 'response.created':
         _answerRequested = false;
+        // Its turns were corrected to the user's before it started: stop it.
+        final r = e['response'];
+        final id = r is Map ? r['id'] : null;
+        for (final card in conversation.cards) {
+          if (card.responseId != null && card.responseId == id && card.hidden) {
+            _send(cancelResponseEvent(card.responseId!));
+          }
+        }
       case 'response.done':
         _answerActive = false;
         _answerRequested = false;
+        _request = null;
         _askNext();
       case 'error':
         final err = e['error'];
         final code = err is Map ? err['code'] : null;
+        final request = _request;
         if (code == 'conversation_already_has_active_response') {
           // Ours was refused: ask again when that one is done.
-          _toAnswer.insertAll(0, conversation.withdrawExpected());
+          if (request != null) {
+            _toAnswer.insertAll(0, conversation.withdrawExpected(request.id));
+          }
+          _request = null;
           _answerActive = true;
           _answerRequested = false;
-        } else if (_answerRequested) {
+        } else if (_answerRequested && request != null) {
           // The request itself failed; don't wait for it.
-          conversation.withdrawExpected();
+          final turns = conversation.withdrawExpected(request.id);
           _answerActive = false;
           _answerRequested = false;
+          _request = null;
+          if (request.references && !_textOnly) {
+            // OpenAI didn't take the reference to the audio: ask again with
+            // the words.
+            _textOnly = true;
+            banner = null;
+            _toAnswer.insertAll(0, turns);
+          }
           _askNext();
         }
     }
@@ -302,45 +388,118 @@ class LivePracticeController extends ChangeNotifier {
     final known = _checks[itemId];
     if (known != null) return known;
     if (_checks.length > 200) _checks.remove(_checks.keys.first);
-    return _checks[itemId] = _TurnCheck();
+    return _checks[itemId] = _TurnCheck(_connectionNo);
   }
 
-  /// Compares the turn's audio with the voiceprint. Too short, not in the
-  /// buffer, or no voice set up: the interviewer's.
+  /// Compares the turn's audio with the voices. Too short to check: filler
+  /// isn't answered, anything else is the interviewer's. Not in the buffer,
+  /// or no voiceprint: the interviewer's.
   void _classify(String itemId, _TurnCheck check) {
-    if (check.role != null) return;
+    if (check.decided) return;
     final voice = this.voice;
     final start = check.startMs, end = check.endMs;
-    if (voice == null ||
-        start == null ||
-        end == null ||
+    if (start != null &&
+        end != null &&
         end - start < liveMinCheckedTurn.inMilliseconds) {
-      _decide(itemId, check, LiveRole.interviewer);
+      _checkShort(itemId, check);
+      return;
+    }
+    if (voice == null || start == null || end == null) {
+      _decide(
+        itemId,
+        check,
+        LiveRole.interviewer,
+        voice == null ? LiveTurnReason.noVoice : LiveTurnReason.short,
+      );
       return;
     }
     final pcm = _sentAudio.slice(start, end);
     if (pcm == null) {
-      _decide(itemId, check, LiveRole.interviewer);
+      _decide(itemId, check, LiveRole.interviewer, LiveTurnReason.short);
       return;
     }
     final connectionNo = _connectionNo;
     unawaited(() async {
       var role = LiveRole.interviewer;
+      double? score;
+      double? partnerScore;
+      var scored = false;
       try {
-        final users = await voice.isUsers(
+        // Window by window, so a turn where both spoke is the interviewer's.
+        final judged = await voice.judge(
           speakerSamples(pcm, fromRate: realtimeSampleRate),
         );
-        if (users) role = LiveRole.interviewee;
-      } catch (_) {}
+        final verdict = judged.verdict;
+        if (verdict.interviewee) role = LiveRole.interviewee;
+        score = verdict.score;
+        partnerScore = verdict.partnerScore;
+        scored = true;
+        check.embedding = judged.embedding;
+        // Clearly the other voice: it teaches the partner's voice (when they
+        // didn't read).
+        final embedding = judged.embedding;
+        if (verdict.confident &&
+            embedding != null &&
+            end - start >= liveLearnPartnerTurn.inMilliseconds) {
+          voice.learnPartner(embedding);
+        }
+      } catch (_) {
+        // Can't tell: answer it.
+      }
       if (_disposed || connectionNo != _connectionNo) return;
-      _decide(itemId, check, role);
+      _decide(
+        itemId,
+        check,
+        role,
+        LiveTurnReason.voice,
+        score: score,
+        partnerScore: partnerScore,
+        setScores: scored,
+      );
     }());
   }
 
-  void _decide(String itemId, _TurnCheck check, LiveRole role) {
-    if (check.role != null) return;
-    check.role = role;
-    conversation.setRole(itemId, role);
+  /// A short turn: filler ("yes", "okay", "hmm") isn't answered; anything
+  /// else is the interviewer's.
+  void _checkShort(String itemId, _TurnCheck check) {
+    final turn = conversation.turn(itemId);
+    if (turn == null) return;
+    final connectionNo = _connectionNo;
+    unawaited(
+      conversation.whenTranscribed([turn], fillerWait).then((_) {
+        if (_disposed || connectionNo != _connectionNo || check.decided) {
+          return;
+        }
+        if (turn.done && isFillerTranscript(turn.text)) {
+          _decide(itemId, check, null, LiveTurnReason.filler);
+        } else {
+          _decide(itemId, check, LiveRole.interviewer, LiveTurnReason.short);
+        }
+      }),
+    );
+  }
+
+  void _decide(
+    String itemId,
+    _TurnCheck check,
+    LiveRole? role,
+    LiveTurnReason reason, {
+    double? score,
+    double? partnerScore,
+    bool setScores = false,
+  }) {
+    if (check.decided) return;
+    check
+      ..decided = true
+      ..role = role;
+    conversation.setRole(
+      itemId,
+      role,
+      reason,
+      score: score,
+      partnerScore: partnerScore,
+      setScores: setScores,
+    );
     _askIfReady(itemId, check);
   }
 
@@ -356,27 +515,73 @@ class LivePracticeController extends ChangeNotifier {
 
   /// Asks for an answer to [turn], or queues it while one is being written.
   void _ask(LiveTurn turn) {
-    _toAnswer.add(turn);
+    if (!_toAnswer.contains(turn)) _toAnswer.add(turn);
     _askNext();
   }
 
+  /// Asks for one answer to the queued turns (together: a question said in
+  /// two parts gets one answer), with the last answers as context.
   void _askNext() {
     if (_answerActive || _toAnswer.isEmpty || _socket == null) return;
-    conversation.expectAnswer(List.of(_toAnswer));
+    final turns = _toAnswer
+        .where((t) => t.role == LiveRole.interviewer)
+        .toList();
     _toAnswer.clear();
+    if (turns.isEmpty) return;
     _answerActive = true;
     _answerRequested = true;
-    _send(responseCreateEvent);
+    if (_textOnly && turns.any((t) => !t.done)) {
+      // Asking with the words: wait for them first.
+      final connectionNo = _connectionNo;
+      unawaited(
+        conversation.whenTranscribed(turns, liveTranscriptWait).then((_) {
+          if (_disposed || connectionNo != _connectionNo) return;
+          _sendRequest(turns);
+        }),
+      );
+      return;
+    }
+    _sendRequest(turns);
   }
 
-  /// A new connection: new milliseconds, nothing pending.
+  void _sendRequest(List<LiveTurn> turns) {
+    final inputs = <AnswerInput>[];
+    var references = false;
+    for (final t in turns) {
+      final itemId = t.itemId;
+      final check = itemId == null ? null : _checks[itemId];
+      if (itemId != null &&
+          check != null &&
+          check.connectionNo == _connectionNo &&
+          !_textOnly) {
+        inputs.add(AnswerInput.item(itemId));
+        references = true;
+      } else if (t.text.trim().isNotEmpty) {
+        // Typed, from an older connection, or OpenAI refused references.
+        inputs.add(AnswerInput.text(t.text.trim()));
+      }
+    }
+    if (inputs.isEmpty || _socket == null) {
+      _answerActive = false;
+      _answerRequested = false;
+      _askNext();
+      return;
+    }
+    final id = 'a${++_requests}';
+    _request = _AnswerRequest(id, turns, references: references);
+    conversation.expectAnswer(id, turns);
+    _send(answerRequestEvent(id, inputs, answerContext(conversation.answered)));
+  }
+
+  /// A new connection: new milliseconds, nothing pending. Checks stay
+  /// (corrections need them).
   void _resetTurns() {
     _connectionNo++;
     _sentAudio.reset();
-    _checks.clear();
     _toAnswer.clear();
     _answerActive = false;
     _answerRequested = false;
+    _request = null;
   }
 
   void _onMessage(String raw) {
@@ -559,9 +764,14 @@ class LivePracticeController extends ChangeNotifier {
       // Turns are checked against the voiceprint from the first one.
       await loadVoice();
       if (_disposed) return false;
-      final stream = await mic.start();
-      if (_disposed) return false;
-      _micSub = stream.listen(_onAudio, onError: (Object _) {});
+      if (_partnerMicOnly) {
+        // The mic is already on for the interviewer's reading: it stays on.
+        _partnerMicOnly = false;
+      } else {
+        final stream = await mic.start();
+        if (_disposed) return false;
+        _micSub = stream.listen(_onAudio, onError: (Object _) {});
+      }
       listening = true;
       return true;
     } catch (error) {
@@ -574,6 +784,16 @@ class LivePracticeController extends ChangeNotifier {
   }
 
   void _onAudio(Uint8List chunk) {
+    if (partnerStep == PartnerStep.recording) {
+      // The interviewer's reading: kept here, never sent to OpenAI.
+      _partnerAudio.add(chunk);
+      partnerElapsed = Duration(
+        milliseconds: _partnerAudio.length ~/ (realtimeSampleRate * 2 ~/ 1000),
+      );
+      level.value = pcmLevel(chunk);
+      _notify();
+      return;
+    }
     _pending.add(chunk);
     if (_pending.length >= realtimeChunkBytes) _flushAudio();
   }
@@ -601,6 +821,7 @@ class LivePracticeController extends ChangeNotifier {
   /// of silence lets OpenAI see the end of it.
   Future<void> pauseListening() async {
     if (!listening) return;
+    if (partnerStep == PartnerStep.recording) unawaited(stopPartner());
     listening = false;
     _notify();
     final sub = _micSub;
@@ -638,9 +859,8 @@ class LivePracticeController extends ChangeNotifier {
     _notify();
     try {
       if (!await _ensureConnected() || _disposed) return false;
-      final turn = conversation.addTyped(t);
-      _send(typedQuestionItem(t));
-      _ask(turn);
+      // Sent as the answer's input text; never added to the conversation.
+      _ask(conversation.addTyped(t));
       return true;
     } finally {
       asking--;
@@ -649,6 +869,8 @@ class LivePracticeController extends ChangeNotifier {
   }
 
   Future<void> _save(LiveCard card) {
+    // An answer to the user's own words ("That was me") isn't kept.
+    if (card.hidden) return Future.value();
     final future = _saveNow(card);
     _saves.add(future);
     return future.whenComplete(() => _saves.remove(future));
@@ -674,6 +896,7 @@ class LivePracticeController extends ChangeNotifier {
         );
         card
           ..exchangeId = exchange.id
+          ..savedQuestion = question
           ..save = LiveSaveState.saved;
         break;
       } catch (error) {
@@ -687,6 +910,241 @@ class LivePracticeController extends ChangeNotifier {
         await _sleep(saveRetryDelays[attempt]);
       }
     }
+    _notify();
+    if (card.save != LiveSaveState.saved) return;
+    // Corrected or caught up while it was being saved.
+    if (card.hidden) {
+      await _forget(card);
+    } else {
+      await _updateQuestion(card);
+    }
+  }
+
+  /// The question's transcript came after the exchange was saved: the saved
+  /// question is put right.
+  Future<void> _updateQuestion(LiveCard card) async {
+    final question = card.question;
+    final exchangeId = card.exchangeId;
+    if (card.save != LiveSaveState.saved ||
+        exchangeId == null ||
+        card.hidden ||
+        question.isEmpty ||
+        question == card.savedQuestion) {
+      return;
+    }
+    final before = card.savedQuestion;
+    card.savedQuestion = question;
+    try {
+      await api.updateLivePracticeExchange(
+        sessionId,
+        exchangeId,
+        question: question,
+      );
+    } catch (_) {
+      // Best effort: the answer itself is saved.
+      if (card.savedQuestion == question) card.savedQuestion = before;
+    }
+  }
+
+  /// Removes a saved answer to the user's own words.
+  Future<void> _forget(LiveCard card) async {
+    final id = card.exchangeId;
+    if (id == null) return;
+    card
+      ..exchangeId = null
+      ..save = LiveSaveState.none;
+    try {
+      await api.deleteLivePracticeExchange(sessionId, id);
+    } catch (_) {
+      // Best effort: it stays in the saved session.
+    }
+    _notify();
+  }
+
+  // -- Corrections ------------------------------------------------------------
+
+  /// "That was the interviewer → answer it": the turn gets an answer (by its
+  /// audio on this connection, else by its words), and its voice counts as
+  /// the partner's for the rest of the session.
+  void markInterviewer(LiveTurn turn) {
+    if (isEnded || _disposed) return;
+    final itemId = turn.itemId;
+    final check = itemId == null ? null : _checks[itemId];
+    final embedding = check?.embedding;
+    if (embedding != null) voice?.addPartnerExample(embedding);
+    if (check != null) {
+      check
+        ..decided = true
+        ..role = LiveRole.interviewer;
+    }
+    if (itemId != null) {
+      conversation.setRole(
+        itemId,
+        LiveRole.interviewer,
+        LiveTurnReason.corrected,
+      );
+    } else {
+      turn.role = LiveRole.interviewer;
+    }
+    final answered = conversation
+        .cardsFor(turn)
+        .any((c) => !c.hidden && c.hasAnswer);
+    if (answered ||
+        _toAnswer.contains(turn) ||
+        (_request?.turns.contains(turn) ?? false)) {
+      _notify();
+      return;
+    }
+    if (check != null && !check.committed) {
+      // Asked for once it's committed.
+      _notify();
+      return;
+    }
+    check?.asked = true;
+    _ask(turn);
+    _notify();
+  }
+
+  /// "That was me": the turn isn't answered. An answer being written stops,
+  /// one on screen goes (and its saved exchange), and its voice counts as
+  /// the user's for the rest of the session.
+  void markMine(LiveTurn turn) {
+    if (_disposed) return;
+    final itemId = turn.itemId;
+    final check = itemId == null ? null : _checks[itemId];
+    final embedding = check?.embedding;
+    if (embedding != null) voice?.addUserExample(embedding);
+    if (check != null) {
+      check
+        ..decided = true
+        ..role = LiveRole.interviewee;
+    }
+    if (itemId != null) {
+      conversation.setRole(
+        itemId,
+        LiveRole.interviewee,
+        LiveTurnReason.corrected,
+      );
+    } else {
+      turn.role = LiveRole.interviewee;
+    }
+    _toAnswer.remove(turn);
+    for (final card in conversation.cardsFor(turn)) {
+      if (!card.hidden) continue;
+      final responseId = card.responseId;
+      if (!card.answerDone && responseId != null) {
+        _send(cancelResponseEvent(responseId));
+      }
+      if (card.save == LiveSaveState.saved) unawaited(_forget(card));
+    }
+    _notify();
+  }
+
+  // -- The interviewer's voice ------------------------------------------------
+
+  /// Whether to offer reading the interviewer's voice: the user's voice is
+  /// set up and it isn't skipped.
+  bool get offersPartner =>
+      voice != null && !isEnded && partnerStep != PartnerStep.skipped;
+
+  /// Records the interviewer reading [partnerSentence] (it stops by itself
+  /// after [partnerMaxDuration]). Nothing recorded meanwhile goes to OpenAI.
+  Future<void> recordPartner() async {
+    if (voice == null ||
+        partnerStep == PartnerStep.recording ||
+        partnerStep == PartnerStep.processing) {
+      return;
+    }
+    partnerError = null;
+    _partnerAudio.clear();
+    partnerElapsed = Duration.zero;
+    partnerStep = PartnerStep.recording;
+    _notify();
+    if (!listening) {
+      try {
+        if (!await mic.hasPermission()) {
+          partnerStep = PartnerStep.offer;
+          partnerError = liveMicDeniedMessage;
+          _notify();
+          return;
+        }
+        _partnerMicOnly = true;
+        final stream = await mic.start();
+        if (_disposed) return;
+        _micSub = stream.listen(_onAudio, onError: (Object _) {});
+      } catch (error) {
+        _partnerMicOnly = false;
+        partnerStep = PartnerStep.offer;
+        partnerError = "Couldn't start the microphone: $error";
+        _notify();
+        return;
+      }
+    }
+    if (_disposed) return;
+    _partnerTimer = Timer(partnerMaxDuration, () => unawaited(stopPartner()));
+  }
+
+  /// Stops the interviewer's reading and learns their voice from it.
+  Future<void> stopPartner() async {
+    if (partnerStep != PartnerStep.recording) return;
+    _partnerTimer?.cancel();
+    _partnerTimer = null;
+    partnerStep = PartnerStep.processing;
+    _notify();
+    if (_partnerMicOnly) {
+      _partnerMicOnly = false;
+      final sub = _micSub;
+      _micSub = null;
+      unawaited(sub?.cancel());
+      try {
+        await mic.stop();
+      } catch (_) {}
+      if (!_disposed) level.value = 0;
+    }
+    final pcm = _partnerAudio.takeBytes();
+    final voice = this.voice;
+    final speech = trimSilence(
+      speakerSamples(pcm, fromRate: realtimeSampleRate),
+    );
+    final problem = checkTake(speech, minSeconds: 3);
+    if (voice == null || problem != null) {
+      partnerStep = PartnerStep.offer;
+      partnerError = problem == TakeProblem.tooQuiet
+          ? 'That was too quiet. The interviewer should speak at their normal '
+                'distance, a little louder.'
+          : 'That was too short. Ask the interviewer to read the whole '
+                'sentence.';
+      _notify();
+      return;
+    }
+    try {
+      final examples = await voice.examplesOf(speech);
+      if (_disposed) return;
+      voice.setPartner(examples);
+      partnerStep = PartnerStep.done;
+    } catch (error) {
+      partnerStep = PartnerStep.offer;
+      partnerError = "Couldn't recognise that recording: $error";
+    }
+    _notify();
+  }
+
+  /// Goes on without the interviewer's voice (it's learned from their turns
+  /// instead).
+  void skipPartner() {
+    if (partnerStep == PartnerStep.recording ||
+        partnerStep == PartnerStep.processing) {
+      return;
+    }
+    partnerStep = PartnerStep.skipped;
+    partnerError = null;
+    _notify();
+  }
+
+  /// Reads the interviewer's voice again.
+  void recordPartnerAgain() {
+    if (partnerStep != PartnerStep.done) return;
+    partnerStep = PartnerStep.offer;
     _notify();
   }
 
@@ -748,6 +1206,7 @@ class LivePracticeController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _partnerTimer?.cancel();
     for (final t in _timers) {
       t.cancel();
     }

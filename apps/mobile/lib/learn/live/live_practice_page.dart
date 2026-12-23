@@ -23,8 +23,10 @@ Future<void> platformLiveWakelock(bool on) async {
 
 /// One live-practice session: the phone on the table between two people.
 /// The mic button starts and pauses listening. What's said shows as captions
-/// labelled "Interviewer" or "You" (the phone knows the user's voice); when
-/// the interviewer asks a question, a card shows it with a direct answer that
+/// labelled "Interviewer" or "You" with the voice score (the phone knows the
+/// user's voice), each with a one-tap correction; the interviewer can read a
+/// sentence at the start so their voice is known too. When the interviewer
+/// asks a question, a card shows it with a direct answer that
 /// fills in as it's written (newest first). The screen stays on while
 /// listening. An ended session shows its saved questions and answers.
 class LivePracticePage extends StatefulWidget {
@@ -260,6 +262,12 @@ class _LivePracticePageState extends State<LivePracticePage>
                   _VoiceHint(onSetUp: _setUpVoice),
                   const SizedBox(height: 12),
                 ],
+                if (view.isActive &&
+                    _c.offersPartner &&
+                    _c.partnerStep != PartnerStep.done) ...[
+                  _PartnerPanel(controller: _c),
+                  const SizedBox(height: 12),
+                ],
                 view.isActive
                     ? _MicPanel(controller: _c, onEnd: _end)
                     : _SummaryPanel(
@@ -384,7 +392,7 @@ class _MicPanel extends StatelessWidget {
       },
     };
     final lines = c.conversation.transcript;
-    final recent = lines.length > 4 ? lines.sublist(lines.length - 4) : lines;
+    final recent = lines.length > 6 ? lines.sublist(lines.length - 6) : lines;
     return LearnPanel(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -494,10 +502,28 @@ class _MicPanel extends StatelessWidget {
                     _CaptionLine(
                       key: ValueKey('line-${line.itemId}'),
                       turn: line,
-                      knowsVoices: c.voice != null,
+                      controller: c,
                     ),
                 ],
               ),
+            ),
+          ],
+          if (c.partnerStep == PartnerStep.done) ...[
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    "The interviewer's voice is recorded for this session.",
+                    style: TextStyle(fontSize: 12, color: tone.muted),
+                  ),
+                ),
+                TextButton(
+                  key: const ValueKey('partner-again'),
+                  onPressed: c.recordPartnerAgain,
+                  child: const Text('Record again'),
+                ),
+              ],
             ),
           ],
           const SizedBox(height: 10),
@@ -618,54 +644,252 @@ class _VoiceHint extends StatelessWidget {
   }
 }
 
-/// One caption: who said it, and what.
+/// What a caption's label says ("You · 0.78"), its kind (for the colour),
+/// and what the score means.
+({String label, LiveRole? kind, String? hint}) liveCaptionLabel(
+  LiveTurn turn, {
+  required bool knowsVoices,
+}) {
+  final score = turn.score;
+  final partner = turn.partnerScore;
+  final scoreText = score == null ? '' : ' · ${score.toStringAsFixed(2)}';
+  final hint = score == null
+      ? null
+      : partner == null
+      ? 'Similarity to your voice: ${score.toStringAsFixed(2)}'
+      : 'Similarity to your voice: ${score.toStringAsFixed(2)}; to the '
+            "interviewer's: ${partner.toStringAsFixed(2)}";
+  if (turn.reason == LiveTurnReason.filler) {
+    return (
+      label: 'Not answered',
+      kind: null,
+      hint: 'Too short: only "yes", "okay" or the like.',
+    );
+  }
+  switch (turn.role) {
+    case LiveRole.interviewee:
+      return (label: 'You$scoreText', kind: LiveRole.interviewee, hint: hint);
+    case LiveRole.interviewer:
+      if (!knowsVoices) return (label: 'Heard', kind: null, hint: hint);
+      final short = turn.reason == LiveTurnReason.short;
+      return (
+        label: short ? 'Interviewer · short' : 'Interviewer$scoreText',
+        kind: LiveRole.interviewer,
+        hint: short ? 'Too short to check the voice.' : hint,
+      );
+    case null:
+      return (label: '…', kind: null, hint: null);
+  }
+}
+
+/// One caption: who said it (with the score), what, and a one-tap
+/// correction.
 class _CaptionLine extends StatelessWidget {
-  const _CaptionLine({
-    required this.turn,
-    required this.knowsVoices,
-    super.key,
-  });
+  const _CaptionLine({required this.turn, required this.controller, super.key});
 
   final LiveTurn turn;
-
-  /// The user's voice is recognised (else every turn is just "heard").
-  final bool knowsVoices;
+  final LivePracticeController controller;
 
   @override
   Widget build(BuildContext context) {
     final tone = LearnTone.of(context);
-    final (label, color) = switch (turn.role) {
-      LiveRole.interviewee => ('You', LearnTone.pass),
-      LiveRole.interviewer when knowsVoices => ('Interviewer', tone.accent),
-      LiveRole.interviewer => ('Heard', tone.muted),
-      null => ('…', tone.muted),
+    final c = controller;
+    final (:label, :kind, :hint) = liveCaptionLabel(
+      turn,
+      knowsVoices: c.voice != null,
+    );
+    final color = switch (kind) {
+      LiveRole.interviewee => LearnTone.pass,
+      LiveRole.interviewer => tone.accent,
+      null => tone.muted,
     };
+    final decided = turn.role != null || turn.reason == LiveTurnReason.filler;
+    final tag = Tag(label, color: color);
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          ConstrainedBox(
-            constraints: const BoxConstraints(minWidth: 84),
-            child: Align(
-              alignment: Alignment.centerLeft,
-              widthFactor: 1,
-              child: Tag(label, color: color),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              ConstrainedBox(
+                constraints: const BoxConstraints(minWidth: 84),
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  widthFactor: 1,
+                  child: hint == null
+                      ? tag
+                      : Tooltip(message: hint, child: tag),
+                ),
+              ),
+              const SizedBox(width: 6),
+              Expanded(
+                child: Text(
+                  turn.text.trim(),
+                  maxLines: 3,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 13,
+                    color: tone.body,
+                    fontStyle: FontStyle.italic,
+                    height: 1.4,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          if (decided && !c.isEnded)
+            Align(
+              alignment: Alignment.centerRight,
+              child: turn.unanswered
+                  ? TextButton(
+                      key: ValueKey('mark-interviewer-${turn.itemId}'),
+                      style: _smallButton,
+                      onPressed: () => c.markInterviewer(turn),
+                      child: const Text(
+                        'That was the interviewer',
+                        semanticsLabel: 'That was the interviewer: answer it',
+                      ),
+                    )
+                  : TextButton(
+                      key: ValueKey('mark-mine-${turn.itemId}'),
+                      style: _smallButton,
+                      onPressed: () => c.markMine(turn),
+                      child: const Text(
+                        'That was me',
+                        semanticsLabel: "That was me: don't answer it",
+                      ),
+                    ),
+            ),
+        ],
+      ),
+    );
+  }
+
+  static final _smallButton = TextButton.styleFrom(
+    visualDensity: VisualDensity.compact,
+    textStyle: const TextStyle(fontSize: 12),
+    padding: const EdgeInsets.symmetric(horizontal: 8),
+  );
+}
+
+/// At the start (optional): the interviewer reads a sentence, so the phone
+/// knows both voices.
+class _PartnerPanel extends StatelessWidget {
+  const _PartnerPanel({required this.controller});
+
+  final LivePracticeController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final tone = LearnTone.of(context);
+    final c = controller;
+    final recording = c.partnerStep == PartnerStep.recording;
+    final processing = c.partnerStep == PartnerStep.processing;
+    return LearnPanel(
+      key: const ValueKey('live-partner'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            "The interviewer's voice (optional)",
+            style: TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w800,
+              color: tone.strong,
             ),
           ),
-          const SizedBox(width: 6),
-          Expanded(
+          const SizedBox(height: 6),
+          Text(
+            'Interviewer, please read this sentence out loud from where you '
+            "sit. Then the app tells your voice from the interviewee's better.",
+            style: TextStyle(fontSize: 13, color: tone.body, height: 1.4),
+          ),
+          const SizedBox(height: 8),
+          Container(
+            padding: const EdgeInsets.all(12),
+            decoration: BoxDecoration(
+              color: tone.raised,
+              borderRadius: BorderRadius.circular(8),
+            ),
             child: Text(
-              turn.text.trim(),
-              maxLines: 3,
-              overflow: TextOverflow.ellipsis,
+              '“$partnerSentence”',
+              key: const ValueKey('partner-sentence'),
               style: TextStyle(
-                fontSize: 13,
-                color: tone.body,
-                fontStyle: FontStyle.italic,
+                fontSize: 16,
+                fontWeight: FontWeight.w600,
+                color: tone.strong,
                 height: 1.4,
               ),
             ),
+          ),
+          if (recording) ...[
+            const SizedBox(height: 10),
+            ValueListenableBuilder<double>(
+              valueListenable: c.level,
+              builder: (context, level, _) => ClipRRect(
+                borderRadius: BorderRadius.circular(4),
+                child: LinearProgressIndicator(
+                  value: level,
+                  minHeight: 8,
+                  backgroundColor: tone.line,
+                  semanticsLabel: 'Input level',
+                ),
+              ),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Recording… '
+              '${(c.partnerElapsed.inMilliseconds / 1000).toStringAsFixed(1)} s '
+              'of ${partnerMaxDuration.inSeconds} s',
+              style: TextStyle(fontSize: 12, color: tone.muted),
+            ),
+          ],
+          if (c.partnerError != null) ...[
+            const SizedBox(height: 8),
+            Text(
+              c.partnerError!,
+              style: TextStyle(fontSize: 13, color: tone.fail, height: 1.4),
+            ),
+          ],
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              recording
+                  ? FilledButton.icon(
+                      key: const ValueKey('partner-stop'),
+                      onPressed: c.stopPartner,
+                      icon: const Icon(Icons.stop),
+                      label: const Text('Done'),
+                    )
+                  : FilledButton.icon(
+                      key: const ValueKey('partner-record'),
+                      onPressed: processing ? null : c.recordPartner,
+                      icon: processing
+                          ? const SizedBox(
+                              width: 16,
+                              height: 16,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            )
+                          : const Icon(Icons.mic),
+                      label: const Text('Record the interviewer'),
+                    ),
+              TextButton(
+                key: const ValueKey('partner-skip'),
+                onPressed: recording || processing ? null : c.skipPartner,
+                child: const Text('Skip'),
+              ),
+            ],
+          ),
+          const SizedBox(height: 6),
+          Text(
+            "Skipped, the app learns the interviewer's voice from their "
+            "questions. It's kept only for this session.",
+            style: TextStyle(fontSize: 12, color: tone.muted, height: 1.4),
           ),
         ],
       ),

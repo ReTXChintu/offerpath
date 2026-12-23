@@ -25,13 +25,27 @@ typedef SpeakerEmbedderFactory = SpeakerEmbedder Function(String modelPath);
 SpeakerEmbedder sherpaSpeakerEmbedder(String modelPath) =>
     SherpaSpeakerEmbedder(modelPath);
 
+/// How many voice examples a session keeps per person (the oldest learned
+/// ones go first).
+const liveMaxExamples = 24;
+
+/// A turn's verdict, and its embedding (the windows' average) for learning
+/// from it.
+typedef TurnJudgement = ({SpeakerVerdict verdict, Float32List? embedding});
+
 /// The user's voiceprint and how to compare a turn with it, for one session.
 class LiveVoice {
   LiveVoice({
     required this.embedder,
     required List<double> voiceprint,
     required this.threshold,
-  }) : voiceprint = l2Normalize(voiceprint);
+    List<List<double>> examples = const [],
+  }) : voiceprint = l2Normalize(voiceprint) {
+    userExamples.add(this.voiceprint);
+    for (final e in examples) {
+      if (e.length == voiceprint.length) userExamples.add(l2Normalize(e));
+    }
+  }
 
   final SpeakerEmbedder embedder;
 
@@ -41,24 +55,127 @@ class LiveVoice {
   /// At or above it, a turn is the user's.
   final double threshold;
 
-  /// How similar [samples16k] is to the user's voice (cosine, -1 to 1).
+  /// The voiceprint and the user's examples (each enrolment take, plus the
+  /// session's corrections), normalised.
+  final List<Float32List> userExamples = [];
+
+  /// The partner's examples, normalised. They live only here, never on the
+  /// server.
+  final List<Float32List> partnerExamples = [];
+
+  /// The partner read the sentence at the start.
+  bool partnerRecorded = false;
+
+  /// Interviewer turns learned from (without a recording).
+  int learnedPartnerTurns = 0;
+
+  /// A correction said a turn was the interviewer's.
+  bool _partnerCorrected = false;
+
+  /// The partner's voice is known well enough to compare with: they read
+  /// the sentence, a correction named one of their turns, or two clear turns
+  /// were learned.
+  bool get knowsPartner =>
+      partnerExamples.isNotEmpty &&
+      (partnerRecorded || _partnerCorrected || learnedPartnerTurns >= 2);
+
+  /// How similar [samples16k] is to the user's voice (cosine with the
+  /// voiceprint, -1 to 1).
   Future<double> similarity(Float32List samples16k) async =>
       cosineSimilarity(await embedder.embed(samples16k), voiceprint);
 
-  /// Each speech window's similarity to the user's voice ([speechWindows]).
-  Future<List<double>> windowSimilarities(Float32List samples16k) async {
-    final scores = <double>[];
+  /// An embedding's best similarity with the user's examples.
+  double userScore(List<double> embedding) =>
+      bestSimilarity(embedding, userExamples);
+
+  /// An embedding's best similarity with the partner's examples; null while
+  /// their voice isn't known.
+  double? partnerScore(List<double> embedding) =>
+      knowsPartner ? bestSimilarity(embedding, partnerExamples) : null;
+
+  /// The embeddings of the speech windows ([speechWindows]), one at a time.
+  Future<List<Float32List>> windowEmbeddings(Float32List samples16k) async {
+    final out = <Float32List>[];
     for (final window in speechWindows(samples16k)) {
-      scores.add(await similarity(window));
+      out.add(await embedder.embed(window));
     }
-    return scores;
+    return out;
   }
 
-  /// Whether a turn is all the user's voice ([isUsersTurn]).
+  /// Each speech window's best similarity with the user's voice.
+  Future<List<double>> windowSimilarities(Float32List samples16k) async => [
+    for (final e in await windowEmbeddings(samples16k)) userScore(e),
+  ];
+
+  /// Whose turn [samples16k] is ([judgeTurn]), with its scores and
+  /// embedding (the windows' average, for learning from it).
+  Future<TurnJudgement> judge(Float32List samples16k) async {
+    final embeddings = await windowEmbeddings(samples16k);
+    final verdict = judgeTurn([
+      for (final e in embeddings)
+        (user: userScore(e), partner: partnerScore(e)),
+    ], threshold);
+    return (
+      verdict: verdict,
+      embedding: embeddings.isEmpty ? null : averageVoiceprint(embeddings),
+    );
+  }
+
+  /// Whether a turn is all the user's voice.
   Future<bool> isUsers(Float32List samples16k) async =>
-      isUsersTurn(await windowSimilarities(samples16k), threshold);
+      (await judge(samples16k)).verdict.interviewee;
+
+  /// The examples a recording gives: each speech window's embedding and the
+  /// whole one's.
+  Future<List<Float32List>> examplesOf(Float32List samples16k) async {
+    final windows = await windowEmbeddings(samples16k);
+    final whole = await embedder.embed(samples16k);
+    return [
+      for (final e in [...windows, whole]) l2Normalize(e),
+    ];
+  }
+
+  /// The partner read the sentence: their examples replace any learned ones.
+  void setPartner(List<List<double>> examples) {
+    partnerExamples
+      ..clear()
+      ..addAll([
+        for (final e
+            in examples.length > liveMaxExamples
+                ? examples.sublist(examples.length - liveMaxExamples)
+                : examples)
+          l2Normalize(e),
+      ]);
+    partnerRecorded = partnerExamples.isNotEmpty;
+  }
+
+  /// Learns from a turn judged the interviewer's with confidence (only
+  /// without a recording).
+  void learnPartner(List<double> embedding) {
+    if (partnerRecorded) return;
+    _push(partnerExamples, l2Normalize(embedding));
+    learnedPartnerTurns++;
+  }
+
+  /// A correction: that turn was the interviewer's.
+  void addPartnerExample(List<double> embedding) {
+    _push(partnerExamples, l2Normalize(embedding));
+    _partnerCorrected = true;
+  }
+
+  /// A correction: that turn was the user's. The voiceprint itself always
+  /// stays.
+  void addUserExample(List<double> embedding) {
+    userExamples.add(l2Normalize(embedding));
+    if (userExamples.length > liveMaxExamples + 1) userExamples.removeAt(1);
+  }
 
   Future<void> dispose() => embedder.dispose();
+
+  static void _push(List<Float32List> list, Float32List item) {
+    list.add(item);
+    if (list.length > liveMaxExamples) list.removeAt(0);
+  }
 }
 
 /// sherpa-onnx's speaker embedding extractor in its own isolate, so a

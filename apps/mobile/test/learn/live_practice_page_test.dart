@@ -245,10 +245,7 @@ void main() {
       await tester.enterText(find.byType(TextField), 'Typed question?');
       await tester.tap(find.byTooltip('Ask'));
       await flush(tester);
-      expect(connector.last.sentTypes, [
-        'conversation.item.create',
-        'response.create',
-      ]);
+      expect(connector.last.sentTypes, ['response.create']);
       expect(
         tester.widget<TextField>(find.byType(TextField)).controller!.text,
         isEmpty,
@@ -275,7 +272,8 @@ void main() {
     (tester) async {
       final fake = activeSession()
         ..on('GET', _voice, FakeReply.ok(voiceProfileJson()))
-        ..on('GET', _model, FakeReply.ok(speakerModelJson()));
+        ..on('GET', _model, FakeReply.ok(speakerModelJson()))
+        ..on('DELETE', '$_get/exchanges/x9', const FakeReply(204));
       await open(tester, fake);
       expect(find.byKey(const ValueKey('live-voice-hint')), findsNothing);
 
@@ -304,9 +302,14 @@ void main() {
         });
       await flush(tester);
       expect(socket.sentTypes.where((t) => t == 'response.create'), hasLength(1));
-      expect(find.text('You'), findsOneWidget);
-      expect(find.text('Interviewer'), findsOneWidget);
+      expect(find.text('You · 1.00'), findsOneWidget);
+      expect(find.text('Interviewer · 0.00'), findsOneWidget);
       expect(find.text('I worked on payments.'), findsOneWidget);
+      // The interviewer can read a sentence, or skip it.
+      expect(find.byKey(const ValueKey('live-partner')), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('partner-skip')));
+      await flush(tester);
+      expect(find.byKey(const ValueKey('live-partner')), findsNothing);
 
       socket
         ..emit({'type': 'response.created', 'response': {'id': 'r1'}})
@@ -320,6 +323,27 @@ void main() {
         fake.requests.where((r) => r.path == '$_get/exchanges').single.body,
         {'question': 'How did you test it?', 'answer': 'With contract tests.'},
       );
+
+      // "That was me": the answer goes, here and on the server.
+      await tester.ensureVisible(find.byKey(const ValueKey('mark-mine-them')));
+      await tester.tap(find.byKey(const ValueKey('mark-mine-them')));
+      await flush(tester);
+      expect(find.text('QUESTIONS · 0'), findsOneWidget);
+      expect(
+        fake.requests.where((r) => r.method == 'DELETE').single.path,
+        '$_get/exchanges/x9',
+      );
+      // "That was the interviewer" asks for an answer to it.
+      await tester.ensureVisible(
+        find.byKey(const ValueKey('mark-interviewer-me')),
+      );
+      await tester.tap(find.byKey(const ValueKey('mark-interviewer-me')));
+      await flush(tester);
+      expect(socket.sent.last['type'], 'response.create');
+      expect(
+        ((socket.sent.last['response'] as Map)['input'] as List).last,
+        {'type': 'item_reference', 'id': 'me'},
+      );
     },
   );
 
@@ -330,7 +354,7 @@ void main() {
     await tester.tap(find.widgetWithText(TextButton, 'Set up'));
     await tester.pumpAndSettle();
     expect(find.byType(VoiceSetupPage), findsOneWidget);
-    expect(find.textContaining('read three sentences'), findsOneWidget);
+    expect(find.textContaining('read five sentences'), findsOneWidget);
     await tester.pageBack();
     await tester.pumpAndSettle();
     expect(find.byType(VoiceSetupPage), findsNothing);

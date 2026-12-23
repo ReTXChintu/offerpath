@@ -219,3 +219,181 @@ bool isUsersTurn(
 /// float samples at 16 kHz.
 Float32List speakerSamples(List<int> pcm16, {required int fromRate}) =>
     resampleLinear(pcm16ToFloat(pcm16), fromRate, speakerSampleRate);
+
+/// The best cosine similarity of [embedding] with any of [examples]; -1 when
+/// there are none.
+double bestSimilarity(List<double> embedding, List<List<double>> examples) {
+  var best = -1.0;
+  for (final e in examples) {
+    best = math.max(best, cosineSimilarity(embedding, e));
+  }
+  return best;
+}
+
+/// With the partner's voice known too, a window is someone's when it's at
+/// least this much closer to their examples than to the other person's.
+const speakerPartnerMargin = 0.05;
+
+/// One speech window's scores: its best similarity with the user's voice,
+/// and the partner's (null when unknown).
+typedef WindowScore = ({double user, double? partner});
+
+/// Whose turn it is, how sure, and its scores (means over the windows).
+class SpeakerVerdict {
+  const SpeakerVerdict({
+    required this.interviewee,
+    required this.score,
+    required this.partnerScore,
+    required this.confident,
+  });
+
+  /// The user's (the interviewee's); otherwise the interviewer's.
+  final bool interviewee;
+
+  /// The mean similarity with the user's voice; null when nothing was heard.
+  final double? score;
+
+  /// The mean similarity with the partner's voice; null when it isn't known.
+  final double? partnerScore;
+
+  /// Clearly someone else's: every window well below the threshold (or,
+  /// with the partner's voice known, closer to the partner's by the margin).
+  final bool confident;
+}
+
+double _mean(List<double> xs) => xs.reduce((a, b) => a + b) / xs.length;
+
+/// Whose turn it is from its windows' scores. Without the partner's voice,
+/// the fixed rule ([isUsersTurn]). With it, by which voice each window is
+/// closer to: the user's when on average closer to the user's by
+/// [partnerMargin], no window clearly closer to the partner's, and the turn
+/// still near the user's voice (mean at least `threshold - margin`). A turn
+/// where both spoke is the interviewer's, so the question in it gets an
+/// answer.
+SpeakerVerdict judgeTurn(
+  List<WindowScore> windows,
+  double threshold, {
+  double margin = speakerOtherMargin,
+  double partnerMargin = speakerPartnerMargin,
+}) {
+  if (windows.isEmpty) {
+    return const SpeakerVerdict(
+      interviewee: false,
+      score: null,
+      partnerScore: null,
+      confident: false,
+    );
+  }
+  final user = [for (final w in windows) w.user];
+  final score = _mean(user);
+  if (windows.any((w) => w.partner == null)) {
+    final mine = isUsersTurn(user, threshold, margin: margin);
+    return SpeakerVerdict(
+      interviewee: mine,
+      score: score,
+      partnerScore: null,
+      confident: !mine && user.every((s) => s < threshold - margin),
+    );
+  }
+  final partner = [for (final w in windows) w.partner!];
+  final diffs = [for (var i = 0; i < user.length; i++) user[i] - partner[i]];
+  final mine =
+      score >= threshold - margin &&
+      _mean(diffs) >= partnerMargin &&
+      diffs.every((d) => d >= -partnerMargin);
+  return SpeakerVerdict(
+    interviewee: mine,
+    score: score,
+    partnerScore: _mean(partner),
+    confident: !mine && diffs.every((d) => d <= -partnerMargin),
+  );
+}
+
+/// The [p] quantile (0 to 1) of [values], linearly interpolated; NaN for
+/// none.
+double quantile(List<double> values, double p) {
+  if (values.isEmpty) return double.nan;
+  final sorted = [...values]..sort();
+  final pos = p.clamp(0.0, 1.0) * (sorted.length - 1);
+  final lo = pos.floor();
+  final hi = pos.ceil();
+  return sorted[lo] + (sorted[hi] - sorted[lo]) * (pos - lo);
+}
+
+/// What the voice test's calibration found.
+class Calibration {
+  const Calibration({
+    required this.user,
+    required this.partner,
+    required this.suggested,
+    required this.overlap,
+  });
+
+  /// The lowest and highest window scores of each recording.
+  final (double, double) user;
+  final (double, double) partner;
+
+  /// A threshold between the two, within the slider's range, to two
+  /// decimals.
+  final double suggested;
+
+  /// The two ranges overlap enough that no threshold separates them well.
+  final bool overlap;
+}
+
+/// A threshold between the user's scores and the partner's (each window's
+/// similarity with the user's voice): halfway between the user's low end
+/// (20th percentile) and the partner's high end (80th percentile), so an
+/// odd window on either side doesn't move it. Null when either has no
+/// windows.
+Calibration? calibrate(
+  List<double> userScores,
+  List<double> partnerScores, {
+  double min = 0.2,
+  double max = 0.8,
+}) {
+  if (userScores.isEmpty || partnerScores.isEmpty) return null;
+  final userLow = quantile(userScores, 0.2);
+  final partnerHigh = quantile(partnerScores, 0.8);
+  final mid = (userLow + partnerHigh) / 2;
+  return Calibration(
+    user: (userScores.reduce(math.min), userScores.reduce(math.max)),
+    partner: (partnerScores.reduce(math.min), partnerScores.reduce(math.max)),
+    suggested: (mid.clamp(min, max) * 100).round() / 100,
+    overlap: userLow - partnerHigh < 0.05,
+  );
+}
+
+/// Words that only acknowledge or fill ("yes", "okay", "continue", "hmm",
+/// "haan", "accha", ...), in English, Hinglish and Hindi script. A short
+/// turn made only of these isn't a question.
+final Set<String> fillerWords = [
+  // English
+  'yes yeah yep yup ya yah no nope ok okay okey k alright all right sure fine',
+  'good great nice cool perfect continue go on ahead next carry got it i see',
+  'understood correct exactly true thanks thank you so and then well hmm hm',
+  'hmmm mm mmm mhm mmhmm uh um umm uhh ah oh huh uhhuh aha wow',
+  // Hinglish
+  'haan han haa ha haanji ji accha acha achha achcha theek thik hai hain',
+  'thikhai theekhai chalo chal bas sahi badhiya aage bolo boliye',
+  // Hindi script
+  'हाँ हां हा जी अच्छा ठीक है ओके चलो सही बढ़िया आगे बोलो',
+].join(' ').split(' ').toSet();
+
+/// At most this many words for a turn to count as filler.
+const fillerMaxWords = 4;
+
+/// Whether a transcript is only an acknowledgement or filler ("Yes.",
+/// "Okay, continue.", "Hmm", "Haan ji"): at most [fillerMaxWords] words,
+/// every one of them in [fillerWords]. Nothing said counts too.
+bool isFillerTranscript(String text) {
+  final words = text
+      .toLowerCase()
+      .replaceAll(RegExp(r"[^\p{L}\p{M}\p{N}\s'-]", unicode: true), ' ')
+      .replaceAll(RegExp(r"['-]"), '')
+      .split(RegExp(r'\s+'))
+      .where((w) => w.isNotEmpty)
+      .toList();
+  if (words.length > fillerMaxWords) return false;
+  return words.every(fillerWords.contains);
+}

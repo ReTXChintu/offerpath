@@ -17,7 +17,15 @@ const voiceSentences = [
   "I'm practising for my interview, and this is how my voice sounds.",
   "I've worked on backend systems and I enjoy solving hard problems.",
   "Let me tell you about a project I'm proud of.",
+  'We had a tight deadline, so I split the work and shipped it one piece at a '
+      'time.',
+  "If I don't know something, I say so, and then I find out how it works.",
 ];
+
+/// Where to record from, so the voiceprint sounds like the practice.
+const voicePlacementAdvice =
+    'Put the phone or laptop where it will be during practice, at your normal '
+    'speaking distance.';
 
 /// What the voice setup says when the microphone permission is refused.
 const voiceMicDeniedMessage =
@@ -39,23 +47,29 @@ enum VoiceStep {
   /// The speaker model isn't on the phone yet.
   model,
 
-  /// Reading the three sentences.
+  /// Reading the five sentences.
   enrol,
 
   /// The voiceprint is saved: test it, tune it, record again or delete it.
   ready,
 }
 
-enum _Recording { none, take, test }
+enum _Recording { none, take, test, calibrateUser, calibratePartner }
 
-/// "Your voice": downloads the speaker model, records the three sentences,
-/// saves their averaged embedding as the user's voiceprint, and tests it
+/// Where the threshold check is: nothing yet, the user's 10 s next, the
+/// partner's next, or done.
+enum CalibrationStep { idle, user, partner, done }
+
+/// "Your voice": downloads the speaker model, records the five sentences,
+/// saves their averaged embedding (and each one) as the user's voiceprint,
+/// tests it, and checks the threshold with both voices
 /// (`docs/live-practice.md`, "Your voice").
 class VoiceSetupController extends ChangeNotifier {
   VoiceSetupController({
     required this.repo,
     this.maxTake = const Duration(seconds: 6),
     this.maxTest = const Duration(seconds: 6),
+    this.maxCalibration = const Duration(seconds: 10),
   }) : mic = repo.createMic();
 
   final VoiceRepository repo;
@@ -64,6 +78,7 @@ class VoiceSetupController extends ChangeNotifier {
   /// A recording stops by itself after this.
   final Duration maxTake;
   final Duration maxTest;
+  final Duration maxCalibration;
 
   VoiceStep step = VoiceStep.loading;
 
@@ -96,6 +111,9 @@ class VoiceSetupController extends ChangeNotifier {
   bool get recording => _recording != _Recording.none;
   bool get recordingTake => _recording == _Recording.take;
   bool get recordingTest => _recording == _Recording.test;
+  bool get recordingCalibration =>
+      _recording == _Recording.calibrateUser ||
+      _recording == _Recording.calibratePartner;
 
   /// Embedding a recording.
   bool processing = false;
@@ -117,6 +135,13 @@ class VoiceSetupController extends ChangeNotifier {
   double threshold = defaultVoiceThreshold;
   bool savingThreshold = false;
   bool deleting = false;
+
+  /// The threshold check: 10 s of the user, then 10 s of the partner.
+  CalibrationStep calibrationStep = CalibrationStep.idle;
+
+  /// What the check found, with a suggested threshold.
+  Calibration? calibration;
+  List<double> _calibrationUser = const [];
 
   /// The last failed action, for a snack bar ([takeActionError]).
   String? _actionError;
@@ -217,6 +242,24 @@ class VoiceSetupController extends ChangeNotifier {
   /// Records a phrase to compare with the voiceprint.
   Future<void> recordTest() => _start(_Recording.test, maxTest);
 
+  /// The threshold check: records 10 s of the user ([calibrationStep] idle
+  /// or user, or done to start over), then 10 s of the partner.
+  Future<void> recordCalibration() {
+    if (calibrationStep == CalibrationStep.partner) {
+      return _start(_Recording.calibratePartner, maxCalibration);
+    }
+    calibration = null;
+    _calibrationUser = const [];
+    calibrationStep = CalibrationStep.user;
+    return _start(_Recording.calibrateUser, maxCalibration);
+  }
+
+  /// Saves the threshold the check suggested.
+  Future<void> useSuggestedThreshold() async {
+    final c = calibration;
+    if (c != null) await saveThreshold(c.suggested);
+  }
+
   Future<void> _start(_Recording kind, Duration max) async {
     if (recording || processing || saving || _modelPath == null) return;
     takeProblem = null;
@@ -276,10 +319,15 @@ class VoiceSetupController extends ChangeNotifier {
     level.value = 0;
     final bytes = _audio.takeBytes();
     try {
-      if (kind == _Recording.take) {
-        await _useTake(bytes);
-      } else {
-        await _useTest(bytes);
+      switch (kind) {
+        case _Recording.take:
+          await _useTake(bytes);
+        case _Recording.test:
+          await _useTest(bytes);
+        case _Recording.calibrateUser || _Recording.calibratePartner:
+          await _useCalibration(kind, bytes);
+        case _Recording.none:
+          break;
       }
     } finally {
       processing = false;
@@ -320,8 +368,8 @@ class VoiceSetupController extends ChangeNotifier {
     if (_takes.length >= voiceSentences.length) await saveVoiceprint();
   }
 
-  /// Saves the three takes' average as the voiceprint (again, after a
-  /// failure).
+  /// Saves the takes' average, and each take, as the voiceprint (again,
+  /// after a failure).
   Future<void> saveVoiceprint() async {
     final info = model;
     if (info == null || _takes.length < voiceSentences.length || saving) {
@@ -335,11 +383,14 @@ class VoiceSetupController extends ChangeNotifier {
         model: info.fileName,
         embedding: averageVoiceprint(_takes).toList(),
         threshold: defaultVoiceThreshold,
+        examples: [for (final t in _takes) t.toList()],
       );
       if (_disposed) return;
       profile = saved;
       threshold = _clampThreshold(saved.threshold);
       testSimilarity = null;
+      calibrationStep = CalibrationStep.idle;
+      calibration = null;
       _takes.clear();
       step = VoiceStep.ready;
     } catch (e) {
@@ -360,7 +411,40 @@ class VoiceSetupController extends ChangeNotifier {
     if (speech == null) return;
     try {
       final embedding = await _embedderNow().embed(speech);
-      testSimilarity = cosineSimilarity(embedding, current.embedding);
+      testSimilarity = bestSimilarity(embedding, _examples(current));
+    } catch (e) {
+      takeProblem = "Couldn't recognise that recording: $e";
+    }
+  }
+
+  /// The voiceprint and each take: a recording is compared with the best of
+  /// them, as in a session.
+  static List<Float32List> _examples(VoiceProfile profile) => [
+    for (final e in [profile.embedding, ...profile.examples])
+      if (e.length == profile.embedding.length) l2Normalize(e),
+  ];
+
+  Future<void> _useCalibration(_Recording kind, Uint8List pcm) async {
+    final current = profile;
+    if (current == null) return;
+    final speech = _speech(pcm, minSeconds: 3);
+    if (speech == null) return;
+    try {
+      final examples = _examples(current);
+      final scores = <double>[];
+      for (final window in speechWindows(speech)) {
+        scores.add(
+          bestSimilarity(await _embedderNow().embed(window), examples),
+        );
+      }
+      if (_disposed) return;
+      if (kind == _Recording.calibrateUser) {
+        _calibrationUser = scores;
+        calibrationStep = CalibrationStep.partner;
+      } else {
+        calibration = calibrate(_calibrationUser, scores);
+        calibrationStep = CalibrationStep.done;
+      }
     } catch (e) {
       takeProblem = "Couldn't recognise that recording: $e";
     }
@@ -396,8 +480,8 @@ class VoiceSetupController extends ChangeNotifier {
     }
   }
 
-  /// Records the three sentences again (the voiceprint is replaced once
-  /// they're in).
+  /// Records the sentences again (the voiceprint is replaced once they're
+  /// in).
   void recordAgain() {
     if (recording || processing || saving) return;
     _takes.clear();
@@ -426,6 +510,8 @@ class VoiceSetupController extends ChangeNotifier {
       if (_disposed) return true;
       profile = null;
       testSimilarity = null;
+      calibrationStep = CalibrationStep.idle;
+      calibration = null;
       threshold = defaultVoiceThreshold;
       _takes.clear();
       step = VoiceStep.enrol;

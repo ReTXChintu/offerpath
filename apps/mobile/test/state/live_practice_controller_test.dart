@@ -20,6 +20,15 @@ class _Rig {
     var passes = 0;
     api.routes['POST $_s1/realtime'] = (_) =>
         FakeReply.ok(realtimePassJson(secret: 'ek_${++passes}'));
+    for (var i = 1; i <= 5; i++) {
+      api.routes['PATCH $_s1/exchanges/x$i'] = (r) => FakeReply.ok(
+        liveExchangeJson(
+          id: 'x$i',
+          question: (r.body as Map)['question'] as String,
+        ),
+      );
+      api.on('DELETE', '$_s1/exchanges/x$i', const FakeReply(204));
+    }
     var saved = 0;
     api.routes['POST $_s1/exchanges'] = (r) {
       final body = (r.body as Map).cast<String, dynamic>();
@@ -45,6 +54,7 @@ class _Rig {
       ],
       saveRetryDelays: const [Duration(milliseconds: 5)],
       transcriptWait: const Duration(milliseconds: 40),
+      fillerWait: const Duration(milliseconds: 30),
     );
   }
 
@@ -63,7 +73,24 @@ class _Rig {
   List<FakeRequest> posts(String suffix) => api.requests
       .where((r) => r.method == 'POST' && r.path == '$_s1$suffix')
       .toList();
+
+  List<FakeRequest> calls(String method, String suffix) => api.requests
+      .where((r) => r.method == method && r.path == '$_s1$suffix')
+      .toList();
+
+  /// The `response.create` events sent so far.
+  List<Map<String, dynamic>> get requests =>
+      socket.sent.where((e) => e['type'] == 'response.create').toList();
 }
+
+/// A request's `response.input`.
+List<dynamic> _input(Map<String, dynamic> request) =>
+    (request['response'] as Map)['input'] as List;
+
+/// A request's id, from its metadata.
+String _requestId(Map<String, dynamic> request) =>
+    ((request['response'] as Map)['metadata'] as Map)[answerRequestKey]
+        as String;
 
 Future<void> settle() async {
   for (var i = 0; i < 5; i++) {
@@ -371,7 +398,7 @@ void main() {
     expect(rig.c.banner, contains('HTTP 401'));
   });
 
-  test('a typed question sends the item and a response request', () async {
+  test('a typed question goes as the answer\'s input text, never into the conversation', () async {
     final rig = _Rig();
     addTearDown(rig.c.dispose);
 
@@ -380,16 +407,22 @@ void main() {
     expect(rig.c.listening, isFalse);
     expect(rig.socket.sent, [
       {
-        'type': 'conversation.item.create',
-        'item': {
-          'type': 'message',
-          'role': 'user',
-          'content': [
-            {'type': 'input_text', 'text': 'What is REST?'},
+        'type': 'response.create',
+        'response': {
+          'conversation': 'none',
+          'output_modalities': ['text'],
+          'metadata': {answerRequestKey: 'a1'},
+          'input': [
+            {
+              'type': 'message',
+              'role': 'user',
+              'content': [
+                {'type': 'input_text', 'text': 'What is REST?'},
+              ],
+            },
           ],
         },
       },
-      {'type': 'response.create'},
     ]);
 
     await rig.emit(_created('resp_1'));
@@ -570,12 +603,39 @@ void main() {
       expect(responseCreates(), 1);
     });
 
-    test('a turn under a second is too short to check: the interviewer', () async {
+    test('a turn under a second is too short to check: the interviewer, once its words are not filler', () async {
       await listen(tone(3000, ownerVoice));
       await rig.emit(_started('item_1', 1000));
       await rig.emit(_stopped('item_1', 1700));
       await rig.emit(_committed('item_1'));
+      // Waits for the words.
+      expect(responseCreates(), 0);
+      await rig.emit(_transcript('item_1', 'Why Go?'));
       expect(embedder.calls, isEmpty);
+      expect(responseCreates(), 1);
+      final turn = rig.c.conversation.turn('item_1')!;
+      expect(turn.role, LiveRole.interviewer);
+      expect(turn.reason, LiveTurnReason.short);
+    });
+
+    test('a short "yes" or "okay" is filler: never answered, whoever said it', () async {
+      await listen(tone(3000, ownerVoice));
+      await rig.emit(_started('item_1', 1000));
+      await rig.emit(_stopped('item_1', 1600));
+      await rig.emit(_committed('item_1'));
+      await rig.emit(_transcript('item_1', 'Okay, continue.'));
+      final turn = rig.c.conversation.turn('item_1')!;
+      expect(turn.reason, LiveTurnReason.filler);
+      expect(turn.role, isNull);
+      expect(turn.unanswered, isTrue);
+      expect(responseCreates(), 0);
+
+      // No words in time: answered (the model's "-" is the backstop).
+      await rig.emit(_started('item_2', 2000));
+      await rig.emit(_stopped('item_2', 2500));
+      await rig.emit(_committed('item_2'));
+      await Future<void>.delayed(const Duration(milliseconds: 50));
+      await settle();
       expect(responseCreates(), 1);
     });
 
@@ -716,10 +776,288 @@ void main() {
       await rig.emit(_committed('a'));
       await rig.emit(_created('resp_1'));
       expect(await rig.c.ask('What is REST?'), isTrue);
-      expect(rig.socket.sentTypes.last, 'conversation.item.create');
       expect(responseCreates(), 1);
       await rig.emit(_done('resp_1'));
       expect(responseCreates(), 2);
+      expect(_input(rig.requests.last).single, {
+        'type': 'message',
+        'role': 'user',
+        'content': [
+          {'type': 'input_text', 'text': 'What is REST?'},
+        ],
+      });
+    });
+
+    test('each answer is for its own turn: a reference to its audio, with the earlier answers as a note', () async {
+      await listen([
+        ...tone(3000, otherVoice),
+        ...tone(3000, ownerVoice),
+        ...tone(3000, otherVoice),
+      ]);
+      await rig.emit(_started('q1', 100));
+      await rig.emit(_stopped('q1', 2900));
+      await rig.emit(_committed('q1'));
+      await rig.emit(_transcript('q1', 'Find the longest substring.'));
+      final first = rig.requests.single;
+      expect(_input(first), [
+        {'type': 'item_reference', 'id': 'q1'},
+      ]);
+      expect((first['response'] as Map)['conversation'], 'none');
+      await rig.emit({
+        'type': 'response.created',
+        'response': {
+          'id': 'resp_1',
+          'metadata': {answerRequestKey: _requestId(first)},
+        },
+      });
+      await rig.emit(_delta('resp_1', 'A sliding window.'));
+      await rig.emit(_done('resp_1'));
+
+      // The user's own words: never referred to.
+      await rig.emit(_started('me', 3100));
+      await rig.emit(_stopped('me', 5900));
+      await rig.emit(_committed('me'));
+      await rig.emit(_transcript('me', 'Yes, so I would use two pointers.'));
+      expect(rig.requests, hasLength(1));
+
+      await rig.emit(_started('q2', 6100));
+      await rig.emit(_stopped('q2', 8900));
+      await rig.emit(_committed('q2'));
+      final second = rig.requests.last;
+      final input = _input(second);
+      expect(input.last, {'type': 'item_reference', 'id': 'q2'});
+      expect(input, hasLength(2));
+      final note =
+          (((input.first as Map)['content'] as List).single as Map)['text']
+              as String;
+      expect((input.first as Map)['role'], 'system');
+      expect(note, contains('Q: Find the longest substring.'));
+      expect(note, contains('A: A sliding window.'));
+      expect(jsonEncode(second), isNot(contains('"me"')));
+      expect(jsonEncode(second), isNot(contains('two pointers')));
+    });
+
+    test('when OpenAI refuses the reference to the audio, it asks again with the words', () async {
+      await listen(tone(3000, otherVoice));
+      await rig.emit(_started('q1', 100));
+      await rig.emit(_stopped('q1', 2900));
+      await rig.emit(_committed('q1'));
+      expect(responseCreates(), 1);
+      await rig.emit({
+        'type': 'error',
+        'error': {
+          'code': 'invalid_value',
+          'message': "Invalid value: 'item_reference'.",
+        },
+      });
+      expect(rig.c.banner, isNull);
+      // It waits for the words, then sends them.
+      expect(responseCreates(), 1);
+      await rig.emit(_transcript('q1', 'What is a race condition?'));
+      expect(responseCreates(), 2);
+      expect(_input(rig.requests.last).single, {
+        'type': 'message',
+        'role': 'user',
+        'content': [
+          {'type': 'input_text', 'text': 'What is a race condition?'},
+        ],
+      });
+    });
+
+    test('the score shows on each line', () async {
+      await listen(tone(3000, ownerVoice));
+      await rig.emit(_started('me', 100));
+      await rig.emit(_stopped('me', 2900));
+      await rig.emit(_committed('me'));
+      final turn = rig.c.conversation.turn('me')!;
+      expect(turn.role, LiveRole.interviewee);
+      expect(turn.reason, LiveTurnReason.voice);
+      expect(turn.score, closeTo(1, 1e-6));
+      expect(turn.partnerScore, isNull);
+    });
+
+    test('clear interviewer turns teach the partner\'s voice', () async {
+      await listen([...tone(3000, otherVoice), ...tone(3000, otherVoice)]);
+      final voice = rig.c.voice!;
+      await rig.emit(_started('a', 100));
+      await rig.emit(_stopped('a', 2900));
+      await rig.emit(_committed('a'));
+      expect(voice.learnedPartnerTurns, 1);
+      expect(voice.knowsPartner, isFalse);
+      await rig.emit(_started('b', 3100));
+      await rig.emit(_stopped('b', 5900));
+      await rig.emit(_committed('b'));
+      expect(voice.learnedPartnerTurns, 2);
+      expect(voice.knowsPartner, isTrue);
+    });
+  });
+
+  group('a late question', () {
+    test('a transcript after the exchange was saved puts the saved question right', () async {
+      final rig = _Rig();
+      addTearDown(rig.c.dispose);
+      await rig.c.startListening();
+      await rig.emit(_committed('item_1'));
+      await rig.emit(_created('resp_1'));
+      await rig.emit(_delta('resp_1', 'An answer.'));
+      await rig.emit(_done('resp_1'));
+      await Future<void>.delayed(const Duration(milliseconds: 80));
+      await settle();
+      expect(
+        (rig.posts('/exchanges').single.body as Map)['question'],
+        liveQuestionNotCaptured,
+      );
+
+      await rig.emit(_transcript('item_1', 'What is a deadlock?'));
+      expect(rig.calls('PATCH', '/exchanges/x1').single.body, {
+        'question': 'What is a deadlock?',
+      });
+      expect(rig.c.cards.single.savedQuestion, 'What is a deadlock?');
+    });
+  });
+
+  group('corrections', () {
+    late FakeEmbedder embedder;
+    late _Rig rig;
+
+    Future<void> listen(List<int> audio) async {
+      embedder = FakeEmbedder();
+      rig = _Rig(voice: fakeLiveVoice(embedder));
+      addTearDown(rig.c.dispose);
+      await rig.c.startListening();
+      rig.mic.push(audio);
+      await settle();
+    }
+
+    test('"That was the interviewer" answers the turn and learns the voice', () async {
+      await listen(tone(3000, ownerVoice));
+      await rig.emit(_started('t', 100));
+      await rig.emit(_stopped('t', 2900));
+      await rig.emit(_committed('t'));
+      await rig.emit(_transcript('t', 'Tell me about Kafka.'));
+      final turn = rig.c.conversation.turn('t')!;
+      expect(turn.role, LiveRole.interviewee);
+      expect(rig.requests, isEmpty);
+
+      rig.c.markInterviewer(turn);
+      await settle();
+      expect(turn.role, LiveRole.interviewer);
+      expect(turn.reason, LiveTurnReason.corrected);
+      expect(_input(rig.requests.single).single, {
+        'type': 'item_reference',
+        'id': 't',
+      });
+      expect(rig.c.voice!.partnerExamples, hasLength(1));
+      // Asking again does nothing while it's being answered.
+      rig.c.markInterviewer(turn);
+      expect(rig.requests, hasLength(1));
+    });
+
+    test('"That was me" stops an answer being written and hides it', () async {
+      await listen(tone(3000, otherVoice));
+      await rig.emit(_started('t', 100));
+      await rig.emit(_stopped('t', 2900));
+      await rig.emit(_committed('t'));
+      await rig.emit(_created('resp_1'));
+      await rig.emit(_delta('resp_1', 'Half an answer'));
+      expect(rig.c.cards, hasLength(1));
+
+      rig.c.markMine(rig.c.conversation.turn('t')!);
+      await settle();
+      expect(rig.socket.sent.last, {
+        'type': 'response.cancel',
+        'response_id': 'resp_1',
+      });
+      expect(rig.c.cards, isEmpty);
+      expect(rig.c.voice!.userExamples, hasLength(2));
+      await rig.emit({
+        'type': 'response.done',
+        'response': {'id': 'resp_1', 'status': 'cancelled'},
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 60));
+      await settle();
+      expect(rig.posts('/exchanges'), isEmpty);
+    });
+
+    test('"That was me" on a saved answer removes it', () async {
+      await listen(tone(3000, otherVoice));
+      await rig.emit(_started('t', 100));
+      await rig.emit(_stopped('t', 2900));
+      await rig.emit(_committed('t'));
+      await rig.emit(_transcript('t', 'I think so.'));
+      await rig.emit(_created('resp_1'));
+      await rig.emit(_delta('resp_1', 'An answer.'));
+      await rig.emit(_done('resp_1'));
+      expect(rig.posts('/exchanges'), hasLength(1));
+
+      rig.c.markMine(rig.c.conversation.turn('t')!);
+      await settle();
+      expect(rig.calls('DELETE', '/exchanges/x1'), hasLength(1));
+      expect(rig.c.cards, isEmpty);
+    });
+  });
+
+  group("the interviewer's voice", () {
+    test('they read a sentence: kept on the phone, never sent to OpenAI', () async {
+      final embedder = FakeEmbedder();
+      final rig = _Rig(voice: fakeLiveVoice(embedder));
+      addTearDown(rig.c.dispose);
+      await rig.c.loadVoice();
+      expect(rig.c.offersPartner, isTrue);
+      expect(rig.c.partnerStep, PartnerStep.offer);
+
+      // Not listening: the mic starts for the reading alone.
+      await rig.c.recordPartner();
+      expect(rig.c.partnerStep, PartnerStep.recording);
+      expect(rig.mic.starts, 1);
+      rig.mic.push(tone(4000, otherVoice));
+      await settle();
+      expect(rig.c.partnerElapsed.inMilliseconds, 4000);
+      await rig.c.stopPartner();
+      expect(rig.c.partnerStep, PartnerStep.done);
+      expect(rig.mic.recording, isFalse);
+      expect(rig.c.voice!.partnerRecorded, isTrue);
+      expect(rig.c.voice!.knowsPartner, isTrue);
+      expect(rig.connector.sockets, isEmpty);
+
+      rig.c.recordPartnerAgain();
+      expect(rig.c.partnerStep, PartnerStep.offer);
+      rig.c.skipPartner();
+      expect(rig.c.offersPartner, isFalse);
+    });
+
+    test('while listening, the reading is not sent; too short says so', () async {
+      final embedder = FakeEmbedder();
+      final rig = _Rig(voice: fakeLiveVoice(embedder));
+      addTearDown(rig.c.dispose);
+      await rig.c.startListening();
+      await rig.c.recordPartner();
+      expect(rig.mic.starts, 1);
+      rig.mic.push(tone(1000, otherVoice));
+      await settle();
+      expect(rig.socket.sent, isEmpty);
+      await rig.c.stopPartner();
+      expect(rig.c.partnerStep, PartnerStep.offer);
+      expect(rig.c.partnerError, contains('too short'));
+      // Listening goes on.
+      expect(rig.mic.recording, isTrue);
+      rig.mic.push(tone(100, otherVoice));
+      await settle();
+      expect(rig.socket.sentTypes, ['input_audio_buffer.append']);
+    });
+
+    test('listening started during the reading keeps the same microphone', () async {
+      final rig = _Rig(voice: fakeLiveVoice(FakeEmbedder()));
+      addTearDown(rig.c.dispose);
+      await rig.c.loadVoice();
+      await rig.c.recordPartner();
+      expect(await rig.c.startListening(), isTrue);
+      expect(rig.mic.starts, 1);
+      rig.mic.push(tone(3500, otherVoice));
+      await settle();
+      await rig.c.stopPartner();
+      expect(rig.c.partnerStep, PartnerStep.done);
+      expect(rig.mic.recording, isTrue);
     });
   });
 }

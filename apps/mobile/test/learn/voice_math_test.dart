@@ -2,6 +2,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offerpath_mobile/learn/live/speaker_embedder.dart';
 import 'package:offerpath_mobile/learn/live/voice_math.dart';
 
 import '../support/fake_voice.dart';
@@ -178,6 +179,181 @@ void main() {
       expect(isUsersTurn([0.8, 0.55, 0.75], 0.64), isTrue);
       expect(isUsersTurn([0.6, 0.6], 0.64), isFalse);
       expect(isUsersTurn([], 0.64), isFalse);
+    });
+  });
+
+  group('both voices', () {
+    test('the best of several examples', () {
+      expect(bestSimilarity([1, 0], const []), -1);
+      expect(
+        bestSimilarity(
+          [1, 0],
+          const [
+            [0, 1],
+            [1, 1],
+          ],
+        ),
+        closeTo(0.7071, 1e-4),
+      );
+    });
+
+    test('without the partner\'s voice, the fixed rule; clear turns are confident', () {
+      final mine = judgeTurn([
+        (user: 0.8, partner: null),
+        (user: 0.7, partner: null),
+      ], 0.5);
+      expect(mine.interviewee, isTrue);
+      expect(mine.score, closeTo(0.75, 1e-9));
+      expect(mine.partnerScore, isNull);
+      final theirs = judgeTurn([
+        (user: 0.1, partner: null),
+        (user: 0.2, partner: null),
+      ], 0.5);
+      expect(theirs.interviewee, isFalse);
+      expect(theirs.confident, isTrue);
+      // Below the threshold but not clearly someone else's.
+      expect(judgeTurn([(user: 0.45, partner: null)], 0.5).confident, isFalse);
+      expect(judgeTurn(const [], 0.5).score, isNull);
+    });
+
+    test('with it, by which voice each window is closer to', () {
+      // Under the fixed threshold, yet clearly closer to the user's voice.
+      final mine = judgeTurn([
+        (user: 0.45, partner: 0.2),
+        (user: 0.48, partner: 0.25),
+      ], 0.5);
+      expect(mine.interviewee, isTrue);
+      expect(mine.partnerScore, closeTo(0.225, 1e-9));
+      // Above the threshold, yet closer to the partner's.
+      final theirs = judgeTurn([
+        (user: 0.6, partner: 0.8),
+        (user: 0.55, partner: 0.75),
+      ], 0.5);
+      expect(theirs.interviewee, isFalse);
+      expect(theirs.confident, isTrue);
+      // One window clearly the partner's: a mixed turn is the interviewer's.
+      expect(
+        judgeTurn([
+          (user: 0.8, partner: 0.2),
+          (user: 0.3, partner: 0.7),
+        ], 0.5).interviewee,
+        isFalse,
+      );
+      // Far from the user's voice altogether: not theirs.
+      expect(judgeTurn([(user: 0.2, partner: 0.0)], 0.5).interviewee, isFalse);
+    });
+
+    test('calibration suggests a threshold between the two voices', () {
+      expect(quantile(const [], 0.5).isNaN, isTrue);
+      expect(quantile(const [1, 2, 3, 4, 5], 0.5), 3);
+      expect(quantile(const [0, 10], 0.2), closeTo(2, 1e-9));
+      final c = calibrate(
+        const [0.7, 0.75, 0.8, 0.72],
+        const [0.2, 0.3, 0.25, 0.1],
+      )!;
+      expect(c.user, (0.7, 0.8));
+      expect(c.partner, (0.1, 0.3));
+      expect(c.suggested, greaterThan(0.3));
+      expect(c.suggested, lessThan(0.7));
+      expect(c.overlap, isFalse);
+      final close = calibrate(const [0.5, 0.55], const [0.5, 0.52])!;
+      expect(close.overlap, isTrue);
+      // Kept within the slider's range.
+      expect(calibrate(const [0.95], const [0.9])!.suggested, 0.8);
+      expect(calibrate(const [], const [0.1]), isNull);
+    });
+
+    test('filler: acknowledgements, not questions', () {
+      for (final t in [
+        'Yes.',
+        'Okay, continue.',
+        'Hmm',
+        'Mm-hmm.',
+        'Haan ji',
+        'Accha, theek hai.',
+        'हाँ',
+        'Right, go on.',
+        '',
+      ]) {
+        expect(isFillerTranscript(t), isTrue, reason: t);
+      }
+      for (final t in [
+        'Why?',
+        'Okay, solve that GeeksforGeeks problem now.',
+        'Continue with the system design.',
+        'What is a closure?',
+        'Yes yes yes yes yes',
+      ]) {
+        expect(isFillerTranscript(t), isFalse, reason: t);
+      }
+    });
+  });
+
+  group('LiveVoice', () {
+    test('with the partner\'s reading, a turn goes to the closer voice', () async {
+      // One window of 1.5 s; the embedder hands out set embeddings.
+      final samples = Float32List.fromList(List.filled(24000, 0.3));
+      final embedder = FakeEmbedder(
+        queue: [
+          [0.8, 0.6], // before the reading: below 0.9, the interviewer's
+          [0, 1], // the partner's reading: a window...
+          [0, 1], // ... and the whole
+          [0.8, 0.6], // after it: closer to the user's voice than theirs
+        ],
+      );
+      final voice = LiveVoice(
+        embedder: embedder,
+        voiceprint: const [1, 0],
+        threshold: 0.9,
+      );
+      final before = await voice.judge(samples);
+      expect(before.verdict.interviewee, isFalse);
+      expect(before.verdict.partnerScore, isNull);
+
+      voice.setPartner(await voice.examplesOf(samples));
+      expect(voice.partnerRecorded, isTrue);
+      expect(voice.partnerExamples, hasLength(2));
+      final after = await voice.judge(samples);
+      expect(after.verdict.interviewee, isTrue);
+      expect(after.verdict.score, closeTo(0.8, 1e-6));
+      expect(after.verdict.partnerScore, closeTo(0.6, 1e-6));
+      expect(after.embedding, isNotNull);
+    });
+
+    test('a voiceprint\'s takes count, and corrections add examples', () async {
+      final embedder = FakeEmbedder(
+        queue: [
+          [0, 1],
+        ],
+      );
+      final voice = LiveVoice(
+        embedder: embedder,
+        voiceprint: const [1, 0],
+        threshold: 0.5,
+        examples: const [
+          [0, 1],
+          [1, 2, 3],
+        ],
+      );
+      expect(voice.userExamples, hasLength(2));
+      expect(
+        await voice.windowSimilarities(Float32List.fromList(List.filled(8000, 0.3))),
+        [closeTo(1, 1e-6)],
+      );
+      // Learned turns: needed twice before they count.
+      voice.learnPartner(const [1, 1]);
+      expect(voice.knowsPartner, isFalse);
+      voice.learnPartner(const [1, 1]);
+      expect(voice.knowsPartner, isTrue);
+      voice.addUserExample(const [1, 1]);
+      expect(voice.userExamples, hasLength(3));
+      for (var i = 0; i < 40; i++) {
+        voice.addPartnerExample(const [0, 1]);
+        voice.addUserExample(const [0, 1]);
+      }
+      expect(voice.partnerExamples, hasLength(liveMaxExamples));
+      expect(voice.userExamples, hasLength(liveMaxExamples + 1));
+      expect(voice.userExamples.first, voice.voiceprint);
     });
   });
 }

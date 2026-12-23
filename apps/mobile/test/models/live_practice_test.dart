@@ -116,4 +116,27 @@ void main() {
     );
     expect(liveErrorMessage(ended), 'This session has ended.');
   });
+
+  test('a voice profile keeps each take, and only takes like the voiceprint', () {
+    final profile = VoiceProfile.fromJson({
+      'model': 'm.onnx',
+      'embedding': [0.6, 0.8],
+      'examples': [
+        [1, 0],
+        [1, 2, 3],
+        'not a list',
+      ],
+      'threshold': 0.5,
+    });
+    expect(profile.examples, [
+      [1.0, 0.0],
+    ]);
+    expect(profile.toJson()['examples'], [
+      [1.0, 0.0],
+    ]);
+    expect(
+      VoiceProfile.fromJson({'model': 'm', 'embedding': [1, 0]}).examples,
+      isEmpty,
+    );
+  });
 }
