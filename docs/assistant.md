@@ -1,7 +1,9 @@
 # Offerpath's assistant
 
 **Ask Offerpath** is in the top bar on the desktop and the web app. Ctrl+J
-(Cmd+J on a Mac) also opens it. A panel opens beside the page. Type in plain
+(Cmd+J on a Mac) also opens it. On the phone it is the sparkle button on
+Learn. Lessons and practice questions also have **Ask about it**, and you can
+speak your question. A panel opens beside the page. Type in plain
 language, and the assistant answers or does things for you in Offerpath.
 
 ## What it can do
@@ -35,8 +37,10 @@ you can do it.
 ## How it works
 
 - `POST /api/v1/assistant/messages` with `{ message, page, screen }` sends one
-  message. The API sends it to your own Claude on your desktop. Like other
-  learning AI calls, there is no OpenAI fallback. The message goes with:
+  message. The API sends it to your own Claude on your desktop. When the
+  desktop is away, it uses your own OpenAI key from Settings → AI, the same as
+  interview prep, so you can study on the phone on the go. The message goes
+  with:
   - the time in your zone;
   - today's learning;
   - your interviews and preps in the next 30 days, with prep ids;

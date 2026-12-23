@@ -439,6 +439,51 @@ describe('a prep', () => {
     });
   });
 
+  it('read in depth opens the technology in Learn, adding it when needed', async () => {
+    const user = userEvent.setup();
+    const lesson = {
+      id: 'l1',
+      order: 0,
+      topic: 'Node.js and Express.js',
+      why: 'The stack.',
+      covers: 'event loop',
+      familiarity: 'REFRESH' as const,
+      status: 'READY' as const,
+      error: null,
+      content: null,
+      learnedAt: null,
+      technologies: [{ id: 't-node', name: 'Node.js' }],
+    };
+    const request = router((path) =>
+      path === '/interview-preps/p1/lessons/l1/read-in-depth'
+        ? { technologyId: 't-node', name: 'Node.js' }
+        : prep({
+            lessons: [
+              lesson,
+              { ...lesson, id: 'l2', order: 1, topic: 'Automated Testing', technologies: [] },
+            ],
+          }),
+    );
+    const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
+
+    const list = await screen.findByRole('list', { name: 'Lessons' });
+    await user.click(within(list).getByRole('button', { name: /Node\.js and Express/ }));
+    const view = await screen.findByRole('region', { name: 'Lesson: Node.js and Express.js' });
+    await user.click(within(view).getByRole('button', { name: 'Node.js' }));
+    expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/read-in-depth', {
+      method: 'POST',
+      body: { technologyId: 't-node' },
+    });
+    await waitFor(() =>
+      expect(navigator.navigate).toHaveBeenCalledWith('/learn/t-node', undefined),
+    );
+
+    // No technology in Learn yet: one button that makes it.
+    await user.click(within(list).getByRole('button', { name: /Automated Testing/ }));
+    const testing = await screen.findByRole('region', { name: 'Lesson: Automated Testing' });
+    expect(within(testing).getByRole('button', { name: 'Read in depth' })).toBeInTheDocument();
+  });
+
   it('shows the answer to an unanswered question on request, without grading', async () => {
     const user = userEvent.setup();
     const request = router(() =>

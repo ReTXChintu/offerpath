@@ -28,6 +28,8 @@ import { HubService } from '../../hub/application/hub.service.js';
 import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import { SyncService } from '../../sync/application/sync.service.js';
+import { TechnologiesService } from '../../technologies/application/technologies.service.js';
+import { matchTechnologies } from '../domain/lesson-technologies.js';
 
 import { MockInterviewService, type MockInterviewSummary } from './mock-interview.service.js';
 import { NoPrepAiError, PrepAiRouter, type PrepAiSource } from './prep-ai.router.js';
@@ -91,6 +93,8 @@ export interface PrepLessonView {
   /** Its practice questions: null (none yet), WRITING, READY or FAILED. */
   questionsStatus: 'WRITING' | 'READY' | 'FAILED' | null;
   questionsError: string | null;
+  /** Technologies in Learn this lesson is about ("Read in depth"); may be empty. */
+  technologies: { id: string; name: string }[];
 }
 
 export interface PrepView {
@@ -173,6 +177,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     private readonly mocks: MockInterviewService,
     private readonly hunt: HuntViewsService,
     private readonly sync: SyncService,
+    private readonly technologies: TechnologiesService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -258,8 +263,11 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       orderBy: { scheduledAt: 'asc' },
       include: withLinks,
     });
-    const mocks = await this.mocks.summaries(preps.map((p) => p.id));
-    return preps.map((p) => toView(p, mocks.get(p.id) ?? []));
+    const [mocks, catalogue] = await Promise.all([
+      this.mocks.summaries(preps.map((p) => p.id)),
+      this.catalogue(),
+    ]);
+    return preps.map((p) => toView(p, mocks.get(p.id) ?? [], catalogue));
   }
 
   async get(userId: string, id: string): Promise<PrepView> {
@@ -268,8 +276,11 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       include: withLinks,
     });
     if (!prep) throw Problems.notFound('Interview prep');
-    const mocks = await this.mocks.summaries([prep.id]);
-    return toView(prep, mocks.get(prep.id) ?? []);
+    const [mocks, catalogue] = await Promise.all([
+      this.mocks.summaries([prep.id]),
+      this.catalogue(),
+    ]);
+    return toView(prep, mocks.get(prep.id) ?? [], catalogue);
   }
 
   /**
@@ -774,6 +785,52 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     }
   }
 
+  /** Learn's technologies, for matching lessons to them. */
+  private catalogue(): Promise<{ id: string; name: string; slug: string }[]> {
+    return this.prisma.technology
+      .findMany({ select: { id: true, name: true, slug: true } })
+      .catch(() => []);
+  }
+
+  /**
+   * "Read in depth": the technology in Learn a lesson is about, added to the
+   * user's technologies if it isn't yet. A lesson that matches none (say
+   * "Automated testing") becomes a technology of its own, which Learn then
+   * fills with concepts. Returns where to go.
+   */
+  async readInDepth(
+    userId: string,
+    prepId: string,
+    lessonId: string,
+    technologyId?: string,
+  ): Promise<{ technologyId: string; name: string }> {
+    const lesson = await this.prisma.interviewPrepLesson.findFirst({
+      where: { id: lessonId, prepId, prep: { userId } },
+      select: { topic: true },
+    });
+    if (!lesson) throw Problems.notFound('Lesson');
+    const matched = matchTechnologies(lesson.topic, await this.catalogue());
+    const chosen = technologyId ? matched.find((t) => t.id === technologyId) : matched[0];
+    if (technologyId && !chosen) throw Problems.notFound('Technology');
+
+    const mine = chosen
+      ? await this.prisma.userTechnology.findFirst({
+          where: { userId, technologyId: chosen.id },
+          select: { status: true },
+        })
+      : null;
+    if (chosen && mine?.status === 'ACTIVE') return { technologyId: chosen.id, name: chosen.name };
+    const added = await this.technologies.add(userId, {
+      ...(chosen ? { technologyId: chosen.id } : { name: lesson.topic.slice(0, 60) }),
+      priority: 'HIGH',
+      targetProficiency: 'WORKING',
+      interviewImportance: 5,
+      frequency: 'FREQUENT',
+      existingKnowledge: null,
+    });
+    return { technologyId: added.technologyId, name: added.technology?.name ?? lesson.topic };
+  }
+
   /** Marks a lesson learned, or not. */
   async markLesson(
     userId: string,
@@ -1116,7 +1173,11 @@ function missingFit(): Prisma.InterviewPrepWhereInput {
   };
 }
 
-function toView(prep: PrepRow, mockInterviews: MockInterviewSummary[]): PrepView {
+function toView(
+  prep: PrepRow,
+  mockInterviews: MockInterviewSummary[],
+  catalogue: { id: string; name: string; slug: string }[] = [],
+): PrepView {
   const questions = prep.questions;
   const answered = questions.filter((q) => q.score !== null);
   return {
@@ -1154,6 +1215,7 @@ function toView(prep: PrepRow, mockInterviews: MockInterviewSummary[]): PrepView
       learnedAt: l.learnedAt?.toISOString() ?? null,
       questionsStatus: (l.questionsStatus as PrepLessonView['questionsStatus']) ?? null,
       questionsError: l.questionsError,
+      technologies: matchTechnologies(l.topic, catalogue).map((t) => ({ id: t.id, name: t.name })),
     })),
     jdSource: (prep.jdSource as JdSource | null) ?? null,
     applicationId: prep.links[0]?.applicationId ?? null,

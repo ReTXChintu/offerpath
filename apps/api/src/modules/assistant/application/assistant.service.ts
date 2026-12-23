@@ -15,6 +15,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js'
 import { AI_PROVIDER, type OptionalAIProvider } from '../../ai/ai.tokens.js';
 import { CalendarService } from '../../calendar/application/calendar.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
+import { NoPrepAiError, PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
 import { RoutinesService } from '../../routines/application/routines.service.js';
 import { AISettingsService } from '../../settings/application/ai-settings.service.js';
 import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
@@ -62,8 +63,8 @@ const AHEAD_DAYS = 30;
 
 /**
  * Offerpath's assistant (docs/assistant.md): one conversation per user,
- * from any page. Each message goes to the user's own Claude on their
- * desktop with what Offerpath knows (today's learning, interviews, preps)
+ * from any page and the phone. Each message goes to the user's own Claude on
+ * their desktop, or their own AI key when it is away, with what Offerpath knows (today's learning, interviews, preps)
  * and what the page shows; the reply may ask for actions from a fixed list,
  * which run here, each checked, and are reported under the reply.
  */
@@ -78,6 +79,7 @@ export class AssistantService {
     private readonly calendar: CalendarService,
     private readonly preps: InterviewPrepService,
     private readonly hunt: HuntViewsService,
+    private readonly router: PrepAiRouter,
     @Inject(AI_PROVIDER) private readonly ai: OptionalAIProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
@@ -103,12 +105,6 @@ export class AssistantService {
   async ask(userId: string, input: AskInput): Promise<AssistantMessageView[]> {
     const message = input.message.trim();
     if (!message) throw Problems.validation({ message: ['Type a message.'] });
-    if (!this.ai) {
-      throw Problems.aiUnavailable(
-        'AI is off. Open Offerpath on your laptop with Claude signed in.',
-      );
-    }
-
     const now = new Date();
     const [history, context, modelOverride] = await Promise.all([
       this.prisma.assistantMessage.findMany({
@@ -120,26 +116,32 @@ export class AssistantService {
       this.settings.tutorModel(userId),
     ]);
 
+    // The laptop's Claude first; the user's own AI key when it is away, so
+    // studying on the phone works on the go (user decision, 2026-12-23).
     let reply;
     try {
-      reply = await assistantAgent.run(
-        this.ai,
-        {
-          now: localIso(now, this.zone),
-          timeZone: this.zone,
-          context,
-          page: input.page?.trim().slice(0, 80) || null,
-          // Not stored: it describes a moment, not the conversation.
-          screen: input.screen?.trim().slice(0, 6_000) || null,
-          history: history.reverse().map((m) => ({
-            role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
-            content: m.content,
-          })),
-          message,
-        },
-        { userId, ...(modelOverride ? { modelOverride } : {}) },
-      );
+      ({ result: reply } = await this.router.run(userId, (provider) =>
+        assistantAgent.run(
+          provider,
+          {
+            now: localIso(now, this.zone),
+            timeZone: this.zone,
+            context,
+            page: input.page?.trim().slice(0, 80) || null,
+            // Not stored: it describes a moment, not the conversation.
+            screen: input.screen?.trim().slice(0, 6_000) || null,
+            history: history.reverse().map((m) => ({
+              role: m.role === 'assistant' ? ('assistant' as const) : ('user' as const),
+              content: m.content,
+            })),
+            message,
+          },
+          // The pinned Claude model only means something to Claude.
+          { userId, ...(modelOverride && provider === this.ai ? { modelOverride } : {}) },
+        ),
+      ));
     } catch (error) {
+      if (error instanceof NoPrepAiError) throw Problems.aiUnavailable(error.message);
       this.logger.warn(`Assistant failed for ${userId}: ${describeAIFailure(error)}`);
       // Thrown, not stored: "try later" is wrong for ever after in a transcript.
       throw Problems.aiUnavailable(describeAIFailure(error));

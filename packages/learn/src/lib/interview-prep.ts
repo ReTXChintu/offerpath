@@ -131,6 +131,8 @@ export interface PrepLesson {
   /** Its practice section: null (none yet), WRITING, READY or FAILED. */
   questionsStatus?: 'WRITING' | 'READY' | 'FAILED' | null;
   questionsError?: string | null;
+  /** Technologies in Learn this lesson is about, for "Read in depth". */
+  technologies?: { id: string; name: string }[];
 }
 
 /** Where a prep's job description came from; null when the user typed it. */
@@ -536,6 +538,21 @@ export function useWriteLessonQuestions(id: string) {
         body: count ? { count } : {},
       }),
     onSuccess: store,
+  });
+}
+
+/**
+ * "Read in depth": the lesson's technology in Learn, added to the user's
+ * technologies when needed; resolves to where to go.
+ */
+export function useReadInDepth(id: string) {
+  const api = useApi();
+  return useMutation({
+    mutationFn: ({ lessonId, technologyId }: { lessonId: string; technologyId?: string }) =>
+      api<{ technologyId: string; name: string }>(
+        `${prepPath(id)}/lessons/${encodeURIComponent(lessonId)}/read-in-depth`,
+        { method: 'POST', body: technologyId ? { technologyId } : {} },
+      ),
   });
 }
 

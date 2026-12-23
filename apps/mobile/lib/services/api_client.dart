@@ -5,8 +5,10 @@ import 'package:dio/dio.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
+import '../models/assistant.dart';
 import '../models/envelope.dart';
 import '../models/interview_prep.dart';
+import '../models/json.dart';
 import '../models/live_practice.dart';
 import '../models/mock_interview.dart';
 import '../models/portfolio.dart';
@@ -223,6 +225,23 @@ class ApiClient {
     }
   }
 
+  // -- Offerpath's assistant -------------------------------------------------
+
+  /// The conversation, oldest first.
+  Future<List<AssistantMessage>> assistantMessages() async {
+    final j = await get('/assistant/messages');
+    return mapList(j is Map ? j['messages'] : null).map(AssistantMessage.fromJson).toList();
+  }
+
+  /// Asks; returns the question and the answer. [page] and [screen] say what
+  /// the user is looking at (context for the answer, never instructions).
+  Future<List<AssistantMessage>> askAssistant(String message, {String? page, String? screen}) async {
+    final j = await post('/assistant/messages', body: {'message': message.trim(), 'page': ?page, 'screen': ?screen}, timeout: aiTimeout);
+    return mapList(j is Map ? j['messages'] : null).map(AssistantMessage.fromJson).toList();
+  }
+
+  Future<void> clearAssistant() => delete('/assistant/messages');
+
   // -- Interview prep -------------------------------------------------------
 
   static String _prepPath(String id) => '/interview-preps/${Uri.encodeComponent(id)}';
@@ -365,6 +384,20 @@ class ApiClient {
   /// Writes (more) practice questions for a lesson's section; it comes back WRITING.
   Future<Prep> writeLessonQuestions(String prepId, String lessonId, {int count = 6}) async =>
       _prep(await post('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}/questions', body: {'count': count}));
+
+  /// "Read in depth": the lesson's technology in Learn, added to the user's
+  /// technologies when needed. Returns its id and name.
+  Future<(String, String)> readInDepth(String prepId, String lessonId, {String? technologyId}) async {
+    final j = await post('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}/read-in-depth', body: {'technologyId': ?technologyId});
+    final m = j is Map ? j : const {};
+    return (str(m['technologyId']), str(m['name']));
+  }
+
+  /// A technology's concepts in learning order (id, name, description).
+  Future<List<(String, String, String)>> technologyConcepts(String technologyId) async {
+    final j = await get('/concepts', query: {'technologyId': technologyId});
+    return [for (final c in mapList(j)) (str(c['id']), str(c['name']), str(c['description']))];
+  }
 
   /// Marks a lesson learned, or not.
   Future<Prep> markLesson(String prepId, String lessonId, {required bool learned}) async =>

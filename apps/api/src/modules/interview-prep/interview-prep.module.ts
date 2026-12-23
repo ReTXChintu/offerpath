@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 
 import { SyncModule } from '../sync/sync.module.js';
+import { TechnologiesModule } from '../technologies/technologies.module.js';
 
 import { AutoPrepService } from './application/auto-prep.service.js';
 import { CvService } from './application/cv.service.js';
@@ -20,7 +21,7 @@ import { MockInterviewController } from './http/mock-interview.controller.js';
  * the user's OpenAI key as the fallback; live practice is OpenAI only.
  */
 @Module({
-  imports: [SyncModule],
+  imports: [SyncModule, TechnologiesModule],
   controllers: [InterviewPrepController, MockInterviewController, LivePracticeController],
   providers: [
     InterviewPrepService,
@@ -30,6 +31,6 @@ import { MockInterviewController } from './http/mock-interview.controller.js';
     CvService,
     PrepAiRouter,
   ],
-  exports: [InterviewPrepService],
+  exports: [InterviewPrepService, PrepAiRouter],
 })
 export class InterviewPrepModule {}

@@ -548,10 +548,13 @@ class _LessonTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tone = LearnTone.of(context);
-    return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      decoration: BoxDecoration(color: tone.card, border: Border.all(color: tone.line), borderRadius: BorderRadius.circular(12)),
-      child: ListTile(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: tone.card,
+        shape: RoundedRectangleBorder(side: BorderSide(color: tone.line), borderRadius: BorderRadius.circular(12)),
+        clipBehavior: Clip.antiAlias,
+        child: ListTile(
         onTap: onTap,
         title: Text(lesson.topic, style: TextStyle(fontSize: 14, fontWeight: FontWeight.w700, color: tone.strong)),
         subtitle: Text(lesson.why, maxLines: 2, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12.5, color: tone.muted)),
@@ -560,6 +563,7 @@ class _LessonTile extends StatelessWidget {
             : lesson.isWriting
                 ? const SizedBox(width: 18, height: 18, child: CircularProgressIndicator(strokeWidth: 2))
                 : Tag(lesson.isNew ? 'New' : 'Refresh', color: lesson.isNew ? LearnTone.warn : tone.muted),
+        ),
       ),
     );
   }

@@ -5,6 +5,7 @@ import type { CalendarService } from '../../calendar/application/calendar.servic
 import type { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
 import type { RoutinesService } from '../../routines/application/routines.service.js';
 import type { AISettingsService } from '../../settings/application/ai-settings.service.js';
+import type { PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
 import type { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { localIso, sayWhen } from '../domain/local-time.js';
 
@@ -50,6 +51,7 @@ function setup() {
     calendar,
     preps,
     {} as HuntViewsService,
+    {} as PrepAiRouter,
     null,
     config,
   );

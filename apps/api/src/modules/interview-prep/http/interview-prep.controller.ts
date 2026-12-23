@@ -74,6 +74,7 @@ const startMockSchema = z.object({ restart: z.boolean().optional() });
 const answerSchema = z.object({ answer: z.string().trim().min(1).max(6_000) });
 
 const markLessonSchema = z.object({ learned: z.boolean() });
+const readInDepthSchema = z.object({ technologyId: z.string().min(1).max(64).optional() });
 const lessonQuestionsSchema = z.object({ count: z.number().int().min(1).max(10).optional() });
 
 @ApiTags('interview-prep')
@@ -213,6 +214,20 @@ export class InterviewPrepController {
     @Body(new ZodValidationPipe(lessonQuestionsSchema)) body: z.infer<typeof lessonQuestionsSchema>,
   ): Promise<PrepView> {
     return this.preps.startLessonQuestions(user.userId, id, lessonId, body.count ?? 6);
+  }
+
+  @Post(':id/lessons/:lessonId/read-in-depth')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "The lesson's technology in Learn, added to yours if needed; where to go",
+  })
+  readInDepth(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('lessonId') lessonId: string,
+    @Body(new ZodValidationPipe(readInDepthSchema)) body: z.infer<typeof readInDepthSchema>,
+  ): Promise<{ technologyId: string; name: string }> {
+    return this.preps.readInDepth(user.userId, id, lessonId, body.technologyId);
   }
 
   @Patch(':id/lessons/:lessonId')

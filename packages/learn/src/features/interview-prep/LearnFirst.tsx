@@ -4,9 +4,11 @@ import { useEffect, useState } from 'react';
 import { describeError } from '../../components/AiOffline';
 import { CodeBlock } from '../../components/CodeBlock';
 import { useAssistant } from '../../components/OfferpathAssistant';
+import { learnPaths, useLearnNavigate } from '../../context';
 import {
   lessonsPending,
   useMarkLesson,
+  useReadInDepth,
   useRewriteLessons,
   useWriteLesson,
   type PrepLesson,
@@ -171,6 +173,14 @@ function LessonView({
 }) {
   const mark = useMarkLesson(prep.id);
   const assistant = useAssistant();
+  const readInDepth = useReadInDepth(prep.id);
+  const navigate = useLearnNavigate();
+  const techs = lesson.technologies ?? [];
+  const goDeep = (technologyId?: string) =>
+    readInDepth.mutate(
+      { lessonId: lesson.id, ...(technologyId ? { technologyId } : {}) },
+      { onSuccess: (to) => navigate(learnPaths.technology(to.technologyId)) },
+    );
   const last = prep.lessons[prep.lessons.length - 1]?.id === lesson.id;
 
   return (
@@ -226,6 +236,40 @@ function LessonView({
             {last ? 'Close' : 'Next lesson'}
           </Button>
         </div>
+      </div>
+
+      <div className="row g2 wrap items-center mt2">
+        <span className="t-caption">Read in depth in Learn:</span>
+        {techs.length > 0 ? (
+          techs.map((t) => (
+            <Button
+              key={t.id}
+              size="sm"
+              variant="secondary"
+              icon="learn"
+              loading={readInDepth.isPending && readInDepth.variables?.technologyId === t.id}
+              onClick={() => goDeep(t.id)}
+            >
+              {t.name}
+            </Button>
+          ))
+        ) : (
+          <Button
+            size="sm"
+            variant="secondary"
+            icon="learn"
+            loading={readInDepth.isPending}
+            onClick={() => goDeep()}
+            title="Adds it to your technologies; Learn writes its concepts"
+          >
+            Read in depth
+          </Button>
+        )}
+        {readInDepth.error ? (
+          <span className="t-caption" style={{ color: 'var(--error)' }}>
+            {describeError(readInDepth.error)}
+          </span>
+        ) : null}
       </div>
 
       {lesson.content ? (

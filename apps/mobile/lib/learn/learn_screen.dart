@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 import '../logic/links.dart';
 import '../state/auth_controller.dart';
 import '../state/nav_controller.dart';
+import 'assistant_page.dart';
 import 'interview_page.dart';
 import 'live/live_practice_list_page.dart';
 import 'prep_list_page.dart';
@@ -53,6 +54,14 @@ class _LearnScreenState extends State<LearnScreen> with SingleTickerProviderStat
     return Scaffold(
       appBar: AppBar(
         title: const Text('Learn'),
+        actions: [
+          if (api != null)
+            IconButton(
+              tooltip: 'Ask Offerpath',
+              icon: const Icon(Icons.auto_awesome),
+              onPressed: () => openAssistant(context, context.read<AuthController>().api!),
+            ),
+        ],
         bottom: TabBar(
           controller: _tabs,
           isScrollable: true,

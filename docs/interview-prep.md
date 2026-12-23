@@ -39,6 +39,12 @@ desktop, the web app and the phone). It holds:
 
   Mark each lesson learned, then practise its questions. On the phone, a
   lesson you've opened also reads offline.
+
+  **Read in depth** opens the lesson's technology in Learn, such as Node.js
+  for "Node.js and Express.js", and adds it to your technologies if it isn't
+  there yet. A topic Learn has no technology for, such as "Automated
+  testing", becomes a technology of its own, and Learn writes its concepts.
+  On the phone, it lists the concepts, and each opens its concept page.
 - **Practice in sections**, in this order:
   1. introduction and HR;
   2. one section per lesson, in the same order;

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/interview_prep.dart';
 import '../services/api_client.dart';
 import '../widgets/common.dart';
+import 'assistant_page.dart';
 import 'prep_widgets.dart';
 import 'ui.dart';
 import 'voice.dart';
@@ -248,6 +249,23 @@ class _PrepPracticePageState extends State<PrepPracticePage> {
           ),
         ],
         const SizedBox(height: 24),
+        OutlinedButton.icon(
+          onPressed: () => openAssistant(
+            context,
+            widget.api,
+            initial: 'Explain what I missed in this answer, and what a strong answer would say.',
+            page: 'Interview prep question',
+            screen: [
+              'Question: ${q.question}',
+              if (q.keyPoints != null) 'Key points: ${q.keyPoints!.join('; ')}',
+              if (q.answer != null) 'My answer: ${q.answer}',
+              if (feedback != null) 'Missed: ${feedback.missed.join('; ')}',
+            ].join('\n'),
+          ),
+          icon: const Icon(Icons.auto_awesome, size: 18),
+          label: const Text('Ask about this'),
+        ),
+        const SizedBox(height: 10),
         FilledButton.tonalIcon(
           onPressed: () => setState(() {
             _answering = true;

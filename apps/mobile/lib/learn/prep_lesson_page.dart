@@ -5,6 +5,8 @@ import 'package:flutter/material.dart';
 import '../models/interview_prep.dart';
 import '../services/api_client.dart';
 import '../widgets/common.dart';
+import 'assistant_page.dart';
+import 'technology_concepts_page.dart';
 import 'prep_widgets.dart';
 import 'ui.dart';
 
@@ -82,6 +84,19 @@ class _PrepLessonPageState extends State<PrepLessonPage> {
     }
   }
 
+  Future<void> _readInDepth([String? technologyId]) async {
+    setState(() => _busy = true);
+    try {
+      final (id, name) = await widget.api.readInDepth(widget.prepId, _lesson.id, technologyId: technologyId);
+      if (!mounted) return;
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TechnologyConceptsPage(api: widget.api, technologyId: id, name: name)));
+    } catch (error) {
+      if (mounted) setState(() => _error = prepErrorMessage(error));
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
+  }
+
   Future<void> _mark() async {
     setState(() => _busy = true);
     try {
@@ -108,6 +123,14 @@ class _PrepLessonPageState extends State<PrepLessonPage> {
           ]),
           const SizedBox(height: 8),
           Text(_lesson.why, style: TextStyle(fontSize: 13, color: tone.muted, height: 1.45)),
+          const SizedBox(height: 10),
+          Wrap(spacing: 8, runSpacing: 4, crossAxisAlignment: WrapCrossAlignment.center, children: [
+            Text('Read in depth:', style: TextStyle(fontSize: 12.5, color: tone.muted)),
+            if (_lesson.technologies.isEmpty)
+              OutlinedButton(onPressed: _busy ? null : () => _readInDepth(), child: const Text('Read in depth'))
+            else
+              for (final (id, name) in _lesson.technologies) OutlinedButton(onPressed: _busy ? null : () => _readInDepth(id), child: Text(name)),
+          ]),
           const SizedBox(height: 16),
           if (c != null) ..._content(context, c) else ..._notYet(context),
           if (_error != null) ...[
@@ -116,6 +139,18 @@ class _PrepLessonPageState extends State<PrepLessonPage> {
           ],
           if (c != null) ...[
             const SizedBox(height: 24),
+            OutlinedButton.icon(
+              onPressed: () => openAssistant(
+                context,
+                widget.api,
+                initial: "I'm learning ${_lesson.topic} for my interview. Explain it more simply, with another example.",
+                page: 'Interview prep lesson',
+                screen: 'Lesson: ${_lesson.topic}\n${c.summary}\nKey ideas: ${c.keyIdeas.map((k) => k.$1).join(', ')}',
+              ),
+              icon: const Icon(Icons.auto_awesome, size: 18),
+              label: const Text('Ask about it'),
+            ),
+            const SizedBox(height: 10),
             FilledButton.icon(
               onPressed: _busy ? null : _mark,
               icon: Icon(_lesson.learned ? Icons.check_circle : Icons.check_circle_outline),
