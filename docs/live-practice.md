@@ -8,9 +8,11 @@ partner starts a session on their own account and phone.
 The phone recognises the interviewee's voice on the device. When the
 interviewer asks a question, a direct answer appears within a second or two
 and fills in as it's written. The answer is in the first person, from the
-interviewee's CV; it isn't advice about what to say. What the interviewee
-says is never answered. Each question and its answer is saved to review
-later. It's for practice with a partner, never for a real interview.
+interviewee's CV; it isn't advice about what to say. It's always in
+English, even when the question is asked in Hindi or Hinglish. What the
+interviewee says is never answered, and never even part of what the model
+sees for an answer. Each question and its answer is saved to review later.
+It's for practice with a partner, never for a real interview.
 
 The desktop app and the web app do the same with the laptop on the table
 (Learn → Live practice, and "Practise live with a partner" on a prep); see
@@ -27,44 +29,70 @@ key (Settings → AI), never Claude.
 ## Your voice (once per account)
 
 1. The phone downloads the speaker model once from `GET /downloads/speaker-model/file`, checks its `sha256` against `GET /downloads/speaker-model`, and keeps it.
-2. The user reads three short sentences, about 4–6 s each. The model turns each into an embedding, and the three are averaged into the user's voiceprint. It's saved with `PUT /live-practice/voice`, with the model's name and a match threshold, so it survives a reinstall. Recording it again replaces it; `DELETE` removes it.
-3. A test mode records a phrase and shows how closely it matches (a cosine similarity) and the verdict. That's how the threshold is tuned, and the user can change it.
+2. The user reads **five** short sentences, about 4–6 s each, with the advice "Put the phone or laptop where it will be during practice, at your normal speaking distance". The model turns each into an embedding. Their average is the voiceprint, and each one is kept too (`examples`): a window is compared with the **best** of the voiceprint and the examples. Both are saved with `PUT /live-practice/voice`, with the model's name and a match threshold, so they survive a reinstall. Recording again replaces them; `DELETE` removes them. A voiceprint saved before 2026-12-24 has no examples and works as before.
+3. A test mode records a phrase and shows how closely it matches (the best cosine similarity) and the verdict.
+4. **Check the threshold**: 10 s of the user talking, then 10 s of the partner, both from where they'll sit. Each recording is scored window by window; the page shows both ranges and suggests a threshold halfway between the user's low end (20th percentile) and the partner's high end (80th percentile), within 0.2–0.8. "Use 0.55" saves it (`PATCH /live-practice/voice`). When the two ranges are less than 0.05 apart, it says the voices score close together and suggests recording again or moving the device.
 
 ## A session
 
 1. The phone asks for a realtime pass (`POST /live-practice/:id/realtime`).
    - The API creates an OpenAI Realtime client secret with the user's key. It's short-lived; the key never leaves the server.
    - The session config is fixed by the API:
-     - the model, and the instructions (the CV, JD and technologies, and how to answer);
+     - the model, and the instructions (the CV, JD and technologies, how to answer, always in English, and `-` for anything that isn't a question);
      - text output only, and input transcription;
      - far-field noise reduction, because the phone is on the table;
-     - server voice activity detection with **`create_response: false`**, because the phone decides what gets an answer.
+     - turn detection with **`create_response: false`** and `interrupt_response: false`, because the phone decides what gets an answer. It's `semantic_vad` (eagerness `auto`): a turn ends where a thought ends, so a question with a pause in the middle stays one turn, and turns are longer, which helps the voice check. OpenAI documents both flags for `semantic_vad` too. `OPENAI_REALTIME_TURN_DETECTION=server` brings back `server_vad` with 700 ms of silence.
 2. The phone opens `wss://api.openai.com/v1/realtime?model=<model>` with `Authorization: Bearer <clientSecret>`. It streams the microphone as `input_audio_buffer.append` events: PCM16, 24 kHz, mono, base64, every ~100 ms. It also keeps the last ~60 s of what it sent in a ring buffer, indexed by milliseconds since this connection started.
-3. OpenAI's voice detection marks each turn with `input_audio_buffer.speech_started` (`audio_start_ms`, `item_id`) and `speech_stopped` (`audio_end_ms`).
+3. **The interviewer's voice (optional, at the start).** When the user's voice is set up, the session offers "Interviewer, please read this sentence" (about 6 s; it stops by itself after 8 s, and Skip goes on without it). That audio stays on the device and never goes to OpenAI. Its speech windows and the whole reading become the partner's examples, in memory for this session only, never on the server. Without a reading, the partner's voice is learned from turns of at least 2 s judged the interviewer's with confidence (every window well below the threshold), and used once two are in. A correction (below) counts at once.
+4. OpenAI's voice detection marks each turn with `input_audio_buffer.speech_started` (`audio_start_ms`, `item_id`) and `speech_stopped` (`audio_end_ms`).
    - Both times are milliseconds from the start of all audio sent on this connection, and `audio_start_ms` already includes the prefix padding.
    - The phone cuts `[audio_start_ms, audio_end_ms]` out of its ring buffer and resamples it to 16 kHz.
-   - It checks the turn in **windows**: 1.5 s long, one every 0.75 s, plus one ending at the end. Windows quieter than a tenth of the loudest are pauses and skipped, and a long turn is checked in at most 16 (spread evenly). Each window's embedding is compared with the voiceprint. One score for the whole turn would blend both voices when the partner and the user speak without a 0.7 s pause.
-4. The turn is the **interviewee**'s only when the windows' similarities average at or above the threshold **and** none is more than 0.15 below it: no answer; the line is labelled "You". Otherwise it's the **interviewer**'s, so a question inside a mixed turn still gets answered: the phone sends `response.create`, and the line is labelled "Interviewer". The user's own words answered by mistake cost little, since anything that isn't a question gets the skip reply and no card.
-   - A turn shorter than about 1 s is too short to tell, so it counts as the interviewer. If it isn't a question, the model replies `-`.
-   - The instructions say to reply with exactly `-` to anything that isn't an interview question. The phone drops those replies.
-5. When an answer finishes, the phone saves it with `POST /live-practice/:id/exchanges`. The question is the transcript of the interviewer's turn.
-6. OpenAI ends a realtime connection after about an hour, and a pass only lets the phone connect for 10 minutes. On a dropped connection the phone gets a new pass and reconnects; the ring buffer and the milliseconds start again from zero. The new instructions include the last saved exchanges, so follow-ups keep their context.
+   - It checks the turn in **windows**: 1.5 s long, one every 0.75 s, plus one ending at the end. Windows quieter than a tenth of the loudest are pauses and skipped, and a long turn is checked in at most 16 (spread evenly). One score for the whole turn would blend both voices when the partner and the user speak without a pause.
+5. **Whose turn it is.** Each window gets its best similarity with the user's examples (and with the partner's, when known).
+   - Without the partner's voice: the turn is the **interviewee**'s only when the windows average at or above the threshold **and** none is more than 0.15 below it.
+   - With it: by which voice each window is closer to. The interviewee's when the windows are on average at least 0.05 closer to the user's voice, none is more than 0.05 closer to the partner's, and the average is still within 0.15 of the threshold.
+   - Otherwise it's the **interviewer**'s, so a question inside a mixed turn still gets answered.
+   - **Short turns** (under 1 s) are too short to check. The phone waits up to 2.5 s for the transcript: when it's only an acknowledgement or filler ("yes", "okay", "continue", "hmm", "right", "sure", "haan", "accha", "theek hai", in Latin or Hindi script, at most four words), it isn't answered and the line says "Not answered". Anything else is the interviewer's.
+   - The instructions still say to reply with exactly `-` to anything that isn't an interview question, and the phone drops those replies: that's the backstop.
+6. **Answering the turn, not the conversation.** Every turn is committed to OpenAI's conversation by the voice detection (the user's too; that can't be turned off). So the phone never asks for a plain `response.create`, which would answer the conversation as a whole. It sends an **out-of-band response** whose input is only the interviewer's turn:
+
+   ```json
+   {
+     "type": "response.create",
+     "response": {
+       "conversation": "none",
+       "output_modalities": ["text"],
+       "metadata": { "offerpath_request": "a7" },
+       "input": [
+         { "type": "message", "role": "system", "content": [{ "type": "input_text", "text": "Earlier in this practice (context for follow-ups only; don't answer these again): …" }] },
+         { "type": "item_reference", "id": "<the interviewer's audio item>" }
+       ]
+     }
+   }
+   ```
+
+   - `conversation: "none"` keeps the answer out of the conversation; `input` replaces the conversation as the answer's context. The note holds the last three answered questions and answers of this session (answers cut to 500 characters), so "solve that one now" and other follow-ups still make sense. It's left out when there are none. The session's instructions still apply.
+   - `metadata` comes back on `response.created` and `response.done`; it ties the answer to the turns it was asked for, so an answer is always saved under its own question.
+   - One answer at a time: turns that arrive while one is written are answered together next (a question said in two parts gets one answer).
+   - A turn from an earlier connection (its audio item is gone) and a typed question go as text: `{ "type": "message", "role": "user", "content": [{ "type": "input_text", "text": … }] }`. Typed questions are never added to the conversation.
+   - If OpenAI refuses a request that refers to an audio item, the phone asks again with the turn's transcript as text, and from then on for the rest of the session.
+7. When an answer finishes, the phone saves it with `POST /live-practice/:id/exchanges`. The question is the transcript of the turns it answered. It waits up to **8 s** for that transcript; if the words come later, it puts the saved question right with `PATCH /live-practice/:id/exchanges/:exchangeId`.
+8. **Show and correct.** Each line shows who spoke and the score: "You · 0.78", "Interviewer · 0.31", "Interviewer · short" (too short to check), "Not answered" (filler), or "Heard" without a voiceprint. Hovering shows both scores when the partner's voice is known. One tap corrects a line:
+   - "That was the interviewer" answers it (by its audio item, or its words after a reconnect), and adds its voice to the partner's examples for this session.
+   - "That was me" stops the answer if it's still being written (`response.cancel` with its `response_id`; out-of-band answers are never interrupted by voice detection), hides its card, removes the saved exchange (`DELETE /live-practice/:id/exchanges/:exchangeId`), and adds its voice to the user's examples for this session.
+9. OpenAI ends a realtime connection after about an hour, and a pass only lets the phone connect for 10 minutes. On a dropped connection the phone gets a new pass and reconnects; the ring buffer and the milliseconds start again from zero. The new instructions include the last saved exchanges, so follow-ups keep their context.
 
 Events the phone handles (GA names first, beta names after; handle both):
 
 | Event | Use |
 | --- | --- |
 | `input_audio_buffer.speech_started` (`audio_start_ms`, `item_id`) / `speech_stopped` (`audio_end_ms`, `item_id`) | the turn's audio, for the speaker check; the "Listening…" state |
-| `input_audio_buffer.committed` (`item_id`) | the turn is in the conversation; it's safe to send `response.create` for it |
-| `conversation.item.input_audio_transcription.delta` / `.completed` (`item_id`, `delta` / `transcript`) | the caption and the question text |
-| `response.created` | an answer started |
+| `input_audio_buffer.committed` (`item_id`) | the turn's audio item exists; it can be referred to in an answer's input |
+| `conversation.item.input_audio_transcription.delta` / `.completed` (`item_id`, `delta` / `transcript`) | the caption, the question text, and the filler check |
+| `response.created` (`response.id`, `response.metadata`) | an answer started; its metadata says which turns it answers |
 | `response.output_text.delta` / `response.text.delta` (`delta`) | the answer, as it arrives |
-| `response.output_text.done` / `response.text.done`, `response.done` | the answer is finished |
+| `response.output_text.done` / `response.text.done`, `response.done` | the answer is finished (or cancelled) |
 | `error` (`error.message`) | shown as it is |
-
-A typed question always counts as the interviewer's. It goes as
-`conversation.item.create`, an item with `role: 'user'` and
-`content: [{ type: 'input_text', text }]`, then `response.create`.
 
 ## API
 
@@ -108,6 +136,7 @@ interface RealtimePass {
 interface VoiceProfile {
   model: string;         // the speaker model's file name, e.g. 'wespeaker_en_voxceleb_resnet34_LM.onnx'
   embedding: number[];   // the averaged voiceprint (32-1024 numbers)
+  examples: number[][];  // each take's embedding (five); [] for voiceprints saved before 2026-12-24
   threshold: number;     // 0-1: at or above it, a turn is the interviewee's
   updatedAt: string;
 }
@@ -125,7 +154,7 @@ interface SpeakerModelInfo {
 | `GET /downloads/speaker-model` | | `SpeakerModelInfo` (public), 404 when the server has none |
 | `GET /downloads/speaker-model/file` | | the model file (public) |
 | `GET /live-practice/voice` | | `VoiceProfile`, 404 before one is saved |
-| `PUT /live-practice/voice` | `{ model, embedding, threshold? }` (default 0.5) | `VoiceProfile` |
+| `PUT /live-practice/voice` | `{ model, embedding, examples?, threshold? }` (default 0.5; at most 12 examples, each as long as `embedding`) | `VoiceProfile` |
 | `PATCH /live-practice/voice` | `{ threshold }` | `VoiceProfile` |
 | `DELETE /live-practice/voice` | | 204 |
 | `GET /live-practice/ready` | | `{ ready: boolean, reason: string \| null }`: false without a saved OpenAI key |
@@ -135,6 +164,8 @@ interface SpeakerModelInfo {
 | `PATCH /live-practice/:id` | `{ title? }` | `LivePracticeView` |
 | `POST /live-practice/:id/realtime` | | `RealtimePass`. 409 when the session has ended. 503 `aiUnavailable` with OpenAI's own message when it refuses |
 | `POST /live-practice/:id/exchanges` | `{ question: string (≤ 2000), answer: string (≤ 8000) }` | `LiveExchange` (201). 409 when the session has ended |
+| `PATCH /live-practice/:id/exchanges/:exchangeId` | `{ question: string (≤ 2000) }` | `LiveExchange`: the question's words came late. Allowed after the end too |
+| `DELETE /live-practice/:id/exchanges/:exchangeId` | | 204: "That was me" on a saved answer |
 | `POST /live-practice/:id/end` | | `LivePracticeView` with status `ENDED` |
 | `DELETE /live-practice/:id` | | 204 |
 
@@ -153,13 +184,14 @@ a partner" on a ready prep. The session state machine
 the voice setup (`lib/live/voice.ts`) are ports of the phone's
 `live_practice_controller.dart`, `realtime_client.dart` and
 `voice_setup_controller.dart`, rule for rule: the same events,
-`create_response: false` plus an explicit `response.create` for the
-interviewer's turns only, one answer at a time, `-` replies dropped,
-exchanges saved with retries, reconnecting with a new pass. Restart is
+`create_response: false` plus an out-of-band `response.create` for the
+interviewer's turns only, one answer at a time, filler and `-` replies
+dropped, corrections, the interviewer's reading, the threshold check,
+exchanges saved with retries and late questions put right, reconnecting with
+a new pass. Restart is
 `POST /live-practice` with the old session's `prepId`, `technologies` and
-`title` (never `answerFor`), and the new session opens listening. The API's
-contract is unchanged; the desktop only gained a Tauri command for the model
-download (below).
+`title` (never `answerFor`), and the new session opens listening. The
+desktop only gained a Tauri command for the model download (below).
 
 ### Connecting to OpenAI from a browser
 
@@ -198,11 +230,8 @@ linearly. The chunks go out as `input_audio_buffer.append` and into the same
 `audio_start_ms` / `audio_end_ms` and resampled to 16 kHz exactly as on the
 phone (`voice_math.dart`, ported to `lib/live/voice-math.ts`). It's then
 checked window by window with the phone's rule (`speechWindows` /
-`isUsersTurn`): 1.5 s windows every 0.75 s plus one ending at the end, quiet
-windows skipped, at most 16; the turn is the user's only when the mean
-similarity reaches the threshold and no window is more than 0.15 below it,
-so a turn where the partner spoke straight after the user still gets an
-answer.
+`judgeTurn`, described in [A session](#a-session)), so a turn where the
+partner spoke straight after the user still gets an answer.
 
 Listening pauses when the window is hidden (minimised, or closed to the
 tray), as the phone pauses in the background.
@@ -263,6 +292,8 @@ Microphone → let desktop apps access it) still applies; when it's off,
 
 Still to confirm with a real microphone and a real OpenAI key: the WebView2
 permission path, the 24 kHz capture, OpenAI accepting the subprotocol with an
-`ek_` secret, and how well the voice check tells two real speakers apart
-through a laptop microphone (the threshold is tunable in the voice setup's
-test).
+`ek_` secret, that an out-of-band response accepts an `item_reference` to a
+committed **audio** item (OpenAI's examples only refer to text items; the
+text fallback covers a refusal), how `semantic_vad` cuts real conversation,
+and how well the voice check tells two real speakers apart through a laptop
+microphone (the threshold check in the voice setup tunes it).
