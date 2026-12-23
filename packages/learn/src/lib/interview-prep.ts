@@ -54,6 +54,12 @@ export interface PrepResumeView {
 export interface PrepFeedback {
   covered: string[];
   missed: string[];
+  /** Wrong facts and contradictions in the answer, with the correct fact. */
+  mistakes?: string[];
+  /** Line by line: their words, what is wrong, what to say instead. */
+  corrections?: { quote: string; problem: string; better: string }[];
+  /** Their answer rewritten with every fix, about 45 seconds spoken. */
+  improvedAnswer?: string | null;
   feedback: string;
 }
 

@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provider.port.js';
 
-import { list, text, wholeNumber } from './lenient.js';
+import { list, optionalText, text, wholeNumber } from './lenient.js';
 import { PROMPT_VERSION } from './policy.js';
 
 /**
@@ -92,7 +92,7 @@ export const interviewPrepAgent = {
 Rules:
 - Ground everything in the job description and the listed technologies. If both are thin, say so in the summary and stay with fundamentals.
 - Questions are what an interviewer for THIS role would actually ask: a mix of technical depth, at least one system or design question when the role is mid-level or above, and two or three behavioral questions tied to the role's responsibilities.
-- Each question gets 2-7 key points: what a strong answer must cover. Points, not a model answer to memorise.
+- Each question gets 2-7 key points: what a strong answer must cover. Points, not a model answer to memorise. They must be technically exact: an interviewer would reject an imprecise point (say "let and const are hoisted but stay in the temporal dead zone", never "not hoisted").
 - Order focus areas by how likely they are to be tested and how costly a gap would be (priority 1 = highest).
 - The schedule fits the days left. With one day, it is one focused day. Never more days than are left.
 - No trick questions, no trivia about version numbers.
@@ -153,6 +153,30 @@ export const prepAnswerGradeSchema = z.object({
   score: wholeNumber(0, 10),
   covered: list(text(240), 0, 7),
   missed: list(text(240), 0, 7),
+  /**
+   * Wrong facts and self-contradictions in the answer, each with the
+   * correct fact ("let and const came in ES6 (2015), not ES7"). Each one
+   * lowers the score.
+   */
+  mistakes: list(text(300), 0, 6).optional(),
+  /**
+   * Line by line: the candidate's own words that are wrong, contradictory or
+   * imprecise, why, and what to say instead.
+   */
+  corrections: list(
+    z.object({
+      /** Their words, quoted exactly from the answer. */
+      quote: text(300),
+      /** What is wrong with it, in a sentence. */
+      problem: text(300),
+      /** What to say instead, ready to say out loud. */
+      better: text(400),
+    }),
+    0,
+    8,
+  ).optional(),
+  /** Their answer rewritten with every fix: about 45 seconds spoken, in their voice. */
+  improvedAnswer: optionalText(2_400).optional(),
   /** A few sentences the user can act on in the next attempt. */
   feedback: text(1_600),
 });
@@ -175,24 +199,28 @@ export const prepAnswerGraderAgent = {
 
   buildPrompt(input: PrepAnswerInput): PromptSpec {
     return {
-      model: 'fast',
+      model: 'reasoning',
       temperature: 0.1,
-      maxTokens: 1_200,
+      maxTokens: 3_500,
       messages: [
         {
           role: 'system',
           content: `You grade one practice answer for a real interview, as a fair senior interviewer would.
 
 Rules:
-- Grade against the key points. Score 10 means every point is covered correctly; 0 means nothing relevant.
+- Grade against the key points. Score 10 means every point is covered correctly and nothing said is wrong; 0 means nothing relevant.
 - List which key points were covered and which were missed, in the key points' own words.
+- Check the facts. Put every factual error and every self-contradiction in the answer in "mistakes", each with the correct fact ("let and const came in ES6 (2015), not ES7"; "it first says var can't be redeclared, then that it can"). Take 1 point off the score for each, 2 for a serious misconception an interviewer would stop at. A covered key point doesn't cancel a mistake.
+- The key points can themselves be wrong or imprecise. Judge against the correct facts: never credit a wrong claim because a key point states it; put the correction in "mistakes" (for example: "let and const are hoisted too; they sit in the temporal dead zone until declared").
 - Judge by meaning, not wording: credit a point when the answer shows it in other words (taking ownership of a problem and buying the team time IS protecting the team).
 - Honesty comes first. When a key point assumes experience the candidate's story and CV don't show (for example a foreign client, another time zone, a team size, a tool they never used), it is not "missed": leave it out of both lists, don't lower the score for it, and never suggest they claim it. At most, say in one sentence how to answer truthfully if they are asked about it ("I haven't yet; here is how I would...").
 - Never contradict yourself: a point can't be both covered and missed.
-- Feedback is specific and actionable: what to add or fix next time, within what really happened. Do not write the full answer for them.
+- Go through the answer line by line, as a careful interviewer and coach would. For every sentence that is wrong, contradicts another, or is imprecise enough that an interviewer would correct it, add a correction: "quote" is the candidate's words copied exactly, "problem" says what is wrong and why, "better" is what to say instead, ready to say out loud. Leave correct sentences alone; don't nitpick grammar or style.
+- improvedAnswer: their own answer rewritten with every correction and the missed key points, in their voice and order, as they would say it in about 45 seconds. Plain sentences; a one-line code example only when it is the clearest way to show the point. Facts about their own work come only from their answer and CV: never add experience they don't have.
+- Feedback is specific and actionable: the two or three most important things to change next time, within what really happened.
 - A spoken-style, informal answer is fine; judge substance, not grammar.
 
-Sizes: feedback is plain sentences (no markdown, no asterisks, no bullet lists), at most 5 sentences and under 150 words; name what to add, don't explain each point at length (the missed list already names them). Each covered or missed item is one short phrase.`,
+Sizes: feedback is plain sentences (no markdown, no asterisks, no bullet lists), at most 5 sentences and under 150 words. Each covered or missed item is one short phrase.`,
         },
         {
           role: 'user',

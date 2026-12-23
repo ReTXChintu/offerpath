@@ -165,6 +165,42 @@ function Graded({ question }: { question: PrepQuestionView }) {
           <div className="t-small prep-answer">{question.answer}</div>
         </div>
       ) : null}
+      {feedback?.corrections && feedback.corrections.length > 0 ? (
+        <div>
+          <div className="kv-label mb1">Line by line</div>
+          <ol className="prep-corrections" aria-label="Line by line">
+            {feedback.corrections.map((c) => (
+              <li key={c.quote}>
+                <div className="t-small prep-correction-quote">&ldquo;{c.quote}&rdquo;</div>
+                <div className="t-small">{c.problem}</div>
+                <div className="t-small prep-correction-better">
+                  <strong>Say instead:</strong> {c.better}
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+      ) : null}
+      {feedback?.improvedAnswer ? (
+        <details className="prep-improved">
+          <summary className="kv-label">A stronger answer (yours, with the fixes)</summary>
+          <p className="t-small" style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>
+            {feedback.improvedAnswer}
+          </p>
+        </details>
+      ) : null}
+      {feedback?.mistakes && feedback.mistakes.length > 0 && !feedback.corrections?.length ? (
+        <div>
+          <div className="kv-label mb1">Mistakes to fix</div>
+          <ul className="prep-points" aria-label="Mistakes">
+            {feedback.mistakes.map((m) => (
+              <li key={m} className="t-small">
+                <Icon name="x" size={13} className="text-error" /> {m}
+              </li>
+            ))}
+          </ul>
+        </div>
+      ) : null}
       {feedback?.feedback ? (
         <div>
           <div className="kv-label mb1">Feedback</div>

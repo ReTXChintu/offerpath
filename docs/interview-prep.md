@@ -63,6 +63,13 @@ desktop, the web app and the phone). It holds:
     web app the browser's speech recognition, and on the phone the phone's
     dictation.
   - **Show the answer**: shows what a strong answer covers, without grading.
+  - Every grade goes **line by line**: your words that are wrong, contradict
+    each other or are imprecise, why, and what to say instead. It also gives
+    **a stronger answer**: yours, rewritten with every fix, about 45 seconds
+    when spoken. Wrong facts lower the score even when the key points are
+    covered, and a key point that is itself wrong is corrected, never
+    credited. Grading uses the larger Claude model, or the larger OpenAI
+    model on the fallback key.
   - The grader sees your CV. It never counts a point as missed when that point
     assumes experience you don't have, such as foreign clients or other time
     zones, and it never suggests you claim it.

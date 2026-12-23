@@ -224,6 +224,33 @@ class _PrepPracticePageState extends State<PrepPracticePage> {
             ],
           ]),
         ),
+        if (feedback != null && feedback.corrections.isNotEmpty) ...[
+          const SizedBox(height: 20),
+          const SectionLabel('Line by line'),
+          for (final (quote, problem, better) in feedback.corrections)
+            Container(
+              margin: const EdgeInsets.only(bottom: 10),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(color: tone.card, border: Border.all(color: tone.line), borderRadius: BorderRadius.circular(12)),
+              child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Text('“$quote”', style: TextStyle(fontSize: 13.5, color: tone.fail, decoration: TextDecoration.lineThrough, height: 1.45)),
+                const SizedBox(height: 4),
+                Text(problem, style: TextStyle(fontSize: 13.5, color: tone.body, height: 1.45)),
+                const SizedBox(height: 6),
+                Text('Say instead: $better', style: const TextStyle(fontSize: 13.5, color: LearnTone.pass, height: 1.45, fontWeight: FontWeight.w600)),
+              ]),
+            ),
+        ],
+        if (feedback?.improvedAnswer != null) ...[
+          const SizedBox(height: 16),
+          const SectionLabel('A stronger answer (yours, with the fixes)'),
+          Text(feedback!.improvedAnswer!, style: TextStyle(fontSize: 14, color: tone.body, height: 1.6)),
+        ],
+        if (feedback != null && feedback.mistakes.isNotEmpty && feedback.corrections.isEmpty) ...[
+          const SizedBox(height: 20),
+          const SectionLabel('Mistakes to fix'),
+          PrepPoints(feedback.mistakes, icon: Icons.cancel_outlined, color: tone.fail),
+        ],
         if (feedback != null && feedback.covered.isNotEmpty) ...[
           const SizedBox(height: 20),
           const SectionLabel('Covered'),

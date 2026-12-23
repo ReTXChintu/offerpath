@@ -433,6 +433,24 @@ a.prep-card {
   gap: 12px 16px;
   align-items: start;
 }
+.prep-corrections {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.prep-correction-quote {
+  color: var(--error);
+  text-decoration: line-through;
+  text-decoration-thickness: 1px;
+}
+.prep-correction-better {
+  color: var(--success);
+}
+.prep-improved summary {
+  cursor: pointer;
+}
 .prep-fit {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));

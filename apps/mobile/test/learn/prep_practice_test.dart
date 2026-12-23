@@ -70,6 +70,31 @@ void main() {
       expect(find.text('9/10'), findsOneWidget);
     });
 
+    testWidgets('the grade goes line by line, with what to say instead and a stronger answer', (tester) async {
+      final graded = {
+        ...prepQuestionJson(score: 6, answer: 'let came in ES7.'),
+        'feedback': {
+          'covered': <String>[],
+          'missed': <String>[],
+          'mistakes': <String>[],
+          'corrections': [
+            {'quote': 'let came in ES7', 'problem': 'let and const came in ES6 (2015).', 'better': 'let and const came in ES6.'},
+          ],
+          'improvedAnswer': 'var is the old way; let and const came in ES6.',
+          'feedback': 'Fix the date.',
+        },
+      };
+      final fake = FakeApi()..on('POST', _answerPath, FakeReply.ok(graded));
+      await openPractice(tester, fake);
+      await tester.enterText(find.byType(TextField), 'let came in ES7.');
+      await tester.tap(find.text('Submit'));
+      await tester.pumpAndSettle();
+      expect(find.text('LINE BY LINE'), findsOneWidget);
+      expect(find.text('“let came in ES7”'), findsOneWidget);
+      expect(find.text('Say instead: let and const came in ES6.'), findsOneWidget);
+      expect(find.text('var is the old way; let and const came in ES6.'), findsOneWidget);
+    });
+
     testWidgets('the answer can be read before trying, without grading', (tester) async {
       final fake = FakeApi();
       await openPractice(tester, fake);

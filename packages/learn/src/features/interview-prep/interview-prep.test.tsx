@@ -562,6 +562,15 @@ describe('a prep', () => {
       feedback: {
         covered: ['Run EXPLAIN ANALYZE', 'Check the indexes'],
         missed: ['Watch for N+1 queries'],
+        mistakes: ['EXPLAIN alone does not run the query; EXPLAIN ANALYZE does.'],
+        corrections: [
+          {
+            quote: 'then an index',
+            problem: 'An index is not always the fix; check the plan first.',
+            better: 'Read the plan, then add an index only if it scans the table.',
+          },
+        ],
+        improvedAnswer: 'I run EXPLAIN ANALYZE, read the plan, then fix what it shows.',
         feedback: 'Solid start; name the N+1 trap.',
       },
     });
@@ -599,6 +608,10 @@ describe('a prep', () => {
     expect(within(card).getByText('Solid start; name the N+1 trap.')).toBeInTheDocument();
     const covered = within(card).getByRole('list', { name: 'Covered' });
     expect(within(covered).getAllByRole('listitem')).toHaveLength(2);
+    expect(within(card).getByRole('list', { name: 'Line by line' })).toHaveTextContent(
+      'Say instead: Read the plan',
+    );
+    expect(within(card).getByText(/I run EXPLAIN ANALYZE, read the plan/)).toBeInTheDocument();
     const missed = within(card).getByRole('list', { name: 'Missed' });
     expect(within(missed).getByText('Watch for N+1 queries')).toBeInTheDocument();
     const keyPoints = within(card).getByRole('list', { name: 'Key points' });

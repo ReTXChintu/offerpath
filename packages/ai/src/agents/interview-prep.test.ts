@@ -103,4 +103,45 @@ describe('interview prep contract', () => {
     expect(system!.content).toContain('IS protecting the team');
     expect(user!.content).toContain('AI-LMS for Adani Renewables, Ahmedabad');
   });
+
+  it('takes points off for wrong facts, and never trusts a wrong key point', () => {
+    const [system] = prepAnswerGraderAgent.buildPrompt({
+      question: 'let, const and var?',
+      keyPoints: ["'let' is block-scoped, not hoisted"],
+      answer: 'let came in ES7.',
+      role: null,
+    }).messages;
+    expect(system!.content).toContain('Take 1 point off the score for each');
+    expect(system!.content).toContain('The key points can themselves be wrong');
+    const parsed = prepAnswerGradeSchema.parse({
+      score: 5,
+      covered: [],
+      missed: [],
+      feedback: 'Fix the date.',
+    });
+    expect(parsed.mistakes ?? []).toEqual([]);
+    const lined = prepAnswerGradeSchema.parse({
+      score: 6,
+      covered: [],
+      missed: [],
+      corrections: [
+        {
+          quote: 'let came in ES7',
+          problem: 'It was ES6 (2015).',
+          better: 'let and const came in ES6.',
+        },
+      ],
+      improvedAnswer: 'var is the old way...',
+      feedback: 'Fix the date.',
+    });
+    expect(lined.corrections![0]!.better).toBe('let and const came in ES6.');
+    const grader = prepAnswerGraderAgent.buildPrompt({
+      question: 'q',
+      keyPoints: ['k'],
+      answer: 'a',
+      role: null,
+    });
+    expect(grader.model).toBe('reasoning');
+    expect(grader.messages[0]!.content).toContain('line by line');
+  });
 });

@@ -74,7 +74,16 @@ export interface PrepQuestionView {
   keyPoints: string[];
   answer: string | null;
   score: number | null;
-  feedback: { covered: string[]; missed: string[]; feedback: string } | null;
+  feedback: {
+    covered: string[];
+    missed: string[];
+    mistakes?: string[];
+    /** Line by line: their words, what is wrong, what to say instead. */
+    corrections?: { quote: string; problem: string; better: string }[];
+    /** Their answer with every fix, about 45 seconds spoken. */
+    improvedAnswer?: string | null;
+    feedback: string;
+  } | null;
   answeredAt: string | null;
 }
 
@@ -1091,6 +1100,9 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         answer,
         score: grade.score,
         feedback: {
+          mistakes: grade.mistakes ?? [],
+          corrections: grade.corrections ?? [],
+          improvedAnswer: grade.improvedAnswer || null,
           covered: grade.covered,
           missed: grade.missed,
           feedback: grade.feedback,

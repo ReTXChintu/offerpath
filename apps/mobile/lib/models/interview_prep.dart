@@ -85,12 +85,28 @@ class PrepPlan {
 
 /// The grade of a practice answer.
 class PrepFeedback {
-  const PrepFeedback({required this.covered, required this.missed, required this.feedback});
+  const PrepFeedback({required this.covered, required this.missed, required this.feedback, this.mistakes = const [], this.corrections = const [], this.improvedAnswer});
 
-  factory PrepFeedback.fromJson(Map<String, dynamic> j) => PrepFeedback(covered: strList(j['covered']), missed: strList(j['missed']), feedback: str(j['feedback']));
+  factory PrepFeedback.fromJson(Map<String, dynamic> j) => PrepFeedback(
+        covered: strList(j['covered']),
+        missed: strList(j['missed']),
+        mistakes: strList(j['mistakes']),
+        corrections: [for (final c in mapList(j['corrections'])) (str(c['quote']), str(c['problem']), str(c['better']))],
+        improvedAnswer: optStr(j['improvedAnswer']),
+        feedback: str(j['feedback']),
+      );
+
+  /// Line by line: (their words, what is wrong, what to say instead).
+  final List<(String, String, String)> corrections;
+
+  /// Their answer rewritten with every fix, about 45 seconds spoken.
+  final String? improvedAnswer;
 
   final List<String> covered;
   final List<String> missed;
+
+  /// Wrong facts and contradictions in the answer, with the correct fact.
+  final List<String> mistakes;
   final String feedback;
 }
 
