@@ -2,6 +2,7 @@
 resolver = "2"
 members = [
   "crates/offerpath-core",
+  "crates/offerpath-playgrounds",
   "apps/desktop/src-tauri",
 ]
 
