@@ -1,0 +1,221 @@
+import type { AppConfig } from '@offerpath/config';
+
+import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+
+import { PlaygroundsService } from './playgrounds.service.js';
+
+type Row = Record<string, unknown>;
+
+/** Just enough of Prisma for Learn's service, in memory. */
+function fakePrisma(goal = 20) {
+  const steps = new Map<string, Row>();
+  const days = new Map<string, Row>();
+  const plugins = new Map<string, Row>();
+  const reviews: Row[] = [];
+  const apply = (row: Row, data: Row) => {
+    for (const [k, v] of Object.entries(data)) {
+      if (v && typeof v === 'object' && 'increment' in (v as Row)) {
+        row[k] = (row[k] as number) + ((v as { increment: number }).increment ?? 0);
+      } else row[k] = v;
+    }
+    return row;
+  };
+  const stepKey = (w: { userId: string; pluginId: string; stepId: string }) =>
+    `${w.userId}|${w.pluginId}|${w.stepId}`;
+  const dayKey = (w: { userId: string; date: Date }) => `${w.userId}|${w.date.toISOString()}`;
+  const prisma = {
+    userPreferences: {
+      findUnique: async () => ({ learnGoalMinutes: goal }),
+      upsert: async () => ({}),
+    },
+    stepProgress: {
+      findUnique: async ({ where }: { where: { userId_pluginId_stepId: never } }) =>
+        steps.get(stepKey(where.userId_pluginId_stepId)) ?? null,
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { userId_pluginId_stepId: never };
+        create: Row;
+        update: Row;
+      }) => {
+        const k = stepKey(where.userId_pluginId_stepId);
+        const row = steps.get(k);
+        if (row) return { ...apply(row, update) };
+        steps.set(k, { ...create });
+        return { ...create };
+      },
+      findMany: async ({ where }: { where: { userId: string; pluginId?: string } }) =>
+        [...steps.values()].filter(
+          (r) => r.userId === where.userId && (!where.pluginId || r.pluginId === where.pluginId),
+        ),
+    },
+    studyDay: {
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { userId_date: never };
+        create: Row;
+        update: Row;
+      }) => {
+        const k = dayKey(where.userId_date);
+        const row = days.get(k);
+        if (row) return { ...apply(row, update) };
+        const fresh = { goalMet: false, steps: 0, ...create };
+        days.set(k, fresh);
+        return { ...fresh };
+      },
+      update: async ({ where, data }: { where: { userId_date: never }; data: Row }) =>
+        apply(days.get(dayKey(where.userId_date))!, data),
+      findMany: async ({ where }: { where: { userId: string; goalMet?: boolean } }) =>
+        [...days.values()].filter(
+          (r) =>
+            r.userId === where.userId &&
+            (where.goalMet === undefined || r.goalMet === where.goalMet),
+        ),
+    },
+    userPlugin: {
+      findMany: async ({ where }: { where: { userId: string } }) =>
+        [...plugins.values()].filter((r) => r.userId === where.userId),
+      count: async ({ where }: { where: { userId: string } }) =>
+        [...plugins.values()].filter((r) => r.userId === where.userId).length,
+      createMany: async ({ data }: { data: Row[] }) => {
+        for (const d of data) {
+          plugins.set(`${d.userId}|${d.pluginId}`, {
+            installedAt: new Date(),
+            removedAt: null,
+            ...d,
+          });
+        }
+      },
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: { userId_pluginId: { userId: string; pluginId: string } };
+        create: Row;
+        update: Row;
+      }) => {
+        const k = `${where.userId_pluginId.userId}|${where.userId_pluginId.pluginId}`;
+        const row = plugins.get(k);
+        if (row) apply(row, update);
+        else plugins.set(k, { installedAt: new Date(), removedAt: null, ...create });
+      },
+      updateMany: async ({
+        where,
+        data,
+      }: {
+        where: { userId: string; pluginId: string };
+        data: Row;
+      }) => {
+        const row = plugins.get(`${where.userId}|${where.pluginId}`);
+        if (row) apply(row, data);
+      },
+    },
+    reviewItem: { findMany: async () => reviews },
+  };
+  return { prisma: prisma as unknown as PrismaService, steps, days, plugins };
+}
+
+const config = { env: { APP_TIMEZONE: 'Asia/Kolkata' } } as unknown as AppConfig;
+const base = { contentHash: 'h1', pluginVersion: '1.0.0', tz: 'Asia/Kolkata' };
+// 23:30 in Kolkata on 24 Dec.
+const NOW = new Date('2026-12-24T18:00:00.000Z');
+
+describe('PlaygroundsService', () => {
+  it('records a step from start to pass, once', async () => {
+    const { prisma, days } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    await svc.recordEvent('u1', 'sql', 'windows/ranking', { ...base, type: 'START' }, NOW);
+    await svc.recordEvent(
+      'u1',
+      'sql',
+      'windows/ranking',
+      { ...base, type: 'CHECK', ms: 60_000 },
+      NOW,
+    );
+    await svc.recordEvent('u1', 'sql', 'windows/ranking', { ...base, type: 'HINT' }, NOW);
+    const first = await svc.recordEvent(
+      'u1',
+      'sql',
+      'windows/ranking',
+      { ...base, type: 'PASS', ms: 30_000 },
+      NOW,
+    );
+    const again = await svc.recordEvent(
+      'u1',
+      'sql',
+      'windows/ranking',
+      { ...base, type: 'PASS' },
+      NOW,
+    );
+    expect(first.progress).toMatchObject({
+      status: 'PASSED',
+      attempts: 1,
+      hintsUsed: 1,
+      seconds: 90,
+    });
+    expect(again.today).toMatchObject({ date: '2026-12-24', steps: 1, minutes: 1 });
+    expect([...days.values()]).toHaveLength(1);
+  });
+
+  it('caps the time one event can add', async () => {
+    const { prisma } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    const r = await svc.recordEvent(
+      'u1',
+      'sql',
+      'a/b',
+      { ...base, type: 'CHECK', ms: 3_600_000 },
+      NOW,
+    );
+    expect(r.progress.seconds).toBe(300);
+  });
+
+  it('meets the goal and starts the streak', async () => {
+    const { prisma } = fakePrisma(5);
+    const svc = new PlaygroundsService(prisma, config);
+    const r = await svc.recordEvent(
+      'u1',
+      'sql',
+      'a/b',
+      { ...base, type: 'CHECK', ms: 300_000 },
+      NOW,
+    );
+    expect(r.today.goalMet).toBe(true);
+    expect(r.streak).toMatchObject({ current: 1, metToday: true });
+  });
+
+  it('counts 01:00 as the evening before (06:00 boundary)', () => {
+    const svc = new PlaygroundsService(fakePrisma().prisma, config);
+    // 01:00 on 25 Dec in Kolkata.
+    expect(svc.todayKey('Asia/Kolkata', new Date('2026-12-24T19:30:00.000Z'))).toBe('2026-12-24');
+    expect(svc.zoneFor('Not/AZone')).toBe('Asia/Kolkata');
+  });
+
+  it('treats the built-ins as installed until the user chooses, and keeps the rest on removal', async () => {
+    const { prisma } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    expect(await svc.installed('u1')).toBeNull();
+    const after = await svc.uninstall('u1', 'graphql');
+    expect(after.map((p) => p.pluginId)).toEqual(['sql']);
+    const back = await svc.install('u1', 'graphql');
+    expect(back.map((p) => p.pluginId).sort()).toEqual(['graphql', 'sql']);
+    await expect(svc.install('u1', 'nope')).rejects.toThrow();
+  });
+
+  it('builds the summary with 35 days, today last', async () => {
+    const { prisma } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    await svc.recordEvent('u1', 'sql', 'a/b', { ...base, type: 'PASS', ms: 120_000 }, new Date());
+    const s = await svc.summary('u1', 'Asia/Kolkata');
+    expect(s.days).toHaveLength(35);
+    expect(s.today.steps).toBe(1);
+    expect(s.goalMinutes).toBe(20);
+    expect(s.installed).toBeNull();
+  });
+});

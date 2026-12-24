@@ -15,6 +15,8 @@ module.exports = {
     // Source uses explicit `.js` specifiers (NodeNext convention) which resolve to
     // `.ts` at compile time; Jest needs that mapping spelled out.
     '^(\\.{1,2}/.*)\\.js$': '$1',
+    // Learn's built-in plugins live outside packages/.
+    '^@offerpath/plugins$': '<rootDir>/../../../plugins/dist/index.cjs',
     // Workspace packages ship ESM + CJS; Jest resolves the CJS build.
     '^@offerpath/(.*)$': '<rootDir>/../../../packages/$1/dist/index.cjs',
   },

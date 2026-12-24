@@ -23,6 +23,8 @@
     "@offerpath/config": "workspace:*",
     "@offerpath/curriculum": "workspace:*",
     "@offerpath/database": "workspace:*",
+    "@offerpath/playgrounds": "workspace:*",
+    "@offerpath/plugins": "workspace:*",
     "@offerpath/sandbox": "workspace:*",
     "@offerpath/shared": "workspace:*",
     "@offerpath/terminal": "workspace:*",

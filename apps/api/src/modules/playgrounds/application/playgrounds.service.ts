@@ -1,0 +1,316 @@
+import { Inject, Injectable } from '@nestjs/common';
+import type { AppConfig } from '@offerpath/config';
+import {
+  addDaysToKey,
+  computeStreak,
+  MAX_EVENT_MS,
+  minutesOf,
+  type InstalledPluginView,
+  type LearnSummary,
+  type ReviewItemView,
+  type StepEventInput,
+  type StepProgressView,
+  type StudyDayView,
+} from '@offerpath/playgrounds';
+import { catalogue } from '@offerpath/plugins';
+import { learningDayKey } from '@offerpath/shared';
+
+import { Problems } from '../../../common/http/problem-details.js';
+import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
+import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+
+/** How many learning days the summary carries (the progress page's 5-week calendar). */
+export const SUMMARY_DAYS = 35;
+
+interface StepProgressRow {
+  pluginId: string;
+  stepId: string;
+  status: string;
+  contentHash: string;
+  attempts: number;
+  hintsUsed: number;
+  solutionSeen: boolean;
+  seconds: number;
+  firstPassedAt: Date | null;
+  lastAt: Date;
+}
+
+interface StudyDayRow {
+  date: Date;
+  seconds: number;
+  steps: number;
+  goalMet: boolean;
+}
+
+const keyOf = (date: Date) => date.toISOString().slice(0, 10);
+const dateOf = (key: string) => new Date(`${key}T00:00:00.000Z`);
+
+export function stepView(row: StepProgressRow): StepProgressView {
+  return {
+    pluginId: row.pluginId,
+    stepId: row.stepId,
+    status: row.status === 'PASSED' ? 'PASSED' : 'STARTED',
+    contentHash: row.contentHash,
+    attempts: row.attempts,
+    hintsUsed: row.hintsUsed,
+    solutionSeen: row.solutionSeen,
+    seconds: row.seconds,
+    firstPassedAt: row.firstPassedAt?.toISOString() ?? null,
+    lastAt: row.lastAt.toISOString(),
+  };
+}
+
+const dayView = (key: string, row?: StudyDayRow): StudyDayView => ({
+  date: key,
+  minutes: minutesOf(row?.seconds ?? 0),
+  steps: row?.steps ?? 0,
+  goalMet: row?.goalMet ?? false,
+});
+
+/**
+ * Learn's server side (docs/learn.md): what the user installed, their
+ * progress per plugin step, study days and the streak. Plugin files never
+ * reach the server; the pages run the checks and report events.
+ */
+@Injectable()
+export class PlaygroundsService {
+  constructor(
+    private readonly prisma: PrismaService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
+  ) {}
+
+  /** The device's zone when it sent a valid one, else the server's. */
+  zoneFor(tz?: string | null): string {
+    if (tz) {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+        return tz;
+      } catch {
+        // An unknown zone name: use the server's.
+      }
+    }
+    return this.config.env.APP_TIMEZONE;
+  }
+
+  todayKey(tz?: string | null, now = new Date()): string {
+    return learningDayKey(now, this.zoneFor(tz));
+  }
+
+  async goalMinutes(userId: string): Promise<number> {
+    const prefs = await this.prisma.userPreferences.findUnique({
+      where: { userId },
+      select: { learnGoalMinutes: true },
+    });
+    return prefs?.learnGoalMinutes ?? 20;
+  }
+
+  async setGoalMinutes(userId: string, minutes: number): Promise<number> {
+    await this.prisma.userPreferences.upsert({
+      where: { userId },
+      create: { userId, learnGoalMinutes: minutes },
+      update: { learnGoalMinutes: minutes },
+    });
+    return minutes;
+  }
+
+  async progress(userId: string, pluginId?: string): Promise<StepProgressView[]> {
+    const rows = await this.prisma.stepProgress.findMany({
+      where: { userId, ...(pluginId ? { pluginId } : {}) },
+      orderBy: { lastAt: 'desc' },
+    });
+    return rows.map(stepView);
+  }
+
+  private async studyDays(userId: string, today: string): Promise<StudyDayView[]> {
+    const from = addDaysToKey(today, -(SUMMARY_DAYS - 1));
+    const rows = await this.prisma.studyDay.findMany({
+      where: { userId, date: { gte: dateOf(from), lte: dateOf(today) } },
+    });
+    const byKey = new Map(rows.map((r) => [keyOf(r.date), r]));
+    return Array.from({ length: SUMMARY_DAYS }, (_, i) => {
+      const key = addDaysToKey(from, i);
+      return dayView(key, byKey.get(key));
+    });
+  }
+
+  /** Days with the goal met, for the streak (all of them: a streak can be long). */
+  private async streakFor(userId: string, today: string) {
+    const rows = await this.prisma.studyDay.findMany({
+      where: { userId, goalMet: true },
+      select: { date: true, goalMet: true },
+      orderBy: { date: 'desc' },
+      take: 400,
+    });
+    return computeStreak(
+      rows.map((r) => ({ date: keyOf(r.date), goalMet: r.goalMet })),
+      today,
+    );
+  }
+
+  async installed(userId: string): Promise<InstalledPluginView[] | null> {
+    const rows = await this.prisma.userPlugin.findMany({ where: { userId } });
+    // Until the user installs or removes one, the built-ins count as installed.
+    if (!rows.length) return null;
+    return rows
+      .filter((r) => !r.removedAt)
+      .map((r) => ({
+        pluginId: r.pluginId,
+        version: r.version,
+        installedAt: r.installedAt.toISOString(),
+      }));
+  }
+
+  async reviewDue(userId: string, now = new Date()): Promise<ReviewItemView[]> {
+    const rows = await this.prisma.reviewItem.findMany({
+      where: { userId, dueAt: { lte: now } },
+      orderBy: { dueAt: 'asc' },
+      take: 50,
+    });
+    return rows.map((r) => ({
+      pluginId: r.pluginId,
+      stepId: r.stepId,
+      reason: r.reason,
+      dueAt: r.dueAt.toISOString(),
+      repetitions: r.repetitions,
+      intervalDays: r.intervalDays,
+      hasVariant: r.variant !== null,
+    }));
+  }
+
+  async summary(userId: string, tz?: string | null): Promise<LearnSummary> {
+    const today = this.todayKey(tz);
+    const [goalMinutes, days, streak, progress, installed, review] = await Promise.all([
+      this.goalMinutes(userId),
+      this.studyDays(userId, today),
+      this.streakFor(userId, today),
+      this.progress(userId),
+      this.installed(userId),
+      this.reviewDue(userId),
+    ]);
+    return {
+      goalMinutes,
+      today: days[days.length - 1] ?? dayView(today),
+      streak,
+      days,
+      progress,
+      installed,
+      review,
+    };
+  }
+
+  /**
+   * One thing that happened on a step: updates its progress and the study
+   * day in one call. Time is capped per event, so a tab left open does not
+   * count as study.
+   */
+  async recordEvent(
+    userId: string,
+    pluginId: string,
+    stepId: string,
+    input: StepEventInput,
+    now = new Date(),
+  ): Promise<{ progress: StepProgressView; today: StudyDayView; streak: LearnSummary['streak'] }> {
+    const seconds = Math.round(Math.min(Math.max(input.ms ?? 0, 0), MAX_EVENT_MS) / 1000);
+    const passed = input.type === 'PASS';
+    const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
+    const existing = await this.prisma.stepProgress.findUnique({ where });
+    const firstPass = passed && existing?.status !== 'PASSED';
+
+    const row = await this.prisma.stepProgress.upsert({
+      where,
+      create: {
+        userId,
+        pluginId,
+        stepId,
+        status: passed ? 'PASSED' : 'STARTED',
+        contentHash: input.contentHash,
+        pluginVersion: input.pluginVersion,
+        attempts: input.type === 'CHECK' ? 1 : 0,
+        hintsUsed: input.type === 'HINT' ? 1 : 0,
+        solutionSeen: input.type === 'SOLUTION',
+        seconds,
+        firstPassedAt: passed ? now : null,
+        lastAt: now,
+      },
+      update: {
+        ...(passed ? { status: 'PASSED', contentHash: input.contentHash } : {}),
+        ...(firstPass ? { firstPassedAt: now } : {}),
+        pluginVersion: input.pluginVersion,
+        ...(input.type === 'CHECK' ? { attempts: { increment: 1 } } : {}),
+        ...(input.type === 'HINT' ? { hintsUsed: { increment: 1 } } : {}),
+        ...(input.type === 'SOLUTION' ? { solutionSeen: true } : {}),
+        seconds: { increment: seconds },
+        lastAt: now,
+      },
+    });
+
+    const today = this.todayKey(input.tz, now);
+    const goal = await this.goalMinutes(userId);
+    const date = dateOf(today);
+    const day = await this.prisma.studyDay.upsert({
+      where: { userId_date: { userId, date } },
+      create: { userId, date, seconds, steps: firstPass ? 1 : 0 },
+      update: {
+        seconds: { increment: seconds },
+        ...(firstPass ? { steps: { increment: 1 } } : {}),
+      },
+    });
+    const goalMet = day.seconds >= goal * 60;
+    if (goalMet !== day.goalMet) {
+      await this.prisma.studyDay.update({
+        where: { userId_date: { userId, date } },
+        data: { goalMet },
+      });
+    }
+    return {
+      progress: stepView(row),
+      today: dayView(today, { ...day, goalMet }),
+      streak: await this.streakFor(userId, today),
+    };
+  }
+
+  async install(userId: string, pluginId: string): Promise<InstalledPluginView[]> {
+    const { version } = this.knownPlugin(pluginId).manifest;
+    await this.ensureInstalledRows(userId);
+    await this.prisma.userPlugin.upsert({
+      where: { userId_pluginId: { userId, pluginId } },
+      create: { userId, pluginId, version },
+      update: { version, removedAt: null, installedAt: new Date() },
+    });
+    return (await this.installed(userId)) ?? [];
+  }
+
+  /** Removes a plugin; progress stays, so installing it again brings it back. */
+  async uninstall(userId: string, pluginId: string): Promise<InstalledPluginView[]> {
+    await this.ensureInstalledRows(userId);
+    await this.prisma.userPlugin.updateMany({
+      where: { userId, pluginId, removedAt: null },
+      data: { removedAt: new Date() },
+    });
+    return (await this.installed(userId)) ?? [];
+  }
+
+  /** The plugins this server knows: the built-in catalogue (a registry comes in phase 4). */
+  knownPlugin(pluginId: string) {
+    const plugin = catalogue.find((p) => p.manifest.id === pluginId);
+    if (!plugin) throw Problems.notFound('Plugin');
+    return plugin;
+  }
+
+  /**
+   * The first install or removal turns "built-ins count as installed" into
+   * real rows, so removing one built-in keeps the others.
+   */
+  private async ensureInstalledRows(userId: string) {
+    const count = await this.prisma.userPlugin.count({ where: { userId } });
+    if (count) return;
+    await this.prisma.userPlugin.createMany({
+      data: catalogue.map((p) => ({
+        userId,
+        pluginId: p.manifest.id,
+        version: p.manifest.version,
+      })),
+      skipDuplicates: true,
+    });
+  }
+}

@@ -95,6 +95,8 @@ model UserPreferences {
   onboardedAt          DateTime?
   /// Optional. A real date reorders everything downstream toward readiness.
   interviewDate        DateTime?
+  /// Learn's daily goal in minutes (docs/learn.md): the streak counts days it was met.
+  learnGoalMinutes     Int             @default(20)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
@@ -1996,4 +1998,85 @@ model CalendarEvent {
 
   @@index([userId, startsAt])
   @@map("calendar_events")
+}
+
+// ---------------------------------------------------------------------------
+// Learn: playground plugins (docs/learn.md, docs/learning-playgrounds-plan.md).
+// Plugin files live on the device; the server keeps what the user installed,
+// their progress per step, spaced review and study days. Rows are scoped by
+// userId; there is no relation to User so the old Learn's tables stay apart.
+// ---------------------------------------------------------------------------
+
+/// A plugin the user installed. Uninstalling sets removedAt and keeps progress.
+model UserPlugin {
+  id          String    @id @default(cuid())
+  userId      String
+  pluginId    String
+  version     String
+  installedAt DateTime  @default(now())
+  removedAt   DateTime?
+
+  @@unique([userId, pluginId])
+  @@map("user_plugins")
+}
+
+/// One row per user and plugin step (`lessonId/stepId`).
+model StepProgress {
+  id            String    @id @default(cuid())
+  userId        String
+  pluginId      String
+  /// `lessonId/stepId`, stable across plugin updates.
+  stepId        String
+  /// STARTED | PASSED
+  status        String    @default("STARTED")
+  contentHash   String
+  pluginVersion String
+  /// Check runs that ended red.
+  attempts      Int       @default(0)
+  hintsUsed     Int       @default(0)
+  solutionSeen  Boolean   @default(false)
+  /// Time spent on the step, in seconds.
+  seconds       Int       @default(0)
+  firstPassedAt DateTime?
+  lastAt        DateTime  @default(now())
+
+  @@unique([userId, pluginId, stepId])
+  @@index([userId, lastAt])
+  @@map("step_progress")
+}
+
+/// A step to see again (SM-2 from packages/shared), because it was hard.
+model ReviewItem {
+  id             String    @id @default(cuid())
+  userId         String
+  pluginId       String
+  stepId         String
+  /// FAILED | HINT | SOLUTION | EXPLAIN_LOW | UPDATED
+  reason         String
+  /// A fresh variant of the step, verified in the runner (phase 6); null = the step itself.
+  variant        Json?
+  easeFactor     Float     @default(2.5)
+  intervalDays   Int       @default(0)
+  repetitions    Int       @default(0)
+  lapses         Int       @default(0)
+  dueAt          DateTime  @default(now())
+  lastReviewedAt DateTime?
+  createdAt      DateTime  @default(now())
+
+  @@unique([userId, pluginId, stepId])
+  @@index([userId, dueAt])
+  @@map("review_items")
+}
+
+/// One learning day (06:00 boundary, as DailyPlan): time, steps and whether the goal was met.
+model StudyDay {
+  userId  String
+  /// The learning day, `YYYY-MM-DD` at 00:00 UTC.
+  date    DateTime @db.Date
+  seconds Int      @default(0)
+  steps   Int      @default(0)
+  goalMet Boolean  @default(false)
+
+  @@id([userId, date])
+  @@map("study_days")
 }
