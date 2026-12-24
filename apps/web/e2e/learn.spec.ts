@@ -225,3 +225,40 @@ test('fail twice, then pass: the step is due for review tomorrow', async ({ page
   await expect(weak).toContainText('failed the checks more than twice');
   await expect(weak).toContainText('tomorrow');
 });
+
+test('TypeScript is type-checked in the worker: type errors first, then all green', async ({
+  page,
+}) => {
+  const events: Event[] = [];
+  await fakeApi(page, events);
+
+  await page.goto('/learn/typescript/basics/annotate-params');
+  await expect(
+    page.getByRole('heading', { name: 'Parameters need types (strict mode)' }),
+  ).toBeVisible();
+
+  // The starter has untyped parameters: the compiler's errors show, and checks are red.
+  const checks = page.getByRole('status', { name: 'Checks' });
+  await expect(checks.locator('[data-ok="false"]').first()).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText(/implicitly has an 'any' type/).first()).toBeVisible();
+
+  const editor = page.locator('.cm-content');
+  await editor.click();
+  await page.keyboard.press('Control+A');
+  await page.keyboard.press('Delete');
+  await page.keyboard.insertText(
+    [
+      "type Currency = 'EUR' | 'USD' | 'INR';",
+      '',
+      'function formatPrice(amount: number, currency: Currency, decimals = 2): string {',
+      "  return amount.toFixed(decimals) + ' ' + currency;",
+      '}',
+      '',
+    ].join('\n'),
+  );
+
+  await expect(checks.getByText('All checks pass.')).toBeVisible();
+  await expect
+    .poll(() => events.filter((e) => e.type === 'PASS').map((e) => e.path))
+    .toEqual(['/playgrounds/typescript/steps/basics/annotate-params/events']);
+});
