@@ -51,7 +51,7 @@ describe('Settings → AI: the OpenAI fallback for interview prep', () => {
   it('explains it is only used when the laptop is offline', async () => {
     renderLearn(<AiFallbackSettings />, { request: router(() => EMPTY) });
     expect(
-      await screen.findByText(/Only when your laptop is offline does it use your own OpenAI key/),
+      await screen.findByText(/Only when your laptop is offline do they use your own OpenAI key/),
     ).toBeInTheDocument();
     // No key yet: the models are typed, not picked.
     expect(screen.getByLabelText('Quick model')).toHaveValue('gpt-4.1-mini');
@@ -150,5 +150,29 @@ describe('Settings → AI: the OpenAI fallback for interview prep', () => {
     });
     expect(await screen.findByText(/must set ENCRYPTION_KEY/)).toBeInTheDocument();
     expect(screen.getByLabelText('OpenAI API key')).toBeDisabled();
+  });
+
+  it("sets Learn's daily limit on the key once a key is saved", async () => {
+    const user = userEvent.setup();
+    const request = router((path, options) => {
+      if (path.startsWith('/playgrounds/ai')) {
+        const cap = options?.method === 'PUT' ? (options.body as { cap: number }).cap : 40;
+        return { cap, usedToday: 7, source: 'openai' };
+      }
+      if (path.endsWith('/models')) return MODELS;
+      return SAVED;
+    });
+    renderLearn(<AiFallbackSettings />, { request });
+    expect(await screen.findByText(/Used today: 7 of 40/)).toBeInTheDocument();
+    await user.selectOptions(
+      screen.getByLabelText('Daily limit for Learn on the OpenAI key'),
+      '100',
+    );
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(([path, o]) => path === '/playgrounds/ai' && o?.method === 'PUT'),
+      ).toBe(true),
+    );
+    expect(await screen.findByText(/Used today: 7 of 100/)).toBeInTheDocument();
   });
 });

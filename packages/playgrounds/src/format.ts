@@ -80,6 +80,25 @@ export const checkSpecSchema = z.discriminatedUnion('type', [
 ]);
 export type CheckSpec = z.infer<typeof checkSpecSchema>;
 
+/**
+ * A small variant of a code step for spaced review (`steps/<NN-id>/variants/<NN-id>/`):
+ * the same idea on other data or another field, with its own task, starter and
+ * solution (and checks.js or extra files when it needs them). Review shows one
+ * instead of the same task again; `pnpm plugins:verify` proves each one.
+ */
+export const stepVariantSchema = z.object({
+  id,
+  /** `variant.md`: the variant's task; the step's own task when absent. */
+  task: z.string().optional(),
+  starter: z.string(),
+  solution: z.string(),
+  /** Its own checks.js; the step's when absent. */
+  checks: z.string().optional(),
+  /** Extra files (e.g. variables.json), over the step's own. */
+  extra: z.record(z.string()).default({}),
+});
+export type StepVariant = z.infer<typeof stepVariantSchema>;
+
 export const stepSchema = z.object({
   /** Stable within its lesson; progress is keyed by `lessonId/stepId`. */
   id,
@@ -113,6 +132,8 @@ export const stepSchema = z.object({
   extra: z.record(z.string()).default({}),
   /** Earlier ids of this step, so renaming keeps progress. */
   formerIds: z.array(z.string()).default([]),
+  /** Review variants (code steps only); none means review repeats the step. */
+  variants: z.array(stepVariantSchema).default([]),
   /** A hash of the task, starter, solution and checks: an update that changes it sends the step to review. */
   contentHash: z.string(),
 });
@@ -141,6 +162,32 @@ export interface Plugin {
   lessons: Lesson[];
   /** Every other file the runners may need (seed, lib, check lib, questions). */
   files: Record<string, string>;
+}
+
+/**
+ * The step as one review variant asks it: its task, starter, solution, checks
+ * and extra files, with the step's key, so progress stays on the step.
+ */
+export function withVariant(step: Step, variant: StepVariant | null | undefined): Step {
+  if (!variant) return step;
+  return {
+    ...step,
+    task: variant.task ?? step.task,
+    starter: variant.starter,
+    solution: variant.solution,
+    checks: variant.checks ?? step.checks,
+    extra: { ...step.extra, ...variant.extra },
+  };
+}
+
+/**
+ * Which variant a review shows: the first review uses the first variant, the
+ * next the second, and so on, coming back to the step itself after the last.
+ */
+export function reviewVariant(step: Step, repetitions: number): StepVariant | null {
+  if (!step.variants.length) return null;
+  const i = Math.max(0, repetitions) % (step.variants.length + 1);
+  return i < step.variants.length ? step.variants[i]! : null;
 }
 
 /** One line of a check result. The same shape for every kind of check. */

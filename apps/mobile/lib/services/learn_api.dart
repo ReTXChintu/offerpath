@@ -185,13 +185,22 @@ class LearnApi {
     required bool spoken,
     required String question,
     List<String> keyPoints = const [],
+    Map<String, String?> stepContext = const {},
   }) async {
     final slash = stepKey.indexOf('/');
     final lesson = Uri.encodeComponent(stepKey.substring(0, slash < 0 ? 0 : slash));
     final step = Uri.encodeComponent(stepKey.substring(slash + 1));
     final j = await api.post(
       '/playgrounds/${Uri.encodeComponent(pluginId)}/steps/$lesson/$step/explain',
-      body: {'answer': answer.trim(), 'spoken': spoken, 'question': question, if (keyPoints.isNotEmpty) 'keyPoints': keyPoints},
+      body: {
+        'mode': 'explain-back',
+        // The step's own text, as the server's grader needs it (pluginTitle, lessonTitle, stepTitle, …).
+        'step': {for (final e in stepContext.entries) if (e.value != null) e.key: e.value},
+        'answer': answer.trim(),
+        'spoken': spoken,
+        'question': question,
+        if (keyPoints.isNotEmpty) 'keyPoints': keyPoints,
+      },
       timeout: ApiClient.aiTimeout,
     );
     if (j is! Map) throw const ApiException(status: 0, type: 'bad-reply', title: 'Unexpected reply from the server.');

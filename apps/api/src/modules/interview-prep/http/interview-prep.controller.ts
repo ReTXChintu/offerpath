@@ -32,7 +32,7 @@ import {
   MockInterviewService,
   type MockInterviewView,
 } from '../application/mock-interview.service.js';
-import { PrepAiRouter, type PrepAiSource } from '../application/prep-ai.router.js';
+import { UserAiRouter, type UserAiSource } from '../../ai/application/user-ai.router.js';
 
 const when = z
   .string()
@@ -103,7 +103,7 @@ const lessonQuestionsSchema = z.object({ count: z.number().int().min(1).max(10).
 export class InterviewPrepController {
   constructor(
     private readonly preps: InterviewPrepService,
-    private readonly ai: PrepAiRouter,
+    private readonly ai: UserAiRouter,
     private readonly cv: CvService,
     private readonly mocks: MockInterviewService,
     private readonly speechService: SpeechService,
@@ -117,7 +117,7 @@ export class InterviewPrepController {
 
   @Get('ai')
   @ApiOperation({ summary: 'Where prep AI would run right now: desktop, openai, or nowhere' })
-  async ai_(@CurrentUser() user: AuthenticatedUser): Promise<{ source: PrepAiSource | null }> {
+  async ai_(@CurrentUser() user: AuthenticatedUser): Promise<{ source: UserAiSource | null }> {
     return { source: await this.ai.canRun(user.userId) };
   }
 

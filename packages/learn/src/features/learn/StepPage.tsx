@@ -1,5 +1,7 @@
 import {
   allPassed,
+  reviewVariant,
+  withVariant,
   type CheckRun,
   type Lesson,
   type Plugin,
@@ -9,15 +11,15 @@ import type { PluginRunner, RunnerStatus } from '@offerpath/playgrounds/browser'
 import { Button, EmptyState, Spinner } from '@offerpath/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import { CodeBlock } from '../../components/CodeBlock';
 import { InlineMarkdown } from '../../components/Markdown';
+import { useAssistantScreen } from '../../components/OfferpathAssistant';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
 import { CodeEditor } from './CodeEditor';
 import { useLearnSummary, usePlugin, useProgressMap, useStepEvents } from './data';
 import { readDraft, writeDraft } from './drafts';
-import { hintText, solutionGate } from './help';
 import { CHECK_AFTER_MS, useActiveTime, useRunner } from './hooks';
+import { AiSourceNote, AskLesson, CodeReview, ExplainBack, HelpLadder } from './LessonAi';
 import { isPassed, lessonState } from './outline';
 import { ChecksPanel, LessonMarkdown, OutputPanel } from './parts';
 import { useLearnDark } from './theme';
@@ -127,26 +129,35 @@ function StepView({
   const clock = useActiveTime();
   const isCode = step.kind === 'code';
 
-  const [code, setCode] = useState(() => readDraft(pluginId, step.key) ?? step.starter ?? '');
-  const reviewStart = useRef(false);
-  const [run, setRun] = useState<CheckRun | null>(null);
-  const [running, setRunning] = useState(false);
-  const [hintsOpen, setHintsOpen] = useState(0);
-  const [solutionOpen, setSolutionOpen] = useState(false);
-  const [gateReason, setGateReason] = useState<string | null>(null);
-  const [passedNow, setPassedNow] = useState(false);
-  const lastCheckEvent = useRef(0);
-  // How this try goes, for spaced review: red runs reported, hints, the solution.
-  const attempt = useRef({ failedRuns: 0, hints: 0, solution: false });
   // A step due for review starts again from the starter and counts as a new try.
-  const [reviewing] = useState(() =>
-    (summary.data?.review ?? []).some(
+  const [reviewItem] = useState(() =>
+    (summary.data?.review ?? []).find(
       (r) =>
         r.pluginId === pluginId &&
         r.stepId === step.key &&
         new Date(r.dueAt).getTime() <= Date.now(),
     ),
   );
+  const reviewing = !!reviewItem;
+  // A review asks a fresh variant of the step when the plugin ships some (docs/learn.md).
+  const [variant] = useState(() =>
+    reviewItem ? reviewVariant(step, reviewItem.repetitions) : null,
+  );
+  const shown = useMemo(() => withVariant(step, variant), [step, variant]);
+
+  const [code, setCode] = useState(() => readDraft(pluginId, step.key) ?? shown.starter ?? '');
+  const reviewStart = useRef(false);
+  const [run, setRun] = useState<CheckRun | null>(null);
+  const [running, setRunning] = useState(false);
+  const [passedNow, setPassedNow] = useState(false);
+  // "I know this, test me": the idea and the help stay folded until the checks pass.
+  const [testing, setTesting] = useState(false);
+  const [sayOpen, setSayOpen] = useState(false);
+  const [explainOpen, setExplainOpen] = useState(false);
+  const [graded, setGraded] = useState(false);
+  const lastCheckEvent = useRef(0);
+  // How this try goes, for spaced review: red runs reported, hints, the solution.
+  const attempt = useRef({ failedRuns: 0, hints: 0, solution: false });
   const passed = passedNow || (!reviewing && isPassed(mine));
 
   // START when the step opens; the time spent is sent with each event and when it closes.
@@ -163,7 +174,7 @@ function StepView({
       if (!runner || !isCode) return;
       setRunning(true);
       try {
-        const result = await runner.check(step, source);
+        const result = await runner.check(shown, source);
         if (!result) return; // replaced by a newer run
         setRun(result);
         if (allPassed(result.checks)) {
@@ -194,11 +205,11 @@ function StepView({
 
   // A review starts from the starter, not the last code.
   useEffect(() => {
-    if (reviewing && !reviewStart.current && step.starter !== undefined) {
+    if (reviewing && !reviewStart.current && shown.starter !== undefined) {
       reviewStart.current = true;
-      setCode(step.starter);
+      setCode(shown.starter);
     }
-  }, [reviewing, step.starter]);
+  }, [reviewing, shown.starter]);
 
   // Checks run by themselves 0.7 s after typing stops (and once the runner is there).
   useEffect(() => {
@@ -209,32 +220,23 @@ function StepView({
 
   const onChange = (next: string) => {
     setCode(next);
-    writeDraft(pluginId, step.key, next === step.starter ? null : next);
+    writeDraft(pluginId, step.key, next === shown.starter ? null : next);
   };
 
-  const openHint = () => {
-    setHintsOpen((n) => Math.min(step.hints.length, n + 1));
+  // A plugin hint or an Offerpath AI rung: both count for review, like a hint.
+  const onHelp = () => {
     attempt.current.hints++;
     send('HINT', { ms: clock.take(), contentHash: step.contentHash });
   };
 
-  const openSolution = (confirmed: boolean) => {
-    const gate = solutionGate({
-      passed,
-      hintsOpened: hintsOpen,
-      secondsOnStep: clock.secondsOpen(),
-      confirmed,
-    });
-    if (!gate.allowed) {
-      setGateReason(gate.reason);
-      return;
-    }
-    setGateReason(null);
-    setSolutionOpen(true);
-    if (!passed) {
-      attempt.current.solution = true;
-      send('SOLUTION', { ms: clock.take(), contentHash: step.contentHash });
-    }
+  const onSolutionShown = () => {
+    attempt.current.solution = true;
+    send('SOLUTION', { ms: clock.take(), contentHash: step.contentHash });
+  };
+
+  const testMe = () => {
+    setTesting(true);
+    void check(code);
   };
 
   const next = nextOf(plugin, lesson, step);
@@ -260,9 +262,29 @@ function StepView({
         ? runnerStatus.message
         : null;
 
-  const hints = useMemo(
-    () => step.hints.slice(0, hintsOpen).map((_, i) => hintText(step.hints, i)),
-    [step.hints, hintsOpen],
+  const lastOfLesson = lesson.steps.at(-1)?.key === step.key;
+  const folded = testing && !passed;
+
+  // Ctrl+J's assistant sees the lesson; it teaches and the API guards its answer.
+  useAssistantScreen(
+    'Learn lesson',
+    useMemo(
+      () =>
+        [
+          `${plugin.manifest.title} · ${lesson.title} · step ${stepIndex}: ${step.title}`,
+          shown.task ? `Task: ${shown.task.slice(0, 600)}` : '',
+          run && !run.passed
+            ? `Red checks: ${run.checks
+                .filter((c) => !c.ok)
+                .map((c) => c.label)
+                .join('; ')}`
+            : '',
+          passed ? 'The learner passed this step.' : '',
+        ]
+          .filter(Boolean)
+          .join('\n'),
+      [plugin.manifest.title, lesson.title, stepIndex, step.title, shown.task, run, passed],
+    ),
   );
 
   return (
@@ -340,23 +362,70 @@ function StepView({
           <h1>{step.title}</h1>
           {reviewing && !passedNow && (
             <div className="lp-help" role="note">
-              <strong>Review.</strong> You found this step hard before. Solve it again from the
-              start; it comes back later, further apart, until it feels easy.
+              <strong>Review.</strong>{' '}
+              {variant
+                ? 'You found this step hard before. Here is the same idea on a new task; it comes back later, further apart, until it feels easy.'
+                : 'You found this step hard before. Solve it again from the start; it comes back later, further apart, until it feels easy.'}
             </div>
           )}
-          {stepIndex === 1 && lesson.concept && <LessonMarkdown content={lesson.concept} />}
-          {step.concept && <LessonMarkdown content={step.concept} />}
-          {step.interview && (
-            <div className="lp-say">
-              <strong>Say this in the interview</strong>
-              <p className="t-body" style={{ margin: 0 }}>
-                <InlineMarkdown content={step.interview.replace(/\n+/g, ' ')} />
-              </p>
+          {isCode && !passed && !reviewing && !testing && (
+            <div className="row g2 items-center wrap">
+              <Button size="sm" variant="ghost" onClick={testMe}>
+                I know this, test me
+              </Button>
+              <span className="t-caption lp-faint">
+                Skip the reading: your code is checked now, and a pass counts the step as done.
+              </span>
             </div>
+          )}
+          {folded ? (
+            <div className="lp-help" role="note">
+              <strong>Test.</strong> Write it from what you know; the checks run as you type. Pass
+              and the step is done.{' '}
+              <button type="button" className="lp-link" onClick={() => setTesting(false)}>
+                Show the lesson
+              </button>
+            </div>
+          ) : (
+            <>
+              {stepIndex === 1 && lesson.concept && <LessonMarkdown content={lesson.concept} />}
+              {step.concept && <LessonMarkdown content={step.concept} />}
+              {step.interview && (
+                <div className="lp-say">
+                  <div className="row justify-between items-center g2 wrap">
+                    <strong>Say this in the interview</strong>
+                    <Button size="sm" variant="ghost" onClick={() => setSayOpen((o) => !o)}>
+                      {sayOpen ? 'Close' : 'Practise saying it'}
+                    </Button>
+                  </div>
+                  <p className="t-body" style={{ margin: 0 }}>
+                    <InlineMarkdown content={step.interview.replace(/\n+/g, ' ')} />
+                  </p>
+                  {sayOpen && (
+                    <ExplainBack plugin={plugin} lesson={lesson} step={step} mode="say-it" />
+                  )}
+                </div>
+              )}
+            </>
           )}
 
           {step.kind === 'predict' ? (
             <PredictStep step={step} onRight={markRead} />
+          ) : step.kind === 'explain' ? (
+            <div className="col g3">
+              <ExplainBack
+                plugin={plugin}
+                lesson={lesson}
+                step={step}
+                mode="explain-back"
+                onGraded={() => setGraded(true)}
+              />
+              <div className="row g2">
+                <Button variant={graded ? 'primary' : 'ghost'} size="sm" onClick={markRead}>
+                  {graded ? (next ? 'Done, next step' : 'Done') : 'Skip for now'}
+                </Button>
+              </div>
+            </div>
           ) : !isCode ? (
             <div className="row g2">
               <Button variant="primary" onClick={markRead}>
@@ -365,63 +434,26 @@ function StepView({
             </div>
           ) : (
             <>
-              {step.task && (
+              {shown.task && (
                 <div className="col g2">
                   <strong className="t-small">Your task</strong>
-                  <LessonMarkdown content={step.task} />
+                  <LessonMarkdown content={shown.task} />
                 </div>
               )}
-              <div className="col g3">
-                <strong className="t-small">Stuck? Help comes one step at a time</strong>
-                <div className="row g2 wrap">
-                  {hintsOpen < step.hints.length && (
-                    <Button size="sm" variant="secondary" onClick={openHint}>
-                      {hintsOpen === 0 ? '1 · Hint' : `${hintsOpen + 1} · Another hint`}
-                    </Button>
-                  )}
-                  {step.solution !== undefined && !solutionOpen && (
-                    <Button size="sm" variant="ghost" onClick={() => openSolution(false)}>
-                      {passed ? 'See the official solution' : 'Solution'}
-                    </Button>
-                  )}
-                </div>
-                {hints.map((h, i) => (
-                  <div key={i} className="lp-help" data-testid="hint">
-                    <LessonMarkdown content={`**Hint ${i + 1}:** ${h.text}`} />
-                  </div>
-                ))}
-                {gateReason && (
-                  <div className="lp-help" role="alert">
-                    <p className="t-body" style={{ margin: '0 0 8px' }}>
-                      {gateReason}
-                    </p>
-                    <div className="row g2 wrap">
-                      {hintsOpen < step.hints.length && (
-                        <Button size="sm" variant="secondary" onClick={openHint}>
-                          Show a hint
-                        </Button>
-                      )}
-                      <Button size="sm" variant="ghost" onClick={() => openSolution(true)}>
-                        Show the solution anyway
-                      </Button>
-                    </div>
-                  </div>
-                )}
-                {solutionOpen && step.solution !== undefined && (
-                  <div className="col g2" aria-label="Solution">
-                    <CodeBlock code={step.solution.trimEnd()} language={step.lang ?? null} />
-                    <div className="row g2">
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        onClick={() => onChange(step.solution!)}
-                      >
-                        Put it in the editor
-                      </Button>
-                    </div>
-                  </div>
-                )}
-              </div>
+              {!folded && (
+                <HelpLadder
+                  plugin={plugin}
+                  lesson={lesson}
+                  step={shown}
+                  code={code}
+                  run={run}
+                  passed={passed}
+                  secondsOnStep={clock.secondsOpen}
+                  onHelp={onHelp}
+                  onSolutionShown={onSolutionShown}
+                  onPutSolution={onChange}
+                />
+              )}
               {passed && (
                 <div className="lp-help is-win" role="status">
                   <p className="t-body" style={{ margin: '0 0 10px' }}>
@@ -433,6 +465,37 @@ function StepView({
                   </Button>
                 </div>
               )}
+              {passed && passedNow && (
+                <CodeReview plugin={plugin} lesson={lesson} step={shown} code={code} />
+              )}
+              {passed && lastOfLesson && (
+                <div className="col g2">
+                  {explainOpen ? (
+                    <ExplainBack plugin={plugin} lesson={lesson} step={step} mode="explain-back" />
+                  ) : (
+                    <div className="row g2 items-center wrap">
+                      <Button size="sm" variant="secondary" onClick={() => setExplainOpen(true)}>
+                        Explain it back
+                      </Button>
+                      <span className="t-caption lp-faint">
+                        Optional, about a minute: answer one interview question on this lesson.
+                      </span>
+                    </div>
+                  )}
+                </div>
+              )}
+            </>
+          )}
+          {!folded && (
+            <>
+              <AskLesson
+                plugin={plugin}
+                lesson={lesson}
+                step={shown}
+                code={isCode ? code : null}
+                run={run}
+              />
+              <AiSourceNote />
             </>
           )}
         </section>
@@ -445,7 +508,7 @@ function StepView({
                 {plugin.manifest.offline ? 'runs in the app, offline' : 'runs on this computer'}
               </div>
               <div className="row g2">
-                <Button size="sm" variant="secondary" onClick={() => onChange(step.starter ?? '')}>
+                <Button size="sm" variant="secondary" onClick={() => onChange(shown.starter ?? '')}>
                   Reset
                 </Button>
                 <Button size="sm" variant="primary" onClick={() => void check(code)}>

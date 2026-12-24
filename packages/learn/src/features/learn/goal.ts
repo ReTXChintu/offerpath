@@ -185,6 +185,19 @@ export function useLearnRoutine() {
       };
     };
 
+    // Lessons the assistant added (ADD_TO_TODAY), until they are done.
+    const added = (s?.picks ?? [])
+      .map((key) => {
+        const [pluginId, lessonId] = key.split('/');
+        const plugin = plugins.find((p) => p.manifest.id === pluginId);
+        const lesson = plugin?.lessons.find((l) => l.id === lessonId);
+        if (!plugin || !lesson) return null;
+        const map = progressMap(s, plugin.manifest.id);
+        const step = lesson.steps.find((x) => !isPassed(map.get(x.key)));
+        return step ? candidate(plugin.manifest.id, lesson.id, step.key) : null;
+      })
+      .filter((c): c is RoutineCandidate<RoutineTarget> => c !== null);
+
     const path = goal.kind !== 'none' ? goalPathFor(goal, plugins, s) : null;
     const interview = (path?.stages ?? [])
       .filter((st) => st.id === 'core' || st.id === 'next')
@@ -219,6 +232,7 @@ export function useLearnRoutine() {
         : null,
       unfinished,
       reviews,
+      added,
       interview,
       next,
     });

@@ -160,14 +160,16 @@ export class SqlEngine {
   }
 
   private async expectedFor(step: SqlStep, readOnly: boolean): Promise<ResultSet> {
-    const cached = this.expected.get(step.key);
+    // Keyed by the solution too: a review variant is the same step with another solution.
+    const cacheKey = `${step.key}\u0000${step.solution ?? ''}`;
+    const cached = this.expected.get(cacheKey);
     if (cached) return cached;
     const out = await this.run(step.solution ?? '', readOnly);
     if (out.error) throw new Error(`The solution of "${step.key}" failed: ${out.error.message}`);
     const last = lastWithFields(out.results);
     if (!last) throw new Error(`The solution of "${step.key}" returns no rows.`);
     const expected = { fields: last.fields, rows: last.rows };
-    this.expected.set(step.key, expected);
+    this.expected.set(cacheKey, expected);
     return expected;
   }
 

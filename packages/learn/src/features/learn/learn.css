@@ -304,6 +304,34 @@
   border-color: color-mix(in srgb, var(--success) 40%, transparent);
 }
 
+/* Offerpath AI's answers in a lesson (design Lesson.dc.html). */
+.lp-ai {
+  background: color-mix(in srgb, var(--primary) 10%, transparent);
+  border: 1px solid color-mix(in srgb, var(--primary) 38%, transparent);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.lp-ai-title {
+  font-size: 13px;
+  color: var(--primary-hover, var(--primary));
+}
+
+.lp-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: var(--primary-hover, var(--primary));
+  text-decoration: underline;
+  cursor: pointer;
+}
+
 .lp-work {
   flex: 2 1 420px;
   min-width: 0;

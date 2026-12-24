@@ -4,8 +4,10 @@
 //   - the plugin loads (format, every step's files, hints);
 //   - every code step's solution passes all its checks;
 //   - every code step's starter fails at least one check (and does not crash the runner);
-//   - every code step has at least one hint.
+//   - every code step has at least one hint;
+//   - every review variant's solution passes and its starter fails, like its step.
 /* eslint-disable no-console -- a command-line script */
+import { withVariant } from '@offerpath/playgrounds';
 import { createNodeChecker } from '@offerpath/playgrounds/node';
 
 import { BUILT_IN, bundlePlugin } from './build.mjs';
@@ -29,9 +31,20 @@ for (const id of only) {
   const problems = [];
   let verified = 0;
   let total = 0;
-  for (const lesson of plugin.lessons) {
-    for (const step of lesson.steps) {
-      if (step.kind !== 'code') continue;
+  // Each step, then each of its review variants, as the step it becomes.
+  const checked = plugin.lessons.flatMap((lesson) =>
+    lesson.steps
+      .filter((step) => step.kind === 'code')
+      .flatMap((step) => [
+        { step, key: step.key },
+        ...step.variants.map((v) => ({
+          step: withVariant(step, v),
+          key: `${step.key} (variant ${v.id})`,
+        })),
+      ]),
+  );
+  {
+    for (const { step, key } of checked) {
       total++;
       const t = Date.now();
       const mine = [];
@@ -52,9 +65,9 @@ for (const id of only) {
       else if (sta.passed) mine.push('starter passes every check (it should fail)');
       else if (sta.stopped) mine.push(`starter was stopped: ${sta.checks[0]?.message}`);
       const ms = String(Date.now() - t).padStart(5);
-      const label = `${step.key}`.padEnd(52);
+      const label = `${key}`.padEnd(52);
       if (mine.length) {
-        problems.push(...mine.map((p) => `${step.key}: ${p}`));
+        problems.push(...mine.map((p) => `${key}: ${p}`));
         console.log(`  FAIL ${label} ${ms} ms`);
       } else {
         verified++;
@@ -67,7 +80,7 @@ for (const id of only) {
   }
   await checker.close();
   console.log(
-    `${id}: ${verified}/${total} code steps verified in ${((Date.now() - started) / 1000).toFixed(1)} s.`,
+    `${id}: ${verified}/${total} code steps and variants verified in ${((Date.now() - started) / 1000).toFixed(1)} s.`,
   );
   if (problems.length) {
     failed++;

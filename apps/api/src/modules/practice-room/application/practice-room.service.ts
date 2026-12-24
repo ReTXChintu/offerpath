@@ -24,7 +24,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js'
 import { RecordingAIProvider } from '../../ai/infrastructure/recording-ai.provider.js';
 import { CvService } from '../../interview-prep/application/cv.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
-import { NoPrepAiError, PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
+import { NoUserAiError, UserAiRouter } from '../../ai/application/user-ai.router.js';
 import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import {
   LINK_TTL_MS,
@@ -170,7 +170,7 @@ export class PracticeRoomService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly fallback: AiFallbackService,
-    private readonly router: PrepAiRouter,
+    private readonly router: UserAiRouter,
     private readonly preps: InterviewPrepService,
     private readonly cv: CvService,
     private readonly signal: RoomSignalGateway,
@@ -586,7 +586,7 @@ export class PracticeRoomService {
         ),
       ));
     } catch (error) {
-      if (error instanceof NoPrepAiError) throw Problems.aiUnavailable(error.message);
+      if (error instanceof NoUserAiError) throw Problems.aiUnavailable(error.message);
       throw Problems.aiUnavailable(describeAIFailure(error));
     }
 
@@ -665,7 +665,7 @@ export class PracticeRoomService {
       const provider: AIProvider = new RecordingAIProvider(openai, this.prisma);
       return await roomHintsAgent.run(provider, input, { userId });
     } catch (error) {
-      if (error instanceof NoPrepAiError) throw Problems.aiUnavailable(error.message);
+      if (error instanceof NoUserAiError) throw Problems.aiUnavailable(error.message);
       if (error instanceof Error && 'getStatus' in error) throw error;
       throw Problems.aiUnavailable(describeAIFailure(error));
     }

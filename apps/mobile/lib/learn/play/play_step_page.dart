@@ -145,7 +145,7 @@ class _PlayStepPageState extends State<PlayStepPage> {
   static String _cut(String s, int max) => s.length <= max ? s : '${s.substring(0, max)}…';
 
   void _explainBack(PlayStep step) {
-    pushLearn<void>(context, (_) => ExplainBackPage(api: widget.controller.api, pluginId: widget.content.pluginId, step: step, recorder: widget.recorder));
+    pushLearn<void>(context, (_) => ExplainBackPage(api: widget.controller.api, pluginId: widget.content.pluginId, step: step, pluginTitle: widget.content.title, lessonTitle: _found?.$1.title ?? '', recorder: widget.recorder));
   }
 
   @override

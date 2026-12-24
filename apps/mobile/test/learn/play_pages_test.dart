@@ -277,7 +277,7 @@ void main() {
       final recorder = FakeAnswerRecorder();
       await tester.pumpWidget(
         MaterialApp(
-          home: ExplainBackPage(api: LearnApi(fake.client()), pluginId: 'sql', step: step(), recorder: recorder),
+          home: ExplainBackPage(api: LearnApi(fake.client()), pluginId: 'sql', step: step(), pluginTitle: 'SQL', lessonTitle: 'Joins', recorder: recorder),
         ),
       );
       await tester.pumpAndSettle();
@@ -302,6 +302,9 @@ void main() {
       expect(find.text('Say instead: COUNT(*) counts the row of NULLs a LEFT JOIN adds.'), findsOneWidget);
       final body = fake.requests.firstWhere((r) => r.path.endsWith('/explain')).body as Map;
       expect(body['spoken'], isTrue);
+      expect(body['mode'], 'explain-back');
+      expect((body['step'] as Map)['stepTitle'], isNotEmpty);
+      expect((body['step'] as Map)['pluginTitle'], isNotEmpty);
       expect(body['keyPoints'], ['COUNT(*) counts rows; COUNT of a column skips NULLs.']);
       await close(tester);
     });
@@ -396,7 +399,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.textContaining('SELECT COUNT(p.id)'), findsNothing);
     expect(find.textContaining('An implementation sketch was removed'), findsOneWidget);
-    expect((fake.requests.last.body as Map)['page'], 'lesson');
+    expect((fake.requests.last.body as Map)['page'], 'Learn lesson');
   });
 
   testWidgets("Read in depth on a prep lesson opens the plugin lesson that teaches it", (tester) async {

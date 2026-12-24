@@ -84,12 +84,14 @@ void main() {
           'improvedAnswer': 'A LEFT JOIN keeps…',
         }),
       );
-    final grade = await LearnApi(fake.client()).explainBack(pluginId: 'sql', stepKey: 'joins/count', answer: ' COUNT counts everything ', spoken: true, question: 'Explain', keyPoints: ['NULLs']);
+    final grade = await LearnApi(fake.client()).explainBack(pluginId: 'sql', stepKey: 'joins/count', answer: ' COUNT counts everything ', spoken: true, question: 'Explain', keyPoints: ['NULLs'], stepContext: {'pluginTitle': 'SQL', 'lessonTitle': 'Joins', 'stepTitle': 'Count', 'language': null});
     expect(grade.score, 6);
     expect(grade.feedback.corrections.single.$3, 'COUNT(p.id) skips the NULL rows.');
     expect(grade.feedback.improvedAnswer, 'A LEFT JOIN keeps…');
     final body = fake.requests.last.body as Map;
     expect(body, {
+      'mode': 'explain-back',
+      'step': {'pluginTitle': 'SQL', 'lessonTitle': 'Joins', 'stepTitle': 'Count'},
       'answer': 'COUNT counts everything',
       'spoken': true,
       'question': 'Explain',

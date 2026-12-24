@@ -76,6 +76,17 @@ describe('routine', () => {
     expect(items.map((i) => i.key)).toEqual(['a']);
   });
 
+  it('always lists lessons the user added, after due review and before the rest', () => {
+    const { items } = buildRoutine({
+      goalMinutes: 10,
+      doneMinutes: 10,
+      reviews: [c('r', 2)],
+      added: [c('sql/windows/latest', 5)],
+      interview: [c('i', 5)],
+    });
+    expect(items.map((i) => i.kind)).toEqual(['review', 'added']);
+  });
+
   it('does not repeat a step', () => {
     const { items } = buildRoutine({
       goalMinutes: 60,

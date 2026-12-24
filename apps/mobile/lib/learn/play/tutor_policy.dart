@@ -5,8 +5,10 @@
 /// never shows on a lesson's "Ask the tutor".
 library;
 
-/// The page name the phone sends to the assistant from a lesson.
-const lessonAssistantPage = 'lesson';
+/// The page name the phone sends to the assistant from a lesson: the same as
+/// the desktop's, so the API applies the tutor policy's guard to the reply
+/// (`LEARN_LESSON_PAGE` in apps/api/src/modules/assistant/application/assistant.service.ts).
+const lessonAssistantPage = 'Learn lesson';
 
 const codeRedactedNotice = '_(An implementation sketch was removed — working it out yourself is the point.)_';
 

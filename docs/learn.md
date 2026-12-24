@@ -20,11 +20,11 @@ The old Learn (technologies, AI-written concepts, routines, recall) is still the
 ### The daily loop
 
 - **Today's Learn card** (on Today, under the mission) shows the minutes against the daily goal (change it there), the streak with its free day, and a routine that fills the goal in this order: the daily mission, the step you stopped in, the reviews due today (one item, about two minutes each), lessons for the next interview, then the next lessons of your plugins. The mission, the unfinished step and due reviews are always there; the rest only while minutes are left. Below it, this week's days. (`packages/playgrounds/src/loop/routine.ts`, `features/learn/TodayLearnCard.tsx`.)
-- **Spaced review.** A pass that was hard (more than two red runs reported, a hint, or the solution) puts the step in review for tomorrow. Opening a due step starts it again from the starter, with a "Review" note; its pass is rescheduled with SM-2 from `packages/shared` (about 6, then 15 days), and three clean reviews take it out. A review that needs the solution starts the ladder again. Plugins can't ship fresh variants yet; `ReviewItem.variant` is the seam for phase 6's AI variants. (`loop/review.ts`.)
+- **Spaced review.** A pass that was hard (more than two red runs reported, a hint or AI rung, or the solution) puts the step in review for tomorrow, and so does a low explain-back. Opening a due step starts it again from the starter, with a "Review" note; its pass is rescheduled with SM-2 from `packages/shared` (about 6, then 15 days), and three clean reviews take it out. A review that needs the solution starts the ladder again. When the plugin ships **review variants** for the step, a review asks the next variant in turn (the same idea on other data), then the step itself; progress stays on the step. `ReviewItem.variant` stays the seam for phase 6's AI variants. (`loop/review.ts`, `format.ts`: `reviewVariant`, `withVariant`.)
 - **The path by goal** (`/learn/path`). The goal is the next interview (the soonest prep: its job's technologies and its "Learn first" topics), or skills you pick (kept on this device for now). Each skill is matched to plugin lessons: a plugin's topic ("PostgreSQL") takes all its lessons; other words ("window functions", "GraphQL fragments") take the lessons whose titles or steps name them. Matched lessons come in each plugin's order, in four stages: *Foundations* (done), *Core for this job* (started, then up to three of the most asked about), *Next up*, and *Stretch* (projects and nice-to-know). Lessons of plugins you removed show **Install**; skills no plugin covers are named. "By plugin" lists every lesson. (`loop/path.ts`.)
 - **Progress** (`/learn/progress`): steps done, minutes this week, the streak, checks passed on the first try (no red run reported, no hint, no solution), readiness for each goal skill (the share of its steps passed), weak spots (the review list, with why and when), the last five weeks, and a table per plugin.
 - **Read in depth** on an interview prep lesson opens the plugin lesson that teaches the topic (installing the plugin if needed). Only when no plugin matches does it add the topic to the old Learn as before.
-- **The assistant** can start a lesson: `START_LESSON` ("teach me GraphQL fragments"), see `docs/assistant.md`.
+- **The assistant** can start a lesson: `START_LESSON` ("teach me GraphQL fragments"), and `ADD_TO_TODAY` ("put window functions on today") adds a plugin lesson to today's Learn card as "You added this for today", always listed after due review; it stays for a week until its steps are done (`StudyDay.picks`). A topic no plugin lesson teaches still goes to the old routine. See `docs/assistant.md`.
 
 ### On the phone
 
@@ -32,7 +32,7 @@ The phone's Learn tab starts with the new Learn and its Review (plan phase 7; `a
 
 - **Today's Learn card**: minutes against the goal, the streak with its free day, the next interview, and the routine from `GET /playgrounds/today` (the same order as the desktop's, without the daily mission, which lives on the desktop). Then Continue, the review count, the installed plugins and Progress (totals, streak, first tries, readiness for the next interview, the last five weeks, each plugin).
 - **Steps**: reading steps are read and marked done (PASS); a plugin's predict steps are answered (PASS when right). Code steps are **read and predicted**, because the checks run on the desktop: "Which line is wrong?" when the starter is a full attempt one line away from the solution, and "Which line fills the gap?" (the solution with its key line blanked out, among lines from the plugin's other solutions). Both are made when the plugins are built (`packages/playgrounds/src/phone.ts`), with no runner and no AI. A code step is passed only on the desktop.
-- **The tutor policy on the phone**: hints come from the API through `enforceNoCode`, and the phone strips code blocks again. The wrong line's fix and the gap question show most of the answer, so they sit behind the desktop's solution gate (a hint first, ten minutes on the step, or "Show it anyway", sent as SOLUTION), and are free once the step is passed. **Ask the tutor** opens the assistant with the page `lesson` and the lesson's text, and the phone removes code blocks from its answers there.
+- **The tutor policy on the phone**: hints come from the API through `enforceNoCode`, and the phone strips code blocks again. The wrong line's fix and the gap question show most of the answer, so they sit behind the desktop's solution gate (a hint first, ten minutes on the step, or "Show it anyway", sent as SOLUTION), and are free once the step is passed. **Ask the tutor** opens the assistant with the page `Learn lesson` (the same as the desktop, so the API guards the reply) and the lesson's text; the phone removes code blocks from its answers once more. **Explain it back** sends `mode: explain-back` and the step's own text (`step`) with the answer, as the API's grader requires.
 - **Review cards**: the due review items, one at a time, as a read-and-predict question. Right first time sends a clean PASS (SM-2 moves it further out); a miss sends PASS with `solution: true`, so it comes back the next day. A step with nothing to predict asks "I know how" or "Not yet".
 - **Explain it back**: speak (recorded, then written down by `POST /interview-preps/speech/transcribe` with the user's OpenAI key; without a key, the phone's own dictation) or type, then grade with line-by-line corrections through phase 2's explain endpoint (below).
 - **Interview questions**: each plugin's `questions.md`, with model answers and "Practise with the tutor".
@@ -43,12 +43,34 @@ Learn is **dark by default** (user decision, 2026-12-24): while a Learn page is 
 
 ### One step
 
-1. Read the short idea, then the task.
+1. Read the short idea, then the task. Or press **I know this, test me**: the idea, the interview block and the help fold away, your own code is checked at once, and a pass counts the step as done (with no hint or solution it stays out of review).
 2. Edit the starter. About 0.7 s after you stop typing, the checks run by themselves (Ctrl+Enter runs them now). Each check is one line: ✓ with its name, or ✗ with "expected … got …" and a friendly message.
-3. Stuck? **Hint 1** is the plugin's own hint (offline, free). The **solution** is behind the tutor's escalation gate: open a hint first, spend ten minutes on the step, or confirm "Show the solution anyway". Once your checks pass it is free.
-4. All green: the step is saved as passed and **Next step** moves on.
+3. Stuck? Help comes one rung at a time (design `Lesson.dc.html`):
+   - **Hint** is the plugin's own hint (offline, free), then **Another hint**;
+   - **Explain the red check**: Offerpath AI explains the first red check (what it expected, what your result shows, the usual kind of mistake) at the EXPLAIN_ERROR rung, with no code, and ends with one question;
+   - **A bigger hint** (HINT), then **Show the approach** (SHOW_APPROACH, numbered prose steps);
+   - the **solution**, behind the tutor's escalation gate: one lower rung first (a plugin hint or any AI rung), ten minutes on the step, or "Show the solution anyway". Once your checks pass it is free. The solution is always the plugin's own file, never AI.
+   Every rung counts as a hint for spaced review.
+4. All green: the step is saved as passed and **Next step** moves on. Then, optionally:
+   - **Review my code**: Offerpath AI goes through your passing code line by line as `{quote, problem, better}`; the quote is your own code, the "better" is words, never code;
+   - on a lesson's last step, **Explain it back**: one interview-style question on the lesson, spoken or typed, graded line by line (score, covered, missed, corrections, a stronger answer in prose). A score under 5 puts the step in review (`EXPLAIN_LOW`).
+5. **Ask about this lesson** (under the step) is a short conversation with Offerpath AI about the idea, your code and the red checks. It teaches and says what to look at next; it never writes your answer.
+6. **Practise saying it** on the "Say this in the interview" block: say the point in your own words (or type it), and it is graded the same way. `explain` steps (`prompt:` and `keyPoints:`) use the explain-back box as the step itself.
 
-Help follows the binding tutor policy (`packages/ai/src/agents/policy.ts`): no code below SHOW_SOLUTION. Plugin hints are rungs below the solution, so they go through `enforceNoCode` like any tutor answer, and a code block in a hint is replaced by a notice. A test checks every built-in hint (`packages/learn/src/features/learn/learn.test.tsx`). The AI rungs (Explain the red check, more hints, review my code, explain it back) come in plan phase 2 and use the same seam (`features/learn/help.ts`).
+Speaking uses the existing transcription (`POST /interview-preps/speech/transcribe`, your OpenAI key; Win+H or the browser's own speech as fallbacks), through the shared Speak button.
+
+### Offerpath AI and the tutor policy
+
+Help follows the binding tutor policy (`packages/ai/src/agents/policy.ts`): no code below SHOW_SOLUTION, and nothing in Learn's AI is at SHOW_SOLUTION. It is enforced in four places:
+
+1. Every Learn prompt starts with `NO_CODE_SYSTEM_BLOCK`, word for word (`packages/ai/src/agents/learn.agent.ts`: `learn-tutor`, `learn-ask`, `learn-code-review`, `learn-explain-grader`).
+2. Every answer goes through `enforceNoCodeInProse` on the API: code blocks, code-like inline spans (`WHERE rn = 1`, `ORDER BY created_at DESC`, `{ id name }`, a call with arguments) and bare SQL, GraphQL or JS statement lines are removed; names stay (`ROW_NUMBER()`, `PARTITION BY`). A correction whose quote is not really the learner's code or words is dropped.
+3. The page puts each AI text through the same guard again before showing it (`features/learn/LessonAi.tsx`).
+4. Regression tests: `policy.test.ts` and `learn.test.ts` (each agent with a model that hands over the answer, and adversarial questions such as "just give me the code"), `learn-ai.service.spec.ts` on the API, `lesson-ai.test.tsx` on the page.
+
+Plugin hints are rungs below the solution too, so they go through `enforceNoCode`, and a code block in a hint is replaced by a notice; a test checks every built-in hint. Ctrl+J's assistant also sees the lesson (`useAssistantScreen('Learn lesson', …)`), and on a lesson page its reply goes through the same guard.
+
+**Where the AI runs.** Through the `UserAiRouter` (`apps/api/src/modules/ai/application/user-ai.router.ts`), as interview prep and the assistant do: Claude on your desktop first, then your own OpenAI key. On the key, Learn has a **daily limit** (`UserPreferences.learnAiDailyCap`, default 40, 0 turns it off; Settings → AI, under the key): each call on the key counts in `StudyDay.aiCalls`, and once it is reached the call is refused with "You've used today's N Learn AI calls on your OpenAI key…". Claude on the desktop is never counted. The step page says where the AI runs and, on the key, how many calls are used today.
 
 ## Where code runs
 
@@ -80,6 +102,20 @@ plugins/sql/
       checks.js                only for "check: script"
       variables.json           any other file is passed to the plugin as step.extra
 ```
+
+A code step can ship **review variants**:
+
+```
+    steps/03-top-n-per-group/
+      variants/01-top-2-by-units/
+        variant.md               the variant's task (the step's own when absent)
+        starter.sql
+        solution.sql
+        checks.js                optional; the step's when absent
+        variables.json           optional extra files, over the step's
+```
+
+Variants are written by hand (the converters leave them alone); `pnpm plugins:verify` proves each one like a step. SQL ships four (inner join, left join, group by, top N per group) and GraphQL two (first query, arguments).
 
 The number in a folder name only orders it; ids come from the name after it (`05-windows` → `windows`).
 
@@ -195,7 +231,11 @@ The server keeps what the user installed, progress per step, review items and st
 | POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/events` | `{ type: START\|CHECK\|HINT\|SOLUTION\|PASS, ms, failedChecks, contentHash, pluginVersion, tz, attempt }`: updates the step, the study day, the streak and (with PASS and `attempt: { failedRuns, hints, solution }`) spaced review in one call |
 | GET | `/playgrounds/today?tz=` | For the phone, which has no catalogue: the routine (targets `{pluginId, lessonId, stepId}`), due review cards, installed plugins with counts and their next step, the next interview's readiness and the totals (`buildLearnToday`, `loop/today.ts`) |
 | GET | `/playgrounds/:pluginId/content` | For the phone: the plugin's lessons and steps to read (no solutions), the read-and-predict questions and the interview questions; hints through `enforceNoCode` |
-| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/explain` | Phase 2's explain-back grader. The phone sends `{ answer, spoken, question, keyPoints }` and reads `{ score, feedback, corrections: {quote, problem, better}[], improvedAnswer, covered, missed }` (also `{ grade: { lines, stronger } }`); until the server has it, the phone says grading isn't there yet |
+| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/tutor` | `{ kind, step, code, failedCheck, priorHints }` → `{ message, question, redacted, source }`: a rung below the solution (CONCEPT_REMINDER … SHOW_APPROACH; SHOW_SOLUTION is refused). EXPLAIN_ERROR needs a red check |
+| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/ask` | `{ step, question, code, failedChecks, history }` → `{ answer, redacted, source }` |
+| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/review-code` | `{ step, code, solution }` → `{ summary, lines: {quote, problem, better}[] }`; only once the step is passed (409 before) |
+| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/explain` | `{ step, mode: explain-back\|say-it, question, keyPoints, answer, spoken }` → the grade; kept in `ExplainBack`; a low explain-back adds a review item |
+| GET / PUT | `/playgrounds/ai` | `{ cap, usedToday, source }`; PUT `{ cap }` sets the daily limit on the OpenAI key |
 | POST | `/interview-preps/:id/lessons/:lessonId/read-in-depth` | `{ pluginId? }` → `{ pluginId, lessonId, name }` when a plugin teaches it, else the old `{ technologyId, name }` |
 
 - The learning day has the same 06:00 boundary as the daily plan, in the device's zone (`tz`) or the server's.
@@ -206,9 +246,11 @@ The server keeps what the user installed, progress per step, review items and st
 
 - `packages/playgrounds`: the format and loader, compare messages, the QuickJS host (async host calls, virtual timers, a stopped loop, a promise that never resolves), both engines (PGlite for real), the worker runner (a killed worker, newest run wins), the streak.
 - `apps/api`: `playgrounds.service.spec.ts` (events, time cap, goal and streak, the 06:00 boundary, install and remove).
-- `packages/learn`: the step page (live checks, the gated solution, hints without code, the saved pass), home and plugin pages, and the tutor-policy check over every built-in hint.
+- `packages/learn`: the step page (live checks, the gated solution, hints without code, the saved pass), home and plugin pages, and the tutor-policy check over every built-in hint; `lesson-ai.test.tsx` (Explain the red check, the bigger hint and the gate, the daily limit, Ask about this lesson, I know this, Review my code, Practise saying it, an explain step, a review with a variant), all with AI answers that try to hand over code.
+- `packages/ai`: `policy.test.ts` (the prose guard) and `learn.test.ts` (every Learn agent under a model that hands over the answer and adversarial questions).
 - `packages/playgrounds` `phone.test.ts`: the read-and-predict questions (wrong line only from a one-line difference, the gap's distractors from the same language, no randomness, no solution sent), `questions.md`, and `buildLearnToday`.
+- `apps/api`: `learn-ai.service.spec.ts` (desktop first, the OpenAI key, the daily limit, also when the desktop drops mid-call, review only after a pass, explain-back to review) and the assistant's ADD_TO_TODAY for a lesson and its guarded reply on a lesson page.
 - `apps/api`: `today` (the routine, the next interview's readiness) and `content` (hints under the tutor policy, no solutions).
 - `apps/mobile`: `test/services/learn_api_test.dart` (offline copies, the event outbox, explain-back and transcription bodies) and `test/learn/play_pages_test.dart` (the Today card, read and predict with the gate, review cards, explain it back by voice, the tutor without code, Read in depth, progress).
-- `apps/web/e2e`: Playwright (`pnpm --filter @offerpath/web e2e`): open a GraphQL lesson, type the solution, every check green, the pass saved; and the same for SQL on PGlite.
-- `pnpm plugins:verify`: every built-in plugin, in CI.
+- `apps/web/e2e`: Playwright (`pnpm --filter @offerpath/web e2e`): open a GraphQL lesson, type the solution, every check green, the pass saved; the same for SQL on PGlite; and fail twice, then pass: the try is reported with three red runs and the step is a weak spot due tomorrow.
+- `pnpm plugins:verify`: every built-in plugin and every review variant, in CI.

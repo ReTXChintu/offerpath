@@ -34,7 +34,11 @@ import {
 } from '../domain/delivery.js';
 import { STAGES, pace, settle, type Stage } from '../domain/mock-pacing.js';
 
-import { NoPrepAiError, PrepAiRouter, type PrepAiSource } from './prep-ai.router.js';
+import {
+  NoUserAiError,
+  UserAiRouter,
+  type UserAiSource,
+} from '../../ai/application/user-ai.router.js';
 
 export type MockStatus = MockInterview['status'];
 
@@ -72,7 +76,7 @@ export interface MockInterviewView {
   stages: Stage[];
   awaitingReply: boolean;
   replying: boolean;
-  aiSource: PrepAiSource | null;
+  aiSource: UserAiSource | null;
   turns: MockTurnView[];
   answered: number;
   report: MockReportOutput | null;
@@ -149,7 +153,7 @@ const VERDICT_LABEL: Record<MockReportOutput['verdict'], string> = {
  * English, then writes a report.
  *
  * Every reply runs while the user waits (AI on the desktop, else the OpenAI
- * fallback, `PrepAiRouter`); an answer is saved before the AI runs, so a
+ * fallback, `UserAiRouter`); an answer is saved before the AI runs, so a
  * failed reply is retried rather than retyped. The report is written in the
  * background and announced to the phone; one waiting for an offline desktop
  * starts when it comes back.
@@ -163,7 +167,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly ai: PrepAiRouter,
+    private readonly ai: UserAiRouter,
     private readonly hub: HubService,
     private readonly push: PushService,
     private readonly fallback: AiFallbackService,
@@ -435,7 +439,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       );
 
       let output;
-      let source: PrepAiSource;
+      let source: UserAiSource;
       try {
         ({ result: output, source } = await this.ai.run(userId, (provider) =>
           mockInterviewerAgent.run(
@@ -451,7 +455,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         ));
       } catch (error) {
         const message =
-          error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 500);
+          error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 500);
         this.logger.warn(`Mock interview ${id}: reply failed: ${message}`);
         await this.prisma.mockInterview.update({ where: { id }, data: { error: message } });
         throw Problems.aiUnavailable(message);
@@ -591,7 +595,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       this.announce(userId, id, cleaned);
     } catch (error) {
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 500);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 500);
       this.logger.warn(`Mock interview ${id}: report failed: ${message}`);
       await this.prisma.mockInterview
         .update({ where: { id }, data: { status: 'FAILED', error: message } })
@@ -673,7 +677,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       stages: [...STAGES],
       awaitingReply: interview.status === 'IN_PROGRESS' && last?.speaker === 'CANDIDATE',
       replying: this.replying.has(interview.id),
-      aiSource: (interview.aiSource as PrepAiSource | null) ?? null,
+      aiSource: (interview.aiSource as UserAiSource | null) ?? null,
       turns: interview.turns.map((t) => toTurnView(t, reveal)),
       answered: interview.turns.filter((t) => t.speaker === 'CANDIDATE').length,
       report: (interview.report as MockReportOutput | null) ?? null,

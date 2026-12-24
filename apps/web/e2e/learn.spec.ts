@@ -28,9 +28,10 @@ fragment UserCard on User {
 interface Event {
   path: string;
   type: string;
+  attempt?: { failedRuns: number; hints: number; solution: boolean };
 }
 
-function summary(progress: unknown[] = []) {
+function summary(progress: unknown[] = [], review: unknown[] = []) {
   const today = { date: '2026-12-24', minutes: 3, steps: 0, goalMet: false };
   return {
     goalMinutes: 20,
@@ -39,22 +40,27 @@ function summary(progress: unknown[] = []) {
     days: [today],
     progress,
     installed: null,
-    review: [],
+    review,
   };
 }
 
 async function fakeApi(page: Page, events: Event[]) {
   const passed: unknown[] = [];
+  const review: unknown[] = [];
   await page.route('**/api/v1/**', async (route: Route) => {
     const url = new URL(route.request().url());
     const path = url.pathname.replace(/^.*\/api\/v1/, '');
     const json = (body: unknown, status = 200) =>
       route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(body) });
-    if (path === '/playgrounds/summary') return json(summary(passed));
+    if (path === '/playgrounds/summary') return json(summary(passed, review));
     const event = /^\/playgrounds\/([^/]+)\/steps\/([^/]+)\/([^/]+)\/events$/.exec(path);
     if (event && route.request().method() === 'POST') {
-      const body = route.request().postDataJSON() as { type: string; contentHash: string };
-      events.push({ path, type: body.type });
+      const body = route.request().postDataJSON() as {
+        type: string;
+        contentHash: string;
+        attempt?: Event['attempt'];
+      };
+      events.push({ path, type: body.type, attempt: body.attempt });
       const progress = {
         pluginId: event[1],
         stepId: `${event[2]}/${event[3]}`,
@@ -68,6 +74,20 @@ async function fakeApi(page: Page, events: Event[]) {
         lastAt: '2026-12-24T18:00:00.000Z',
       };
       if (body.type === 'PASS') passed.push(progress);
+      // The API's rule (packages/playgrounds loop/review.ts): a pass after more than
+      // two red runs, a hint or the solution puts the step in review for tomorrow.
+      const a = body.attempt;
+      if (body.type === 'PASS' && a && (a.failedRuns > 2 || a.hints > 0 || a.solution)) {
+        review.push({
+          pluginId: event[1],
+          stepId: `${event[2]}/${event[3]}`,
+          reason: a.solution ? 'SOLUTION' : a.failedRuns > 2 ? 'FAILED' : 'HINT',
+          dueAt: '2026-12-25T18:00:00.000Z',
+          repetitions: 0,
+          intervalDays: 1,
+          hasVariant: false,
+        });
+      }
       return json({
         progress,
         today: { date: '2026-12-24', minutes: 4, steps: passed.length, goalMet: false },
@@ -155,4 +175,53 @@ test('SQL runs on real PostgreSQL in the page (PGlite in a worker)', async ({ pa
   await expect
     .poll(() => events.filter((e) => e.type === 'PASS').map((e) => e.path))
     .toEqual(['/playgrounds/sql/steps/basics/select-basics/events']);
+});
+
+test('fail twice, then pass: the step is due for review tomorrow', async ({ page }) => {
+  const events: Event[] = [];
+  await fakeApi(page, events);
+  // Red runs are reported at most every 20 s, so the test moves the page's clock on.
+  await page.clock.install({ time: new Date('2026-12-24T18:00:00') });
+
+  await page.goto('/learn/graphql/basics/fragments');
+  await expect(page.getByRole('heading', { name: 'Fragments' })).toBeVisible();
+  const checks = page.getByRole('status', { name: 'Checks' });
+  // The starter is checked by itself and is red: one red run.
+  await expect(checks.locator('[data-ok="false"]').first()).toBeVisible();
+  await expect.poll(() => events.filter((e) => e.type === 'CHECK').length).toBe(1);
+
+  const editor = page.locator('.cm-content');
+  const typeCode = async (code: string) => {
+    await editor.click();
+    await page.keyboard.press('Control+A');
+    await page.keyboard.press('Delete');
+    await page.keyboard.insertText(code);
+  };
+
+  // Two wrong tries of my own.
+  for (const [i, wrong] of [
+    'query { users { id } }',
+    'query { users { id name } post(id: "1") { title } }',
+  ].entries()) {
+    await page.clock.fastForward(21_000);
+    await typeCode(wrong);
+    await page.clock.fastForward(1_000);
+    await expect.poll(() => events.filter((e) => e.type === 'CHECK').length).toBe(i + 2);
+    await expect(checks.locator('[data-ok="false"]').first()).toBeVisible();
+  }
+
+  // Then it passes, and the try is reported as hard.
+  await typeCode(SOLUTION);
+  await page.clock.fastForward(1_000);
+  await expect(page.getByText('Step done.')).toBeVisible();
+  await expect
+    .poll(() => events.find((e) => e.type === 'PASS')?.attempt)
+    .toEqual({ failedRuns: 3, hints: 0, solution: false });
+
+  // The progress page lists it as a weak spot, due tomorrow.
+  await page.goto('/learn/progress');
+  const weak = page.getByRole('region', { name: 'Weak spots' });
+  await expect(weak.getByRole('link', { name: 'GraphQL · Fragments' })).toBeVisible();
+  await expect(weak).toContainText('failed the checks more than twice');
+  await expect(weak).toContainText('tomorrow');
 });

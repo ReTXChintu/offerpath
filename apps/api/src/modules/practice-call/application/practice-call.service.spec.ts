@@ -3,10 +3,7 @@ import type { AppConfig } from '@offerpath/config';
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import type { CvService } from '../../interview-prep/application/cv.service.js';
 import type { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
-import {
-  NoPrepAiError,
-  type PrepAiRouter,
-} from '../../interview-prep/application/prep-ai.router.js';
+import { NoUserAiError, type UserAiRouter } from '../../ai/application/user-ai.router.js';
 import type { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import {
   gradableDuringCall,
@@ -141,7 +138,7 @@ function setup({ ai = 'ok' as 'ok' | 'offline', key = true } = {}) {
   const agentCalls: string[] = [];
   const router = {
     run: async (_u: string, call: (p: unknown) => Promise<unknown>) => {
-      if (ai === 'offline') throw new NoPrepAiError();
+      if (ai === 'offline') throw new NoUserAiError();
       const provider = {
         structured: async (req: { schemaName: string }) => {
           agentCalls.push(req.schemaName);
@@ -159,7 +156,7 @@ function setup({ ai = 'ok' as 'ok' | 'offline', key = true } = {}) {
       };
       return { result: await call(provider), source: 'desktop' };
     },
-  } as unknown as PrepAiRouter;
+  } as unknown as UserAiRouter;
   const secrets: Record<string, unknown>[] = [];
   const fallback = {
     available: true,

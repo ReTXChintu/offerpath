@@ -9,7 +9,7 @@ grammar under each answer. At the end it writes a report: an overall score and
 verdict, each question with what was said and what would have been better,
 and language feedback.
 
-AI runs like the rest of interview prep (`PrepAiRouter`): Claude on the user's
+AI runs like the rest of interview prep (`UserAiRouter`): Claude on the user's
 desktop first, the user's own OpenAI key when the desktop is offline. Turns
 use the fast model, the report uses the reasoning model.
 
@@ -228,7 +228,7 @@ web only.
 ## Voice mode
 
 A voice mock interview is the same interviewer (stages, follow-ups,
-cross-questions, the report, the `PrepAiRouter`, Claude on the desktop first)
+cross-questions, the report, the `UserAiRouter`, Claude on the desktop first)
 spoken aloud, with the camera on. It feels like a real video interview: no
 feedback during it unless the setup asks for it.
 

@@ -3,7 +3,7 @@ import type { AppConfig } from '@offerpath/config';
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import type { CvService } from '../../interview-prep/application/cv.service.js';
 import type { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
-import type { PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
+import type { UserAiRouter } from '../../ai/application/user-ai.router.js';
 import type { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import { hashRoomToken } from '../domain/room-link.js';
 
@@ -171,7 +171,7 @@ function setup(options: { env?: Partial<typeof ENV>; openaiKey?: boolean } = {})
       };
       return { result: await call(provider), source: 'desktop' };
     },
-  } as unknown as PrepAiRouter;
+  } as unknown as UserAiRouter;
 
   const addedQuestions: unknown[] = [];
   const preps = {

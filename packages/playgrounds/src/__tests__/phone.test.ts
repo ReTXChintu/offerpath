@@ -21,6 +21,7 @@ const step = (key: string, starter: string, solution: string, lang = 'sql'): Ste
   choices: [],
   extra: {},
   formerIds: [],
+  variants: [],
   contentHash: `h-${key}`,
   starter,
   solution,

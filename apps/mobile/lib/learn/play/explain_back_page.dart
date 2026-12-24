@@ -15,11 +15,15 @@ import 'answer_recorder.dart';
 /// key and not kept; without a key the phone's own dictation is used, and
 /// typing always works.
 class ExplainBackPage extends StatefulWidget {
-  const ExplainBackPage({required this.api, required this.pluginId, required this.step, this.recorder, this.voice, super.key});
+  const ExplainBackPage({required this.api, required this.pluginId, required this.step, this.pluginTitle = '', this.lessonTitle = '', this.recorder, this.voice, super.key});
 
   final LearnApi api;
   final String pluginId;
   final PlayStep step;
+
+  /// For the grader: which plugin and lesson the step belongs to.
+  final String pluginTitle;
+  final String lessonTitle;
 
   /// Injected so the page is testable without a microphone.
   final AnswerRecorder? recorder;
@@ -147,7 +151,15 @@ class _ExplainBackPageState extends State<ExplainBackPage> {
       _error = null;
     });
     try {
-      final grade = await widget.api.explainBack(pluginId: widget.pluginId, stepKey: _step.key, answer: answer, spoken: _spoken, question: question, keyPoints: keyPoints);
+      final grade = await widget.api.explainBack(pluginId: widget.pluginId, stepKey: _step.key, answer: answer, spoken: _spoken, question: question, keyPoints: keyPoints, stepContext: {
+        'pluginTitle': widget.pluginTitle,
+        'lessonTitle': widget.lessonTitle,
+        'stepTitle': _step.title,
+        'language': _step.lang,
+        'concept': _step.concept,
+        'task': _step.task,
+        'interview': _step.interview,
+      });
       if (mounted) setState(() => _grade = grade);
     } catch (e) {
       if (!mounted) return;

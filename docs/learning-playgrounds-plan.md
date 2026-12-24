@@ -1,6 +1,6 @@
 # Learning playgrounds: plan
 
-Status: approved 2026-12-24. Phase 1 is built (see [`learn.md`](learn.md)), with the plugin library screen and most of phase 3 (see "Progress" at the end). Decisions: build from scratch and wipe the old Learn later (Q1); dark by default for Learn only for now (Q3, the app-wide default is left for later); keep Offerpath personal but the plugin format open (Q4); a new **path by goal** (sections 2 and 6).
+Status: approved 2026-12-24. Phases 1, 2 and 3 are built (see [`learn.md`](learn.md)), with the plugin library screen; only missions as a plugin is left from phase 3 (see "Progress" at the end). Decisions: build from scratch and wipe the old Learn later (Q1); dark by default for Learn only for now (Q3, the app-wide default is left for later); keep Offerpath personal but the plugin format open (Q4); a new **path by goal** (sections 2 and 6).
 
 This plan replaces Offerpath's current Learn section with **playgrounds**: small hands-on lessons where you write real code and checks tell you at once if it works. Each playground is a **plugin** that you install only if you want to learn that topic. Offerpath's AI is built in as a tutor.
 
@@ -345,7 +345,7 @@ All of it follows the binding tutor policy (`packages/ai/src/agents/policy.ts` a
 
 Blind mode and interview-style steps (`kind: project` with `blind: true`) have **no AI**, as the policy says.
 
-**Routing.** Playground AI calls go through `PrepAiRouter.run(userId, call)`: Claude on your desktop first, then your own OpenAI key. The router should move from `modules/interview-prep/application/` to `modules/ai/` and be renamed `UserAiRouter`, since three features use it. Every call is still recorded in `ai_interactions`. This needs your decision and a CLAUDE.md update (section 10, Q2).
+**Routing.** Playground AI calls go through `UserAiRouter.run(userId, call)`: Claude on your desktop first, then your own OpenAI key. The router moved from `modules/interview-prep/application/` (where it was `PrepAiRouter`) to `modules/ai/` as `UserAiRouter`, since several features use it. Every call is still recorded in `ai_interactions`. This needs your decision and a CLAUDE.md update (section 10, Q2).
 
 **Cost.**
 
@@ -621,4 +621,15 @@ Built on 2026-12-24 (details in [`learn.md`](learn.md)):
   - Phone code steps are passed only on the desktop. On the phone they are read and predicted; anything that shows the solution (the wrong line's fix, the gap question) is behind the same gate as the desktop's solution and is sent as SOLUTION.
   - A phone review card answered right first time is a clean PASS; a miss is a PASS with `solution: true`, so the step comes back the next day.
   - The phone's old Learn tabs (Routine, Recall, Read) stay, after the new ones, until phase 8.
+
+Built on 2026-12-25:
+
+- **Phase 2, done.** Offerpath AI in the lessons (`packages/ai` `learn.agent.ts`, `apps/api` `LearnAiService`, `features/learn/LessonAi.tsx`): the help ladder (plugin hints, **Explain the red check** at EXPLAIN_ERROR, a bigger hint, the approach, then the plugin's solution behind the gate), **Ask about this lesson**, **Review my code** after a pass as `{quote, problem, better}`, **Explain it back** after a lesson and on `explain` steps, and **Practise saying it** on the interview block, with voice through the existing transcription. The router moved to `modules/ai` as `UserAiRouter`; Q2 is decided as recommended (the user approved the same fallback for the assistant on 2026-12-23), with a daily limit on the OpenAI key (`learnAiDailyCap`, default 40, Settings → AI) and a CLAUDE.md line. Policy: every Learn prompt starts with `NO_CODE_SYSTEM_BLOCK`; every answer goes through the new `enforceNoCodeInProse` (inline code spans and bare statements too) on the API and again on the page; regression tests cover each path. Explain-backs are kept (`ExplainBack`); a score under 5 sends the step to review (`EXPLAIN_LOW`).
+- **Phase 3 leftovers, done**: "I know this, test me"; **review variants** in the plugin format (`steps/<step>/variants/<NN-id>/`, loader, `plugins:verify`), four in SQL and two in GraphQL, used by review in turn; `ADD_TO_TODAY` for a plugin lesson (`StudyDay.picks`, shown on Today's Learn card); the e2e "fail twice → due for review tomorrow".
+- **Still open from phase 3: missions as a plugin.** Missions have their own engine, tests and medals (`features/mission`), and Today's card opens them by id. Turning them into a `wasm-js` plugin means a plugin library for that engine, medals on plugin steps and Today rewired to the plugin; it was left for a later pass so Today keeps working and the built-in plugin list (shared with phase 4's new plugins) stays untouched.
+- Choices made while building:
+  - The page sends the step's own text (title, idea, task, interview line) with each AI call, instead of the server reading the catalogue, so plugins the server doesn't have (local-folder plugins, phase 4) get AI help too. It is context only, and the guard applies to every answer whatever the input.
+  - Review my code is offered only after a pass in this visit (the code in the editor is the passing code); the API refuses it before the step is passed.
+  - Explain it back asks the lesson's `explain` step prompt when it has one, else "Explain <lesson> to an interviewer: what it is, when you use it, and one thing to watch out for", graded against the lesson's interview lines.
+  - "Fail twice" counts the starter's own red run on opening: two wrong tries of your own make three red runs, more than two, so the step goes to review.
 
