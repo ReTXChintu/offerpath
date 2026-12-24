@@ -87,8 +87,10 @@ desktop, the web app and the phone). It holds:
   - The grader sees your CV. It never counts a point as missed when that point
     assumes experience you don't have, such as foreign clients or other time
     zones, and it never suggests you claim it.
-- **Mock interviews** and **live practice** (see `mock-interview.md` and
-  `live-practice.md`).
+- **Mock interviews**, **live practice** and **practice call** (see
+  `mock-interview.md`, `live-practice.md` and `practice-call.md`). "Practise on
+  a call" opens a practice call for this prep: a friend asks on WhatsApp or
+  Teams, and you get feedback on your own answers after you give them.
 
 AI runs on your laptop's Claude when Offerpath is open there, otherwise on your
 own OpenAI key if you saved one (Settings → AI). Without either, the prep waits
