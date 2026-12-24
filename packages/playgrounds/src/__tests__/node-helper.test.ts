@@ -69,8 +69,14 @@ export async function stop() {}`,
   );
 });
 
-afterAll(() => {
-  rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+afterAll(async () => {
+  // The helper removes its work folders a moment after each run; Windows may still hold one.
+  await new Promise((r) => setTimeout(r, 1000));
+  try {
+    rmSync(root, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
+  } catch {
+    /* a temp folder: the OS cleans it */
+  }
 });
 
 const job = (harnessFile: string, code: string, extra: Record<string, unknown> = {}) => ({
