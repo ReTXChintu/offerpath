@@ -1,0 +1,30 @@
+{
+  "id": "typescript",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "TypeScript",
+  "summary": "Types checked as you type: narrowing, discriminated unions, generics, utility and mapped types, unknown, satisfies, typed APIs and runtime validation.",
+  "topics": [
+    "typescript",
+    "ts",
+    "generics",
+    "type safety",
+    "static typing",
+    "zod"
+  ],
+  "runtime": {
+    "kind": "wasm-js",
+    "engine": "quickjs+typescript@5",
+    "checkLib": "checks-lib.js",
+    "typecheck": "lib.d.ts",
+    "timeoutMs": 8000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "a typed event bus",
+  "dependsOn": [],
+  "recommends": ["javascript"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

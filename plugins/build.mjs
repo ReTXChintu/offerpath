@@ -21,7 +21,7 @@ import { loadPlugin, phoneContent } from '@offerpath/playgrounds';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
-export const BUILT_IN = ['sql', 'graphql', 'javascript'];
+export const BUILT_IN = ['sql', 'graphql', 'javascript', 'typescript'];
 
 function walk(dir, base = dir, out = {}) {
   for (const name of readdirSync(dir)) {
