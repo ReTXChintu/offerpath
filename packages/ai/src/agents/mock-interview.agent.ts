@@ -82,6 +82,11 @@ export interface MockInterviewContext {
   technologies: readonly string[];
   resume: string | null;
   includeDsa: boolean;
+  /**
+   * A voice interview: the interviewer's words are read aloud and the
+   * candidate's answers are speech, written down by a transcription model.
+   */
+  spoken?: boolean;
 }
 
 export interface MockTranscriptTurn {
@@ -98,6 +103,12 @@ export interface MockTranscriptTurn {
   assessment?: { verdict: string; note: string } | null;
   languageCorrections?: number | null;
 }
+
+/** What the interviewer is told in a voice interview, on top of its usual rules. */
+export const SPOKEN_INTERVIEW_RULES = `This interview is spoken, like a video call without video from your side.
+- Your message is read aloud by a voice. Write it the way you would say it: plain spoken sentences, no markdown, no lists, no headings, no code, no emoji. Keep it under about 90 words.
+- For a coding problem, the problem card (title, statement, examples, constraints) appears on the candidate's screen: the message only introduces it in a sentence or two ("I've put a problem on your screen...") and asks them to talk through their approach.
+- The candidate's answers are speech written down by a transcription model: ignore missing punctuation, odd capitals and words the transcription obviously misheard. In language, correct only real grammar and wording mistakes a listener would hear, never punctuation or spelling.`;
 
 export interface MockTurnInput extends MockInterviewContext {
   stage: MockStage;
@@ -197,9 +208,12 @@ How you interview:
           role: 'user',
           content: [
             background(input),
+            input.spoken ? SPOKEN_INTERVIEW_RULES : '',
             `The interview so far:\n\n${renderTranscript(input.transcript, false)}`,
             `Pacing directive: ${input.directive}`,
-          ].join('\n\n---\n\n'),
+          ]
+            .filter(Boolean)
+            .join('\n\n---\n\n'),
         },
       ],
     };
@@ -269,6 +283,21 @@ export const mockReportSchema = z.object({
   strengths: list(text(300), 0, 6),
   improvements: list(text(300), 0, 6),
   nextSteps: list(text(300), 0, 6),
+  /**
+   * Voice interviews only (null for typed ones): how the candidate
+   * communicated, from the transcript and the delivery measures. About
+   * interview communication, never the person's character.
+   */
+  communication: z
+    .object({
+      clarity: optionalText(400),
+      structure: optionalText(400),
+      confidence: optionalText(400),
+      enthusiasm: optionalText(400),
+      note: optionalText(800),
+    })
+    .nullable()
+    .optional(),
 });
 
 export type MockReportOutput = z.infer<typeof mockReportSchema>;
@@ -278,7 +307,21 @@ export interface MockReportInput extends MockInterviewContext {
   transcript: readonly MockTranscriptTurn[];
   /** The candidate ended the interview before the interviewer did. */
   endedEarly: boolean;
+  /**
+   * Voice interviews: the delivery measures, written out per answer and
+   * overall (pace, filler words, pauses, eye contact, posture, smiling).
+   */
+  delivery?: string | null;
 }
+
+const COMMUNICATION_RULES = `This was a spoken interview: the answers are transcribed speech, so ignore punctuation and words the transcription obviously misheard, and judge LANGUAGE as spoken English.
+communication: how the candidate communicated as an interviewee, from the transcript and the delivery measures below.
+- clarity: were the answers easy to follow; jargon, rambling, getting to the point.
+- structure: did answers have a shape; for behavioural and project questions, STAR (situation, task, action, result) where it applies; say which answers lacked a result or their own part.
+- confidence: hedging, trailing off, long pauses before answering, filler words, pace (about 120-160 words a minute is easy to follow).
+- enthusiasm: interest in the role and the work, as it came across in words, smiling and energy.
+- note: two or three sentences that tie it together, with one thing to practise.
+Keep it about interview communication and specific to what was said; never judge the person's character, personality, looks or accent. The camera measures are rough: treat them as hints, not facts.`;
 
 export const mockInterviewReportAgent = {
   name: 'mock-interview-report' as const,
@@ -302,14 +345,19 @@ Rules:
 - questions: one entry for every question the interviewer asked, follow-ups and cross-questions included, in order, skipping only the closing goodbye. turnOrder is the interviewer turn's number from the transcript ([#n]). answerSummary is what the candidate actually said, in one or two sentences. couldBeBetter is concrete: what was missing, wrong or unclear. strongerAnswer is what a strong candidate would have said: the key content, in a few sentences or bullet points (for coding: the approach and complexity, not a full program). A question left unanswered gets a score of 0 and says so.
 - language: the recurring patterns in the candidate's English (e.g. missing articles, tense) with an example each, and one practical tip.
 - strengths, improvements and nextSteps are specific to this interview, not generic advice.
-- If the candidate ended early, judge what happened and mention what wasn't covered.`,
+- If the candidate ended early, judge what happened and mention what wasn't covered.
+- communication is null unless this was a spoken interview (then the rules for it follow).`,
         },
         {
           role: 'user',
           content: [
             background(input),
+            input.spoken ? COMMUNICATION_RULES : '',
             `The interview${input.endedEarly ? ' (ended early by the candidate)' : ''}:\n\n${renderTranscript(input.transcript, true)}`,
-          ].join('\n\n---\n\n'),
+            input.spoken && input.delivery ? `Delivery measures:\n${input.delivery}` : '',
+          ]
+            .filter(Boolean)
+            .join('\n\n---\n\n'),
         },
       ],
     };

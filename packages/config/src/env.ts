@@ -92,6 +92,13 @@ export const envSchema = z
     OPENAI_REALTIME_MODEL: z.string().default('gpt-realtime-2.1'),
     OPENAI_TRANSCRIBE_MODEL: z.string().default('gpt-transcribe'),
     /**
+     * A voice mock interview's optional "natural voice": a Realtime session
+     * that only reads the interviewer's words aloud (OpenAI's speech
+     * endpoint and its tts models shut down on 2027-01-06).
+     */
+    OPENAI_VOICE_MODEL: z.string().default('gpt-realtime-2.1-mini'),
+    OPENAI_VOICE: z.string().default('marin'),
+    /**
      * How live practice cuts speech into turns: `semantic` (OpenAI's
      * semantic_vad, a turn ends where a thought ends) or `server` (700 ms of
      * silence, the old way). Either way the app decides what gets an answer.

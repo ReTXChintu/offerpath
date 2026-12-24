@@ -1595,6 +1595,15 @@ model MockInterview {
   stage        MockInterviewStage  @default(INTRO)
   /// "desktop" or "openai": where the latest AI call ran.
   aiSource     String?
+  /// "TEXT" (typed) or "VOICE" (spoken, the interviewer reads aloud, the
+  /// camera coaches body language on the device): docs/mock-interview.md.
+  mode         String              @default("TEXT")
+  /// Voice mode's choices: { feedbackAfterEach, nudges, naturalVoice, camera, recording }.
+  options      Json?
+  /// Voice mode: how the candidate came across over the whole interview,
+  /// worked out from the answers' `delivery` when the report is written.
+  /// Numbers and short labels only, never video or audio.
+  delivery     Json?
   /// The report agent's output.
   report       Json?
   overallScore Float?
@@ -1608,6 +1617,7 @@ model MockInterview {
 
   @@index([prepId, startedAt])
   @@index([userId, status])
+  @@index([userId, startedAt])
   @@map("mock_interviews")
 }
 
@@ -1630,6 +1640,9 @@ model MockInterviewTurn {
   language     Json?
   /// Candidate turns: { verdict, note }, shown once the interview is over.
   assessment   Json?
+  /// Voice mode, candidate turns: pace, fillers, pauses and the camera's
+  /// measures for this answer. Numbers and short labels only.
+  delivery     Json?
   createdAt    DateTime           @default(now())
 
   @@unique([interviewId, order])

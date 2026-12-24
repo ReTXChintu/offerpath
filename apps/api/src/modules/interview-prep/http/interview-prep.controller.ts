@@ -26,6 +26,7 @@ import {
 } from '../application/interview-prep.service.js';
 import { CvService, type ExtractedCv } from '../application/cv.service.js';
 import { SpeechService } from '../application/speech.service.js';
+import { mockOptionsSchema } from '../domain/delivery.js';
 import {
   MockInterviewService,
   type MockInterviewView,
@@ -70,7 +71,12 @@ const extractSchema = z.object({
   contentBase64: z.string().min(1).max(5_700_000),
 });
 
-const startMockSchema = z.object({ restart: z.boolean().optional() });
+const startMockSchema = z.object({
+  restart: z.boolean().optional(),
+  /** VOICE: spoken, with the camera's coaching on the device (docs/mock-interview.md). */
+  mode: z.enum(['TEXT', 'VOICE']).optional(),
+  options: mockOptionsSchema.optional(),
+});
 
 const answerSchema = z.object({ answer: z.string().trim().min(1).max(6_000) });
 
@@ -179,7 +185,13 @@ export class InterviewPrepController {
     @Param('id') id: string,
     @Body(new ZodValidationPipe(startMockSchema)) body: z.infer<typeof startMockSchema>,
   ): Promise<MockInterviewView> {
-    return this.mocks.start(user.userId, id, body.restart ?? false);
+    return this.mocks.start(
+      user.userId,
+      id,
+      body.restart ?? false,
+      body.mode ?? 'TEXT',
+      body.options,
+    );
   }
 
   @Post(':id/regenerate')

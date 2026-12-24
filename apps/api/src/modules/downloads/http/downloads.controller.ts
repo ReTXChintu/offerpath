@@ -1,6 +1,6 @@
 import { createReadStream } from 'node:fs';
 
-import { Controller, Get, Inject, Req, Res, StreamableFile } from '@nestjs/common';
+import { Controller, Get, Inject, Param, Req, Res, StreamableFile } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import type { Request, Response } from 'express';
 
@@ -15,12 +15,14 @@ import {
   type Platform,
   type SpeakerModelInfo,
 } from '../application/downloads.service.js';
+import { VisionModelsService, type VisionModelInfo } from '../application/vision-models.service.js';
 
 @ApiTags('downloads')
 @Controller()
 export class DownloadsController {
   constructor(
     private readonly downloads: DownloadsService,
+    private readonly vision: VisionModelsService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
@@ -68,6 +70,41 @@ export class DownloadsController {
       'Content-Disposition': `attachment; filename="${model.info.fileName}"`,
     });
     return new StreamableFile(createReadStream(model.fullPath));
+  }
+
+  @Get('downloads/vision-models')
+  @ApiOperation({
+    summary: "Voice mock interviews' on-device vision models (MediaPipe): name, size, sha256",
+  })
+  visionModels(): { models: VisionModelInfo[] } {
+    return {
+      models: ['face', 'pose'].map((n) => this.vision.info(this.vision.find(n)!, this.prefix)),
+    };
+  }
+
+  @Get('downloads/vision-models/:name/file')
+  async visionModelFile(
+    @Param('name') name: string,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const model = this.vision.find(name);
+    if (!model) throw Problems.notFound('Vision model');
+    let file: string;
+    try {
+      file = await this.vision.ensure(model);
+    } catch {
+      throw Problems.aiUnavailable(
+        "The body-language model couldn't be fetched to the server. Try again later.",
+      );
+    }
+    res.set({
+      'Content-Type': 'application/octet-stream',
+      'Content-Length': String(model.sizeBytes),
+      'Content-Disposition': `attachment; filename="${model.fileName}"`,
+      // The file never changes under the same name and checksum.
+      'Cache-Control': 'public, max-age=31536000, immutable',
+    });
+    return new StreamableFile(createReadStream(file));
   }
 
   /** The manifest Tauri's updater reads for in-app updates (signed installers only). */

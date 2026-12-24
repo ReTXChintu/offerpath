@@ -1,4 +1,5 @@
 import {
+  Inject,
   Injectable,
   Logger,
   type OnApplicationBootstrap,
@@ -14,12 +15,23 @@ import {
   type MockReportOutput,
   type MockTranscriptTurn,
 } from '@offerpath/ai';
+import type { AppConfig } from '@offerpath/config';
 import type { InterviewPrep, MockInterview, MockInterviewTurn, Prisma } from '@offerpath/database';
 
 import { Problems } from '../../../common/http/problem-details.js';
+import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import { HubService } from '../../hub/application/hub.service.js';
+import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import { PushService } from '../../sync/application/push.service.js';
+import {
+  describeDelivery,
+  mockOptionsSchema,
+  summarizeDelivery,
+  type AnswerDelivery,
+  type DeliverySummary,
+  type MockOptions,
+} from '../domain/delivery.js';
 import { STAGES, pace, settle, type Stage } from '../domain/mock-pacing.js';
 
 import { NoPrepAiError, PrepAiRouter, type PrepAiSource } from './prep-ai.router.js';
@@ -40,14 +52,21 @@ export interface MockTurnView {
     ok: boolean;
     corrections: { original: string; corrected: string; note: string }[];
   } | null;
-  /** Only once the interview is over. */
+  /** Once the interview is over; after each answer when the voice option asks for it. */
   assessment: { verdict: string; note: string } | null;
+  /** Voice mode, candidate turns: numbers and labels the device measured. */
+  delivery: AnswerDelivery | null;
   createdAt: string;
 }
+
+export type MockMode = 'TEXT' | 'VOICE';
 
 export interface MockInterviewView {
   id: string;
   prepId: string;
+  mode: MockMode;
+  /** Voice mode's choices; null for a typed interview. */
+  options: MockOptions | null;
   status: MockStatus;
   stage: Stage;
   stages: Stage[];
@@ -57,6 +76,8 @@ export interface MockInterviewView {
   turns: MockTurnView[];
   answered: number;
   report: MockReportOutput | null;
+  /** Voice mode, once the report is written: how the candidate came across. */
+  delivery: DeliverySummary | null;
   overallScore: number | null;
   error: string | null;
   startedAt: string;
@@ -65,6 +86,7 @@ export interface MockInterviewView {
 
 export interface MockInterviewSummary {
   id: string;
+  mode: MockMode;
   status: MockStatus;
   stage: Stage;
   overallScore: number | null;
@@ -78,7 +100,33 @@ export interface MockAnswerInput {
   text?: string;
   code?: string | null;
   codeLanguage?: string | null;
+  /** Voice mode: the answer's delivery, measured on the device. Ignored for typed interviews. */
+  delivery?: AnswerDelivery | null;
 }
+
+/** Every mock interview of a user, for the Practice hub's "Past practice". */
+export interface MockInterviewListItem extends MockInterviewSummary {
+  prepId: string;
+  prepTitle: string;
+}
+
+/** A short-lived pass for the natural voice: a Realtime session that only reads aloud. */
+export interface VoicePass {
+  clientSecret: string;
+  expiresAt: string;
+  model: string;
+  voice: string;
+  url: string;
+}
+
+/** How long a natural-voice pass can be used to connect. */
+const VOICE_PASS_SECONDS = 600;
+
+/** The natural voice's whole job. */
+export const READER_INSTRUCTIONS =
+  "You are the voice of a job interviewer on a video call. Each request gives you the interviewer's next words. " +
+  'Say exactly those words, word for word, in a calm, friendly, professional voice at a natural interview pace. ' +
+  'Never add, leave out, answer, explain or change anything, and never speak on your own.';
 
 type WithTurns = MockInterview & { turns: MockInterviewTurn[] };
 
@@ -118,6 +166,8 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
     private readonly ai: PrepAiRouter,
     private readonly hub: HubService,
     private readonly push: PushService,
+    private readonly fallback: AiFallbackService,
+    @Inject(APP_CONFIG) private readonly config: AppConfig,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -137,15 +187,33 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
 
   // -- Starting and reading ---------------------------------------------------
 
-  /** The prep's interview in progress, or a new one; `restart` abandons the old. */
-  async start(userId: string, prepId: string, restart = false): Promise<MockInterviewView> {
+  /**
+   * The prep's interview in progress in this mode, or a new one; `restart`
+   * abandons the old. A voice interview takes its options; the one in
+   * progress gets the new options (they're the setup screen's choices).
+   */
+  async start(
+    userId: string,
+    prepId: string,
+    restart = false,
+    mode: MockMode = 'TEXT',
+    options?: Partial<MockOptions>,
+  ): Promise<MockInterviewView> {
     const prep = await this.prisma.interviewPrep.findFirst({ where: { id: prepId, userId } });
     if (!prep) throw Problems.notFound('Interview prep');
+    const voiceOptions =
+      mode === 'VOICE' ? (mockOptionsSchema.parse(options ?? {}) as Prisma.InputJsonObject) : null;
 
     const current = await this.prisma.mockInterview.findFirst({
-      where: { prepId, userId, status: 'IN_PROGRESS' },
+      where: { prepId, userId, status: 'IN_PROGRESS', mode },
       orderBy: { startedAt: 'desc' },
     });
+    if (current && !restart && voiceOptions) {
+      await this.prisma.mockInterview.update({
+        where: { id: current.id },
+        data: { options: voiceOptions },
+      });
+    }
     if (current && !restart) return this.get(userId, current.id);
     if (current) {
       if (this.replying.has(current.id)) {
@@ -161,6 +229,8 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       data: {
         userId,
         prepId,
+        mode,
+        ...(voiceOptions ? { options: voiceOptions } : {}),
         turns: {
           create: {
             order: 0,
@@ -180,6 +250,41 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
     return this.toView(await this.load(userId, id));
   }
 
+  /** Every mock interview of this user, newest first (the Practice hub's "Past practice"). */
+  async list(userId: string, limit = 100): Promise<MockInterviewListItem[]> {
+    const rows = await this.prisma.mockInterview.findMany({
+      where: { userId },
+      orderBy: { startedAt: 'desc' },
+      take: limit,
+      select: {
+        id: true,
+        prepId: true,
+        mode: true,
+        status: true,
+        stage: true,
+        overallScore: true,
+        report: true,
+        startedAt: true,
+        endedAt: true,
+        prep: { select: { company: true, role: true } },
+        _count: { select: { turns: { where: { speaker: 'CANDIDATE' } } } },
+      },
+    });
+    return rows.map((row) => ({
+      id: row.id,
+      prepId: row.prepId,
+      prepTitle: [row.prep.role, row.prep.company].filter(Boolean).join(' at ') || 'Interview prep',
+      mode: modeOf(row.mode),
+      status: row.status,
+      stage: row.stage as Stage,
+      overallScore: row.overallScore,
+      verdict: (row.report as MockReportOutput | null)?.verdict ?? null,
+      answered: row._count.turns,
+      startedAt: row.startedAt.toISOString(),
+      endedAt: row.endedAt?.toISOString() ?? null,
+    }));
+  }
+
   /** Newest first, for the prep page. */
   async summaries(prepIds: string[]): Promise<Map<string, MockInterviewSummary[]>> {
     const rows = await this.prisma.mockInterview.findMany({
@@ -188,6 +293,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       select: {
         id: true,
         prepId: true,
+        mode: true,
         status: true,
         stage: true,
         overallScore: true,
@@ -202,6 +308,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       const list = byPrep.get(row.prepId) ?? [];
       list.push({
         id: row.id,
+        mode: modeOf(row.mode),
         status: row.status,
         stage: row.stage,
         overallScore: row.overallScore,
@@ -246,9 +353,58 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         text: input.text?.trim() ?? '',
         code: input.code?.trim() ? input.code : null,
         codeLanguage: input.code?.trim() ? input.codeLanguage?.trim() || null : null,
+        ...(interview.mode === 'VOICE' && input.delivery
+          ? { delivery: input.delivery as unknown as Prisma.InputJsonObject }
+          : {}),
       },
     });
     return this.reply(userId, id);
+  }
+
+  /**
+   * A pass for the natural voice (voice mode's option): an OpenAI Realtime
+   * session, on the user's own key, that only reads the interviewer's words
+   * aloud. The key stays on the server; the desktop or browser connects
+   * with the short-lived secret.
+   */
+  async voicePass(userId: string, id: string): Promise<VoicePass> {
+    const interview = await this.load(userId, id);
+    if (interview.mode !== 'VOICE') {
+      throw Problems.conflict('Only a voice interview has a voice.');
+    }
+    const openai = await this.fallback.providerFor(userId);
+    if (!openai) {
+      throw Problems.aiUnavailable(
+        'The natural voice uses your OpenAI key. Add it in Settings → AI, or use your computer’s voice.',
+      );
+    }
+    const model = this.config.env.OPENAI_VOICE_MODEL;
+    const voice = this.config.env.OPENAI_VOICE;
+    try {
+      const secret = await openai.createRealtimeSecret({
+        expiresInSeconds: VOICE_PASS_SECONDS,
+        session: {
+          type: 'realtime',
+          model,
+          instructions: READER_INSTRUCTIONS,
+          output_modalities: ['audio'],
+          audio: {
+            // Nothing is listened to: the session only speaks.
+            input: { turn_detection: null },
+            output: { format: { type: 'audio/pcm', rate: 24_000 }, voice },
+          },
+        },
+      });
+      return {
+        clientSecret: secret.value,
+        expiresAt: new Date(secret.expiresAt * 1000).toISOString(),
+        model,
+        voice,
+        url: `wss://api.openai.com/v1/realtime?model=${encodeURIComponent(model)}`,
+      };
+    } catch (error) {
+      throw Problems.aiUnavailable(describeAIFailure(error, 500));
+    }
   }
 
   /** The interviewer's reply to the last answer: after `answer`, or to retry one that failed. */
@@ -285,7 +441,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
           mockInterviewerAgent.run(
             provider,
             {
-              ...contextOf(prep),
+              ...contextOf(prep, interview.mode === 'VOICE'),
               stage,
               directive: pacing.directive,
               transcript: interview.turns.map((t) => transcriptTurn(t, false)),
@@ -391,13 +547,18 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       });
       if (!interview || interview.status !== 'REPORTING') return;
 
+      const spoken = interview.mode === 'VOICE';
+      const answered = spoken ? answersWithDelivery(interview.turns) : [];
+      const delivery = spoken ? summarizeDelivery(answered.map((a) => a.delivery)) : null;
+
       const { result: report, source } = await this.ai.run(userId, (provider) =>
         mockInterviewReportAgent.run(
           provider,
           {
-            ...contextOf(interview.prep),
+            ...contextOf(interview.prep, spoken),
             transcript: interview.turns.map((t) => transcriptTurn(t, true)),
             endedEarly: !interview.turns.some((t) => t.kind === 'CLOSING'),
+            delivery: delivery ? describeDelivery(delivery, answered) : null,
           },
           { userId },
         ),
@@ -410,6 +571,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       const cleaned: MockReportOutput = {
         ...report,
         questions: report.questions.filter((q) => askedOrders.has(q.turnOrder)),
+        communication: spoken ? (report.communication ?? null) : null,
       };
 
       await this.prisma.mockInterview.update({
@@ -417,6 +579,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         data: {
           status: 'COMPLETED',
           report: cleaned as unknown as Prisma.InputJsonObject,
+          ...(delivery ? { delivery: delivery as unknown as Prisma.InputJsonObject } : {}),
           overallScore: cleaned.overallScore,
           aiSource: source,
           error: null,
@@ -495,18 +658,26 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
   private toView(interview: WithTurns): MockInterviewView {
     const over = interview.status === 'COMPLETED';
     const last = interview.turns.at(-1);
+    const mode = modeOf(interview.mode);
+    const options = mode === 'VOICE' ? optionsOf(interview.options) : null;
+    // A real interviewer doesn't say how an answer went; voice mode's
+    // "Feedback after each answer" asks for it.
+    const reveal = over || options?.feedbackAfterEach === true;
     return {
       id: interview.id,
       prepId: interview.prepId,
+      mode,
+      options,
       status: interview.status,
       stage: interview.stage as Stage,
       stages: [...STAGES],
       awaitingReply: interview.status === 'IN_PROGRESS' && last?.speaker === 'CANDIDATE',
       replying: this.replying.has(interview.id),
       aiSource: (interview.aiSource as PrepAiSource | null) ?? null,
-      turns: interview.turns.map((t) => toTurnView(t, over)),
+      turns: interview.turns.map((t) => toTurnView(t, reveal)),
       answered: interview.turns.filter((t) => t.speaker === 'CANDIDATE').length,
       report: (interview.report as MockReportOutput | null) ?? null,
+      delivery: (interview.delivery as DeliverySummary | null) ?? null,
       overallScore: interview.overallScore,
       error: interview.error,
       startedAt: interview.startedAt.toISOString(),
@@ -515,8 +686,32 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
   }
 }
 
-function contextOf(prep: InterviewPrep): MockInterviewContext {
+function modeOf(mode: string): MockMode {
+  return mode === 'VOICE' ? 'VOICE' : 'TEXT';
+}
+
+function optionsOf(stored: unknown): MockOptions {
+  const parsed = mockOptionsSchema.safeParse(stored ?? {});
+  return parsed.success ? parsed.data : mockOptionsSchema.parse({});
+}
+
+/** Each candidate answer's delivery, with the interviewer turn it answered. */
+function answersWithDelivery(
+  turns: readonly MockInterviewTurn[],
+): { turnOrder: number; delivery: AnswerDelivery }[] {
+  const out: { turnOrder: number; delivery: AnswerDelivery }[] = [];
+  let asked = -1;
+  for (const t of turns) {
+    if (t.speaker === 'INTERVIEWER') asked = t.order;
+    else if (t.delivery)
+      out.push({ turnOrder: asked, delivery: t.delivery as unknown as AnswerDelivery });
+  }
+  return out;
+}
+
+function contextOf(prep: InterviewPrep, spoken = false): MockInterviewContext {
   return {
+    spoken,
     company: prep.company,
     role: prep.role,
     jobDescription: prep.jobDescription,
@@ -543,7 +738,7 @@ function transcriptTurn(t: MockInterviewTurn, withJudgement: boolean): MockTrans
   };
 }
 
-function toTurnView(t: MockInterviewTurn, over: boolean): MockTurnView {
+function toTurnView(t: MockInterviewTurn, reveal: boolean): MockTurnView {
   return {
     id: t.id,
     order: t.order,
@@ -556,7 +751,8 @@ function toTurnView(t: MockInterviewTurn, over: boolean): MockTurnView {
     problem: (t.problem as CodingProblemOutput | null) ?? null,
     language: (t.language as MockTurnView['language']) ?? null,
     // Hidden while the interview runs: a real interviewer doesn't say.
-    assessment: over ? ((t.assessment as MockTurnView['assessment']) ?? null) : null,
+    assessment: reveal ? ((t.assessment as MockTurnView['assessment']) ?? null) : null,
+    delivery: (t.delivery as unknown as AnswerDelivery | null) ?? null,
     createdAt: t.createdAt.toISOString(),
   };
 }
