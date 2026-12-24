@@ -108,5 +108,6 @@ export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
 // The new Learn: playground plugins (docs/learn.md).
 export { LearnHome } from './features/learn/LearnHome';
 export { LearnPluginPage } from './features/learn/PluginPage';
+export { LearnPluginsPage } from './features/learn/PluginsPage';
 export { LearnStepPage } from './features/learn/StepPage';
 export { LearnDepsProvider, type LearnDeps } from './features/learn/deps';

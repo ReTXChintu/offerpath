@@ -1,7 +1,7 @@
 import { allPassed, loadPlugin, type CheckRun, type LearnSummary } from '@offerpath/playgrounds';
 import type { PluginRunner } from '@offerpath/playgrounds/browser';
 import { catalogue, loadBuiltInFiles } from '@offerpath/plugins';
-import { fireEvent, screen, waitFor } from '@testing-library/react';
+import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import { renderLearn, type RequestMock } from '../../__tests__/harness';
@@ -10,6 +10,7 @@ import { LearnDepsProvider, type LearnDeps } from './deps';
 import { hintText, solutionGate } from './help';
 import { LearnHome } from './LearnHome';
 import { LearnPluginPage } from './PluginPage';
+import { LearnPluginsPage } from './PluginsPage';
 import { LearnStepPage } from './StepPage';
 
 const files: Record<string, string> = {
@@ -289,3 +290,57 @@ vi.mock('./theme', () => ({ useLearnDark: () => undefined }));
 const emptyRects = () => ({ length: 0, item: () => null, [Symbol.iterator]: [][Symbol.iterator] });
 Range.prototype.getClientRects ??= emptyRects as unknown as Range['getClientRects'];
 Range.prototype.getBoundingClientRect ??= () => new DOMRect();
+
+describe('LearnPluginsPage', () => {
+  it('installs and removes plugins, keeping the list manifest-driven', async () => {
+    let installed: { pluginId: string; version: string; installedAt: string }[] | null = null;
+    const request: RequestMock = vi.fn(async (path: string, options?: { method?: string }) => {
+      if (path.startsWith('/playgrounds/summary')) return summary({ installed });
+      const m = /^\/playgrounds\/installed\/(.+)$/.exec(path);
+      if (m) {
+        const all = ['sql', 'graphql'];
+        const current = installed ? installed.map((p) => p.pluginId) : all;
+        const next =
+          options?.method === 'DELETE' ? current.filter((id) => id !== m[1]) : [...current, m[1]!];
+        installed = next.map((pluginId) => ({
+          pluginId,
+          version: '1.0.0',
+          installedAt: '2026-12-24T00:00:00.000Z',
+        }));
+        return installed;
+      }
+      throw new Error(`unrouted ${path}`);
+    });
+    renderLearn(<LearnPluginsPage />, { request });
+
+    expect(await screen.findByRole('heading', { name: 'Plugins', level: 1 })).toBeInTheDocument();
+    const graphql = screen.getByRole('article', { name: 'GraphQL' });
+    expect(within(graphql).getByText('Works offline')).toBeInTheDocument();
+    expect(within(graphql).getByText('✓ Installed')).toBeInTheDocument();
+
+    fireEvent.click(within(graphql).getByRole('button', { name: 'Remove GraphQL' }));
+    expect(
+      await within(graphql).findByRole('button', { name: 'Install GraphQL' }),
+    ).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/playgrounds/installed/graphql', { method: 'DELETE' });
+
+    // The details panel and the Installed filter.
+    fireEvent.click(within(graphql).getByRole('button', { name: 'Details' }));
+    const details = screen.getByRole('complementary', { name: 'Plugin details' });
+    expect(within(details).getByText('In the app, offline')).toBeInTheDocument();
+    expect(within(details).getByText(/keeps your progress/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Installed' }));
+    expect(screen.queryByRole('article', { name: 'GraphQL' })).not.toBeInTheDocument();
+    expect(screen.getByRole('article', { name: 'SQL (PostgreSQL)' })).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'All' }));
+    fireEvent.click(
+      within(screen.getByRole('article', { name: 'GraphQL' })).getByRole('button', {
+        name: 'Install GraphQL',
+      }),
+    );
+    expect(
+      await within(screen.getByRole('article', { name: 'GraphQL' })).findByText('✓ Installed'),
+    ).toBeInTheDocument();
+  });
+});

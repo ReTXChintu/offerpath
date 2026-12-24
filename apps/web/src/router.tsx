@@ -9,6 +9,7 @@ import {
   InterviewSession,
   LearnHome,
   LearnPluginPage,
+  LearnPluginsPage,
   LearnStepPage,
   LivePracticeList,
   LivePracticeSession,
@@ -62,6 +63,7 @@ const routeTree = rootRoute.addChildren([
   page('/roadmap', RoadmapPage),
   // Learn: playground plugins (docs/learn.md); the old Learn is at /learn-classic.
   page('/learn', () => <LearnHome />),
+  page('/learn/plugins', LearnPluginsPage),
   page(
     '/learn/$pluginId',
     withParam('pluginId', (id) => <LearnPluginPage key={id} pluginId={id} />),

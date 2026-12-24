@@ -2,7 +2,7 @@ import { Button, EmptyState } from '@offerpath/ui';
 
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
-import { installedIds, progressMap, useCatalogue, useLearnSummary } from './data';
+import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } from './data';
 import { isPassed, lessonState, nextStep, pluginCounts } from './outline';
 import { Bar, RunsBadge } from './parts';
 import { useLearnDark } from './theme';
@@ -12,6 +12,7 @@ export function LearnPluginPage({ pluginId }: { pluginId: string }) {
   useLearnDark();
   const navigate = useLearnNavigate();
   const summary = useLearnSummary();
+  const install = useInstall();
   const plugin = useCatalogue().find((p) => p.manifest.id === pluginId);
   if (!plugin) {
     return (
@@ -56,7 +57,16 @@ export function LearnPluginPage({ pluginId }: { pluginId: string }) {
             {counts.done} of {counts.total} steps done
           </strong>
           <Bar percent={counts.percent} done={counts.done === counts.total} />
-          {next && (
+          {!installed && (
+            <Button
+              variant="primary"
+              loading={install.isPending}
+              onClick={() => install.mutate({ pluginId, install: true })}
+            >
+              Install {manifest.title}
+            </Button>
+          )}
+          {installed && next && (
             <Button
               variant="primary"
               onClick={() =>
