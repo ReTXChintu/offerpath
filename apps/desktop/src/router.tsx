@@ -12,9 +12,9 @@ import {
   CalendarPage,
   InterviewGuide,
   InterviewPrepList,
-  LivePracticeList,
-  PracticeCallList,
+  hubSearch,
   Onboarding,
+  PRACTICE_REDIRECTS,
   PracticePage,
   PrepCreate,
   RecallPage,
@@ -28,6 +28,7 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
   type RouterHistory,
 } from '@tanstack/react-router';
 import type { ComponentType, ReactNode } from 'react';
@@ -49,13 +50,33 @@ import {
 } from './learn';
 import { DesktopToday } from './pages/Today';
 import { PortfolioTabRoute } from './portfolio';
-import { ApplicationReviewRoute, JobDetailRoute, SettingsRoute, SetupRoute } from './routes';
+import {
+  ApplicationReviewRoute,
+  JobDetailRoute,
+  PracticeHubRoute,
+  SettingsRoute,
+  SetupRoute,
+} from './routes';
 import { Shell } from './shell/Shell';
 
 const rootRoute = createRootRoute({ component: Shell });
 
 const page = (path: string, component: () => ReactNode) =>
   createRoute({ getParentRoute: () => rootRoute, path, component });
+
+/** An old entry point that now opens the Practice hub with its choice made. */
+const toHub = (path: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: ({ search }) => {
+      throw redirect({
+        to: '/interview-practice',
+        search: hubSearch(PRACTICE_REDIRECTS[path]!, search as Record<string, unknown>),
+        replace: true,
+      });
+    },
+  });
 
 /** A learning page: it needs this desktop signed in to an account. */
 const learn = (path: string, Component: ComponentType) =>
@@ -86,13 +107,17 @@ const routeTree = rootRoute.addChildren([
   learn('/interview-prep/new', PrepCreate),
   learn('/interview-prep/$prepId', InterviewPrepRoute),
   learn('/mock-interview/$interviewId', MockInterviewRoute),
+  // Learn → Practice: every way to practise an interview (docs/mock-interview.md).
+  page('/interview-practice', PracticeHubRoute),
   // Live practice with a partner (docs/live-practice.md): the webview listens.
-  learn('/live-practice', LivePracticeList),
+  // Its list is the hub's "In the same room" now.
+  toHub('/live-practice'),
   learn('/live-practice/voice', VoiceSetupPage),
   learn('/live-practice/$sessionId', LivePracticeRoute),
   // Practice call with a friend over WhatsApp or Teams (docs/practice-call.md):
-  // Rust captures the call's sound and the microphone.
-  learn('/practice-call', PracticeCallList),
+  // Rust captures the call's sound and the microphone. Its setup is the hub's
+  // "Monitor a WhatsApp or Teams call" now.
+  toHub('/practice-call'),
   learn('/practice-call/$callId', PracticeCallRoute),
   learn('/progress', DesktopProgress),
   learn('/onboarding', Onboarding),

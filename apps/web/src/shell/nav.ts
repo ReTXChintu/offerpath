@@ -37,16 +37,11 @@ export const GROW: NavEntry[] = [
     keywords: 'job description questions plan practise upcoming',
   },
   {
-    path: '/live-practice',
-    label: 'Live practice',
+    path: '/interview-practice',
+    label: 'Interview practice',
     icon: 'mic',
-    keywords: 'partner listen microphone answers voice realtime',
-  },
-  {
-    path: '/practice-call',
-    label: 'Practice call',
-    icon: 'volume',
-    keywords: 'friend whatsapp teams call feedback answers review',
+    keywords:
+      'practise mock interview voice camera ai partner friend whatsapp teams call live practice same room body language',
   },
 ];
 
@@ -98,7 +93,8 @@ export const GET_APPS: NavEntry = {
 const ALSO: Record<string, string[]> = {
   '/learn': ['/concept'],
   '/practice': ['/exercise', '/project', '/challenge', '/mission'],
-  '/interview-prep': ['/mock-interview'],
+  '/interview-prep': [],
+  '/interview-practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
 };
 
 /** Whether a sidebar entry is the current page (sub-pages count: /jobs/42 → Jobs). */

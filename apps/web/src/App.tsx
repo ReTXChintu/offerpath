@@ -4,7 +4,7 @@ import {
   type HuntClient,
   type HuntNavigator,
 } from '@offerpath/hunt';
-import { LearnProvider, type LearnNavigator } from '@offerpath/learn';
+import { LearnProvider, VoiceInterviewDepsProvider, type LearnNavigator } from '@offerpath/learn';
 import { PortfolioProvider } from '@offerpath/portfolio';
 import { UiProvider } from '@offerpath/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
@@ -17,6 +17,10 @@ import { httpHuntClient } from './hunt-client';
 import { AuthPage } from './pages/AuthPage';
 import { createAppRouter } from './router';
 import { Auth, loadSession, type Session } from './session';
+import { VISION_WASM } from './vision';
+
+/** A voice mock interview's camera coaching runs on MediaPipe served by this app. */
+const VOICE_DEPS = { visionWasm: VISION_WASM };
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
@@ -113,9 +117,11 @@ function SignedIn({
     <AuthContext.Provider value={authValue}>
       <HuntProvider client={hunt} navigator={huntNavigator}>
         <LearnProvider client={auth.client} navigator={learnNavigator} surface="web">
-          <PortfolioProvider apiOrigin={portfolioOrigin}>
-            <RouterProvider router={router} />
-          </PortfolioProvider>
+          <VoiceInterviewDepsProvider deps={VOICE_DEPS}>
+            <PortfolioProvider apiOrigin={portfolioOrigin}>
+              <RouterProvider router={router} />
+            </PortfolioProvider>
+          </VoiceInterviewDepsProvider>
         </LearnProvider>
       </HuntProvider>
     </AuthContext.Provider>

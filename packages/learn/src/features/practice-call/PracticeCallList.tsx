@@ -144,13 +144,39 @@ function CallRow({ call }: { call: PracticeCallSummary }) {
   );
 }
 
+/**
+ * The Practice hub's "Monitor a WhatsApp or Teams call": the setup with the
+ * hub's prep. Where this app can't hear a call, it says why.
+ */
+export function PracticeCallSetup({ prepId }: { prepId: string | null }) {
+  const hear = useCanHearCall();
+  if (hear.can === false) {
+    return (
+      <Alert status="info" title="Listening isn't available here">
+        {hear.reason}
+      </Alert>
+    );
+  }
+  return <NewCall initialPrepId={prepId ?? undefined} fixedPrep canHear={hear.can === true} />;
+}
+
 /** Setup: a prep (optional), headphones, telling your partner, Start. */
-function NewCall({ initialPrepId, canHear }: { initialPrepId?: string; canHear: boolean }) {
+function NewCall({
+  initialPrepId,
+  canHear,
+  fixedPrep = false,
+}: {
+  initialPrepId?: string;
+  canHear: boolean;
+  /** The prep comes from the Practice hub's picker. */
+  fixedPrep?: boolean;
+}) {
   const ready = usePracticeCallReady();
   const preps = useInterviewPreps();
   const start = useStartPracticeCall();
   const navigate = useLearnNavigate();
-  const [prepId, setPrepId] = useState(initialPrepId ?? '');
+  const [chosenPrepId, setPrepId] = useState(initialPrepId ?? '');
+  const prepId = fixedPrep ? (initialPrepId ?? '') : chosenPrepId;
   const [title, setTitle] = useState('');
   const notReady = ready.data !== undefined && !ready.data.ready;
   const readyPreps = (preps.data ?? []).filter((p) => p.status === 'READY');
@@ -173,23 +199,25 @@ function NewCall({ initialPrepId, canHear }: { initialPrepId?: string; canHear: 
           );
         }}
       >
-        <Field
-          label="Interview prep (optional)"
-          hint="Its job description and your CV guide the feedback."
-        >
-          <Select
-            value={prepId}
-            onChange={(e) => setPrepId(e.target.value)}
-            aria-label="Interview prep"
+        {fixedPrep ? null : (
+          <Field
+            label="Interview prep (optional)"
+            hint="Its job description and your CV guide the feedback."
           >
-            <option value="">No prep</option>
-            {readyPreps.map((p) => (
-              <option key={p.id} value={p.id}>
-                {[p.role, p.company].filter(Boolean).join(' at ') || 'Interview prep'}
-              </option>
-            ))}
-          </Select>
-        </Field>
+            <Select
+              value={prepId}
+              onChange={(e) => setPrepId(e.target.value)}
+              aria-label="Interview prep"
+            >
+              <option value="">No prep</option>
+              {readyPreps.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {[p.role, p.company].filter(Boolean).join(' at ') || 'Interview prep'}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <Field label="Title (optional)">
           <Input
             value={title}

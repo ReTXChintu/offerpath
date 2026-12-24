@@ -5,7 +5,12 @@ import {
   type HuntClient,
   type HuntNavigator,
 } from '@offerpath/hunt';
-import { LearnProvider, type LearnClient, type LearnNavigator } from '@offerpath/learn';
+import {
+  LearnProvider,
+  VoiceInterviewDepsProvider,
+  type LearnClient,
+  type LearnNavigator,
+} from '@offerpath/learn';
 import { UiProvider } from '@offerpath/ui';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { RouterProvider, type RouterHistory } from '@tanstack/react-router';
@@ -16,6 +21,10 @@ import { DesktopPortfolioProvider } from './portfolio';
 import { tauriLearnClient } from './learn';
 import { createAppRouter } from './router';
 import { isTauri, tauriClient } from './tauri';
+import { VISION_WASM } from './vision';
+
+/** A voice mock interview's camera coaching runs on MediaPipe served by this app. */
+const VOICE_DEPS = { visionWasm: VISION_WASM };
 
 /**
  * The desktop app. `client` and `history` default to Tauri and hash
@@ -74,10 +83,12 @@ export function App({
       <QueryClientProvider client={queryClient}>
         <HuntProvider client={client} navigator={navigator}>
           <LearnProvider client={learn} navigator={learnNavigator} surface="desktop">
-            <DesktopPortfolioProvider>
-              <HuntEvents />
-              <RouterProvider router={router} />
-            </DesktopPortfolioProvider>
+            <VoiceInterviewDepsProvider deps={VOICE_DEPS}>
+              <DesktopPortfolioProvider>
+                <HuntEvents />
+                <RouterProvider router={router} />
+              </DesktopPortfolioProvider>
+            </VoiceInterviewDepsProvider>
           </LearnProvider>
         </HuntProvider>
       </QueryClientProvider>

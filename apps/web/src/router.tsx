@@ -7,10 +7,11 @@ import {
   InterviewGuide,
   InterviewPrepList,
   InterviewSession,
-  LivePracticeList,
+  hubSearch,
   LivePracticeSession,
-  PracticeCallList,
+  PRACTICE_REDIRECTS,
   PracticeCallPage,
+  PracticeHub,
   MissionPage,
   MockInterviewPage,
   Onboarding,
@@ -31,7 +32,10 @@ import {
   createRootRoute,
   createRoute,
   createRouter,
+  redirect,
   useParams,
+  useRouter,
+  useSearch,
   type RouterHistory,
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
@@ -52,6 +56,38 @@ function withParam(name: string, render: (value: string) => ReactNode) {
     const params = useParams({ strict: false }) as Record<string, string | undefined>;
     return <>{render(params[name] ?? '')}</>;
   };
+}
+
+/** An old entry point that now opens the Practice hub with its choice made. */
+const toHub = (path: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: ({ search }) => {
+      throw redirect({
+        to: '/interview-practice',
+        search: hubSearch(PRACTICE_REDIRECTS[path]!, search as Record<string, unknown>),
+        replace: true,
+      });
+    },
+  });
+
+/**
+ * Learn → Practice: the Practice hub, with `?prepId=` and `?with=` from the
+ * address. "Send a call link" switches on by itself once this app has the
+ * practice room's route (`/practice-room`).
+ */
+function PracticeHubRoute() {
+  const search = useSearch({ strict: false }) as { prepId?: unknown; with?: unknown };
+  const router = useRouter();
+  const practiceRoom = '/practice-room' in (router.routesByPath as Record<string, unknown>);
+  return (
+    <PracticeHub
+      initialPrepId={typeof search.prepId === 'string' ? search.prepId : null}
+      initialWith={typeof search.with === 'string' ? search.with : null}
+      practiceRoom={practiceRoom}
+    />
+  );
 }
 
 const routeTree = rootRoute.addChildren([
@@ -102,18 +138,20 @@ const routeTree = rootRoute.addChildren([
     '/mock-interview/$interviewId',
     withParam('interviewId', (id) => <MockInterviewPage key={id} interviewId={id} />),
   ),
+  // Learn → Practice: every way to practise an interview (docs/mock-interview.md).
+  page('/interview-practice', PracticeHubRoute),
   // Live practice with a partner (docs/live-practice.md). Listening needs a
   // secure context: over plain http the pages explain that and still list,
-  // restart and take typed questions.
-  page('/live-practice', LivePracticeList),
+  // restart and take typed questions. Its list is the hub's "In the same room".
+  toHub('/live-practice'),
   page('/live-practice/voice', VoiceSetupPage),
   page(
     '/live-practice/$sessionId',
     withParam('sessionId', (id) => <LivePracticeSession key={id} sessionId={id} />),
   ),
   // Practice call (docs/practice-call.md): it listens on the desktop only;
-  // here the past calls and their reviews.
-  page('/practice-call', PracticeCallList),
+  // here the past calls and their reviews (listed in the hub's Past practice).
+  toHub('/practice-call'),
   page(
     '/practice-call/$callId',
     withParam('callId', (id) => <PracticeCallPage key={id} callId={id} />),

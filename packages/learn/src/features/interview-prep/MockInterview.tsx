@@ -42,7 +42,10 @@ import {
   type MockTurnView,
   type PrepView,
 } from '../../lib/interview-prep';
+import type { DeliverySummary } from '../../lib/voice-interview/types';
 import { formatWhen } from '../../lib/when';
+import { AnswerDeliveryLine, HowYouCameAcross } from '../voice-interview/DeliveryReport';
+import { VoiceConversation } from '../voice-interview/VoiceConversation';
 
 import {
   formatScore,
@@ -180,18 +183,21 @@ function Interview({ interview, prep }: { interview: MockInterviewView; prep: Pr
   const [tab, setTab] = useState<'Report' | 'Transcript'>('Report');
 
   const live = interview.status === 'IN_PROGRESS';
+  const voice = interview.mode === 'VOICE';
   const by = interviewerByLabel(interview.aiSource);
   const prepPath = learnPaths.interviewPrep(interview.prepId);
   const startNew = () =>
     restart.mutate(
-      { restart: true },
+      voice
+        ? { restart: true, mode: 'VOICE', options: interview.options ?? undefined }
+        : { restart: true },
       { onSuccess: (view) => navigate(learnPaths.mockInterview(view.id)) },
     );
 
   return (
     <div className="mock-page">
       <PageHeader
-        eyebrow="Mock interview"
+        eyebrow={voice ? 'Voice mock interview' : 'Mock interview'}
         title={prep ? prepTitle(prep) : 'Mock interview'}
         subtitle={
           <span className="row items-center g2 wrap">
@@ -239,11 +245,18 @@ function Interview({ interview, prep }: { interview: MockInterviewView; prep: Pr
             onChange={(t) => setTab(t as 'Report' | 'Transcript')}
           />
           {tab === 'Report' ? (
-            <ReportView report={interview.report} turns={interview.turns} />
+            <ReportView
+              report={interview.report}
+              turns={interview.turns}
+              delivery={voice ? (interview.delivery ?? null) : undefined}
+              interviewId={interview.id}
+            />
           ) : (
             <Transcript turns={interview.turns} />
           )}
         </div>
+      ) : voice && interview.status !== 'ABANDONED' ? (
+        <VoiceConversation interview={interview} prep={prep} />
       ) : (
         <Conversation interview={interview} prep={prep} />
       )}
@@ -315,7 +328,6 @@ function Conversation({
 }) {
   const answer = useAnswerMockInterview(interview.id);
   const reply = useRetryMockReply(interview.id);
-  const report = useRetryMockReport(interview.id);
   const ai = usePrepAiSource();
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -385,44 +397,7 @@ function Conversation({
           </Alert>
         ) : null}
 
-        {interview.status === 'REPORTING' ? (
-          <Panel>
-            <div className="row items-center g3" role="status" aria-live="polite">
-              <UiSpinner label="Writing your report" />
-              <div>
-                <div className="t-h4">Writing your report…</div>
-                <div className="t-small">
-                  The interviewer is going over every answer. This takes a minute or two; the page
-                  updates by itself, and you can leave and come back.
-                </div>
-              </div>
-            </div>
-          </Panel>
-        ) : interview.status === 'FAILED' ? (
-          <Alert
-            status="error"
-            title="The report did not finish"
-            actions={
-              <Button
-                size="sm"
-                variant="primary"
-                icon="refresh"
-                loading={report.isPending}
-                onClick={() => report.mutate()}
-              >
-                Try again
-              </Button>
-            }
-          >
-            {report.error
-              ? mockErrorMessage(report.error)
-              : (interview.error ?? 'Something went wrong while writing it.')}
-          </Alert>
-        ) : interview.status === 'ABANDONED' ? (
-          <Alert status="info" title="This interview was ended without a report">
-            Start a new mock interview to try again.
-          </Alert>
-        ) : null}
+        <InterviewStatusNotice interview={interview} />
 
         {live ? (
           <Composer
@@ -461,6 +436,53 @@ function Conversation({
         </Panel>
       </aside>
     </div>
+  );
+}
+
+/** Writing the report, a report that failed, or an interview ended without one. */
+export function InterviewStatusNotice({ interview }: { interview: MockInterviewView }) {
+  const report = useRetryMockReport(interview.id);
+  return (
+    <>
+      {interview.status === 'REPORTING' ? (
+        <Panel>
+          <div className="row items-center g3" role="status" aria-live="polite">
+            <UiSpinner label="Writing your report" />
+            <div>
+              <div className="t-h4">Writing your report…</div>
+              <div className="t-small">
+                The interviewer is going over every answer. This takes a minute or two; the page
+                updates by itself, and you can leave and come back.
+              </div>
+            </div>
+          </div>
+        </Panel>
+      ) : interview.status === 'FAILED' ? (
+        <Alert
+          status="error"
+          title="The report did not finish"
+          actions={
+            <Button
+              size="sm"
+              variant="primary"
+              icon="refresh"
+              loading={report.isPending}
+              onClick={() => report.mutate()}
+            >
+              Try again
+            </Button>
+          }
+        >
+          {report.error
+            ? mockErrorMessage(report.error)
+            : (interview.error ?? 'Something went wrong while writing it.')}
+        </Alert>
+      ) : interview.status === 'ABANDONED' ? (
+        <Alert status="info" title="This interview was ended without a report">
+          Start a new mock interview to try again.
+        </Alert>
+      ) : null}
+    </>
   );
 }
 
@@ -784,8 +806,22 @@ function Composer({
 
 // -- The report ---------------------------------------------------------------
 
-/** The interviewer's report: the score and verdict, each dimension, then every question. */
-export function ReportView({ report, turns }: { report: MockReport; turns: MockTurnView[] }) {
+/**
+ * The interviewer's report: the score and verdict, each dimension, then
+ * every question. A voice interview adds "How you came across".
+ */
+export function ReportView({
+  report,
+  turns,
+  delivery,
+  interviewId,
+}: {
+  report: MockReport;
+  turns: MockTurnView[];
+  /** Voice interviews (null when nothing was measured); undefined for typed ones. */
+  delivery?: DeliverySummary | null;
+  interviewId?: string;
+}) {
   const ordered = useMemo(() => [...turns].sort((a, b) => a.order - b.order), [turns]);
   return (
     <div className="col g5" aria-label="Report">
@@ -864,6 +900,15 @@ export function ReportView({ report, turns }: { report: MockReport; turns: MockT
           </div>
         ) : null}
       </Panel>
+
+      {delivery !== undefined ? (
+        <HowYouCameAcross
+          delivery={delivery}
+          communication={report.communication ?? null}
+          turns={ordered}
+          interviewId={interviewId ?? null}
+        />
+      ) : null}
 
       <section aria-label="Question by question" className="col g3">
         <h2 className="t-h3">Question by question</h2>
@@ -946,6 +991,7 @@ function QuestionReview({
       </div>
 
       {assessment?.note ? <div className="t-small mt3">{assessment.note}</div> : null}
+      {answer?.delivery ? <AnswerDeliveryLine delivery={answer.delivery} /> : null}
 
       <div className="grid grid-halves g3 mt3">
         <div>

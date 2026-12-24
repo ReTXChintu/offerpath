@@ -201,14 +201,16 @@ pub fn run() {
                 }
             }
         })
-        // Live practice listens through the webview's getUserMedia. The
-        // app's own pages may use the microphone without WebView2's
-        // "tauri.localhost wants to use your microphone" prompt (Windows'
-        // own privacy setting still applies); anything else gets the default.
+        // Live practice and voice mock interviews listen (and watch, for
+        // the body-language coaching that runs in the page) through the
+        // webview's getUserMedia. The app's own pages may use the
+        // microphone and the camera without WebView2's "tauri.localhost
+        // wants to use your microphone" prompt (Windows' own privacy
+        // settings still apply); anything else gets the default.
         .on_permission_request(|webview, kind| {
             use tauri::webview::{PermissionKind, PermissionResponse};
             match kind {
-                PermissionKind::Microphone
+                PermissionKind::Microphone | PermissionKind::Camera
                     if webview.url().map(|u| is_app_origin(&u)).unwrap_or(false) =>
                 {
                     PermissionResponse::Allow

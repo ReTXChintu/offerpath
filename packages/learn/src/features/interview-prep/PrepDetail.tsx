@@ -27,7 +27,6 @@ import {
   useRegeneratePrep,
   useRewriteBasics,
   useRewriteFit,
-  useStartMockInterview,
   useUpdatePrep,
   useWriteLessonQuestions,
   type CompanyKnown,
@@ -58,8 +57,7 @@ import {
   type PrepDraft,
   type PrepErrors,
 } from './PrepCreate';
-import { PractiseLiveButton } from '../live-practice/PractiseLiveButton';
-import { PractiseOnCallButton } from '../practice-call/PractiseOnCallButton';
+import { PractiseButton } from '../practice-hub/PracticeHub';
 
 import { PrepQuestionCard } from './PrepQuestion';
 import {
@@ -163,9 +161,8 @@ export function PrepDetail({ prepId }: { prepId: string }) {
                 Learn first · {prep.lessons.filter((l) => l.learnedAt).length}/{prep.lessons.length}
               </Button>
             ) : null}
-            {prep.status === 'READY' ? <MockInterviewButton prep={prep} /> : null}
-            {prep.status === 'READY' ? <PractiseLiveButton prepId={prep.id} /> : null}
-            {prep.status === 'READY' ? <PractiseOnCallButton prepId={prep.id} /> : null}
+            {prep.status === 'READY' ? <PractiseButton prepId={prep.id} /> : null}
+            {prep.status === 'READY' ? <ContinueMockButton prep={prep} /> : null}
             <Button icon="pencil" onClick={() => setEditing(true)}>
               Edit
             </Button>
@@ -807,43 +804,21 @@ export function openLesson(lessonId: string) {
   document.getElementById('learn-first')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
 }
 
-/**
- * Starts the prep's mock interview, or goes back to the one in progress.
- * The opening question is there at once, so this only waits on the server.
- */
-export function MockInterviewButton({
+/** Back to a mock interview still in progress on this prep; nothing when there is none. */
+export function ContinueMockButton({
   prep,
   size,
-  variant = 'primary',
 }: {
   prep: Pick<PrepView, 'id' | 'mockInterviews'>;
   size?: 'sm' | 'md';
-  variant?: 'primary' | 'secondary';
 }) {
   const navigate = useLearnNavigate();
-  const start = useStartMockInterview(prep.id);
   const current = (prep.mockInterviews ?? []).find((m) => m.status === 'IN_PROGRESS');
+  if (!current) return null;
   return (
-    <>
-      <Button
-        variant={variant}
-        size={size}
-        icon={current ? 'play' : 'mic'}
-        loading={start.isPending}
-        onClick={() =>
-          current
-            ? navigate(learnPaths.mockInterview(current.id))
-            : start.mutate({}, { onSuccess: (view) => navigate(learnPaths.mockInterview(view.id)) })
-        }
-      >
-        {current ? 'Continue mock interview' : 'Start mock interview'}
-      </Button>
-      {start.error ? (
-        <span className="t-caption text-error" role="alert">
-          {describeError(start.error)}
-        </span>
-      ) : null}
-    </>
+    <Button size={size} icon="play" onClick={() => navigate(learnPaths.mockInterview(current.id))}>
+      Continue the {current.mode === 'VOICE' ? 'voice ' : ''}interview
+    </Button>
   );
 }
 
@@ -854,8 +829,8 @@ function MockInterviewsPanel({ prep }: { prep: PrepView }) {
     <Panel title="Mock interview">
       <div className="t-small">
         A live interview with an AI interviewer who has read your CV and the job: an intro,
-        technical questions, coding, then a wrap-up. It corrects your grammar as you go and writes a
-        report at the end.
+        technical questions, coding, then a wrap-up, spoken or typed. Start one from Practise. The
+        report at the end covers every answer, and for a voice interview how you came across.
       </div>
       {interviews.length > 0 ? (
         <ul className="prep-mock-list mt3" aria-label="Past mock interviews">
@@ -879,6 +854,7 @@ function MockInterviewRow({ interview }: { interview: MockInterviewSummary }) {
             {formatWhen(interview.startedAt)}
           </div>
           <div className="t-caption">
+            {interview.mode === 'VOICE' ? 'Voice · ' : ''}
             {interview.answered} {interview.answered === 1 ? 'answer' : 'answers'}
             {interview.status === 'IN_PROGRESS' ? ` · ${stageLabel(interview.stage)}` : ''}
           </div>

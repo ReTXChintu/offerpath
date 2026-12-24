@@ -1,7 +1,7 @@
 import { ApplicationReviewPage, JobDetailPage, SettingsPage, SetupPage } from '@offerpath/hunt';
-import { AiFallbackSettings, GoalEditor, LearningSettings } from '@offerpath/learn';
+import { AiFallbackSettings, GoalEditor, LearningSettings, PracticeHub } from '@offerpath/learn';
 import { Field, Panel, ThemeSelect } from '@offerpath/ui';
-import { useParams, useSearch } from '@tanstack/react-router';
+import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 
 import { RequireAccount } from './learn';
 
@@ -14,6 +14,26 @@ export function JobDetailRoute() {
 export function ApplicationReviewRoute() {
   const { applicationId } = useParams({ strict: false }) as { applicationId?: string };
   return <ApplicationReviewPage applicationId={applicationId ?? ''} />;
+}
+
+/**
+ * Learn → Practice: the Practice hub, with `?prepId=` and `?with=` from the
+ * address. "Send a call link" switches on by itself once this app has the
+ * practice room's route (`/practice-room`).
+ */
+export function PracticeHubRoute() {
+  const search = useSearch({ strict: false }) as { prepId?: unknown; with?: unknown };
+  const router = useRouter();
+  const practiceRoom = '/practice-room' in (router.routesByPath as Record<string, unknown>);
+  return (
+    <RequireAccount>
+      <PracticeHub
+        initialPrepId={typeof search.prepId === 'string' ? search.prepId : null}
+        initialWith={typeof search.with === 'string' ? search.with : null}
+        practiceRoom={practiceRoom}
+      />
+    </RequireAccount>
+  );
 }
 
 /**

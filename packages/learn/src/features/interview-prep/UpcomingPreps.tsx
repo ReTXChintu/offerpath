@@ -4,7 +4,7 @@ import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import { useInterviewPreps } from '../../lib/interview-prep';
 import { countdown, formatWhen } from '../../lib/when';
 
-import { MockInterviewButton } from './PrepDetail';
+import { PractiseButton } from '../practice-hub/PracticeHub';
 import { formatScore, PrepStatusBadge, prepTitle } from './shared';
 
 const WINDOW_MS = 14 * 24 * 60 * 60 * 1000;
@@ -63,7 +63,7 @@ export function UpcomingPreps() {
               </div>
               <div className="row items-center g2 wrap" style={{ justifyContent: 'flex-end' }}>
                 {prep.status === 'READY' ? (
-                  <MockInterviewButton prep={prep} size="sm" variant="secondary" />
+                  <PractiseButton prepId={prep.id} size="sm" variant="secondary" />
                 ) : (
                   <PrepStatusBadge status={prep.status} />
                 )}

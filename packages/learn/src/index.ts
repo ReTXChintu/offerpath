@@ -114,6 +114,25 @@ export {
   type CallAudioCapture,
 } from './lib/practice-call/audio';
 export type { CallSide } from './lib/practice-call/turns';
+// Practice: every way to practise an interview (docs/mock-interview.md).
+export {
+  PracticeHub,
+  PractiseButton,
+  mergePastPractice,
+  type PastPractice,
+} from './features/practice-hub/PracticeHub';
+export { hubSearch, PRACTICE_REDIRECTS } from './features/practice-hub/routes';
+export { PracticeCallSetup } from './features/practice-call/PracticeCallList';
+export { LivePracticeSetup } from './features/live-practice/LivePracticeList';
+// Voice mock interviews: the interviewer speaks, the camera coaches on the device.
+export {
+  VoiceInterviewDepsProvider,
+  type VoiceInterviewDeps,
+} from './features/voice-interview/deps';
+export { VoiceInterviewSetup } from './features/voice-interview/VoiceInterviewSetup';
+export type { PracticeChoice } from './context';
+export * from './lib/voice-interview/types';
+export type { VisionWasm } from './lib/voice-interview/vision';
 export { MissionCard } from './features/mission/MissionCard';
 export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';

@@ -182,6 +182,21 @@ describe('the signed-in web app', () => {
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
   });
 
+  it('has one Interview practice entry, and sends the old ones to it', async () => {
+    signedIn();
+    const { history } = renderApp('/practice-call?prepId=p1');
+    const nav = await screen.findByRole('navigation', { name: 'Main' });
+    expect(within(nav).getByRole('link', { name: 'Interview practice' })).toBeInTheDocument();
+    expect(within(nav).queryByRole('link', { name: 'Live practice' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Practice call' })).toBeNull();
+    await waitFor(() => expect(history.location.pathname).toBe('/interview-practice'));
+    expect(history.location.search).toContain('with=call');
+    expect(history.location.search).toContain('prepId=p1');
+    expect(await screen.findByRole('heading', { name: 'Interview practice' })).toBeInTheDocument();
+    history.push('/live-practice');
+    await waitFor(() => expect(history.location.search).toContain('with=room'));
+  });
+
   it('says the desktop is offline in a strip at the top', async () => {
     signedIn();
     renderApp('/');

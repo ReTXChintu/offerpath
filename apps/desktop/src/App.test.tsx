@@ -180,10 +180,13 @@ describe('desktop shell', () => {
       'Recall',
       'Interviews',
       'Interview prep',
-      'Live practice',
+      'Interview practice',
     ]) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
     }
+    // One entry for every way to practise an interview.
+    expect(within(nav).queryByRole('link', { name: 'Live practice' })).toBeNull();
+    expect(within(nav).queryByRole('link', { name: 'Practice call' })).toBeNull();
     for (const label of ['Jobs', 'Applications', 'Job sites', 'Progress']) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
     }
@@ -193,6 +196,32 @@ describe('desktop shell', () => {
     expect(screen.getByRole('link', { name: 'Agent' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('opens the Practice hub, and sends the old entry points there', async () => {
+    const hub = renderApp('/interview-practice?prepId=p1');
+    expect(await screen.findByRole('heading', { name: 'Interview practice' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Interview practice' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    hub.history.push('/practice-call');
+    await waitFor(() => expect(hub.history.location.pathname).toBe('/interview-practice'));
+    expect(hub.history.location.search).toContain('with=call');
+    expect(
+      await screen.findByRole('button', { name: /Monitor a WhatsApp or Teams call/ }),
+    ).toHaveAttribute('aria-pressed', 'true');
+    hub.history.push('/live-practice');
+    await waitFor(() => expect(hub.history.location.search).toContain('with=room'));
+  });
+
+  it('keeps a call, a session and a mock interview at their own addresses', async () => {
+    const { history } = renderApp('/practice-call/c1');
+    await waitFor(() => expect(history.location.pathname).toBe('/practice-call/c1'));
+    history.push('/live-practice/voice');
+    await waitFor(() => expect(history.location.pathname).toBe('/live-practice/voice'));
+    history.push('/mock-interview/m1');
+    await waitFor(() => expect(history.location.pathname).toBe('/mock-interview/m1'));
   });
 
   it('opens on Today, the daily plan, with the local agent beside it', async () => {

@@ -1,10 +1,11 @@
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
 import { useEffect, useRef } from 'react';
 
-import { useApi } from '../context';
+import { useApi, type ApiRequest } from '../context';
 
 import { ApiError } from './api';
 import { todayKey, type ModelOption } from './plan';
+import type { AnswerDelivery, DeliverySummary, MockOptions } from './voice-interview/types';
 
 /**
  * Interview prep: the user adds a job description and/or technologies and
@@ -255,10 +256,14 @@ export interface MockTurnView {
   problem: CodingProblem | null;
   /** Candidate turns, once the interviewer has replied. ok = nothing to fix. */
   language: { ok: boolean; corrections: LanguageFix[] } | null;
-  /** Candidate turns, once the interview is COMPLETED. */
+  /** Candidate turns, once the interview is COMPLETED (or after each answer when asked). */
   assessment: { verdict: MockAssessmentVerdict | string; note: string } | null;
+  /** Voice mode, candidate turns: what the device measured (numbers and labels). */
+  delivery?: AnswerDelivery | null;
   createdAt: string;
 }
+
+export type MockMode = 'TEXT' | 'VOICE';
 
 export interface MockReportQuestion {
   /** The interviewer turn's `order`; the answer is the next candidate turn. */
@@ -283,11 +288,25 @@ export interface MockReport {
   strengths: string[];
   improvements: string[];
   nextSteps: string[];
+  /** Voice interviews: how the candidate communicated (null for typed ones). */
+  communication?: {
+    clarity: string;
+    structure: string;
+    confidence: string;
+    enthusiasm: string;
+    note: string;
+  } | null;
 }
 
 export interface MockInterviewView {
   id: string;
   prepId: string;
+  /** TEXT (typed) or VOICE (spoken, with the camera's coaching); older views have none. */
+  mode?: MockMode;
+  /** Voice mode's choices. */
+  options?: MockOptions | null;
+  /** Voice mode, once the report is written. */
+  delivery?: DeliverySummary | null;
   status: MockStatus;
   stage: MockStage;
   /** The order shown in the progress bar. */
@@ -310,6 +329,7 @@ export interface MockInterviewView {
 
 export interface MockInterviewSummary {
   id: string;
+  mode?: MockMode;
   status: MockStatus;
   stage: MockStage;
   overallScore: number | null;
@@ -324,6 +344,21 @@ export interface MockAnswerInput {
   text?: string;
   code?: string | null;
   codeLanguage?: string | null;
+  /** Voice mode: the answer's delivery measures. */
+  delivery?: AnswerDelivery | null;
+}
+
+/** Every mock interview, for the Practice hub's "Past practice". */
+export interface MockInterviewListItem extends MockInterviewSummary {
+  prepId: string;
+  prepTitle: string;
+}
+
+/** What starting a mock interview takes. */
+export interface StartMockInput {
+  restart?: boolean;
+  mode?: MockMode;
+  options?: Partial<MockOptions>;
 }
 
 export interface FallbackKeyView {
@@ -695,14 +730,45 @@ function useStoreMock() {
 export function useStartMockInterview(prepId: string) {
   const api = useApi();
   const store = useStoreMock();
+  const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (options: { restart?: boolean } = {}) =>
+    mutationFn: (input: StartMockInput = {}) =>
       api<MockInterviewView>(`${prepPath(prepId)}/mock-interviews`, {
         method: 'POST',
-        body: options.restart ? { restart: true } : {},
+        body: {
+          ...(input.restart ? { restart: true } : {}),
+          ...(input.mode && input.mode !== 'TEXT' ? { mode: input.mode } : {}),
+          ...(input.options ? { options: input.options } : {}),
+        },
       }),
-    onSuccess: store,
+    onSuccess: (view) => {
+      store(view);
+      void queryClient.invalidateQueries({ queryKey: mockListKey });
+    },
   });
+}
+
+const mockListKey = ['interview-preps', 'mock-list'] as const;
+
+/** Every mock interview, newest first (the Practice hub's "Past practice"). */
+export function useMockInterviews(): UseQueryResult<MockInterviewListItem[]> {
+  const api = useApi();
+  return useQuery({
+    queryKey: mockListKey,
+    queryFn: async () =>
+      (await api<{ interviews: MockInterviewListItem[] }>('/mock-interviews')).interviews,
+  });
+}
+
+/** A pass for voice mode's natural voice (the user's OpenAI key). */
+export function mockVoicePass(api: ApiRequest, id: string) {
+  return api<{
+    clientSecret: string;
+    expiresAt: string;
+    model: string;
+    voice: string;
+    url: string;
+  }>(`${mockPath(id)}/voice`, { method: 'POST' });
 }
 
 /**

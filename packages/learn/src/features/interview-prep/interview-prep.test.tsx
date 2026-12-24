@@ -1314,23 +1314,18 @@ describe('a mock interview', () => {
 });
 
 describe('mock interviews on a prep', () => {
-  it('starts one and opens it', async () => {
+  it('"Practise" opens the Practice hub with this prep chosen', async () => {
     const user = userEvent.setup();
-    const request = router((path, options) =>
-      path === '/interview-preps/p1/mock-interviews' && options?.method === 'POST'
-        ? mock({ id: 'm9' })
-        : prep(),
-    );
+    const request = router(() => prep());
     const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
 
-    await user.click(await screen.findByRole('button', { name: 'Start mock interview' }));
-    await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/mock-interview/m9', undefined),
-    );
-    expect(request).toHaveBeenCalledWith('/interview-preps/p1/mock-interviews', {
-      method: 'POST',
-      body: {},
-    });
+    await user.click(await screen.findByRole('button', { name: 'Practise' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview-practice?prepId=p1', undefined);
+    // The old separate entries are gone from the prep.
+    expect(screen.queryByRole('button', { name: 'Start mock interview' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Practise live with a partner' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Practise on a call' })).toBeNull();
+    expect(request.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
   });
 
   it('continues the one in progress and lists past ones with their scores', async () => {
@@ -1374,7 +1369,7 @@ describe('mock interviews on a prep', () => {
     expect(within(links[1]!).getByText('Hire')).toBeInTheDocument();
     expect(within(links[0]!).getByText('In progress')).toBeInTheDocument();
 
-    await user.click(screen.getByRole('button', { name: 'Continue mock interview' }));
+    await user.click(screen.getByRole('button', { name: 'Continue the interview' }));
     expect(navigator.navigate).toHaveBeenCalledWith('/mock-interview/m3', undefined);
     expect(request.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
   });

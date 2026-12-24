@@ -35,6 +35,19 @@ export const learnPaths = {
   interviewPrep: (prepId: string) => `/interview-prep/${encodeURIComponent(prepId)}`,
   // A mock interview for a prep, by the interview's id (the phone's linkPage 'mock-interview').
   mockInterview: (interviewId: string) => `/mock-interview/${encodeURIComponent(interviewId)}`,
+  // Practice (docs/mock-interview.md, "The Practice hub"): one place for every
+  // way to practise an interview: with Offerpath AI, or with a partner.
+  practiceHub: '/interview-practice',
+  practiceHubFor: (options: { prepId?: string | null; with?: PracticeChoice | null }) => {
+    const q = new URLSearchParams();
+    if (options.prepId) q.set('prepId', options.prepId);
+    if (options.with) q.set('with', options.with);
+    const qs = q.toString();
+    return qs ? `/interview-practice?${qs}` : '/interview-practice';
+  },
+  // Practice room: a call link from Offerpath (another branch; see PracticeHub).
+  practiceRoom: (prepId?: string | null) =>
+    prepId ? `/practice-room?prepId=${encodeURIComponent(prepId)}` : '/practice-room',
   // Live practice with a partner (docs/live-practice.md): sessions and "Your voice".
   livePractice: '/live-practice',
   livePracticeVoice: '/live-practice/voice',
@@ -52,6 +65,12 @@ export const learnPaths = {
   applications: '/applications',
   application: (applicationId: string) => `/applications/${encodeURIComponent(applicationId)}`,
 } as const;
+
+/**
+ * The Practice hub's choices, as `?with=` says them: the AI interviewer, the
+ * partner options, and each way to practise with a partner.
+ */
+export type PracticeChoice = 'ai' | 'partner' | 'call' | 'link' | 'room';
 
 /** Where an exercise-shaped item opens: projects have their own workspace. */
 export function exercisePath(kind: string, exerciseId: string): string {

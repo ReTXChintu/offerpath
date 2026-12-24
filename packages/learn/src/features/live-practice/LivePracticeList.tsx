@@ -174,8 +174,23 @@ function VoiceCard() {
   );
 }
 
+/**
+ * The Practice hub's "In the same room": the voice card and a new session
+ * on the hub's prep.
+ */
+export function LivePracticeSetup({ prepId }: { prepId: string | null }) {
+  const deps = useLiveDeps();
+  return (
+    <div className="col g4">
+      {deps.canListen() ? null : <NoMicNotice />}
+      <VoiceCard />
+      <NewLivePractice prepId={prepId} />
+    </div>
+  );
+}
+
 /** Starts a session: optional technologies and title. Says so up front when no OpenAI key is saved. */
-function NewLivePractice() {
+function NewLivePractice({ prepId = null }: { prepId?: string | null } = {}) {
   const ready = useLiveReady();
   const start = useStartLivePractice();
   const openNew = useOpenNewSession();
@@ -199,7 +214,7 @@ function NewLivePractice() {
         onSubmit={(e) => {
           e.preventDefault();
           start.mutate(
-            { technologies, title },
+            { technologies, title, ...(prepId ? { prepId } : {}) },
             {
               onSuccess: (view) => {
                 setTechnologies([]);
