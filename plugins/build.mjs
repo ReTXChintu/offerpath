@@ -21,7 +21,7 @@ import { loadPlugin, phoneContent } from '@offerpath/playgrounds';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
-export const BUILT_IN = ['sql', 'graphql', 'javascript', 'typescript', 'rest', 'testing', 'orm'];
+export const BUILT_IN = ['sql', 'graphql', 'javascript', 'typescript', 'rest', 'testing', 'orm', 'mongodb'];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
 export const DEFAULT_INSTALLED = ['sql', 'graphql', 'javascript', 'typescript'];
 /** Folders in a plugin that are not plugin files: sources, the dependency pack, work folders. */

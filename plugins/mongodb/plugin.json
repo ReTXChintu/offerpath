@@ -1,0 +1,35 @@
+{
+  "id": "mongodb",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "MongoDB",
+  "summary": "CRUD with the Node driver, query operators, pagination, indexes and explain(), the aggregation pipeline, schema design, validation, transactions and Mongoose, on a real MongoDB 8.",
+  "topics": [
+    "mongodb",
+    "mongo",
+    "nosql",
+    "mongoose",
+    "aggregation",
+    "aggregation pipeline",
+    "indexes",
+    "mern"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+mongodb@8 (in memory)",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "an orders report API",
+  "dependsOn": [],
+  "recommends": ["javascript", "sql"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

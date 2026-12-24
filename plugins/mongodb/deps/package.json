@@ -1,0 +1,12 @@
+{
+  "name": "offerpath-plugin-mongodb-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The MongoDB plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "mongodb": "^6.22.0",
+    "mongodb-memory-server": "^10.4.3",
+    "mongoose": "^8.24.15"
+  }
+}
