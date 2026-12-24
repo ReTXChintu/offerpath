@@ -1,4 +1,4 @@
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 import type { AppConfig } from '@offerpath/config';
 import {
   addDaysToKey,
@@ -6,22 +6,26 @@ import {
   matchSkill,
   firstReview,
   nextReview,
+  planUpdate,
   reviewReason,
   MAX_EVENT_MS,
   minutesOf,
   type InstalledPluginView,
   type LearnSummary,
+  type OutlineStep,
   type ReviewItemView,
   type StepEventInput,
   type StepProgressView,
   type StudyDayView,
 } from '@offerpath/playgrounds';
-import { catalogue } from '@offerpath/plugins';
+import { catalogue, defaultPluginIds } from '@offerpath/plugins';
 import { learningDayKey } from '@offerpath/shared';
 
 import { Problems } from '../../../common/http/problem-details.js';
 import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+
+import { PlaygroundRegistryService } from './playground-registry.service.js';
 
 /** How many learning days the summary carries (the progress page's 5-week calendar). */
 export const SUMMARY_DAYS = 35;
@@ -81,6 +85,8 @@ export class PlaygroundsService {
   constructor(
     private readonly prisma: PrismaService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Optional()
+    private readonly registry: PlaygroundRegistryService = new PlaygroundRegistryService(),
   ) {}
 
   /** The device's zone when it sent a valid one, else the server's. */
@@ -184,6 +190,8 @@ export class PlaygroundsService {
 
   async summary(userId: string, tz?: string | null): Promise<LearnSummary> {
     const today = this.todayKey(tz);
+    // A newer plugin version (an app update or a published one) keeps progress.
+    await this.syncVersions(userId);
     const [goalMinutes, days, streak, progress, installed, review] = await Promise.all([
       this.goalMinutes(userId),
       this.studyDays(userId, today),
@@ -276,15 +284,96 @@ export class PlaygroundsService {
     };
   }
 
-  async install(userId: string, pluginId: string): Promise<InstalledPluginView[]> {
-    const { version } = this.knownPlugin(pluginId).manifest;
+  /**
+   * Installs a plugin, or updates it to the registry's latest version.
+   * Progress is keyed by step, so it stays (plan 3.7): see `applyUpdate`.
+   */
+  async install(
+    userId: string,
+    pluginId: string,
+    now = new Date(),
+  ): Promise<InstalledPluginView[]> {
+    const plugin = await this.registry.find(pluginId);
+    if (!plugin) throw Problems.notFound('Plugin');
+    const { version } = plugin.manifest;
     await this.ensureInstalledRows(userId);
+    const before = (await this.prisma.userPlugin.findMany({ where: { userId } })).find(
+      (r) => r.pluginId === pluginId,
+    );
     await this.prisma.userPlugin.upsert({
       where: { userId_pluginId: { userId, pluginId } },
       create: { userId, pluginId, version },
       update: { version, removedAt: null, installedAt: new Date() },
     });
+    if (before && before.version !== version)
+      await this.applyUpdate(userId, pluginId, plugin.steps, now);
     return (await this.installed(userId)) ?? [];
+  }
+
+  /**
+   * What an update does to progress (plan 3.7, `planUpdate`): a renamed step
+   * takes its progress along (`formerIds`); a passed step whose task or
+   * checks changed stays passed and goes to review once, marked UPDATED; a
+   * removed step keeps its history.
+   */
+  async applyUpdate(userId: string, pluginId: string, steps: OutlineStep[], now = new Date()) {
+    const rows = await this.prisma.stepProgress.findMany({ where: { userId, pluginId } });
+    const plan = planUpdate(rows, steps);
+    for (const { from, to } of plan.renames) {
+      await this.prisma.stepProgress.update({
+        where: { userId_pluginId_stepId: { userId, pluginId, stepId: from } },
+        data: { stepId: to },
+      });
+      await this.prisma.reviewItem.updateMany({
+        where: { userId, pluginId, stepId: from },
+        data: { stepId: to },
+      });
+    }
+    for (const stepId of plan.review) {
+      const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
+      if (await this.prisma.reviewItem.findUnique({ where })) continue;
+      const first = firstReview(now);
+      await this.prisma.reviewItem.create({
+        data: {
+          userId,
+          pluginId,
+          stepId,
+          reason: 'UPDATED',
+          easeFactor: first.easeFactor,
+          intervalDays: first.intervalDays,
+          repetitions: first.repetitions,
+          lapses: first.lapses,
+          dueAt: now,
+        },
+      });
+    }
+    return plan;
+  }
+
+  /**
+   * Installed plugins whose version is behind the registry (a new app build
+   * ships a newer built-in): record the new version and update progress.
+   */
+  async syncVersions(userId: string, now = new Date()): Promise<void> {
+    const rows = await this.prisma.userPlugin.findMany({ where: { userId } });
+    const stale = rows.filter((r) => !r.removedAt);
+    if (!stale.length) return;
+    const { plugins } = await this.registry.view();
+    for (const row of stale) {
+      const plugin = plugins.find((p) => p.manifest.id === row.pluginId);
+      if (!plugin || plugin.manifest.version === row.version) continue;
+      await this.prisma.userPlugin.upsert({
+        where: { userId_pluginId: { userId, pluginId: row.pluginId } },
+        create: { userId, pluginId: row.pluginId, version: plugin.manifest.version },
+        update: { version: plugin.manifest.version },
+      });
+      await this.applyUpdate(userId, row.pluginId, plugin.steps, now);
+    }
+  }
+
+  /** The registry: every plugin, its latest version, sizes and files. */
+  catalogue() {
+    return this.registry.view();
   }
 
   /** Removes a plugin; progress stays, so installing it again brings it back. */
@@ -408,11 +497,13 @@ export class PlaygroundsService {
     const count = await this.prisma.userPlugin.count({ where: { userId } });
     if (count) return;
     await this.prisma.userPlugin.createMany({
-      data: catalogue.map((p) => ({
-        userId,
-        pluginId: p.manifest.id,
-        version: p.manifest.version,
-      })),
+      data: catalogue
+        .filter((p) => defaultPluginIds.includes(p.manifest.id))
+        .map((p) => ({
+          userId,
+          pluginId: p.manifest.id,
+          version: p.manifest.version,
+        })),
       skipDuplicates: true,
     });
   }
