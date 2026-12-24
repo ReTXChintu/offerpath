@@ -1,5 +1,7 @@
 import type { ProblemDetails } from '@offerpath/types';
 
+import type { CallAudioCapture } from './practice-call/audio';
+
 /**
  * The learning pages' transport: a small fetch wrapper over the Offerpath
  * API, built by the host. The web app hands it the signed-in user's access
@@ -74,6 +76,11 @@ export interface LearnClient {
    * recognition instead, when it has one.
    */
   voiceTyping?(): Promise<void>;
+  /**
+   * Both sides of a call (system audio and the microphone), for practice
+   * call (docs/practice-call.md). Only the desktop has it.
+   */
+  callAudio?: CallAudioCapture;
 }
 
 export interface FetchClientOptions {

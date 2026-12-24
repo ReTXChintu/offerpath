@@ -101,6 +101,19 @@ export { LiveDepsProvider, type LiveDeps } from './features/live-practice/deps';
 export * from './lib/live-practice';
 export { canListen, MIC_CONSTRAINTS } from './lib/live/mic';
 export { realtimeProtocols } from './lib/live/realtime';
+// Practice call with a friend over WhatsApp or Teams (docs/practice-call.md).
+export { PracticeCallList } from './features/practice-call/PracticeCallList';
+export { PracticeCallPage } from './features/practice-call/PracticeCallPage';
+export { PractiseOnCallButton } from './features/practice-call/PractiseOnCallButton';
+export { PracticeCallDepsProvider, type PracticeCallDeps } from './features/practice-call/deps';
+export * from './lib/practice-call';
+export {
+  FakeCallAudio,
+  SIDE_TAG,
+  untagChunk,
+  type CallAudioCapture,
+} from './lib/practice-call/audio';
+export type { CallSide } from './lib/practice-call/turns';
 export { MissionCard } from './features/mission/MissionCard';
 export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';
