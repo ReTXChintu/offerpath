@@ -45,9 +45,6 @@ export const learnPaths = {
     const qs = q.toString();
     return qs ? `/interview-practice?${qs}` : '/interview-practice';
   },
-  // Practice room: a call link from Offerpath (another branch; see PracticeHub).
-  practiceRoom: (prepId?: string | null) =>
-    prepId ? `/practice-room?prepId=${encodeURIComponent(prepId)}` : '/practice-room',
   // Live practice with a partner (docs/live-practice.md): sessions and "Your voice".
   livePractice: '/live-practice',
   livePracticeVoice: '/live-practice/voice',
@@ -55,6 +52,9 @@ export const learnPaths = {
   // Practice call (docs/practice-call.md): a practice interview with a friend over a call.
   practiceCalls: '/practice-call',
   practiceCall: (callId: string) => `/practice-call/${encodeURIComponent(callId)}`,
+  // A practice room with a friend, over WebRTC (docs/practice-room.md).
+  practiceRooms: '/practice-room',
+  practiceRoom: (roomId: string) => `/practice-room/${encodeURIComponent(roomId)}`,
   // Interviews, preps, own events and Google Calendar (docs/calendar.md).
   calendar: '/calendar',
   progress: '/progress',

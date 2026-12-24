@@ -51,6 +51,7 @@ model User {
   livePractice       LivePracticeSession[]
   liveVoice          LivePracticeVoice?
   practiceCalls      PracticeCall[]
+  practiceRooms      PracticeRoom[]
   portfolio          Portfolio?
   conceptChats       ConceptChatMessage[]
   questionAnswers    ConceptQuestionAnswer[]
@@ -1561,6 +1562,7 @@ model InterviewPrep {
   mockInterviews MockInterview[]
   livePractice   LivePracticeSession[]
   practiceCalls  PracticeCall[]
+  practiceRooms  PracticeRoom[]
   links          InterviewPrepLink[]
   lessons        InterviewPrepLesson[]
 
@@ -1874,6 +1876,74 @@ model PracticeCallExchange {
 
   @@unique([callId, order])
   @@map("practice_call_exchanges")
+}
+
+enum PracticeRoomStatus {
+  OPEN
+  ENDED
+}
+
+/// A practice room (docs/practice-room.md): the user and a friend talk over
+/// WebRTC; the friend joins by a link without an account. Live hints are
+/// allowed only here, and only while a guest is connected.
+model PracticeRoom {
+  id             String             @id @default(cuid())
+  userId         String
+  user           User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The prep whose CV, JD and technologies the hints and grading use; optional.
+  prepId         String?
+  prep           InterviewPrep?     @relation(fields: [prepId], references: [id], onDelete: SetNull)
+  title          String
+  technologies   String[]           @default([])
+  /// "Practise without hints" turns this off.
+  hintsEnabled   Boolean            @default(true)
+  /// sha256 of the join link's token; the token itself is never stored.
+  tokenHash      String             @unique
+  tokenExpiresAt DateTime
+  status         PracticeRoomStatus @default(OPEN)
+  /// The last guest who joined, by the name they typed.
+  guestName      String?
+  guestJoinedAt  DateTime?
+  createdAt      DateTime           @default(now())
+  endedAt        DateTime?
+  updatedAt      DateTime           @updatedAt
+
+  exchanges PracticeRoomExchange[]
+
+  @@index([userId, createdAt])
+  @@map("practice_rooms")
+}
+
+/// One question the friend asked and the user's answer, with its grade.
+model PracticeRoomExchange {
+  id             String       @id @default(cuid())
+  roomId         String
+  room           PracticeRoom @relation(fields: [roomId], references: [id], onDelete: Cascade)
+  order          Int
+  question       String
+  answer         String       @default("")
+  topic          String       @default("")
+  /// What a strong answer covers: the live hint, and what the grader checks.
+  keyPoints      String[]     @default([])
+  /// Whether the key points were shown live, while the user answered.
+  hintShown      Boolean      @default(false)
+  score          Int?
+  /// [{ quote, problem, better }]: the grader's line-by-line corrections.
+  corrections    Json?
+  mistakes       String[]     @default([])
+  covered        String[]     @default([])
+  missed         String[]     @default([])
+  feedback       String?
+  improvedAnswer String?
+  /// The prep question it was added to, once.
+  prepQuestionId String?
+  createdAt      DateTime     @default(now())
+  answeredAt     DateTime?
+  gradedAt       DateTime?
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([roomId, order])
+  @@map("practice_room_exchanges")
 }
 
 /// A user's portfolio: its content is edited in Offerpath and read by any

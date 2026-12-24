@@ -16,6 +16,8 @@ import {
   MockInterviewPage,
   Onboarding,
   PracticePage,
+  PracticeRoomList,
+  PracticeRoomPage,
   PrepCreate,
   PrepDetail,
   ProjectWorkspace,
@@ -155,6 +157,14 @@ const routeTree = rootRoute.addChildren([
   page(
     '/practice-call/$callId',
     withParam('callId', (id) => <PracticeCallPage key={id} callId={id} />),
+  ),
+  // A practice room with a friend (docs/practice-room.md). The call needs a
+  // secure context: over plain http the page says to use the desktop app or
+  // the HTTPS address; the list, links and reviews work anywhere.
+  page('/practice-room', PracticeRoomList),
+  page(
+    '/practice-room/$roomId',
+    withParam('roomId', (id) => <PracticeRoomPage key={id} roomId={id} />),
   ),
   page('/progress', WebProgress),
   page('/onboarding', Onboarding),

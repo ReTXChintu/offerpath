@@ -189,7 +189,22 @@ describe('Practice hub', () => {
     expect(link).toBeEnabled();
     expect(link).not.toHaveTextContent('Coming in the next update');
     await user.click(link);
-    expect(navigator.navigate).toHaveBeenCalledWith('/practice-room?prepId=p1', undefined);
+    // With a prep: the room for that prep opens from here, and past rooms are a link away.
+    expect(
+      screen.getByRole('button', { name: 'Practise with a friend (room)' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Past rooms' })).toBeInTheDocument();
+    expect(navigator.navigate).not.toHaveBeenCalledWith('/practice-room', undefined);
+  });
+
+  it('without a prep, goes to the practice room page to open one', async () => {
+    const user = userEvent.setup();
+    const { navigator } = renderHub({ initialWith: 'partner', practiceRoom: true });
+    await user.click(
+      await screen.findByRole('button', { name: /Send a call link from Offerpath/ }),
+    );
+    await user.click(screen.getByRole('button', { name: 'Open a room' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/practice-room', undefined);
   });
 
   it("opens the practice call's own setup, with its hard-rule reminders", async () => {

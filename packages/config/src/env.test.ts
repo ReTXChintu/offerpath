@@ -16,6 +16,10 @@ describe('parseEnv', () => {
     expect(env.REDIS_KEY_PREFIX).toBe('offerpath:');
     expect(env.OFFERPATH_SIGNUP).toBe('open');
     expect(env.REDIS_ENABLED).toBe(false);
+    // Practice rooms: no join page until the server has an HTTPS address.
+    expect(env.PRACTICE_ROOM_PUBLIC_URL).toBe('');
+    expect(env.PRACTICE_ROOM_STUN_URLS).toBe('stun:stun.l.google.com:19302');
+    expect(env.PRACTICE_ROOM_TURN_URL).toBe('');
   });
 
   it('coerces strings the way a .env file provides them', () => {

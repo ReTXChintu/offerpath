@@ -16,6 +16,7 @@ import {
   Onboarding,
   PRACTICE_REDIRECTS,
   PracticePage,
+  PracticeRoomList,
   PrepCreate,
   RecallPage,
   RoadmapPage,
@@ -44,6 +45,7 @@ import {
   PracticeCallRoute,
   MissionRoute,
   MockInterviewRoute,
+  PracticeRoomRoute,
   ProjectRoute,
   RequireAccount,
   TechnologyRoute,
@@ -119,6 +121,9 @@ const routeTree = rootRoute.addChildren([
   // "Monitor a WhatsApp or Teams call" now.
   toHub('/practice-call'),
   learn('/practice-call/$callId', PracticeCallRoute),
+  // A practice room with a friend (docs/practice-room.md): the call runs here.
+  learn('/practice-room', PracticeRoomList),
+  learn('/practice-room/$roomId', PracticeRoomRoute),
   learn('/progress', DesktopProgress),
   learn('/onboarding', Onboarding),
   // The portfolio site's content (docs/portfolio.md): one path per tab.

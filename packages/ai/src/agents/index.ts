@@ -18,3 +18,4 @@ export * from './prep-lesson.agent.js';
 export * from './mock-interview.agent.js';
 export * from './live-practice.agent.js';
 export * from './practice-call.agent.js';
+export * from './practice-room.agent.js';

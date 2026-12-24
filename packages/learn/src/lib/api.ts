@@ -81,6 +81,12 @@ export interface LearnClient {
    * call (docs/practice-call.md). Only the desktop has it.
    */
   callAudio?: CallAudioCapture;
+  /**
+   * The API's origin (`https://host`), for the practice room's signalling
+   * WebSocket. Optional: a client without it (the desktop, whose webview
+   * reaches the API only through Rust) signals over HTTP instead.
+   */
+  apiOrigin?(): string;
 }
 
 export interface FetchClientOptions {
@@ -228,7 +234,11 @@ export function createFetchClient(options: FetchClientOptions): LearnClient {
     return out.buffer;
   }
 
-  return { request: (path, req = {}) => send(path, req, false), download };
+  const apiOrigin = (): string =>
+    new URL(base(), typeof window !== 'undefined' ? window.location.href : 'http://localhost/')
+      .origin;
+
+  return { request: (path, req = {}) => send(path, req, false), download, apiOrigin };
 }
 
 function isProblemDetails(value: unknown): value is ProblemDetails {

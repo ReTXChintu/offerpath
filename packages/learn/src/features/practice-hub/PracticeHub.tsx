@@ -22,16 +22,18 @@ import {
 import { useInterviewPreps, useMockInterviews } from '../../lib/interview-prep';
 import { useLivePractices } from '../../lib/live-practice';
 import { usePracticeCalls } from '../../lib/practice-call';
+import { useRooms } from '../../lib/practice-room/api';
 import { formatWhen } from '../../lib/when';
 import { formatScore, scoreVariant } from '../interview-prep/shared';
 import { LivePracticeSetup } from '../live-practice/LivePracticeList';
 import { PracticeCallSetup } from '../practice-call/PracticeCallList';
+import { PractiseRoomButton } from '../practice-room/PractiseRoomButton';
 import { VoiceInterviewSetup } from '../voice-interview/VoiceInterviewSetup';
 
 /** One past practice of any kind, for the list. */
 export interface PastPractice {
   id: string;
-  kind: 'ai-voice' | 'ai-typed' | 'call' | 'room';
+  kind: 'ai-voice' | 'ai-typed' | 'call' | 'link' | 'room';
   title: string;
   at: string;
   /** Out of 10. */
@@ -44,6 +46,7 @@ const KIND_LABEL: Record<PastPractice['kind'], string> = {
   'ai-voice': 'AI interview · voice',
   'ai-typed': 'AI interview · typed',
   call: 'Call with a partner',
+  link: 'Offerpath call link',
   room: 'Same room',
 };
 
@@ -174,9 +177,7 @@ export function PracticeHub({
               selected={choice === 'link'}
               disabled={!practiceRoom}
               badge={practiceRoom ? undefined : 'Coming in the next update'}
-              onClick={() =>
-                practiceRoom ? navigate(learnPaths.practiceRoom(prepId || null)) : undefined
-              }
+              onClick={() => (practiceRoom ? choose('link') : undefined)}
             />
             <ChoiceCard
               icon="mic"
@@ -189,6 +190,20 @@ export function PracticeHub({
             />
           </div>
           {choice === 'call' ? <PracticeCallSetup prepId={prepId || null} /> : null}
+          {choice === 'link' && practiceRoom ? (
+            <div className="row g3 wrap items-center">
+              {prepId ? (
+                <PractiseRoomButton prepId={prepId} />
+              ) : (
+                <Button icon="userPlus" onClick={() => navigate(learnPaths.practiceRooms)}>
+                  Open a room
+                </Button>
+              )}
+              <LearnLink to={learnPaths.practiceRooms} className="t-small">
+                Past rooms
+              </LearnLink>
+            </div>
+          ) : null}
           {choice === 'room' ? <LivePracticeSetup prepId={prepId || null} /> : null}
         </section>
       ) : null}
@@ -276,6 +291,14 @@ export function mergePastPractice(input: {
     questions: number;
   }[];
   rooms: { id: string; title: string; createdAt: string; exchanges: number }[];
+  /** Practice rooms (a call link from Offerpath); optional for callers that have none. */
+  linkRooms?: {
+    id: string;
+    title: string;
+    createdAt: string;
+    exchanges: number;
+    averageScore: number | null;
+  }[];
 }): PastPractice[] {
   const items: PastPractice[] = [
     ...input.interviews.map((m) => ({
@@ -308,6 +331,15 @@ export function mergePastPractice(input: {
       detail: `${r.exchanges} ${r.exchanges === 1 ? 'question' : 'questions'}`,
       path: learnPaths.livePracticeSession(r.id),
     })),
+    ...(input.linkRooms ?? []).map((r) => ({
+      id: `link-${r.id}`,
+      kind: 'link' as const,
+      title: r.title,
+      at: r.createdAt,
+      score: r.averageScore,
+      detail: `${r.exchanges} ${r.exchanges === 1 ? 'question' : 'questions'}`,
+      path: learnPaths.practiceRoom(r.id),
+    })),
   ];
   return items.sort((a, b) => b.at.localeCompare(a.at));
 }
@@ -316,6 +348,7 @@ function PastPracticeList() {
   const interviews = useMockInterviews();
   const calls = usePracticeCalls();
   const rooms = useLivePractices();
+  const linkRooms = useRooms();
   const [shown, setShown] = useState(PAGE);
   const items = useMemo(
     () =>
@@ -323,11 +356,12 @@ function PastPracticeList() {
         interviews: interviews.data ?? [],
         calls: calls.data ?? [],
         rooms: rooms.data ?? [],
+        linkRooms: linkRooms.data ?? [],
       }),
-    [interviews.data, calls.data, rooms.data],
+    [interviews.data, calls.data, rooms.data, linkRooms.data],
   );
   const loading = interviews.isLoading || calls.isLoading || rooms.isLoading;
-  const failed = [interviews, calls, rooms].filter((q) => q.error);
+  const failed = [interviews, calls, rooms, linkRooms].filter((q) => q.error);
 
   let body: ReactNode;
   if (loading && items.length === 0) body = <Spinner label="Loading your practice" />;

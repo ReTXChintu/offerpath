@@ -133,6 +133,20 @@ export { VoiceInterviewSetup } from './features/voice-interview/VoiceInterviewSe
 export type { PracticeChoice } from './context';
 export * from './lib/voice-interview/types';
 export type { VisionWasm } from './lib/voice-interview/vision';
+// Practice room with a friend (docs/practice-room.md).
+export { PracticeRoomList } from './features/practice-room/PracticeRoomList';
+export { PracticeRoomPage } from './features/practice-room/PracticeRoomPage';
+export { PractiseRoomButton } from './features/practice-room/PractiseRoomButton';
+export { GuestRoom, GUEST_NOTICE } from './features/practice-room/GuestRoom';
+export { RoomDepsProvider, type RoomDeps } from './features/practice-room/deps';
+export {
+  guestApi,
+  roomApi,
+  tokenFromHash,
+  type RoomView,
+  type RoomSummary,
+  type RoomExchange,
+} from './lib/practice-room/api';
 export { MissionCard } from './features/mission/MissionCard';
 export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';

@@ -283,7 +283,7 @@ describe('the hunt remote control', () => {
 
 describe('where the API is', () => {
   it('uses VITE_OFFERPATH_API_URL when set, the Vite proxy in development, port 50005 otherwise', () => {
-    const page = { protocol: 'http:', hostname: '10.0.0.5' };
+    const page = { protocol: 'http:', hostname: '10.0.0.5', origin: 'http://10.0.0.5:50004' };
     expect(apiBaseUrl({ VITE_OFFERPATH_API_URL: 'http://api.example:50005/api/v1/' }, page)).toBe(
       'http://api.example:50005/api/v1',
     );
@@ -291,5 +291,14 @@ describe('where the API is', () => {
     expect(apiBaseUrl({ DEV: false }, page)).toBe('http://10.0.0.5:50005/api/v1');
     expect(apiOrigin('/api/v1', 'http://localhost:50004')).toBe('http://localhost:50004');
     expect(apiOrigin('http://10.0.0.5:50005/api/v1')).toBe('http://10.0.0.5:50005');
+  });
+
+  it('uses its own origin at the HTTPS address, where Traefik sends /api to the API', () => {
+    const page = {
+      protocol: 'https:',
+      hostname: 'practice.example.com',
+      origin: 'https://practice.example.com',
+    };
+    expect(apiBaseUrl({ DEV: false }, page)).toBe('https://practice.example.com/api/v1');
   });
 });

@@ -19,6 +19,7 @@ import { HubModule } from './modules/hub/hub.module.js';
 import { InterviewPrepModule } from './modules/interview-prep/interview-prep.module.js';
 import { PortfolioModule } from './modules/portfolio/portfolio.module.js';
 import { PracticeCallModule } from './modules/practice-call/practice-call.module.js';
+import { PracticeRoomModule } from './modules/practice-room/practice-room.module.js';
 import { InterviewsModule } from './modules/interviews/interviews.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
 import { ProgressModule } from './modules/progress/progress.module.js';
@@ -83,6 +84,8 @@ import { TodayModule } from './modules/today/today.module.js';
     InterviewPrepModule,
     // Practice interviews with a friend over a call, heard by the desktop
     PracticeCallModule,
+    // A practice room with a friend, over WebRTC (docs/practice-room.md)
+    PracticeRoomModule,
     PortfolioModule,
   ],
 })

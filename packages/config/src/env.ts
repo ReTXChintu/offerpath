@@ -105,6 +105,21 @@ export const envSchema = z
      */
     OPENAI_REALTIME_TURN_DETECTION: z.enum(['semantic', 'server']).default('semantic'),
 
+    /**
+     * Practice room (docs/practice-room.md): the HTTPS address the friend's
+     * join page is served from, e.g. `https://practice.example.com`. A guest
+     * browser gives the microphone only to a secure page, so plain http is
+     * accepted only for localhost. Empty: rooms can't be created, and the
+     * create screen says so.
+     */
+    PRACTICE_ROOM_PUBLIC_URL: z.string().trim().default(''),
+    /** Public STUN servers for the call, comma-separated. */
+    PRACTICE_ROOM_STUN_URLS: z.string().default('stun:stun.l.google.com:19302'),
+    /** An optional TURN relay, for networks that block direct calls. */
+    PRACTICE_ROOM_TURN_URL: z.string().trim().default(''),
+    PRACTICE_ROOM_TURN_USERNAME: z.string().default(''),
+    PRACTICE_ROOM_TURN_CREDENTIAL: z.string().default(''),
+
     /** A phone's pairing code, shown on the desktop as a QR code, lives this long. */
     PAIRING_CODE_TTL_SECS: z.coerce.number().int().min(30).max(3_600).default(300),
     /**

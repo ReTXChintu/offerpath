@@ -50,7 +50,7 @@ export const GROW: NavSection = {
       label: 'Interview practice',
       icon: 'mic',
       keywords:
-        'practise mock interview voice camera ai partner friend whatsapp teams call live practice same room body language',
+        'practise mock interview voice camera ai partner friend whatsapp teams call link room live practice same room body language',
     },
   ],
 };

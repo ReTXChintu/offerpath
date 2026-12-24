@@ -10,6 +10,7 @@ import {
   MissionPage,
   MockInterviewPage,
   PracticeCallPage,
+  PracticeRoomPage,
   PrepDetail,
   ProgressPage,
   ProjectWorkspace,
@@ -244,6 +245,11 @@ export function LivePracticeRoute() {
 export function PracticeCallRoute() {
   const { callId } = useParams({ strict: false }) as { callId?: string };
   return <PracticeCallPage key={callId} callId={callId ?? ''} />;
+}
+
+export function PracticeRoomRoute() {
+  const { roomId } = useParams({ strict: false }) as { roomId?: string };
+  return <PracticeRoomPage key={roomId} roomId={roomId ?? ''} />;
 }
 
 export function MockInterviewRoute() {
