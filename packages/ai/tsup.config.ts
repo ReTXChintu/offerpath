@@ -1,7 +1,9 @@
 import { defineConfig } from 'tsup';
 
 export default defineConfig((options) => ({
-  entry: ['src/index.ts'],
+  // `policy` is its own entry so the browser (Learn's hints and solution gate)
+  // can use the tutor policy without the agents and their Node dependencies.
+  entry: { index: 'src/index.ts', policy: 'src/agents/policy.ts' },
   format: ['esm', 'cjs'],
   dts: true,
   sourcemap: true,

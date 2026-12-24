@@ -47,3 +47,7 @@ coverage/
 
 # Claude Code worktrees and local state
 .claude/
+
+# Playwright output
+test-results/
+playwright-report/

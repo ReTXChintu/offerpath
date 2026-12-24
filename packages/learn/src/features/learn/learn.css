@@ -1,0 +1,509 @@
+/*
+ * The new Learn (docs/learn.md): playground plugins. Dark by default (Learn
+ * sets data-theme="dark" unless the user chose Light), on @offerpath/ui's
+ * tokens, full width. The editor is CodeMirror's One Dark.
+ */
+
+.lp-page {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+  min-width: 0;
+}
+
+.lp-eyebrow {
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.lp-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 16px;
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.lp-header h1 {
+  margin: 4px 0 0;
+  font-size: 30px;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+}
+
+.lp-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.lp-stat {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 10px 14px;
+}
+
+.lp-stat strong {
+  display: block;
+  font-size: 15px;
+}
+
+.lp-stat span {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.lp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+  gap: 16px;
+}
+
+.lp-grid-sm {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.lp-card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.lp-card.is-primary {
+  border-color: var(--primary-border);
+}
+
+.lp-card.is-selected {
+  border-color: var(--primary-border);
+  box-shadow: 0 0 0 1px var(--primary-border);
+}
+
+.lp-card h2,
+.lp-card h3 {
+  margin: 0;
+}
+
+.lp-card-sm {
+  padding: 16px;
+  gap: 8px;
+  border-radius: 12px;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lp-card-sm:hover {
+  border-color: var(--border-strong);
+}
+
+.lp-muted {
+  color: var(--text-secondary);
+}
+
+.lp-faint {
+  color: var(--text-muted);
+}
+
+.lp-bar {
+  height: 6px;
+  background: var(--border);
+  border-radius: 99px;
+  overflow: hidden;
+}
+
+.lp-bar > div {
+  height: 100%;
+  background: var(--primary);
+  border-radius: 99px;
+}
+
+.lp-bar.is-done > div {
+  background: var(--success);
+}
+
+.lp-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.lp-row:last-child {
+  border-bottom: 0;
+}
+
+.lp-badge-offline {
+  font-size: 12px;
+  color: var(--success);
+  white-space: nowrap;
+}
+
+.lp-badge-helper {
+  font-size: 12px;
+  color: var(--text-secondary);
+  white-space: nowrap;
+}
+
+/* ---- the step view ---- */
+
+.lp-step {
+  display: flex;
+  flex-direction: column;
+  min-height: 100%;
+  background: var(--bg);
+}
+
+.lp-step-top {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+  padding: 14px 24px;
+  border-bottom: 1px solid var(--border);
+  background: var(--surface);
+}
+
+.lp-crumbs {
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 14px;
+  flex-wrap: wrap;
+}
+
+.lp-dots {
+  display: flex;
+  gap: 4px;
+}
+
+.lp-dots > span {
+  width: 26px;
+  height: 6px;
+  border-radius: 99px;
+  background: var(--border);
+}
+
+.lp-dots > span.is-done {
+  background: var(--success);
+}
+
+.lp-dots > span.is-current {
+  background: var(--primary);
+}
+
+.lp-step-body {
+  flex: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: stretch;
+  min-height: 0;
+}
+
+.lp-lessons {
+  flex: 1 1 210px;
+  max-width: 260px;
+  border-right: 1px solid var(--border);
+  padding: 18px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: 14px;
+}
+
+.lp-lessons a {
+  text-decoration: none;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  display: flex;
+  gap: 8px;
+  border-radius: 8px;
+}
+
+.lp-lessons a:hover {
+  color: var(--text-primary);
+}
+
+.lp-lessons a[aria-current='page'] {
+  color: var(--text-primary);
+  background: var(--primary-subtle);
+  font-weight: 600;
+}
+
+.lp-mark-done {
+  color: var(--success);
+}
+
+.lp-mark-current {
+  color: var(--primary);
+}
+
+.lp-mark-todo {
+  color: var(--text-muted);
+}
+
+.lp-content {
+  flex: 2 1 380px;
+  min-width: 0;
+  padding: 24px 28px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  border-right: 1px solid var(--border);
+}
+
+.lp-content h1 {
+  margin: 0;
+  font-size: 24px;
+  letter-spacing: -0.01em;
+}
+
+.lp-say {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-say strong {
+  font-size: 13px;
+  color: var(--highlight);
+}
+
+.lp-help {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+
+.lp-help.is-win {
+  background: var(--success-subtle);
+  border-color: color-mix(in srgb, var(--success) 40%, transparent);
+}
+
+.lp-work {
+  flex: 2 1 420px;
+  min-width: 0;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-editor {
+  min-height: 260px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: #0f131b;
+}
+
+.lp-editor .cm-editor {
+  min-height: 260px;
+}
+
+.lp-checks {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 14px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.lp-check {
+  display: flex;
+  gap: 10px;
+  font-size: 14px;
+  align-items: flex-start;
+}
+
+.lp-check-mark {
+  font-weight: 700;
+  width: 14px;
+  flex-shrink: 0;
+}
+
+.lp-check.is-ok .lp-check-mark {
+  color: var(--success);
+}
+
+.lp-check.is-bad .lp-check-mark {
+  color: #f07178;
+}
+
+.lp-check-detail {
+  color: var(--text-secondary);
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lp-output {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: auto;
+  max-height: 360px;
+}
+
+.lp-output table {
+  border-collapse: collapse;
+  width: 100%;
+  font-family: var(--font-code);
+  font-size: 12.5px;
+}
+
+.lp-output th {
+  text-align: left;
+  padding: 8px 12px;
+  font-weight: 500;
+  background: var(--surface-2);
+  color: var(--text-secondary);
+  position: sticky;
+  top: 0;
+}
+
+.lp-output td {
+  padding: 7px 12px;
+  border-top: 1px solid var(--border);
+  white-space: pre;
+}
+
+.lp-output pre {
+  margin: 0;
+  padding: 12px 14px;
+  font-family: var(--font-code);
+  font-size: 12.5px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.lp-md-table {
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.lp-md-table th,
+.lp-md-table td {
+  border: 1px solid var(--border);
+  padding: 6px 10px;
+  text-align: left;
+}
+
+/* ---- calendar and tables on the progress page ---- */
+
+.lp-cal {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.lp-cal > div {
+  aspect-ratio: 1 / 1;
+  max-height: 44px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.lp-cal > div.is-some {
+  background: var(--primary-subtle);
+  color: var(--text-secondary);
+}
+
+.lp-cal > div.is-met {
+  background: color-mix(in srgb, var(--success) 45%, transparent);
+  color: var(--text-primary);
+}
+
+.lp-cal > div.is-today {
+  outline: 2px solid var(--primary);
+}
+
+.lp-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+}
+
+.lp-table th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--text-secondary);
+  padding: 8px 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lp-table td {
+  padding: 10px;
+  border-bottom: 1px solid var(--border);
+}
+
+.lp-filter {
+  background: transparent;
+  border: 1px solid var(--border-strong);
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 13px;
+  padding: 8px 14px;
+  border-radius: 99px;
+  cursor: pointer;
+}
+
+.lp-filter[aria-pressed='true'] {
+  background: var(--primary-subtle);
+  border-color: var(--primary-border);
+  color: var(--text-primary);
+}
+
+.lp-note {
+  background: var(--highlight-subtle);
+  border: 1px solid color-mix(in srgb, var(--highlight) 40%, transparent);
+  border-radius: 12px;
+  padding: 14px 18px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+  align-items: center;
+  justify-content: space-between;
+}
+
+@media (max-width: 720px) {
+  .lp-lessons {
+    max-width: none;
+    border-right: 0;
+    border-bottom: 1px solid var(--border);
+  }
+  .lp-content {
+    border-right: 0;
+  }
+}

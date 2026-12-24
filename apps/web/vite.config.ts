@@ -23,7 +23,8 @@ export default defineConfig({
   // onnxruntime-web (live practice's voice check, loaded on demand) finds its
   // .wasm next to its own module; pre-bundling would move the module away
   // from it, so development serves it as it is.
-  optimizeDeps: { exclude: ['onnxruntime-web'] },
+  // PGlite (Learn's SQL runner) also finds its .wasm and data files next to itself.
+  optimizeDeps: { exclude: ['onnxruntime-web', '@electric-sql/pglite'] },
   build: {
     // Live practice's AudioWorklet stays a file served from this origin: a
     // data: URL module would need the CSP to allow data: scripts.
@@ -36,5 +37,7 @@ export default defineConfig({
     // Shared CI runners are slow; a rendering test can take a few seconds there.
     testTimeout: 20_000,
     setupFiles: ['./src/test-setup.ts'],
+    // e2e/ is Playwright's (pnpm --filter @offerpath/web e2e).
+    exclude: ['**/node_modules/**', '**/dist/**', 'e2e/**'],
   },
 });

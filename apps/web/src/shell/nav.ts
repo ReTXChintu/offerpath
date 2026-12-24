@@ -26,7 +26,12 @@ export const CALENDAR: NavEntry = {
 
 export const GROW: NavEntry[] = [
   { path: '/roadmap', label: 'Roadmap', icon: 'route', keywords: 'goal skill tree' },
-  { path: '/learn', label: 'Learn', icon: 'learn', keywords: 'concepts tutor technologies' },
+  {
+    path: '/learn',
+    label: 'Learn',
+    icon: 'learn',
+    keywords: 'playgrounds plugins lessons sql graphql streak review',
+  },
   { path: '/practice', label: 'Practice', icon: 'practice', keywords: 'exercises coding' },
   { path: '/recall', label: 'Recall', icon: 'brain', keywords: 'review flashcards' },
   { path: '/interviews', label: 'Interviews', icon: 'interview', keywords: 'mock' },
@@ -43,6 +48,14 @@ export const GROW: NavEntry[] = [
     keywords: 'partner listen microphone answers voice realtime',
   },
 ];
+
+/** The old Learn, until the new one replaces it (plan phase 8); reached from the palette. */
+export const LEARN_CLASSIC: NavEntry = {
+  path: '/learn-classic',
+  label: 'Learn (classic)',
+  icon: 'learn',
+  keywords: 'concepts tutor technologies old',
+};
 
 /** Reached from the palette (and the Interview prep page) rather than the sidebar. */
 export const NEW_PREP: NavEntry = {
@@ -90,7 +103,7 @@ export const GET_APPS: NavEntry = {
 
 /** Pages that belong to a sidebar entry without sharing its path. */
 const ALSO: Record<string, string[]> = {
-  '/learn': ['/concept'],
+  '/learn-classic': ['/concept'],
   '/practice': ['/exercise', '/project', '/challenge', '/mission'],
   '/interview-prep': ['/mock-interview'],
 };
@@ -107,6 +120,8 @@ export function isActive(entryPath: string, current: string): boolean {
 export function isFullBleed(path: string): boolean {
   return (
     /^\/(exercise|project|challenge|mission)\/[^/]+$/.test(path) ||
+    // A Learn step: /learn/:pluginId/:lessonId[/:stepId].
+    /^\/learn\/(?!plugins$|path$|progress$)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
     /^\/interviews\/[^/]+$/.test(path) ||
     path === '/onboarding'
   );

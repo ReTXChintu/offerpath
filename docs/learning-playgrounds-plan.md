@@ -1,6 +1,6 @@
 # Learning playgrounds: plan
 
-Status: plan for the user to decide on, 2026-12-23. No code is changed yet.
+Status: approved 2026-12-24. Phase 1 is built (see [`learn.md`](learn.md)), with the plugin library screen and the first parts of phase 3 (see "Progress" at the end). Decisions: build from scratch and wipe the old Learn later (Q1); dark by default for Learn only for now (Q3, the app-wide default is left for later); keep Offerpath personal but the plugin format open (Q4); a new **path by goal** (sections 2 and 6).
 
 This plan replaces Offerpath's current Learn section with **playgrounds**: small hands-on lessons where you write real code and checks tell you at once if it works. Each playground is a **plugin** that you install only if you want to learn that topic. Offerpath's AI is built in as a tutor.
 
@@ -61,6 +61,7 @@ The goal is **easy and not boring**. The rules:
 - **Spaced review of weak spots.** A step goes into review when you failed its checks more than twice, opened a hint or the solution, or scored low on an explain-back. Review items come back after 1, 3, 7 and 21 days. Each one is a *fresh small variant* (another table, another field), not the same task again. Scheduling reuses `packages/shared/src/spaced-repetition.ts` (SM-2, the algorithm already behind `ReviewSchedule`).
 - **Explain it back.** After a lesson, one question: "Explain to an interviewer why a LEFT JOIN keeps unmatched rows." You speak or type. Speech goes through the existing transcription (`POST /interview-preps/speech/transcribe`, your OpenAI key, with Win+H or the browser as fallback). The answer is graded with the same line-by-line `{quote, problem, better}` corrections as prep answers.
 - **"Say this in the interview"** stays as its own block in every lesson, with a **Practise saying it** button.
+- **A path by goal** (approved 2026-12-24). Besides plugin by plugin, Learn shows **one path across your installed plugins**, built from a goal: the skills in your next interview's job description, or skills you pick. Lessons whose topics match the goal come in the plugins' own order, grouped as *Foundations* (done), *Core for this job* (where you are), *Next up* and *Stretch* (after the interview). "I know this, test me" runs a step's checks first and counts it as done when they pass. With no interview coming, the path follows the skills you chose and the gaps in the jobs you match best. Lessons from plugins you don't have are shown with **Install**. (`/learn/path`, design `Path.dc.html`.)
 - **Dark mode by default.** Learn opens dark unless you chose Light. This is one change in `packages/ui/src/theme.tsx`: the default preference becomes `dark` instead of `system` for new installs. The editors use CodeMirror's One Dark, as the playgrounds do (`@codemirror/theme-one-dark`). Pages are full width, following the UI rules.
 
 ### A learner's day
@@ -367,6 +368,7 @@ Blind mode and interview-style steps (`kind: project` with `blind: true`) have *
 | **Read in depth** | Opens the matching **plugin lesson** (installing the plugin if needed), instead of adding a technology | `InterviewPrepService.readInDepth` returns `{ pluginId, lessonId }`; `useReadInDepth` navigates to `/learn/$pluginId/$lessonId` |
 | **Assistant (Ctrl+J)** | A new action, `START_LESSON { pluginId, lessonId? }` ("teach me GraphQL fragments"). `ADD_TO_TODAY` can add a plugin lesson | `assistant.agent.ts` action list; `AssistantService.run` checks the plugin is installed |
 | **Today / missions** | The Learn card (section 2) chooses: continue, then due review, then lessons tied to the next interview (by date), then the next lesson. Missions stay first | `today.service.ts`, `TodayPage.tsx` |
+| **Path by goal** | The goal (the next interview's job skills, or skills the user picks) is matched to plugin lesson `topics`; the path lists matching lessons across plugins in each plugin's order, marks done / in progress / not installed, and feeds Today's "next lesson" and the progress page's readiness by job skills | `/learn/path`; matching in `packages/playgrounds` |
 | **Hunt → Learn** | The skill gaps from best-match jobs (`today/domain/skill-gaps.ts`) suggest plugins instead of catalogue technologies | `skill-gaps.ts` catalogue becomes the plugin catalogue |
 | **Calendar** | "Remind me to revise GraphQL" can link to the plugin's review | `ADD_EVENT` with a link |
 | **Phone** | Learn tab: Continue (read and predict steps), Review cards, Explain-back by voice, Ask the tutor, and the plugin's interview questions | `apps/mobile/lib/learn/` |
@@ -595,3 +597,18 @@ Total: about 40–48 days. **Phase 1 alone already gives you tonight's experienc
 9. **Next.js: in-app editor or VS Code?** Recommended: **both**. The step view has an editor, and **Open in VS Code** opens the project folder, which is how you liked it tonight.
 10. **Streak rules**: a 20-minute daily goal and one free day a week? Recommended: **yes**, both editable in Settings.
 11. **Should the old `interview-lab/playgrounds` keep running after conversion?** Recommended: **freeze them** once each plugin passes `verify` in Offerpath; don't edit two copies.
+
+---
+
+## Progress
+
+Built on 2026-12-24 (details in [`learn.md`](learn.md)):
+
+- **Phase 1, done.** `packages/playgrounds` (format, zod schemas, loader, check result type, the `wasm-sql` and `wasm-js` engines and their worker runners); `plugins/sql` (13 lessons, 48 steps) and `plugins/graphql` (8 lessons, 31 steps), converted by `scripts/playgrounds/convert-*.mjs`; the new Learn (home, plugin, step view with CodeMirror One Dark, live checks, plugin hints through `enforceNoCode`, the solution behind `checkEscalationGate`); `StepProgress`, `StudyDay` and the events endpoint; Learn dark by default; the old Learn at `/learn-classic`; `pnpm plugins:verify` in CI; the first Playwright e2e on `apps/web`.
+- Choices made while building, where this plan left them open:
+  - The seed tarball is **not** kept: the SQL plugin ships `seed.sql`, and the runner builds the database once (about 15 s) and caches it in IndexedDB. The 23 MB tarball would be in git and in every build.
+  - GraphQL keeps the playground's own checks as the plugin's **library** (`check: lib`), bundled with graphql-js for QuickJS, instead of rewriting 31 lessons' checks as separate `graphql-response` and script checks. Small shims stand in for graphql-yoga (status codes, masking, the plugin hooks the lessons use), `node:vm`, `node:util` and `Buffer`.
+  - `StudyDay` keeps **seconds**, not minutes, so short events add up; the API reports minutes.
+  - The new tables have no relation to `User` (rows are scoped by `userId`), so the schema change stays additive and separate from the old Learn's tables.
+  - Until the user installs or removes a plugin, the built-ins count as installed (`installed: null`).
+

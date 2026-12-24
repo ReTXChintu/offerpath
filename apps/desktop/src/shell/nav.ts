@@ -35,7 +35,12 @@ export const GROW: NavSection = {
   label: 'Grow',
   items: [
     { path: '/roadmap', label: 'Roadmap', icon: 'route', keywords: 'goal skill tree' },
-    { path: '/learn', label: 'Learn', icon: 'learn', keywords: 'concepts tutor' },
+    {
+      path: '/learn',
+      label: 'Learn',
+      icon: 'learn',
+      keywords: 'playgrounds plugins lessons sql graphql streak review',
+    },
     { path: '/practice', label: 'Practice', icon: 'practice', keywords: 'exercises coding' },
     { path: '/recall', label: 'Recall', icon: 'brain', keywords: 'review flashcards' },
     { path: '/interviews', label: 'Interviews', icon: 'interview', keywords: 'mock' },
@@ -98,6 +103,13 @@ export const MORE: NavEntry[] = [
     keywords: 'new interview prep job description',
   },
   { path: '/hunt', label: 'Hunt overview', icon: 'dashboard', keywords: 'dashboard' },
+  // The old Learn, until the new one replaces it (plan phase 8).
+  {
+    path: '/learn-classic',
+    label: 'Learn (classic)',
+    icon: 'learn',
+    keywords: 'concepts tutor technologies old',
+  },
   { path: '/candidate', label: 'Candidate profile', icon: 'user', keywords: 'skills experience' },
   { path: '/resumes', label: 'Resumes', icon: 'fileText', keywords: 'cv master' },
   { path: '/setup', label: 'Setup', icon: 'check', keywords: 'first run claude chrome' },
@@ -107,7 +119,7 @@ export const MORE: NavEntry[] = [
 /** Whether a sidebar entry is the current page (sub-pages count: /jobs/42 → Jobs). */
 /** Pages that belong to a sidebar entry without sharing its path. */
 const ALSO: Record<string, string[]> = {
-  '/learn': ['/concept'],
+  '/learn-classic': ['/concept'],
   '/practice': ['/exercise', '/project', '/challenge', '/mission'],
   '/interview-prep': ['/mock-interview'],
 };
@@ -123,6 +135,8 @@ export function isActive(entryPath: string, current: string): boolean {
 export function isFullBleed(path: string): boolean {
   return (
     /^\/(exercise|project|challenge|mission)\/[^/]+$/.test(path) ||
+    // A Learn step: /learn/:pluginId/:lessonId[/:stepId].
+    /^\/learn\/(?!plugins$|path$|progress$)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
     /^\/interviews\/[^/]+$/.test(path) ||
     path === '/onboarding'
   );

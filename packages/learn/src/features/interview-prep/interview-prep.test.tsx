@@ -517,7 +517,7 @@ describe('a prep', () => {
       body: { technologyId: 't-node' },
     });
     await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/learn/t-node', undefined),
+      expect(navigator.navigate).toHaveBeenCalledWith('/learn-classic/t-node', undefined),
     );
 
     // No technology in Learn yet: one button that makes it.

@@ -25,7 +25,8 @@ export default defineConfig({
   // onnxruntime-web (live practice's voice check, loaded on demand) finds its
   // .wasm next to its own module; pre-bundling would move the module away
   // from it, so development serves it as it is.
-  optimizeDeps: { exclude: ['onnxruntime-web'] },
+  // PGlite (Learn's SQL runner) also finds its .wasm and data files next to itself.
+  optimizeDeps: { exclude: ['onnxruntime-web', '@electric-sql/pglite'] },
   build: {
     // Live practice's AudioWorklet stays a file served from this origin: a
     // data: URL module would break the CSP's script-src 'self'.

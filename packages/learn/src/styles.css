@@ -5,6 +5,8 @@
  * built from @offerpath/ui's tokens, so it follows the theme.
  */
 
+@import './features/learn/learn.css';
+
 /* ---- code tokens (CodeBlock) ---- */
 .cb-kw {
   color: #a626a4;

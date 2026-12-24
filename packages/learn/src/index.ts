@@ -105,3 +105,8 @@ export { MissionCard } from './features/mission/MissionCard';
 export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';
 export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
+// The new Learn: playground plugins (docs/learn.md).
+export { LearnHome } from './features/learn/LearnHome';
+export { LearnPluginPage } from './features/learn/PluginPage';
+export { LearnStepPage } from './features/learn/StepPage';
+export { LearnDepsProvider, type LearnDeps } from './features/learn/deps';
