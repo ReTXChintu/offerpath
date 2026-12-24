@@ -22,6 +22,28 @@ describe("Offerpath's assistant", () => {
     ).toBe(false);
   });
 
+  it('takes a lesson to start in Learn', () => {
+    const parsed = assistantReplySchema.parse({
+      reply: 'Opened it.',
+      actions: [{ type: 'START_LESSON', topic: 'GraphQL fragments', pluginId: 'graphql' }],
+    });
+    expect(parsed.actions[0]).toEqual({
+      type: 'START_LESSON',
+      topic: 'GraphQL fragments',
+      pluginId: 'graphql',
+    });
+    const prompt = assistantAgent.buildPrompt({
+      now: '2026-12-24T09:00:00+05:30',
+      timeZone: 'Asia/Kolkata',
+      context: [],
+      page: null,
+      screen: null,
+      history: [],
+      message: 'Teach me fragments',
+    });
+    expect(prompt.messages[0]!.content).toContain('START_LESSON');
+  });
+
   it('converts to a strict schema', () => {
     expect(() => toStrictSchema(zodToJsonSchema(assistantReplySchema) as never)).not.toThrow();
   });

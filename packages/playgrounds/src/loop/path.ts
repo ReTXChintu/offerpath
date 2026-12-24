@@ -66,25 +66,34 @@ export interface SkillMatch {
   lessonIds: string[];
 }
 
-/** Which plugin lessons a skill points at. A skill can match several plugins. */
+/**
+ * Which plugin lessons a skill points at. A skill can match several plugins.
+ * "PostgreSQL" is a whole plugin's topic, so every lesson of it; "window
+ * functions" or "GraphQL fragments" name lessons or steps, so only those.
+ */
 export function matchSkill(skill: string, plugins: PathPlugin[]): SkillMatch[] {
   const n = normalizeSkill(skill);
   if (!n) return [];
   const out: SkillMatch[] = [];
   for (const p of plugins) {
     const topics = [...p.manifest.topics, p.manifest.id].map(normalizeSkill);
-    if (topics.includes(n) || topics.some((t) => n.split(' ').includes(t) && t.length > 2)) {
-      out.push({ skill, pluginId: p.manifest.id, lessonIds: p.lessons.map((l) => l.id) });
-      continue;
-    }
-    const want = words(skill);
-    const lessons = p.lessons.filter((l) => {
-      if (l.topics.map(normalizeSkill).includes(n)) return true;
-      const have = new Set([...words(l.title), ...l.steps.flatMap((s) => [...words(s.title)])]);
-      return want.size > 0 && [...want].every((w) => have.has(w));
-    });
-    if (lessons.length)
+    const parts = n.split(' ');
+    const isTopic = topics.includes(n);
+    const namesTopic = topics.some((t) => t.length > 2 && parts.includes(t));
+    // The words left once the plugin's own topic is taken out ("fragments").
+    const want = new Set([...words(skill)].filter((w) => !(namesTopic && topics.includes(w))));
+    const lessons = isTopic
+      ? []
+      : p.lessons.filter((l) => {
+          if (l.topics.map(normalizeSkill).includes(n)) return true;
+          const have = new Set([...words(l.title), ...l.steps.flatMap((s) => [...words(s.title)])]);
+          return want.size > 0 && [...want].every((w) => have.has(w));
+        });
+    if (lessons.length) {
       out.push({ skill, pluginId: p.manifest.id, lessonIds: lessons.map((l) => l.id) });
+    } else if (isTopic || namesTopic) {
+      out.push({ skill, pluginId: p.manifest.id, lessonIds: p.lessons.map((l) => l.id) });
+    }
   }
   return out;
 }

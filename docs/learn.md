@@ -17,6 +17,15 @@ The old Learn (technologies, AI-written concepts, routines, recall) is still the
 
 `/learn/:pluginId/:lessonId` without a step opens the lesson's first step not passed yet.
 
+### The daily loop
+
+- **Today's Learn card** (on Today, under the mission) shows the minutes against the daily goal (change it there), the streak with its free day, and a routine that fills the goal in this order: the daily mission, the step you stopped in, the reviews due today (one item, about two minutes each), lessons for the next interview, then the next lessons of your plugins. The mission, the unfinished step and due reviews are always there; the rest only while minutes are left. Below it, this week's days. (`packages/playgrounds/src/loop/routine.ts`, `features/learn/TodayLearnCard.tsx`.)
+- **Spaced review.** A pass that was hard (more than two red runs reported, a hint, or the solution) puts the step in review for tomorrow. Opening a due step starts it again from the starter, with a "Review" note; its pass is rescheduled with SM-2 from `packages/shared` (about 6, then 15 days), and three clean reviews take it out. A review that needs the solution starts the ladder again. Plugins can't ship fresh variants yet; `ReviewItem.variant` is the seam for phase 6's AI variants. (`loop/review.ts`.)
+- **The path by goal** (`/learn/path`). The goal is the next interview (the soonest prep: its job's technologies and its "Learn first" topics), or skills you pick (kept on this device for now). Each skill is matched to plugin lessons: a plugin's topic ("PostgreSQL") takes all its lessons; other words ("window functions", "GraphQL fragments") take the lessons whose titles or steps name them. Matched lessons come in each plugin's order, in four stages: *Foundations* (done), *Core for this job* (started, then up to three of the most asked about), *Next up*, and *Stretch* (projects and nice-to-know). Lessons of plugins you removed show **Install**; skills no plugin covers are named. "By plugin" lists every lesson. (`loop/path.ts`.)
+- **Progress** (`/learn/progress`): steps done, minutes this week, the streak, checks passed on the first try (no red run reported, no hint, no solution), readiness for each goal skill (the share of its steps passed), weak spots (the review list, with why and when), the last five weeks, and a table per plugin.
+- **Read in depth** on an interview prep lesson opens the plugin lesson that teaches the topic (installing the plugin if needed). Only when no plugin matches does it add the topic to the old Learn as before.
+- **The assistant** can start a lesson: `START_LESSON` ("teach me GraphQL fragments"), see `docs/assistant.md`.
+
 Learn is **dark by default** (user decision, 2026-12-24): while a Learn page is open it shows dark unless you chose Light in Settings → Appearance. The rest of the app keeps its own theme for now. The editor is CodeMirror 6 with One Dark.
 
 ### One step
@@ -168,7 +177,8 @@ The server keeps what the user installed, progress per step, review items and st
 | GET | `/playgrounds/installed` | Installed plugins; `null` until the user first installs or removes one (the built-ins count as installed) |
 | POST / DELETE | `/playgrounds/installed/:pluginId` | Install, or remove (progress is kept) |
 | GET | `/playgrounds/:pluginId/progress` | One plugin's step progress |
-| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/events` | `{ type: START\|CHECK\|HINT\|SOLUTION\|PASS, ms, failedChecks, contentHash, pluginVersion, tz }`: updates the step, the study day and the streak in one call |
+| POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/events` | `{ type: START\|CHECK\|HINT\|SOLUTION\|PASS, ms, failedChecks, contentHash, pluginVersion, tz, attempt }`: updates the step, the study day, the streak and (with PASS and `attempt: { failedRuns, hints, solution }`) spaced review in one call |
+| POST | `/interview-preps/:id/lessons/:lessonId/read-in-depth` | `{ pluginId? }` → `{ pluginId, lessonId, name }` when a plugin teaches it, else the old `{ technologyId, name }` |
 
 - The learning day has the same 06:00 boundary as the daily plan, in the device's zone (`tz`) or the server's.
 - Time counts only while the page is visible and you typed, clicked or scrolled in the last two minutes; one event adds at most five minutes.

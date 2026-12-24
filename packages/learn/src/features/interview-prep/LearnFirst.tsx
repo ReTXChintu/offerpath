@@ -1,3 +1,5 @@
+import { matchSkill } from '@offerpath/playgrounds';
+import { catalogue } from '@offerpath/plugins';
 import { Alert, Badge, Button, Panel, ProgressBar, Spinner as UiSpinner } from '@offerpath/ui';
 import { useEffect, useState } from 'react';
 
@@ -193,10 +195,21 @@ function LessonView({
   const readInDepth = useReadInDepth(prep.id);
   const navigate = useLearnNavigate();
   const techs = lesson.technologies ?? [];
-  const goDeep = (technologyId?: string) =>
+  // A Learn plugin that teaches the topic hands-on comes first (docs/learn.md).
+  const hands = pluginLessonsFor(lesson.topic);
+  const goDeep = (choice: { technologyId?: string; pluginId?: string } = {}) =>
     readInDepth.mutate(
-      { lessonId: lesson.id, ...(technologyId ? { technologyId } : {}) },
-      { onSuccess: (to) => navigate(learnPaths.technology(to.technologyId)) },
+      { lessonId: lesson.id, ...choice },
+      {
+        onSuccess: (to) =>
+          navigate(
+            'pluginId' in to
+              ? to.lessonId
+                ? learnPaths.learnLesson(to.pluginId, to.lessonId)
+                : learnPaths.learnPlugin(to.pluginId)
+              : learnPaths.technology(to.technologyId),
+          ),
+      },
     );
   const last = prep.lessons[prep.lessons.length - 1]?.id === lesson.id;
 
@@ -257,7 +270,21 @@ function LessonView({
 
       <div className="row g2 wrap items-center mt2">
         <span className="t-caption">Read in depth in Learn:</span>
-        {techs.length > 0 ? (
+        {hands.length > 0 ? (
+          hands.map((h) => (
+            <Button
+              key={h.pluginId}
+              size="sm"
+              variant="secondary"
+              icon="learn"
+              loading={readInDepth.isPending && readInDepth.variables?.pluginId === h.pluginId}
+              onClick={() => goDeep({ pluginId: h.pluginId })}
+              title="Practise it hands-on: write the code, the checks tell you at once"
+            >
+              {h.name}
+            </Button>
+          ))
+        ) : techs.length > 0 ? (
           techs.map((t) => (
             <Button
               key={t.id}
@@ -265,7 +292,7 @@ function LessonView({
               variant="secondary"
               icon="learn"
               loading={readInDepth.isPending && readInDepth.variables?.technologyId === t.id}
-              onClick={() => goDeep(t.id)}
+              onClick={() => goDeep({ technologyId: t.id })}
             >
               {t.name}
             </Button>
@@ -436,4 +463,19 @@ export function lessonAreas(lessons: PrepLesson[]): { name: string; lessons: Pre
     group.lessons.push(lesson);
   }
   return groups;
+}
+
+/** Plugin lessons that teach a topic, one per plugin, lesson-level matches first. */
+function pluginLessonsFor(topic: string): { pluginId: string; name: string }[] {
+  return matchSkill(topic, catalogue).map((m) => {
+    const plugin = catalogue.find((p) => p.manifest.id === m.pluginId)!;
+    const lesson =
+      m.lessonIds.length < plugin.lessons.length
+        ? plugin.lessons.find((l) => l.id === m.lessonIds[0])
+        : undefined;
+    return {
+      pluginId: m.pluginId,
+      name: lesson ? `${plugin.manifest.title} · ${lesson.title}` : plugin.manifest.title,
+    };
+  });
 }

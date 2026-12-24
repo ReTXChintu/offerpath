@@ -1,6 +1,6 @@
 # Learning playgrounds: plan
 
-Status: approved 2026-12-24. Phase 1 is built (see [`learn.md`](learn.md)), with the plugin library screen and the first parts of phase 3 (see "Progress" at the end). Decisions: build from scratch and wipe the old Learn later (Q1); dark by default for Learn only for now (Q3, the app-wide default is left for later); keep Offerpath personal but the plugin format open (Q4); a new **path by goal** (sections 2 and 6).
+Status: approved 2026-12-24. Phase 1 is built (see [`learn.md`](learn.md)), with the plugin library screen and most of phase 3 (see "Progress" at the end). Decisions: build from scratch and wipe the old Learn later (Q1); dark by default for Learn only for now (Q3, the app-wide default is left for later); keep Offerpath personal but the plugin format open (Q4); a new **path by goal** (sections 2 and 6).
 
 This plan replaces Offerpath's current Learn section with **playgrounds**: small hands-on lessons where you write real code and checks tell you at once if it works. Each playground is a **plugin** that you install only if you want to learn that topic. Offerpath's AI is built in as a tutor.
 
@@ -605,10 +605,16 @@ Total: about 40–48 days. **Phase 1 alone already gives you tonight's experienc
 Built on 2026-12-24 (details in [`learn.md`](learn.md)):
 
 - **Phase 1, done.** `packages/playgrounds` (format, zod schemas, loader, check result type, the `wasm-sql` and `wasm-js` engines and their worker runners); `plugins/sql` (13 lessons, 48 steps) and `plugins/graphql` (8 lessons, 31 steps), converted by `scripts/playgrounds/convert-*.mjs`; the new Learn (home, plugin, step view with CodeMirror One Dark, live checks, plugin hints through `enforceNoCode`, the solution behind `checkEscalationGate`); `StepProgress`, `StudyDay` and the events endpoint; Learn dark by default; the old Learn at `/learn-classic`; `pnpm plugins:verify` in CI; the first Playwright e2e on `apps/web`.
+- **The plugin library screen (from phase 4), done**: install and remove for the built-in plugins, "Works offline" badges and a details panel, from the manifests. No registry or remote plugins yet.
+- **Phase 3, mostly done**: the Today Learn card and the routine order (mission, unfinished, due review, next interview, next lesson, filling the 20-minute goal); the streak with one free day a week; spaced review (`ReviewItem`, SM-2 from `packages/shared`); the path by goal and by plugin; the progress page; "Read in depth" opening the matching plugin lesson; the assistant's `START_LESSON`. **Left from phase 3**: fresh review *variants* (no plugin ships them yet; `ReviewItem.variant` is the seam), "I know this, test me", missions as a plugin, `ADD_TO_TODAY` for a plugin lesson, and the e2e "fail twice → due tomorrow".
 - Choices made while building, where this plan left them open:
   - The seed tarball is **not** kept: the SQL plugin ships `seed.sql`, and the runner builds the database once (about 15 s) and caches it in IndexedDB. The 23 MB tarball would be in git and in every build.
   - GraphQL keeps the playground's own checks as the plugin's **library** (`check: lib`), bundled with graphql-js for QuickJS, instead of rewriting 31 lessons' checks as separate `graphql-response` and script checks. Small shims stand in for graphql-yoga (status codes, masking, the plugin hooks the lessons use), `node:vm`, `node:util` and `Buffer`.
   - `StudyDay` keeps **seconds**, not minutes, so short events add up; the API reports minutes.
   - The new tables have no relation to `User` (rows are scoped by `userId`), so the schema change stays additive and separate from the old Learn's tables.
   - Until the user installs or removes a plugin, the built-ins count as installed (`installed: null`).
+  - Review intervals are SM-2's (1, about 6, about 15 days) rather than a fixed 1, 3, 7, 21; three clean reviews take a step out.
+  - Skills picked for the path are kept on the device (localStorage) for now; the next interview's skills come from its prep.
+  - "Read in depth" and `START_LESSON` install a removed plugin when they open one of its lessons.
+  - Today's old routine ("More to learn") is no longer shown on Today; the Learn card replaces it. The routine API itself stays until phase 8.
 

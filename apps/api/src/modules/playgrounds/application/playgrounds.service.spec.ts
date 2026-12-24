@@ -262,6 +262,21 @@ describe('PlaygroundsService', () => {
     await expect(svc.install('u1', 'nope')).rejects.toThrow();
   });
 
+  it('finds the plugin lesson that teaches a topic', () => {
+    const svc = new PlaygroundsService(fakePrisma().prisma, config);
+    expect(svc.lessonFor('window functions')).toEqual({
+      pluginId: 'sql',
+      lessonId: 'windows',
+      name: 'SQL (PostgreSQL) · Window functions',
+    });
+    expect(svc.lessonFor('PostgreSQL')).toEqual({
+      pluginId: 'sql',
+      lessonId: null,
+      name: 'SQL (PostgreSQL)',
+    });
+    expect(svc.lessonFor('Kubernetes')).toBeNull();
+  });
+
   it('builds the summary with 35 days, today last', async () => {
     const { prisma } = fakePrisma();
     const svc = new PlaygroundsService(prisma, config);

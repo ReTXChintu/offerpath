@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
   assistantAgent,
@@ -17,6 +17,7 @@ import { CalendarService } from '../../calendar/application/calendar.service.js'
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
 import { NoPrepAiError, PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
 import { RoutinesService } from '../../routines/application/routines.service.js';
+import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
 import { AISettingsService } from '../../settings/application/ai-settings.service.js';
 import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { localIso, sayWhen } from '../domain/local-time.js';
@@ -82,6 +83,8 @@ export class AssistantService {
     private readonly router: PrepAiRouter,
     @Inject(AI_PROVIDER) private readonly ai: OptionalAIProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    // Learn's plugins, for START_LESSON (docs/learn.md).
+    @Optional() private readonly playgrounds?: PlaygroundsService,
   ) {}
 
   private get zone(): string {
@@ -231,6 +234,25 @@ export class AssistantService {
             `Added a practice question to your ${prep.company ?? prep.role ?? 'interview'} prep.`,
             { page: 'interview-prep', id: action.prepId },
           );
+        }
+        case 'START_LESSON': {
+          const topic = action.topic ?? action.lessonId ?? '';
+          const target =
+            this.playgrounds &&
+            (action.pluginId && action.lessonId
+              ? this.playgrounds.lessonById(action.pluginId, action.lessonId)
+              : this.playgrounds.lessonFor(topic, action.pluginId));
+          if (!this.playgrounds || !target) {
+            return result(false, `No Learn plugin teaches "${topic || 'that'}" yet.`);
+          }
+          await this.playgrounds.ensureInstalled(userId, target.pluginId);
+          return {
+            ...result(true, `Opened ${target.name} in Learn.`, {
+              page: 'learn-lesson',
+              id: target.lessonId ? `${target.pluginId}/${target.lessonId}` : target.pluginId,
+            }),
+            navigate: true,
+          };
         }
         case 'OPEN_PAGE': {
           if (!action.page) return result(false, 'Which page to open was not clear.');

@@ -142,6 +142,11 @@ describe('path by goal', () => {
       { skill: 'window functions', pluginId: 'sql', lessonIds: ['windows'] },
     ]);
     expect(matchSkill('Kubernetes', plugins)).toEqual([]);
+    // A plugin topic plus more words: the lessons those words name.
+    expect(matchSkill('GraphQL fragments', plugins)).toEqual([
+      { skill: 'GraphQL fragments', pluginId: 'graphql', lessonIds: ['basics'] },
+    ]);
+    expect(matchSkill('GraphQL', plugins)[0]!.lessonIds).toEqual(['basics', 'final-project']);
   });
 
   it('groups the goal into stages and names what no plugin covers', () => {

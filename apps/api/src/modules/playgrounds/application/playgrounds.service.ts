@@ -3,6 +3,7 @@ import type { AppConfig } from '@offerpath/config';
 import {
   addDaysToKey,
   computeStreak,
+  matchSkill,
   firstReview,
   nextReview,
   reviewReason,
@@ -348,6 +349,48 @@ export class PlaygroundsService {
         dueAt: first.dueAt,
       },
     });
+  }
+
+  /**
+   * The plugin lesson that teaches a topic hands-on, for "Read in depth" and
+   * the assistant: a lesson-level match first, else the plugin (lessonId null).
+   */
+  lessonFor(
+    topic: string,
+    pluginId?: string,
+  ): { pluginId: string; lessonId: string | null; name: string } | null {
+    const matches = matchSkill(topic, catalogue)
+      .filter((m) => !pluginId || m.pluginId === pluginId)
+      .sort((a, b) => a.lessonIds.length - b.lessonIds.length);
+    const best = matches[0];
+    if (!best) return null;
+    const plugin = this.knownPlugin(best.pluginId);
+    const single = best.lessonIds.length < plugin.lessons.length ? best.lessonIds[0] : undefined;
+    const lesson = single ? plugin.lessons.find((l) => l.id === single) : undefined;
+    return {
+      pluginId: best.pluginId,
+      lessonId: lesson?.id ?? null,
+      name: lesson ? `${plugin.manifest.title} · ${lesson.title}` : plugin.manifest.title,
+    };
+  }
+
+  /** A lesson by its ids, when the plugin has it. */
+  lessonById(
+    pluginId: string,
+    lessonId: string,
+  ): { pluginId: string; lessonId: string; name: string } | null {
+    const plugin = catalogue.find((p) => p.manifest.id === pluginId);
+    const lesson = plugin?.lessons.find((l) => l.id === lessonId);
+    return plugin && lesson
+      ? { pluginId, lessonId, name: `${plugin.manifest.title} · ${lesson.title}` }
+      : null;
+  }
+
+  /** Installs a plugin unless it is installed already. */
+  async ensureInstalled(userId: string, pluginId: string): Promise<void> {
+    const installed = await this.installed(userId);
+    if (installed === null || installed.some((p) => p.pluginId === pluginId)) return;
+    await this.install(userId, pluginId);
   }
 
   /** The plugins this server knows: the built-in catalogue (a registry comes in phase 4). */
