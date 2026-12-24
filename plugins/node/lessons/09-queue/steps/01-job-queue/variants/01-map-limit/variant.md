@@ -1,0 +1,1 @@
+Write `mapLimit(items, limit, fn)`. It calls the async function `fn(item, index)` for every item, with **at most `limit` calls running at once**, starting each as soon as a slot is free, in the order of `items`. It resolves with the results **in the order of `items`** (not the order they finished). If any call rejects, the returned promise rejects with that error.
