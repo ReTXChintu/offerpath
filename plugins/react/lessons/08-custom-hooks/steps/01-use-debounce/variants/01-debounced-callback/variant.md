@@ -1,0 +1,1 @@
+Write and export `useDebouncedCallback(fn, delay)`. It returns a function you can call as often as you like; `fn` runs only once the calls have stopped for `delay` ms, with the arguments of the **last** call. The returned function keeps the same identity between renders, the **latest** `fn` is used, and a pending call is cancelled when the component unmounts.
