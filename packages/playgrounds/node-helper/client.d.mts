@@ -2,6 +2,8 @@
 export declare const HELPER: string;
 export interface HelperClient {
   info: { node: string; pid: number };
+  child: { pid: number; exitCode: number | null };
+  stderr(): string;
   run(job: Record<string, unknown>): Promise<{
     passed: boolean;
     stopped?: boolean;

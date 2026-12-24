@@ -4,8 +4,7 @@ import { join } from 'node:path';
 
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-// Plain JS, not built: the desktop ships these files as they are.
-// @ts-expect-error -- an .mjs module without types
+// Plain JS, not built: the desktop ships these files as they are (types in client.d.mts).
 import { startHelper } from '../../node-helper/client.mjs';
 
 interface Helper {
