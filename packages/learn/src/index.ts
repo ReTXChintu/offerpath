@@ -101,6 +101,20 @@ export { LiveDepsProvider, type LiveDeps } from './features/live-practice/deps';
 export * from './lib/live-practice';
 export { canListen, MIC_CONSTRAINTS } from './lib/live/mic';
 export { realtimeProtocols } from './lib/live/realtime';
+// Practice room with a friend (docs/practice-room.md).
+export { PracticeRoomList } from './features/practice-room/PracticeRoomList';
+export { PracticeRoomPage } from './features/practice-room/PracticeRoomPage';
+export { PractiseRoomButton } from './features/practice-room/PractiseRoomButton';
+export { GuestRoom, GUEST_NOTICE } from './features/practice-room/GuestRoom';
+export { RoomDepsProvider, type RoomDeps } from './features/practice-room/deps';
+export {
+  guestApi,
+  roomApi,
+  tokenFromHash,
+  type RoomView,
+  type RoomSummary,
+  type RoomExchange,
+} from './lib/practice-room/api';
 export { MissionCard } from './features/mission/MissionCard';
 export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';

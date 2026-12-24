@@ -39,6 +39,9 @@ export const learnPaths = {
   livePractice: '/live-practice',
   livePracticeVoice: '/live-practice/voice',
   livePracticeSession: (sessionId: string) => `/live-practice/${encodeURIComponent(sessionId)}`,
+  // A practice room with a friend, over WebRTC (docs/practice-room.md).
+  practiceRooms: '/practice-room',
+  practiceRoom: (roomId: string) => `/practice-room/${encodeURIComponent(roomId)}`,
   // Interviews, preps, own events and Google Calendar (docs/calendar.md).
   calendar: '/calendar',
   progress: '/progress',

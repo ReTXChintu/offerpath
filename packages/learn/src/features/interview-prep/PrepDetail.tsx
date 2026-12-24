@@ -59,6 +59,7 @@ import {
   type PrepErrors,
 } from './PrepCreate';
 import { PractiseLiveButton } from '../live-practice/PractiseLiveButton';
+import { PractiseRoomButton } from '../practice-room/PractiseRoomButton';
 
 import { PrepQuestionCard } from './PrepQuestion';
 import {
@@ -164,6 +165,7 @@ export function PrepDetail({ prepId }: { prepId: string }) {
             ) : null}
             {prep.status === 'READY' ? <MockInterviewButton prep={prep} /> : null}
             {prep.status === 'READY' ? <PractiseLiveButton prepId={prep.id} /> : null}
+            {prep.status === 'READY' ? <PractiseRoomButton prepId={prep.id} /> : null}
             <Button icon="pencil" onClick={() => setEditing(true)}>
               Edit
             </Button>
