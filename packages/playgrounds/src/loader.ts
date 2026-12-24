@@ -249,7 +249,7 @@ export function loadPlugin(files: PluginFiles): Plugin {
     }
   }
 
-  for (const key of ['seed', 'lib', 'checkLib'] as const) {
+  for (const key of ['seed', 'lib', 'checkLib', 'typecheck'] as const) {
     const path = manifest.runtime[key];
     if (path && files[path] === undefined)
       problems.push(`plugin.json: runtime.${key} "${path}" is missing`);

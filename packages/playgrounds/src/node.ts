@@ -9,13 +9,17 @@ import { newQuickJSWASMModuleFromVariant, type QuickJSWASMModule } from 'quickjs
 import type { CheckRun, Plugin, Step } from './format';
 import { JsEngine } from './js/engine';
 import { needsFreshDatabase, SqlEngine, toSqlStep } from './sql/engine';
+import { typeScriptFrom } from './ts/compiler';
 
 export { JsEngine } from './js/engine';
 export { SqlEngine, needsFreshDatabase } from './sql/engine';
 export { runInQuickJS } from './quickjs/host';
+export { createTsCompiler, PLAYGROUND_GLOBALS_DTS } from './ts/compiler';
+export type { TsCompileResult, TsCompiler, TsDiagnostic } from './ts/compiler';
 
 let quickjs: Promise<QuickJSWASMModule> | null = null;
 export const loadQuickJS = () => (quickjs ??= newQuickJSWASMModuleFromVariant(variant));
+export const loadTypeScript = async () => typeScriptFrom(await import('typescript'));
 
 export interface NodeChecker {
   check(step: Step, code: string): Promise<CheckRun>;
@@ -31,8 +35,10 @@ export async function createNodeChecker(plugin: Plugin): Promise<NodeChecker> {
       {
         lib: plugin.files[runtime.lib ?? ''],
         checkLib: plugin.files[runtime.checkLib ?? ''],
+        typesLib: runtime.typecheck ? plugin.files[runtime.typecheck] : undefined,
       },
       runtime.timeoutMs,
+      loadTypeScript,
     );
     return {
       check: (step, code) =>

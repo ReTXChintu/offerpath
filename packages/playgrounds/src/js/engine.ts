@@ -3,6 +3,12 @@ import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 import { allPassed, type CheckResult, type CheckRun, type RunOutput } from '../format';
 import { asCheckResults, moduleToScript, TESTER_PRELUDE } from '../quickjs/check-script';
 import { runInQuickJS } from '../quickjs/host';
+import {
+  createTsCompiler,
+  formatDiagnostics,
+  type TsCompiler,
+  type TypeScriptModule,
+} from '../ts/compiler';
 
 /** What the wasm-js engine needs to know about a step. */
 export interface JsStep {
@@ -21,6 +27,8 @@ export interface JsPluginCode {
   lib?: string;
   /** Shared helpers for script checks (`runtime.checkLib`). */
   checkLib?: string;
+  /** `runtime.typecheck`: the ES library's declarations; the learner writes TypeScript. */
+  typesLib?: string;
 }
 
 export const JS_CHECK_TIMEOUT_MS = 8_000;
@@ -35,11 +43,32 @@ export const JS_CHECK_TIMEOUT_MS = 8_000;
  * `playground` object.
  */
 export class JsEngine {
+  private compiler: Promise<TsCompiler> | null = null;
+
   constructor(
     private readonly quickjs: () => Promise<QuickJSWASMModule>,
     private readonly code: JsPluginCode,
     private readonly timeoutMs = JS_CHECK_TIMEOUT_MS,
+    /** Loads the TypeScript compiler (only asked for when `typesLib` is set). */
+    private readonly loadTypeScript?: () => Promise<TypeScriptModule>,
   ) {}
+
+  private typescript(): Promise<TsCompiler> {
+    const lib = this.code.typesLib;
+    if (lib === undefined) throw new Error('This plugin does not use TypeScript.');
+    if (!this.loadTypeScript) throw new Error('This runner has no TypeScript compiler.');
+    const load = this.loadTypeScript;
+    this.compiler ??= load().then((ts) => createTsCompiler(ts, lib));
+    this.compiler.catch(() => {
+      this.compiler = null;
+    });
+    return this.compiler;
+  }
+
+  /** Loads the compiler and parses the ES library once (TypeScript plugins). */
+  async warmTypeScript(): Promise<void> {
+    (await this.typescript()).check('');
+  }
 
   async check(step: JsStep, code: string): Promise<CheckRun> {
     const started = Date.now();
@@ -52,6 +81,26 @@ export class JsEngine {
       starter: step.starter ?? '',
       extra: step.extra,
     };
+    let run = code;
+    let source: string | undefined;
+    let diagnostics: unknown[] | undefined;
+    const functions: Record<string, (...args: unknown[]) => unknown> = {};
+    const typeOutput: RunOutput[] = [];
+    if (this.code.typesLib !== undefined) {
+      const compiler = await this.typescript();
+      const compiled = compiler.check(code);
+      source = code;
+      run = compiled.js;
+      diagnostics = compiled.diagnostics;
+      functions.__typecheck = (text: unknown) => compiler.check(String(text ?? ''));
+      if (compiled.diagnostics.length) {
+        typeOutput.push({
+          type: 'text',
+          tone: 'error',
+          text: `Type errors:\n${formatDiagnostics(compiled.diagnostics)}`,
+        });
+      }
+    }
     const sources = [{ name: 'tester.js', code: TESTER_PRELUDE }];
     if (this.code.lib) sources.push({ name: 'plugin-lib.js', code: this.code.lib });
 
@@ -70,7 +119,13 @@ export class JsEngine {
       sources.push({ name: 'checks.js', code: moduleToScript(step.checks) });
       call = `(async () => {
         const t = __makeTester();
-        await __exports.default({ code: __code, step: __step, lib: globalThis.playground }, t);
+        const ctx = { code: __code, step: __step, lib: globalThis.playground };
+        if (globalThis.__source !== undefined) {
+          ctx.source = __source;
+          ctx.diagnostics = __diagnostics;
+          ctx.typecheck = async (text) => __typecheck(text);
+        }
+        await __exports.default(ctx, t);
         return { checks: t.results };
       })()`;
     } else {
@@ -80,7 +135,12 @@ export class JsEngine {
     const r = await runInQuickJS(quickjs, {
       sources,
       call,
-      globals: { __step: stepInfo, __code: code },
+      globals: {
+        __step: stepInfo,
+        __code: run,
+        ...(source !== undefined ? { __source: source, __diagnostics: diagnostics } : {}),
+      },
+      functions,
       timeoutMs: this.timeoutMs,
     });
     const ms = Date.now() - started;
@@ -97,7 +157,7 @@ export class JsEngine {
       return {
         passed: false,
         checks,
-        output: [{ type: 'text', tone: 'error', text: r.error }, ...logs],
+        output: [{ type: 'text', tone: 'error', text: r.error }, ...typeOutput, ...logs],
         stopped: r.timedOut,
         ms,
       };
@@ -105,6 +165,6 @@ export class JsEngine {
     const value = (r.value ?? {}) as { checks?: unknown; output?: unknown };
     const checks = asCheckResults(value.checks);
     const output = Array.isArray(value.output) ? (value.output as RunOutput[]) : [];
-    return { passed: allPassed(checks), checks, output: [...output, ...logs], ms };
+    return { passed: allPassed(checks), checks, output: [...output, ...typeOutput, ...logs], ms };
   }
 }

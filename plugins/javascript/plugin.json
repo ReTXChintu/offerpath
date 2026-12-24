@@ -1,0 +1,31 @@
+{
+  "id": "javascript",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "JavaScript",
+  "summary": "Scope and closures, this, prototypes, the event loop, promises and async/await, copying, coercion, and the classic interview tasks.",
+  "topics": [
+    "javascript",
+    "js",
+    "es6",
+    "ecmascript",
+    "closures",
+    "promises",
+    "async/await",
+    "event loop"
+  ],
+  "runtime": {
+    "kind": "wasm-js",
+    "engine": "quickjs",
+    "checkLib": "checks-lib.js",
+    "timeoutMs": 8000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "a search box helper",
+  "dependsOn": [],
+  "recommends": ["typescript"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

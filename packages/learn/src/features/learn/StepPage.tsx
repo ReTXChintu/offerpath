@@ -554,6 +554,11 @@ function PredictStep({ step, onRight }: { step: Step; onRight: () => void }) {
       {picked !== null && (
         <div className={`lp-help${right ? ' is-win' : ''}`} role="status">
           {right ? 'Right.' : 'Not quite. Read the code once more and try again.'}
+          {right && step.why && (
+            <div className="mt2">
+              <LessonMarkdown content={step.why} />
+            </div>
+          )}
           {right && (
             <div className="mt2">
               <Button size="sm" variant="primary" onClick={onRight}>

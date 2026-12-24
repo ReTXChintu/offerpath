@@ -27,6 +27,9 @@ export function createJsRunner(plugin: Plugin, options: RunnerOptions = {}): Plu
   const code = {
     lib: plugin.files[plugin.manifest.runtime.lib ?? ''],
     checkLib: plugin.files[plugin.manifest.runtime.checkLib ?? ''],
+    typesLib: plugin.manifest.runtime.typecheck
+      ? plugin.files[plugin.manifest.runtime.typecheck]
+      : undefined,
   };
   const rpc = new WorkerRpc({
     create: options.createWorker ?? defaultWorker,
