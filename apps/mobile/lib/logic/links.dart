@@ -79,8 +79,10 @@ const tabToday = 0, tabLearn = 1, tabHunt = 2, tabAlerts = 3, tabMore = 4;
 /// The Hunt tab's two pages.
 const huntApplications = 0, huntJobs = 1;
 
-/// The Learn tab's pages.
-const learnRoutine = 0, learnRecall = 1, learnInterviews = 2, learnPrep = 3, learnReading = 4, learnLive = 5;
+/// The Learn tab's pages: the new Learn (playground plugins) and its review
+/// first, then interview prep, mock interviews and live practice; the old
+/// Learn's routine, recall and reading last, until plan phase 8 removes them.
+const learnHome = 0, learnReview = 1, learnPrep = 2, learnInterviews = 3, learnLive = 4, learnRoutine = 5, learnRecall = 6, learnReading = 7;
 
 /// The tab a link lands on (an application detail opens over Hunt, job
 /// sites and portfolio messages over More, an interview prep or a mock
