@@ -29,6 +29,7 @@
   },
   "dependencies": {
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
+    "@mediapipe/tasks-vision": "^1.5.0",
     "@monaco-editor/react": "^4.7.0",
     "@offerpath/shared": "workspace:*",
     "@offerpath/types": "workspace:*",
