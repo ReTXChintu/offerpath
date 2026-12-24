@@ -12,9 +12,11 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-// Two tries fit in the plugin's 120 s: the first jsdom run on a cold machine can stall
-// while several Vitest processes fill their caches at once.
-const RUN_TIMEOUT_MS = 50_000;
+// The learner's own run goes first, alone: on a cold machine the first jsdom run takes
+// tens of seconds, and six of them at once can stall. Then the hidden versions run
+// side by side, warm. Both limits together fit in the plugin's 120 s.
+const FIRST_RUN_TIMEOUT_MS = 70_000;
+const RUN_TIMEOUT_MS = 40_000;
 const MAX_PARALLEL = 6;
 export const FILE_MARK = /^\/\/ ==== file: (.+?) ====\s*$/;
 
@@ -103,7 +105,7 @@ function hidePaths(result, dir) {
   return result;
 }
 
-function parseResult(dir, exitCode, output, timedOut) {
+function parseResult(dir, exitCode, output, timedOut, timeoutMs) {
   const base = {
     exitCode,
     timedOut,
@@ -143,7 +145,7 @@ function parseResult(dir, exitCode, output, timedOut) {
     .trim()
     .slice(0, 6000);
   if (timedOut)
-    base.fileError += `Stopped after ${RUN_TIMEOUT_MS / 1000} seconds. Is something waiting forever (a real timer, a promise that never resolves)?\n`;
+    base.fileError += `Stopped after ${timeoutMs / 1000} seconds. Is something waiting forever (a real timer, a promise that never resolves)?\n`;
   if (!json && !timedOut && !base.fileError)
     base.fileError = 'Vitest did not produce a result. See the console output below.';
   base.ok = exitCode === 0 && !timedOut && base.failed === 0 && base.passed > 0 && !base.fileError;
@@ -151,7 +153,7 @@ function parseResult(dir, exitCode, output, timedOut) {
 }
 
 let counter = 0;
-function runVitest(lesson, files, ctx, { coverage = false } = {}) {
+function runVitest(lesson, files, ctx, { coverage = false, timeoutMs = RUN_TIMEOUT_MS } = {}) {
   return withSlot(
     () =>
       new Promise((resolve) => {
@@ -176,16 +178,16 @@ function runVitest(lesson, files, ctx, { coverage = false } = {}) {
         child.stdout.on('data', (d) => (output += d));
         child.stderr.on('data', (d) => (output += d));
         let timedOut = false;
-        const timer = setTimeout(
-          () => {
-            timedOut = true;
-            child.kill();
-          },
-          coverage ? RUN_TIMEOUT_MS * 1.5 : RUN_TIMEOUT_MS,
-        );
+        const timer = setTimeout(() => {
+          timedOut = true;
+          child.kill();
+        }, timeoutMs);
         child.on('close', (code) => {
           clearTimeout(timer);
-          const result = hidePaths(parseResult(dir, code, stripAnsi(output), timedOut), dir);
+          const result = hidePaths(
+            parseResult(dir, code, stripAnsi(output), timedOut, timeoutMs),
+            dir,
+          );
           if (coverage) {
             result.coverageText = stripAnsi(output)
               .split(/\r?\n/)
@@ -259,12 +261,15 @@ export async function check({ step, code, root, workDir }) {
   const rules = checkRules(lesson, learner);
   const correct = { ...lesson.sources, ...lesson.reference };
 
-  const jobs = [runVitest(lesson, learner, ctx, { coverage: lesson.coverage })];
-  jobs.push(
+  const main = await runVitest(lesson, learner, ctx, {
+    coverage: lesson.coverage,
+    timeoutMs: FIRST_RUN_TIMEOUT_MS,
+  });
+  const jobs = [
     lesson.editable.length
       ? runVitest(lesson, { ...lesson.reference, ...testOnly }, ctx)
       : Promise.resolve(null),
-  );
+  ];
   const mutantErrors = [];
   for (const m of lesson.mutants) {
     try {
@@ -274,10 +279,7 @@ export async function check({ step, code, root, workDir }) {
       jobs.push(Promise.resolve(null));
     }
   }
-  const [first, reference, ...mutantRuns] = await Promise.all(jobs);
-  const main = first.timedOut
-    ? await runVitest(lesson, learner, ctx, { coverage: lesson.coverage })
-    : first;
+  const [reference, ...mutantRuns] = await Promise.all(jobs);
 
   const checks = [];
   rules.forEach((r, i) =>
