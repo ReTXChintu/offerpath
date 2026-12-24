@@ -1,6 +1,6 @@
 {
   "name": "@offerpath/playgrounds",
-  "version": "0.10.24",
+  "version": "0.10.25",
   "private": true,
   "description": "Learn's playground plugins: the plugin format, its loader, the check result type, the runners (PGlite and QuickJS) and the daily loop's rules.",
   "type": "module",
