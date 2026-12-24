@@ -158,7 +158,8 @@ export function GuestRoom({
       });
       callRef.current = c;
       c.subscribe(setCall);
-      await c.start();
+      // Not awaited: it keeps retrying until the server answers, and the call view shows that.
+      void c.start();
     } catch (err) {
       setError(micMessage(err));
     } finally {

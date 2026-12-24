@@ -144,7 +144,8 @@ export function useOwnerRoom(room: RoomView): OwnerRoom {
       r.call = c;
       r.unsubs.push(c.subscribe(onCall));
       setJoined(true);
-      await c.start();
+      // Not awaited: it keeps retrying until the server answers, and the call view shows that.
+      void c.start();
     } catch (e) {
       setError(micMessage(e));
     } finally {
