@@ -160,3 +160,10 @@ export { LearnProgressPage } from './features/learn/ProgressPage';
 export { TodayLearnCard } from './features/learn/TodayLearnCard';
 export { LearnStepPage } from './features/learn/StepPage';
 export { LearnDepsProvider, type LearnDeps } from './features/learn/deps';
+// Learn's Node helper, for the desktop's client (docs/learn.md).
+export type {
+  InstallProgress,
+  LocalPluginView,
+  NodeHelperStatus,
+  NodeHost,
+} from '@offerpath/playgrounds';

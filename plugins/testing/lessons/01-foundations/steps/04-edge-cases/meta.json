@@ -1,0 +1,50 @@
+{
+  "testFile": "discount.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\.toThrow\\s*\\(",
+      "flags": "",
+      "message": "Test the invalid input (negative total) with toThrow(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "gt-1000",
+      "file": "src/discount.ts",
+      "find": "total >= 1000",
+      "replace": "total > 1000",
+      "message": "an order of exactly 1000 got 5% instead of 10%"
+    },
+    {
+      "id": "gt-100",
+      "file": "src/discount.ts",
+      "find": "total >= 100)",
+      "replace": "total > 100)",
+      "message": "an order of exactly 100 got no discount"
+    },
+    {
+      "id": "ge-50",
+      "file": "src/discount.ts",
+      "find": "total >= 100)",
+      "replace": "total >= 50)",
+      "message": "the discount was applied to orders under 100 (for example 99)"
+    },
+    {
+      "id": "negative-allowed",
+      "file": "src/discount.ts",
+      "find": "  if (total < 0) throw new RangeError('Total cannot be negative');\n",
+      "replace": "",
+      "message": "a negative total was accepted instead of throwing an error"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/discount.ts": "// Discount rules for the shop:\n//   total below 0      -> error\n//   0   to   99.99     -> 0%\n//   100 to  999.99     -> 5%\n//   1000 and more      -> 10%\nexport function discountPercent(total: number): number {\n  if (total < 0) throw new RangeError('Total cannot be negative');\n  if (total >= 1000) return 10;\n  if (total >= 100) return 5;\n  return 0;\n}\n"
+  },
+  "reference": {}
+}

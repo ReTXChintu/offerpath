@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
-import { tauriCallAudio, tauriLearnClient } from './learn';
+import { tauriCallAudio, tauriLearnClient, tauriPlaygrounds } from './learn';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
@@ -348,6 +348,32 @@ describe('the desktop learning client', () => {
     await expect(client.download?.('/downloads/speaker-model/file')).rejects.toMatchObject({
       status: 0,
     });
+  });
+
+  it("runs Learn's Node plugins through the playground_* commands, with install progress", async () => {
+    const channel = { onmessage: (_p: unknown) => undefined as void };
+    const call = vi.fn(async (command: string) => {
+      if (command === 'playground_install') {
+        channel.onmessage({ stage: 'download', done: 5, total: 10 });
+        return { pluginId: 'rest', version: '1.0.0' };
+      }
+      if (command === 'playground_run') throw { code: 'PLAYGROUND', message: 'Not installed' };
+      return undefined;
+    });
+    const host = tauriPlaygrounds(call, () => channel as never);
+    const seen: unknown[] = [];
+    await host.install(
+      { pluginId: 'rest', version: '1.0.0', files: { 'plugin.json': '{}' }, pack: null },
+      (p) => seen.push(p),
+    );
+    expect(seen).toEqual([{ stage: 'download', done: 5, total: 10 }]);
+    expect(call).toHaveBeenCalledWith(
+      'playground_install',
+      expect.objectContaining({ pluginId: 'rest', onProgress: channel }),
+    );
+    await expect(host.run('rest', { id: 's' }, 'code')).rejects.toThrow('Not installed');
+    await host.remove('rest');
+    expect(call).toHaveBeenCalledWith('playground_remove', { pluginId: 'rest' });
   });
 
   it('captures a practice call through practice_call_start, side by side', async () => {

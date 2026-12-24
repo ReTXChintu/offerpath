@@ -1,0 +1,50 @@
+{
+  "testFile": "password.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\b(it|test|describe)\\.each\\b",
+      "flags": "",
+      "message": "Use it.each (or test.each / describe.each) for the table of cases"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "length-9",
+      "file": "src/password.ts",
+      "find": "password.length < 8",
+      "replace": "password.length <= 8",
+      "message": "a password of exactly 8 characters was rejected"
+    },
+    {
+      "id": "no-digit-check",
+      "file": "src/password.ts",
+      "find": "  if (!/[0-9]/.test(password)) return false;\n",
+      "replace": "",
+      "message": "a password without any digit was accepted"
+    },
+    {
+      "id": "no-upper-check",
+      "file": "src/password.ts",
+      "find": "  if (!/[A-Z]/.test(password)) return false;\n",
+      "replace": "",
+      "message": "a password without an uppercase letter was accepted"
+    },
+    {
+      "id": "no-lower-check",
+      "file": "src/password.ts",
+      "find": "  if (!/[a-z]/.test(password)) return false;\n",
+      "replace": "",
+      "message": "a password without a lowercase letter was accepted"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/password.ts": "// A strong password has:\n//   - at least 8 characters\n//   - at least one digit\n//   - at least one uppercase letter\n//   - at least one lowercase letter\nexport function isStrongPassword(password: string): boolean {\n  if (password.length < 8) return false;\n  if (!/[0-9]/.test(password)) return false;\n  if (!/[A-Z]/.test(password)) return false;\n  if (!/[a-z]/.test(password)) return false;\n  return true;\n}\n"
+  },
+  "reference": {}
+}

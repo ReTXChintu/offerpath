@@ -118,6 +118,22 @@ export function RunsBadge({ offline, kind }: { offline: boolean; kind: string })
   );
 }
 
+/**
+ * Where a Node plugin's checks would be, on the web: its code runs only in the
+ * desktop app's helper, so the lesson is there to read.
+ */
+export function NodeRunNote() {
+  return (
+    <div className="lp-checks" role="note" aria-label="Checks">
+      <strong style={{ fontSize: 14 }}>Open in the desktop app to run code</strong>
+      <p className="t-small lp-muted" style={{ margin: 0 }}>
+        This plugin runs real Node.js (Express, Vitest, Prisma…) in a helper on your computer. Read
+        the lesson and try the code here; the Offerpath desktop app checks it.
+      </p>
+    </div>
+  );
+}
+
 export function ChecksPanel({
   run,
   running,

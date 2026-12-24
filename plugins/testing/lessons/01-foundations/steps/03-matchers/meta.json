@@ -1,0 +1,60 @@
+{
+  "testFile": "order.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\.toBeCloseTo\\s*\\(",
+      "flags": "",
+      "message": "Compare decimal numbers with toBeCloseTo(...)"
+    },
+    {
+      "pattern": "\\.toThrow\\s*\\(",
+      "flags": "",
+      "message": "Check the error with toThrow(...)"
+    },
+    {
+      "pattern": "\\.toMatchObject\\s*\\(|expect\\.objectContaining\\s*\\(",
+      "flags": "",
+      "message": "Check part of an object with toMatchObject(...) or expect.objectContaining(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "tax-wrong",
+      "file": "src/order.ts",
+      "find": "return amount * 1.18;",
+      "replace": "return amount * 1.8;",
+      "message": "the tax was 80% instead of 18%"
+    },
+    {
+      "id": "status-lowercase",
+      "file": "src/order.ts",
+      "find": "status: 'NEW',",
+      "replace": "status: 'new',",
+      "message": "a new order got the status \"new\" instead of \"NEW\""
+    },
+    {
+      "id": "qty-zero-allowed",
+      "file": "src/order.ts",
+      "find": "qty <= 0",
+      "replace": "qty < 0",
+      "message": "a quantity of 0 was accepted instead of throwing an error"
+    },
+    {
+      "id": "tag-missing",
+      "file": "src/order.ts",
+      "find": "tags: items.map((item) => item.name),",
+      "replace": "tags: items.slice(1).map((item) => item.name),",
+      "message": "the first item name was missing from the order tags"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/order.ts": "export interface Item {\n  name: string;\n  price: number;\n  qty: number;\n}\n\n// Price of one line in the cart. Quantity must be 1, 2, 3 ...\nexport function lineTotal(price: number, qty: number): number {\n  if (!Number.isInteger(qty) || qty <= 0) {\n    throw new Error('Quantity must be a positive whole number');\n  }\n  return price * qty;\n}\n\n// Adds 18% GST.\nexport function withTax(amount: number): number {\n  return amount * 1.18;\n}\n\nexport function buildOrder(customer: string, items: Item[]) {\n  return {\n    id: crypto.randomUUID(),\n    customer,\n    status: 'NEW',\n    total: items.reduce((sum, item) => sum + lineTotal(item.price, item.qty), 0),\n    tags: items.map((item) => item.name),\n    createdAt: new Date(),\n  };\n}\n"
+  },
+  "reference": {}
+}

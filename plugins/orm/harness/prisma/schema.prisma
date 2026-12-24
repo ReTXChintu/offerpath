@@ -1,0 +1,63 @@
+// The playground's Prisma schema. Same domain as every other ORM here:
+// User, Profile (1-1), Post (1-n), Tag (n-m), Comment.
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int       @id @default(autoincrement())
+  email     String    @unique
+  name      String
+  role      String    @default("USER") // "USER" or "ADMIN"
+  city      String
+  balance   Int       @default(0)
+  createdAt DateTime  @default(now())
+  profile   Profile? // 1-1 (optional side)
+  posts     Post[] // 1-n
+  comments  Comment[]
+}
+
+model Profile {
+  id     Int    @id @default(autoincrement())
+  bio    String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  userId Int    @unique // @unique makes it 1-1
+}
+
+model Post {
+  id        Int       @id @default(autoincrement())
+  title     String
+  content   String    @default("")
+  published Boolean   @default(false)
+  views     Int       @default(0)
+  createdAt DateTime  @default(now())
+  author    User      @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  Int
+  tags      Tag[] // n-m, implicit join table "_PostToTag"
+  comments  Comment[]
+
+  @@index([authorId])
+}
+
+model Tag {
+  id    Int    @id @default(autoincrement())
+  name  String @unique
+  posts Post[]
+}
+
+model Comment {
+  id        Int      @id @default(autoincrement())
+  text      String
+  createdAt DateTime @default(now())
+  post      Post     @relation(fields: [postId], references: [id], onDelete: Cascade)
+  postId    Int
+  author    User     @relation(fields: [authorId], references: [id], onDelete: Cascade)
+  authorId  Int
+
+  @@index([postId])
+}

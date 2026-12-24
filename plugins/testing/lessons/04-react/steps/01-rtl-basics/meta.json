@@ -1,0 +1,55 @@
+{
+  "testFile": "ProductCard.test.tsx",
+  "env": "jsdom",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "getByRole\\s*\\(",
+      "flags": "",
+      "message": "Find elements with getByRole(...) (the query a user would \"use\")"
+    },
+    {
+      "pattern": "userEvent",
+      "flags": "",
+      "message": "Click like a real user with userEvent (from @testing-library/user-event)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "not-disabled",
+      "file": "src/ProductCard.tsx",
+      "find": "disabled={outOfStock}",
+      "replace": "disabled={false}",
+      "message": "the \"Add to cart\" button stayed enabled for a product with 0 stock"
+    },
+    {
+      "id": "price-format",
+      "file": "src/ProductCard.tsx",
+      "find": "return '₹' + price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });",
+      "replace": "return '₹' + String(price);",
+      "message": "the price was shown as \"₹1299\" instead of \"₹1,299.00\""
+    },
+    {
+      "id": "whole-product",
+      "file": "src/ProductCard.tsx",
+      "find": "onClick={() => onAdd(product.id)}",
+      "replace": "onClick={() => onAdd(product as any)}",
+      "message": "onAdd was called with the whole product object instead of its id"
+    },
+    {
+      "id": "no-label",
+      "file": "src/ProductCard.tsx",
+      "find": "      {outOfStock && <p>Out of stock</p>}\n",
+      "replace": "",
+      "message": "the \"Out of stock\" text was not shown"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/ProductCard.tsx": "export interface Product {\n  id: string;\n  name: string;\n  price: number; // rupees\n  stock: number;\n}\n\n// 1299 -> \"₹1,299.00\"   (Indian grouping: 123456 -> \"₹1,23,456.00\")\nexport function formatPrice(price: number): string {\n  return '₹' + price.toLocaleString('en-IN', { minimumFractionDigits: 2, maximumFractionDigits: 2 });\n}\n\nexport function ProductCard({ product, onAdd }: { product: Product; onAdd: (id: string) => void }) {\n  const outOfStock = product.stock === 0;\n  return (\n    <article>\n      <h2>{product.name}</h2>\n      <p>{formatPrice(product.price)}</p>\n      {outOfStock && <p>Out of stock</p>}\n      <button type=\"button\" disabled={outOfStock} onClick={() => onAdd(product.id)}>\n        Add to cart\n      </button>\n    </article>\n  );\n}\n"
+  },
+  "reference": {}
+}

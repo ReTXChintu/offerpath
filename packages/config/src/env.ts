@@ -129,6 +129,12 @@ export const envSchema = z
     FCM_SERVICE_ACCOUNT: z.string().optional(),
     /** App builds served at /downloads (APK, Windows installer, updater manifest). */
     DOWNLOADS_DIR: z.string().default('apps/api/downloads'),
+    /**
+     * Learn's published plugins (docs/learn.md, "Plugin manager"): registry.json,
+     * the Node plugins' dependency packs and newer plugin bundles, served at
+     * /playgrounds/files/. Filled by scripts/playgrounds/build-registry.mjs.
+     */
+    PLAYGROUNDS_DIR: z.string().default('apps/api/playgrounds'),
 
     EXECUTION_DRIVER: z.enum(['inline', 'queue']).default('inline'),
     EXECUTION_TIMEOUT_MS: z.coerce.number().int().min(500).max(60_000).default(5_000),

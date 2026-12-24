@@ -204,6 +204,45 @@ describe('the hunt remote control', () => {
     expect(request).toHaveBeenCalledWith('/applications');
   });
 
+  it("asks the desktop for an email application's mail, which only its core composes", async () => {
+    const email = { to: 'jobs@acme.test', subject: 'Application: Engineer', body: 'Hello' };
+    const request = vi.fn(async (path: string, init?: { body?: { type?: string } }) => {
+      if (path === '/applications/a1')
+        return { application: { id: 'a1' }, job: { id: 'j1', applyEmail: 'jobs@acme.test' } };
+      if (path === '/data/resumes' || path === '/data/cover_letters') return { documents: [] };
+      if (path === '/desktop/request' && init?.body?.type === 'get_application')
+        return { data: { email } };
+      return null;
+    });
+    const client = httpHuntClient({ request: request as never });
+    const detail = (await client.invoke('get_application', { id: 'a1' })) as { email?: unknown };
+    expect(detail.email).toEqual(email);
+  });
+
+  it('shows an email application without its mail when the desktop is offline', async () => {
+    const request = vi.fn(async (path: string) => {
+      if (path === '/applications/a1')
+        return { application: { id: 'a1' }, job: { id: 'j1', applyEmail: 'jobs@acme.test' } };
+      if (path === '/data/resumes' || path === '/data/cover_letters') return { documents: [] };
+      if (path === '/desktop/request') throw new Error('offline');
+      return null;
+    });
+    const client = httpHuntClient({ request: request as never });
+    const detail = (await client.invoke('get_application', { id: 'a1' })) as { email?: unknown };
+    expect(detail.email).toBeNull();
+  });
+
+  it('does not ask the desktop for a browser application', async () => {
+    const request = vi.fn(async (path: string) => {
+      if (path === '/applications/a1') return { application: { id: 'a1' }, job: { id: 'j1' } };
+      if (path === '/data/resumes' || path === '/data/cover_letters') return { documents: [] };
+      return null;
+    });
+    const client = httpHuntClient({ request: request as never });
+    await client.invoke('get_application', { id: 'a1' });
+    expect(request).not.toHaveBeenCalledWith('/desktop/request', expect.anything());
+  });
+
   it('joins jobs with their analyses and application status', async () => {
     const request = vi.fn(async (path: string) => {
       if (path === '/jobs') return { jobs: [{ id: 'j1' }, { id: 'j2' }] };

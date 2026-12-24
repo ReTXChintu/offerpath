@@ -1,0 +1,15 @@
+{
+  "name": "offerpath-plugin-rest-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The REST plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "express": "^4.22.3",
+    "supertest": "^7.3.2",
+    "zod": "^3.25.76",
+    "jsonwebtoken": "^9.0.3",
+    "multer": "^2.5.0",
+    "esbuild": "^0.28.2"
+  }
+}

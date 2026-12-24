@@ -27,6 +27,8 @@ key.properties
 
 # Uploaded app builds served by the API
 apps/api/downloads/
+# Learn's published plugins and dependency packs served by the API
+apps/api/playgrounds/
 
 # Logs
 *.log
@@ -47,6 +49,11 @@ coverage/
 
 # Claude Code worktrees and local state
 .claude/
+
+# Learn's dependency packs and the pinned Node, built by scripts/playgrounds/build-packs.mjs
+.cache/
+plugins/*/pack-data/
+plugins/*/runs/
 
 # Playwright output
 test-results/

@@ -1,0 +1,39 @@
+{
+  "id": "orm",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "ORMs: Prisma, Drizzle, TypeORM, Sequelize, Mongoose",
+  "summary": "The same blog database in five ORMs: CRUD, relations, filters, N+1, transactions, raw SQL. Checks read the SQL your ORM sent.",
+  "topics": [
+    "orm",
+    "prisma",
+    "drizzle",
+    "typeorm",
+    "sequelize",
+    "mongoose",
+    "mongodb",
+    "database",
+    "databases"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+prisma@6+sqlite+mongodb-memory-server",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "an interview round",
+  "dependsOn": [],
+  "recommends": [
+    "sql"
+  ],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/orm"
+}

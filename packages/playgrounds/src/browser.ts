@@ -4,10 +4,12 @@
  */
 import type { Plugin } from './format';
 import { createJsRunner } from './runners/js';
+import { createNodeRunner } from './runners/node';
 import { createSqlRunner } from './runners/sql';
 import type { PluginRunner, RunnerOptions } from './runners/types';
 
 export { createJsRunner, JS_TOO_SLOW } from './runners/js';
+export { createNodeRunner } from './runners/node';
 export { createSqlRunner, SQL_CHECK_TIMEOUT_MS, SQL_TOO_SLOW } from './runners/sql';
 export { latestOnly, stoppedRun } from './runners/types';
 export type { PluginRunner, RunnerOptions, RunnerStatus } from './runners/types';
@@ -20,6 +22,9 @@ export function createRunner(plugin: Plugin, options: RunnerOptions = {}): Plugi
       return createSqlRunner(plugin, options);
     case 'wasm-js':
       return createJsRunner(plugin, options);
+    case 'node':
+      // Only the desktop has the Node helper; the web shows these lessons to read.
+      return options.nodeHost ? createNodeRunner(plugin, options.nodeHost, options) : null;
     default:
       return null;
   }

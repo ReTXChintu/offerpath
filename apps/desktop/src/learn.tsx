@@ -20,6 +20,10 @@ import {
   untagChunk,
   type CallAudioCapture,
   type CallSide,
+  type InstallProgress,
+  type LocalPluginView,
+  type NodeHelperStatus,
+  type NodeHost,
   type LearnClient,
   type RequestOptions,
 } from '@offerpath/learn';
@@ -47,6 +51,7 @@ type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unkno
 export function tauriLearnClient(call: Invoke = invoke as Invoke): LearnClient {
   return {
     callAudio: tauriCallAudio(call),
+    playgrounds: tauriPlaygrounds(call),
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       let reply: ApiReply;
       try {
@@ -120,6 +125,37 @@ export function tauriLearnClient(call: Invoke = invoke as Invoke): LearnClient {
         detail: 'The voice model came back in a form this app does not read.',
       });
     },
+  };
+}
+
+/**
+ * Learn's Node helper (docs/learn.md, "The Node helper"): Node plugins are
+ * installed on this computer and checked in a helper process, through the
+ * Rust side's `playground_*` commands. Errors come back as plain messages.
+ */
+export function tauriPlaygrounds(
+  call: Invoke = invoke as Invoke,
+  makeChannel: () => Channel<InstallProgress> = () => new Channel<InstallProgress>(),
+): NodeHost {
+  const wrap = async <T,>(p: Promise<unknown>): Promise<T> => {
+    try {
+      return (await p) as T;
+    } catch (e) {
+      const message =
+        typeof e === 'string' ? e : ((e as { message?: string } | null)?.message ?? String(e));
+      throw new Error(message);
+    }
+  };
+  return {
+    status: () => wrap<NodeHelperStatus>(call('playground_status', {})),
+    install(input, onProgress) {
+      const channel = makeChannel();
+      channel.onmessage = (p) => onProgress?.(p);
+      return wrap<LocalPluginView>(call('playground_install', { ...input, onProgress: channel }));
+    },
+    remove: (pluginId) => wrap<void>(call('playground_remove', { pluginId })),
+    run: (pluginId, step, code) => wrap(call('playground_run', { pluginId, step, code })),
+    stopHelper: () => wrap<void>(call('playground_helper_stop', {})),
   };
 }
 

@@ -1,11 +1,20 @@
-import { Alert, Button } from '@offerpath/ui';
+import type { InstallProgress, NodeHelperStatus, RegistryPlugin } from '@offerpath/playgrounds';
 import type { CataloguePlugin } from '@offerpath/plugins';
+import { Alert, Button } from '@offerpath/ui';
 import { useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
-import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
+import { LearnLink, learnPaths, useLearnNavigate, useSurface } from '../../context';
 
-import { installedIds, useCatalogue, useInstall, useLearnSummary } from './data';
+import {
+  installedIds,
+  needsUpdate,
+  useCatalogue,
+  useLearnSummary,
+  useNodeStatus,
+  usePluginActions,
+  useRegistry,
+} from './data';
 import { RunsBadge } from './parts';
 import { useLearnDark } from './theme';
 
@@ -17,10 +26,19 @@ const FILTERS: { value: Filter; label: string }[] = [
   { value: 'offline', label: 'Works offline' },
 ];
 
+/** The Windows build's sizes stand in on the web (the desktop app is Windows first). */
+const WEB_PLATFORM = 'win32-x64';
+
 const stepCount = (p: CataloguePlugin) => p.lessons.reduce((n, l) => n + l.steps.length, 0);
 
+/** Bytes as "6.9 MB". */
+export function megabytes(bytes: number): string {
+  const mb = bytes / 1_000_000;
+  return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB`;
+}
+
 /** Where a plugin's code runs, in plain words. */
-export function whereItRuns(p: CataloguePlugin): string {
+export function whereItRuns(p: { manifest: CataloguePlugin['manifest'] }): string {
   switch (p.manifest.runtime.kind) {
     case 'wasm-sql':
     case 'wasm-js':
@@ -34,7 +52,7 @@ export function whereItRuns(p: CataloguePlugin): string {
   }
 }
 
-export function onThePhone(p: CataloguePlugin): string {
+export function onThePhone(p: { manifest: CataloguePlugin['manifest'] }): string {
   switch (p.manifest.phone) {
     case 'full':
       return 'Read, code and review';
@@ -45,21 +63,55 @@ export function onThePhone(p: CataloguePlugin): string {
   }
 }
 
+/** "Download 6.9 MB · 22 MB on disk" for a Node plugin's pack on this platform. */
+export function packSizes(plugin: RegistryPlugin, platform: string): string | null {
+  const build = plugin.pack?.builds[platform];
+  if (!build) return null;
+  return `Download ${megabytes(build.size)} · ${megabytes(build.installedSize)} on disk`;
+}
+
+function progressText(p: InstallProgress): string {
+  const of = p.total ? ` ${megabytes(p.done)} of ${megabytes(p.total)}` : '';
+  switch (p.stage) {
+    case 'node':
+      return `Getting Node for the desktop helper…${of}`;
+    case 'download':
+      return `Downloading the plugin's packages…${of}`;
+    case 'unpack':
+      return 'Unpacking…';
+    case 'files':
+      return 'Installing the lessons…';
+    default:
+      return 'Done';
+  }
+}
+
 /**
  * `/learn/plugins`: the plugin library. Install only what you want to learn;
- * removing a plugin keeps its progress. The list comes from the plugins'
- * manifests (the built-in catalogue; a registry comes later).
+ * removing a plugin keeps its progress, and so does an update. The list
+ * comes from the registry (the server's catalogue: versions, packs, sizes),
+ * or from the built-in catalogue when the server has none. Node plugins
+ * (REST, Testing, ORM) install a dependency pack on the desktop and run
+ * there; on the web their lessons are for reading.
  */
 export function LearnPluginsPage() {
   useLearnDark();
   const navigate = useLearnNavigate();
+  const surface = useSurface();
   const summary = useLearnSummary();
-  const all = useCatalogue();
+  const registry = useRegistry();
+  const outlines = useCatalogue();
+  const node = useNodeStatus();
+  const local: NodeHelperStatus | null = node.data ?? null;
   const installed = installedIds(summary.data);
-  const install = useInstall();
+  const actions = usePluginActions();
   const [filter, setFilter] = useState<Filter>('all');
+  const all = registry.data.plugins;
   const [selected, setSelected] = useState(all[0]?.manifest.id ?? '');
+  const platform = local?.platform ?? WEB_PLATFORM;
+  const desktop = !!local;
 
+  const outline = (id: string) => outlines.find((p) => p.manifest.id === id);
   const shown = all.filter((p) =>
     filter === 'installed'
       ? installed.has(p.manifest.id)
@@ -68,7 +120,9 @@ export function LearnPluginsPage() {
         : true,
   );
   const sel = all.find((p) => p.manifest.id === selected) ?? all[0];
-  const busy = (id: string) => install.isPending && install.variables?.pluginId === id;
+  const busy = (id: string) => actions.isPending && actions.variables?.plugin.manifest.id === id;
+  const act = (plugin: RegistryPlugin, install: boolean) =>
+    actions.mutate({ plugin, install, platform: local?.platform });
 
   return (
     <div className="lp-page">
@@ -96,20 +150,35 @@ export function LearnPluginsPage() {
         </div>
       </header>
 
-      {install.error ? (
+      {actions.error ? (
         <Alert status="error" title="That didn't work">
-          {describeError(install.error)}
+          {describeError(actions.error)}
         </Alert>
       ) : null}
 
       <div className="row g5 wrap items-start">
         <div className="lp-grid-sm" style={{ flex: '999 1 560px', minWidth: 0 }}>
           {shown.map((p) => {
-            const on = installed.has(p.manifest.id);
+            const id = p.manifest.id;
+            const on = installed.has(id);
+            const isNode = p.manifest.runtime.kind === 'node';
+            const here = local?.plugins.find((l) => l.pluginId === id);
+            const o = outline(id);
+            const sizes = isNode ? packSizes(p, platform) : null;
+            const build = p.pack?.builds[platform];
+            const unpublished = isNode && desktop && build?.available === false;
+            const update =
+              on &&
+              needsUpdate(
+                p,
+                summary.data?.installed?.find((i) => i.pluginId === id),
+                isNode ? local : null,
+              );
+            const progress = actions.progress?.pluginId === id ? actions.progress.p : null;
             return (
               <article
-                key={p.manifest.id}
-                className={`lp-card${selected === p.manifest.id ? ' is-selected' : ''}`}
+                key={id}
+                className={`lp-card${selected === id ? ' is-selected' : ''}`}
                 aria-label={p.manifest.title}
               >
                 <div className="row justify-between items-start g2">
@@ -120,27 +189,76 @@ export function LearnPluginsPage() {
                   {p.manifest.summary}
                 </p>
                 <div className="t-caption lp-faint">
-                  {p.lessons.length} lessons · {stepCount(p)} steps
+                  {o
+                    ? `${o.lessons.length} lessons · ${stepCount(o)} steps`
+                    : `v${p.manifest.version}`}
                   {p.manifest.project ? ` · ends with ${p.manifest.project}` : ''}
                 </div>
+                {sizes && (
+                  <div className="t-caption lp-faint" data-testid="pack-size">
+                    {sizes}
+                    {desktop ? '' : ' (Windows)'}
+                    {desktop && !local?.nodeInstalled && local?.nodeDownloadSize
+                      ? ` · plus Node once, ${megabytes(local.nodeDownloadSize)}`
+                      : ''}
+                  </div>
+                )}
+                {isNode && surface === 'web' && (
+                  <div className="t-caption lp-muted">
+                    Runs code in the desktop app. Here you can read its lessons.
+                  </div>
+                )}
+                {progress && (
+                  <div className="t-caption" role="status">
+                    {progressText(progress)}
+                  </div>
+                )}
+                {unpublished && (
+                  <div className="t-caption lp-muted">
+                    Its packages aren&apos;t on the server yet.
+                  </div>
+                )}
                 <div className="row g2 items-center wrap" style={{ marginTop: 'auto' }}>
                   {on ? (
                     <>
                       <span className="t-small text-success" style={{ fontWeight: 600 }}>
                         ✓ Installed
                       </span>
+                      {isNode && desktop && !here && !busy(id) && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          disabled={unpublished}
+                          onClick={() => act(p, true)}
+                          aria-label={`Install ${p.manifest.title} on this computer`}
+                        >
+                          Install on this computer
+                        </Button>
+                      )}
+                      {update && (
+                        <Button
+                          size="sm"
+                          variant="primary"
+                          loading={busy(id)}
+                          disabled={unpublished}
+                          onClick={() => act(p, true)}
+                          aria-label={`Update ${p.manifest.title}`}
+                        >
+                          Update to {p.manifest.version}
+                        </Button>
+                      )}
                       <Button
                         size="sm"
                         variant="secondary"
-                        onClick={() => navigate(learnPaths.learnPlugin(p.manifest.id))}
+                        onClick={() => navigate(learnPaths.learnPlugin(id))}
                       >
                         Open
                       </Button>
                       <Button
                         size="sm"
                         variant="ghost"
-                        loading={busy(p.manifest.id)}
-                        onClick={() => install.mutate({ pluginId: p.manifest.id, install: false })}
+                        loading={busy(id) && !update}
+                        onClick={() => act(p, false)}
                         aria-label={`Remove ${p.manifest.title}`}
                       >
                         Remove
@@ -150,14 +268,15 @@ export function LearnPluginsPage() {
                     <Button
                       size="sm"
                       variant="primary"
-                      loading={busy(p.manifest.id)}
-                      onClick={() => install.mutate({ pluginId: p.manifest.id, install: true })}
+                      loading={busy(id)}
+                      disabled={unpublished}
+                      onClick={() => act(p, true)}
                       aria-label={`Install ${p.manifest.title}`}
                     >
                       Install
                     </Button>
                   )}
-                  <Button size="sm" variant="ghost" onClick={() => setSelected(p.manifest.id)}>
+                  <Button size="sm" variant="ghost" onClick={() => setSelected(id)}>
                     Details
                   </Button>
                 </div>
@@ -183,16 +302,25 @@ export function LearnPluginsPage() {
               {sel.manifest.summary}
             </p>
             <div className="col">
-              <div className="lp-row">
-                <span className="lp-muted">Lessons</span>
-                <span>
-                  {sel.lessons.length} ({stepCount(sel)} steps)
-                </span>
-              </div>
+              {outline(sel.manifest.id) && (
+                <div className="lp-row">
+                  <span className="lp-muted">Lessons</span>
+                  <span>
+                    {outline(sel.manifest.id)!.lessons.length} (
+                    {stepCount(outline(sel.manifest.id)!)} steps)
+                  </span>
+                </div>
+              )}
               <div className="lp-row">
                 <span className="lp-muted">Where your code runs</span>
                 <span>{whereItRuns(sel)}</span>
               </div>
+              {packSizes(sel, platform) && (
+                <div className="lp-row">
+                  <span className="lp-muted">Size{desktop ? '' : ' (Windows)'}</span>
+                  <span>{packSizes(sel, platform)}</span>
+                </div>
+              )}
               <div className="lp-row">
                 <span className="lp-muted">On the phone</span>
                 <span>{onThePhone(sel)}</span>
@@ -212,9 +340,17 @@ export function LearnPluginsPage() {
               <strong className="t-small">Every lesson has</strong>
               <span className="t-small lp-muted">
                 A short idea · &quot;Say this in the interview&quot; · a task with starter code ·
-                checks as you type · hints one step at a time
+                checks{' '}
+                {sel.manifest.runtime.kind === 'node' ? 'when you press Check' : 'as you type'} ·
+                hints one step at a time
               </span>
             </div>
+            {sel.manifest.runtime.kind === 'node' && (
+              <p className="t-caption lp-faint" style={{ margin: 0 }}>
+                The desktop app runs its checks in a helper on your computer, with a time limit and
+                a memory cap. It downloads Node and the plugin&apos;s packages once.
+              </p>
+            )}
             <p className="t-caption lp-faint" style={{ margin: 0 }}>
               Removing a plugin keeps your progress. Updates keep it too.
             </p>

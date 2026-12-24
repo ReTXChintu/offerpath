@@ -63,13 +63,17 @@ export function renderLearn(
     request = vi.fn(),
     navigator = fakeNavigator(),
     surface = 'web',
+    playgrounds,
   }: {
     request?: RequestMock;
     navigator?: ReturnType<typeof fakeNavigator>;
     surface?: 'web' | 'desktop';
+    /** The desktop's Node helper (Learn's Node plugins). */
+    playgrounds?: LearnClient['playgrounds'];
   } = {},
 ): RenderResult & { request: RequestMock; navigator: ReturnType<typeof fakeNavigator> } {
-  const { client } = fakeClient(request);
+  const { client: base } = fakeClient(request);
+  const client = playgrounds ? { ...base, playgrounds } : base;
   const view = render(
     <Providers client={client} navigator={navigator} surface={surface}>
       {ui}

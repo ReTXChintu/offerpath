@@ -249,7 +249,9 @@ export function loadPlugin(files: PluginFiles): Plugin {
     }
   }
 
-  for (const key of ['seed', 'lib', 'checkLib', 'typecheck'] as const) {
+  if (manifest.runtime.kind === 'node' && !manifest.runtime.harness)
+    problems.push('plugin.json: a node plugin needs runtime.harness');
+  for (const key of ['seed', 'lib', 'checkLib', 'typecheck', 'harness', 'services'] as const) {
     const path = manifest.runtime[key];
     if (path && files[path] === undefined)
       problems.push(`plugin.json: runtime.${key} "${path}" is missing`);

@@ -1,0 +1,27 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = "file:./dev.db"
+}
+
+model Author {
+  id    Int    @id @default(autoincrement())
+  name  String
+  email String @unique
+  // TODO: the other side of the 1-1 (bio) and the 1-n (books)
+}
+
+// TODO: model AuthorBio  (1-1 with Author)
+
+model Book {
+  id    Int    @id @default(autoincrement())
+  title String
+  // TODO: isbn (unique), published (default false)
+  // TODO: author relation + authorId, and an index on authorId
+  // TODO: categories (implicit many-to-many)
+}
+
+// TODO: model Category

@@ -1,0 +1,55 @@
+{
+  "testFile": "UserList.test.tsx",
+  "env": "jsdom",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "findBy|findAllBy|waitFor",
+      "flags": "",
+      "message": "Wait for async UI with findBy... (or waitFor)"
+    },
+    {
+      "pattern": "stubGlobal\\s*\\(\\s*['\"]fetch|spyOn\\s*\\(\\s*(globalThis|window|global)\\s*,\\s*['\"]fetch",
+      "flags": "",
+      "message": "Replace the real fetch: vi.stubGlobal(\"fetch\", ...) or vi.spyOn(globalThis, \"fetch\")"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "no-error-state",
+      "file": "src/UserList.tsx",
+      "find": "        if (!cancelled) setError(true);\n",
+      "replace": "",
+      "message": "a failed request showed an empty list instead of \"Could not load users\""
+    },
+    {
+      "id": "stuck-loading",
+      "file": "src/UserList.tsx",
+      "find": "        if (!cancelled) setLoading(false);\n",
+      "replace": "",
+      "message": "\"Loading…\" never went away, so the users were never shown"
+    },
+    {
+      "id": "only-first",
+      "file": "src/UserList.tsx",
+      "find": "{users.map((u) => (",
+      "replace": "{users.slice(0, 1).map((u) => (",
+      "message": "only the first user of the list was shown"
+    },
+    {
+      "id": "wrong-url",
+      "file": "src/UserList.tsx",
+      "find": "fetch('/api/users')",
+      "replace": "fetch('/api/user')",
+      "message": "the component called the wrong URL ('/api/user' instead of '/api/users')"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/UserList.tsx": "import { useEffect, useState } from 'react';\n\ninterface User {\n  id: number;\n  name: string;\n}\n\nexport function UserList() {\n  const [users, setUsers] = useState<User[]>([]);\n  const [loading, setLoading] = useState(true);\n  const [error, setError] = useState(false);\n\n  useEffect(() => {\n    let cancelled = false;\n    fetch('/api/users')\n      .then((res) => {\n        if (!res.ok) throw new Error(`HTTP ${res.status}`);\n        return res.json();\n      })\n      .then((data: User[]) => {\n        if (!cancelled) setUsers(data);\n      })\n      .catch(() => {\n        if (!cancelled) setError(true);\n      })\n      .finally(() => {\n        if (!cancelled) setLoading(false);\n      });\n    return () => {\n      cancelled = true;\n    };\n  }, []);\n\n  if (loading) return <p>Loading…</p>;\n  if (error) return <p role=\"alert\">Could not load users</p>;\n  return (\n    <ul>\n      {users.map((u) => (\n        <li key={u.id}>{u.name}</li>\n      ))}\n    </ul>\n  );\n}\n"
+  },
+  "reference": {}
+}
