@@ -26,6 +26,8 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js'
 
 /** How many learning days the summary carries (the progress page's 5-week calendar). */
 export const SUMMARY_DAYS = 35;
+/** Lessons the assistant added stay on Today this many learning days, until done. */
+export const PICK_DAYS = 7;
 
 interface StepProgressRow {
   pluginId: string;
@@ -185,13 +187,14 @@ export class PlaygroundsService {
 
   async summary(userId: string, tz?: string | null): Promise<LearnSummary> {
     const today = this.todayKey(tz);
-    const [goalMinutes, days, streak, progress, installed, review] = await Promise.all([
+    const [goalMinutes, days, streak, progress, installed, review, picks] = await Promise.all([
       this.goalMinutes(userId),
       this.studyDays(userId, today),
       this.streakFor(userId, today),
       this.progress(userId),
       this.installed(userId),
       this.review(userId),
+      this.picks(userId, today),
     ]);
     return {
       goalMinutes,
@@ -201,7 +204,41 @@ export class PlaygroundsService {
       progress,
       installed,
       review,
+      picks,
     };
+  }
+
+  /** Lessons added to Learn in the last week, newest first, each once. */
+  private async picks(userId: string, today: string): Promise<string[]> {
+    const rows = await this.prisma.studyDay.findMany({
+      where: { userId, date: { gte: dateOf(addDaysToKey(today, -(PICK_DAYS - 1))) } },
+      select: { picks: true, date: true },
+      orderBy: { date: 'desc' },
+    });
+    return [...new Set(rows.flatMap((r) => [...(r.picks ?? [])].reverse()))];
+  }
+
+  /**
+   * Adds a plugin lesson to today's Learn (the assistant's ADD_TO_TODAY).
+   * Returns false when it is there already.
+   */
+  async pickForToday(
+    userId: string,
+    pluginId: string,
+    lessonId: string,
+    tz?: string | null,
+  ): Promise<boolean> {
+    const date = dateOf(this.todayKey(tz));
+    const key = `${pluginId}/${lessonId}`;
+    const where = { userId_date: { userId, date } };
+    const day = await this.prisma.studyDay.findUnique({ where, select: { picks: true } });
+    if (day?.picks.includes(key)) return false;
+    await this.prisma.studyDay.upsert({
+      where,
+      create: { userId, date, picks: [key] },
+      update: { picks: { push: key } },
+    });
+    return true;
   }
 
   /**

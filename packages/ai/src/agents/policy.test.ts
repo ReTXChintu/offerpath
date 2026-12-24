@@ -270,7 +270,9 @@ describe("Learn's prose guard (enforceNoCodeInProse)", () => {
   it('flags code-like spans but not names', () => {
     expect(looksLikeCodeSpan('rn = 1')).toBe(true);
     expect(looksLikeCodeSpan('SELECT * FROM t')).toBe(true);
+    expect(looksLikeCodeSpan('ORDER BY created_at DESC')).toBe(true);
     expect(looksLikeCodeSpan('LEFT JOIN')).toBe(false);
+    expect(looksLikeCodeSpan('PARTITION BY')).toBe(false);
     expect(looksLikeCodeSpan('ROW_NUMBER()')).toBe(false);
     expect(looksLikeCodeSpan('a >= b')).toBe(false);
   });

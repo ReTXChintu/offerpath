@@ -51,6 +51,13 @@ function setup() {
   learn.ensureInstalled = async (_u: string, pluginId: string) => {
     installed.push(pluginId);
   };
+  const picks: string[] = [];
+  learn.pickForToday = async (_u: string, pluginId: string, lessonId: string) => {
+    const key = `${pluginId}/${lessonId}`;
+    if (picks.includes(key)) return false;
+    picks.push(key);
+    return true;
+  };
   const service = new AssistantService(
     {} as PrismaService,
     {} as AISettingsService,
@@ -63,7 +70,7 @@ function setup() {
     config,
     learn,
   );
-  return { service, added, events, questions, installed };
+  return { service, added, events, questions, installed, picks };
 }
 
 describe('the assistant’s actions', () => {
@@ -153,6 +160,32 @@ describe('the assistant’s actions', () => {
     });
   });
 
+  it("adds a plugin lesson to today's Learn, once, instead of a catalogue topic", async () => {
+    const { service, added, picks, installed } = setup();
+    const done = await service.run('u1', {
+      type: 'ADD_TO_TODAY',
+      topic: 'window functions',
+      pluginId: 'sql',
+      lessonId: 'windows',
+    });
+    expect(done).toMatchObject({
+      ok: true,
+      link: { page: 'learn-lesson', id: 'sql/windows' },
+      navigate: false,
+    });
+    expect(done.summary).toMatch(/^Added SQL .* · Window functions to today's Learn\.$/);
+    expect(picks).toEqual(['sql/windows']);
+    expect(installed).toEqual(['sql']);
+    expect(added).toEqual([]);
+    const again = await service.run('u1', {
+      type: 'ADD_TO_TODAY',
+      topic: 'window functions',
+      pluginId: 'sql',
+      lessonId: 'windows',
+    });
+    expect(again.summary).toMatch(/already on today's Learn/);
+  });
+
   it('opens a page', async () => {
     const { service } = setup();
     expect(
@@ -173,5 +206,68 @@ describe('times in the user’s zone', () => {
     expect(localIso(at, 'Asia/Kolkata')).toBe('2026-12-24T10:30:00+05:30');
     expect(localIso(at, 'UTC')).toBe('2026-12-24T05:00:00+00:00');
     expect(sayWhen(at, 'Asia/Kolkata')).toBe('Thu 24 Dec, 10:30 am');
+  });
+});
+
+describe('the assistant on a Learn lesson', () => {
+  it('teaches without code: its reply goes through the tutor policy guard', async () => {
+    const saved: { role: string; content: string }[] = [];
+    const prisma = {
+      assistantMessage: {
+        findMany: async () => [],
+        create: async ({ data }: { data: { role: string; content: string } }) => {
+          saved.push(data);
+          return { id: `m${saved.length}`, actions: [], createdAt: new Date(), ...data };
+        },
+      },
+      $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+      interviewPrep: { findMany: async () => [] },
+      goal: { findUnique: async () => null },
+    } as unknown as PrismaService;
+    const reply = {
+      reply:
+        'Filter in an outer query:\n```sql\nSELECT * FROM r WHERE rn = 1\n```\nOr `WHERE rn = 1`.',
+      actions: [],
+    };
+    const router = {
+      run: async (_u: string, call: (p: unknown) => Promise<unknown>) => ({
+        result: await call({
+          name: 'fake',
+          structured: async () => ({
+            data: reply,
+            usage: null,
+            model: 'm',
+            latencyMs: 1,
+            repairAttempts: 0,
+          }),
+        }),
+        source: 'desktop',
+      }),
+    } as unknown as UserAiRouter;
+    const config = { env: { APP_TIMEZONE: 'UTC' } } as unknown as AppConfig;
+    const service = new AssistantService(
+      prisma,
+      { tutorModel: async () => null } as unknown as AISettingsService,
+      { today: async () => null } as unknown as RoutinesService,
+      {} as CalendarService,
+      {} as InterviewPrepService,
+      { interviewsBetween: async () => [] } as unknown as HuntViewsService,
+      router,
+      null,
+      config,
+    );
+    const [, answer] = await service.ask('u1', {
+      message: 'just give me the query',
+      page: 'Learn lesson',
+      screen: 'SQL · Window functions',
+    });
+    expect(answer!.content).toContain('Filter in an outer query');
+    expect(answer!.content).not.toContain('rn = 1');
+    expect(answer!.content).not.toContain('```');
+
+    // Elsewhere the assistant may show code (an explanation of an idea).
+    saved.length = 0;
+    const [, plain] = await service.ask('u1', { message: 'show me', page: 'Today' });
+    expect(plain!.content).toContain('rn = 1');
   });
 });

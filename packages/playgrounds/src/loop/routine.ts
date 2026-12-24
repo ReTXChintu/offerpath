@@ -5,13 +5,14 @@
  * 1. the daily mission (always first);
  * 2. anything unfinished (the step you stopped in);
  * 3. reviews that are due (one item, about two minutes each);
- * 4. lessons for your next interview;
- * 5. the next lessons on your path.
+ * 4. lessons you asked the assistant to add ("add window functions to today");
+ * 5. lessons for your next interview;
+ * 6. the next lessons on your path.
  *
- * The mission, the unfinished step and due reviews are always listed; the
- * rest only while minutes are left. Items are generic over what they open.
+ * The mission, the unfinished step, due reviews and added lessons are always
+ * listed; the rest only while minutes are left. Items are generic over what they open.
  */
-export type RoutineKind = 'mission' | 'continue' | 'review' | 'interview' | 'next';
+export type RoutineKind = 'mission' | 'continue' | 'review' | 'added' | 'interview' | 'next';
 
 export interface RoutineCandidate<T> {
   key: string;
@@ -32,6 +33,8 @@ export interface RoutineInput<T> {
   mission?: RoutineCandidate<T> | null;
   unfinished?: RoutineCandidate<T> | null;
   reviews?: RoutineCandidate<T>[];
+  /** Lessons the user added for today (the assistant's ADD_TO_TODAY). */
+  added?: RoutineCandidate<T>[];
   interview?: RoutineCandidate<T>[];
   next?: RoutineCandidate<T>[];
 }
@@ -66,6 +69,7 @@ export function buildRoutine<T>(input: RoutineInput<T>): {
     });
     for (const r of reviews) seen.add(r.key);
   }
+  for (const c of input.added ?? []) add('added', c);
   for (const c of input.interview ?? []) {
     if (left() <= 0) break;
     add('interview', c);

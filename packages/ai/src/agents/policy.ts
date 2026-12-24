@@ -215,6 +215,14 @@ export function looksLikeCodeSpan(span: string): boolean {
   if (/\w\s*\(\s*[^)\s][^)]*\)/.test(s)) return true;
   if (/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b.*\b(FROM|INTO|SET|AS|WHERE|VALUES)\b/i.test(s))
     return true;
+  // A clause with its arguments (`ORDER BY created_at DESC`), not just its name (`ORDER BY`).
+  if (
+    /\b(SELECT|FROM|WHERE|ORDER BY|GROUP BY|PARTITION BY|HAVING|JOIN|ON|OVER|LIMIT|SET|VALUES|RETURNING|CASE|WHEN)\b/.test(
+      s,
+    ) &&
+    /(^|[\s(,.])[a-z_][a-z0-9_]*/.test(s)
+  )
+    return true;
   return /^(query|mutation|subscription|fragment)\b/.test(s);
 }
 

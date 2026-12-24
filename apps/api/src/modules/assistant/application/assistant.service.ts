@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   assistantAgent,
   describeAIFailure,
+  enforceNoCodeInProse,
   type AssistantAction,
   type JobFitOutput,
 } from '@offerpath/ai';
@@ -53,6 +54,9 @@ export interface AskInput {
   /** What that page shows; context only. */
   screen?: string | null;
 }
+
+/** The page name a Learn lesson registers with `useAssistantScreen`. */
+export const LEARN_LESSON_PAGE = 'Learn lesson';
 
 /** Past turns replayed to the model: enough for a thread, not a transcript. */
 const HISTORY_TURNS = 12;
@@ -150,6 +154,12 @@ export class AssistantService {
       throw Problems.aiUnavailable(describeAIFailure(error));
     }
 
+    // On a Learn lesson the assistant teaches and never writes the learner's answer:
+    // the tutor policy's guard applies to its reply too (docs/learn.md).
+    if (input.page?.trim() === LEARN_LESSON_PAGE) {
+      reply = { ...reply, reply: enforceNoCodeInProse('HINT', reply.reply).text };
+    }
+
     const results: ActionResult[] = [];
     for (const action of reply.actions) results.push(await this.run(userId, action));
 
@@ -185,6 +195,28 @@ export class AssistantService {
     try {
       switch (action.type) {
         case 'ADD_TO_TODAY': {
+          if (!action.topic && !action.lessonId) return result(false, 'No topic was given to add.');
+          // A topic a Learn plugin lesson teaches goes on today's Learn card (docs/learn.md).
+          const lesson = this.playgrounds
+            ? action.pluginId && action.lessonId
+              ? this.playgrounds.lessonById(action.pluginId, action.lessonId)
+              : this.playgrounds.lessonFor(action.topic ?? '', action.pluginId)
+            : null;
+          if (this.playgrounds && lesson?.lessonId) {
+            await this.playgrounds.ensureInstalled(userId, lesson.pluginId);
+            const added = await this.playgrounds.pickForToday(
+              userId,
+              lesson.pluginId,
+              lesson.lessonId,
+            );
+            return result(
+              true,
+              added
+                ? `Added ${lesson.name} to today's Learn.`
+                : `${lesson.name} is already on today's Learn.`,
+              { page: 'learn-lesson', id: `${lesson.pluginId}/${lesson.lessonId}` },
+            );
+          }
           if (!action.topic) return result(false, 'No topic was given to add.');
           const { item, added } = await this.routines.addTopic(userId, {
             topic: action.topic,
