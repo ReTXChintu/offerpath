@@ -12,7 +12,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
-import type { InstalledPluginView, LearnSummary, StepProgressView } from '@offerpath/playgrounds';
+import type {
+  InstalledPluginView,
+  LearnSummary,
+  LearnToday,
+  PhoneContent,
+  StepProgressView,
+} from '@offerpath/playgrounds';
 import { z } from 'zod';
 
 import {
@@ -65,6 +71,17 @@ export class PlaygroundsController {
     return this.playgrounds.summary(user.userId, query.tz);
   }
 
+  @Get('today')
+  @ApiOperation({
+    summary: "Learn's day for the phone: routine, plugins, due review, readiness, totals",
+  })
+  today(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(tzSchema)) query: z.infer<typeof tzSchema>,
+  ): Promise<LearnToday> {
+    return this.playgrounds.today(user.userId, query.tz);
+  }
+
   @Put('goal')
   @ApiOperation({ summary: "Set Learn's daily goal in minutes" })
   async goal(
@@ -105,6 +122,14 @@ export class PlaygroundsController {
     @Param('pluginId', new ZodValidationPipe(slug)) pluginId: string,
   ): Promise<StepProgressView[]> {
     return this.playgrounds.progress(user.userId, pluginId);
+  }
+
+  @Get(':pluginId/content')
+  @ApiOperation({
+    summary: "A plugin's lessons for the phone: reading, read-and-predict and interview questions",
+  })
+  content(@Param('pluginId', new ZodValidationPipe(slug)) pluginId: string): PhoneContent {
+    return this.playgrounds.content(pluginId);
   }
 
   @Post(':pluginId/steps/:lessonId/:stepId/events')
