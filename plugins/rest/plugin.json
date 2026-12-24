@@ -1,0 +1,38 @@
+{
+  "id": "rest",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "REST APIs with Express",
+  "summary": "Design and build REST APIs in Express: methods, status codes, validation, errors, pagination, JWT, caching, idempotency.",
+  "topics": [
+    "rest",
+    "rest api",
+    "express",
+    "express.js",
+    "node.js",
+    "http",
+    "api",
+    "apis",
+    "jwt"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+express@4+supertest",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 10000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a jobs API",
+  "dependsOn": [],
+  "recommends": [
+    "testing"
+  ],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/rest"
+}

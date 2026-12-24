@@ -1,0 +1,49 @@
+{
+  "testFile": "users.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\.rejects\\b",
+      "flags": "",
+      "message": "Test a failing promise with await expect(...).rejects"
+    }
+  ],
+  "forbids": [
+    {
+      "pattern": "(?<!(await|return)\\s+)expect\\([^\\n]*\\)\\s*\\.(rejects|resolves)",
+      "flags": "",
+      "message": "Every expect(...).rejects / .resolves needs \"await\" in front. Without it the test ends before the check runs."
+    }
+  ],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "inactive-allowed",
+      "file": "src/users.ts",
+      "find": "  if (!user.active) throw new Error(`User ${id} is inactive`);\n",
+      "replace": "",
+      "message": "an inactive user was returned instead of rejected"
+    },
+    {
+      "id": "unknown-instead-of-error",
+      "file": "src/users.ts",
+      "find": "if (!user) throw new Error(`User ${id} not found`);",
+      "replace": "if (!user) return 'Unknown';",
+      "message": "an unknown id returned \"Unknown\" instead of rejecting with \"not found\""
+    },
+    {
+      "id": "reversed-order",
+      "file": "src/users.ts",
+      "find": "Promise.all(ids.map((id) => getActiveUserName(id)))",
+      "replace": "Promise.all([...ids].reverse().map((id) => getActiveUserName(id)))",
+      "message": "getNames returned the names in the wrong order"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/users.ts": "// A tiny fake \"database\" with a delay, so every call is asynchronous.\nconst db = new Map<number, { name: string; active: boolean }>([\n  [1, { name: 'Asha', active: true }],\n  [2, { name: 'Ravi', active: false }],\n  [3, { name: 'Meera', active: true }],\n]);\n\nfunction delay(ms: number) {\n  return new Promise((resolve) => setTimeout(resolve, ms));\n}\n\nexport async function getActiveUserName(id: number): Promise<string> {\n  await delay(10);\n  const user = db.get(id);\n  if (!user) throw new Error(`User ${id} not found`);\n  if (!user.active) throw new Error(`User ${id} is inactive`);\n  return user.name;\n}\n\n// Names in the same order as the ids. Fails if any user fails.\nexport async function getNames(ids: number[]): Promise<string[]> {\n  return Promise.all(ids.map((id) => getActiveUserName(id)));\n}\n"
+  },
+  "reference": {}
+}

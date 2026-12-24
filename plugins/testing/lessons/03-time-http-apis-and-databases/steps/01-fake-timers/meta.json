@@ -1,0 +1,54 @@
+{
+  "testFile": "retry.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.useFakeTimers\\s*\\(",
+      "flags": "",
+      "message": "Use vi.useFakeTimers() so tests do not wait for real time"
+    },
+    {
+      "pattern": "vi\\.(advanceTimersByTime|advanceTimersByTimeAsync|runAllTimers|runAllTimersAsync|advanceTimersToNextTimer|advanceTimersToNextTimerAsync|runOnlyPendingTimers|runOnlyPendingTimersAsync)\\s*\\(",
+      "flags": "",
+      "message": "Move the fake clock forward with vi.advanceTimersByTime(...) (or the Async version)"
+    }
+  ],
+  "forbids": [
+    {
+      "pattern": "new\\s+Promise[\\s\\S]{0,60}?setTimeout",
+      "flags": "",
+      "message": "No real sleeps: do not wait with await new Promise(r => setTimeout(r, ...))"
+    }
+  ],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "linear-backoff",
+      "file": "src/retry.ts",
+      "find": "baseMs * 2 ** attempt",
+      "replace": "baseMs * (attempt + 1)",
+      "message": "the wait grew linearly (100, 200, 300 ms) instead of doubling (100, 200, 400 ms)"
+    },
+    {
+      "id": "one-extra-try",
+      "file": "src/retry.ts",
+      "find": "if (attempt >= retries) throw err;",
+      "replace": "if (attempt > retries) throw err;",
+      "message": "retry() tried one time too many (5 calls instead of 4 with retries = 3)"
+    },
+    {
+      "id": "debounce-no-clear",
+      "file": "src/retry.ts",
+      "find": "    clearTimeout(timer);\n",
+      "replace": "",
+      "message": "debounce did not cancel the old timer, so fast typing called fn many times"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/retry.ts": "// Calls fn. If it fails, waits and tries again, up to `retries` more times.\n// The wait doubles each time (exponential backoff): 100ms, 200ms, 400ms ...\nexport async function retry<T>(\n  fn: () => Promise<T>,\n  { retries = 3, baseMs = 100 }: { retries?: number; baseMs?: number } = {},\n): Promise<T> {\n  let attempt = 0;\n  while (true) {\n    try {\n      return await fn();\n    } catch (err) {\n      if (attempt >= retries) throw err;\n      const wait = baseMs * 2 ** attempt;\n      attempt++;\n      await new Promise((resolve) => setTimeout(resolve, wait));\n    }\n  }\n}\n\n// Returns a function that calls fn only after `ms` of quiet.\n// Every new call restarts the wait. Used for search boxes, autosave ...\nexport function debounce<A extends unknown[]>(fn: (...args: A) => void, ms: number) {\n  let timer: ReturnType<typeof setTimeout> | undefined;\n  return (...args: A) => {\n    clearTimeout(timer);\n    timer = setTimeout(() => fn(...args), ms);\n  };\n}\n"
+  },
+  "reference": {}
+}

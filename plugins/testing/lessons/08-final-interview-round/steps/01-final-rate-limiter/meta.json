@@ -1,0 +1,61 @@
+{
+  "testFile": "rateLimiter.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.useFakeTimers\\s*\\(",
+      "flags": "",
+      "message": "Control the clock with vi.useFakeTimers()"
+    },
+    {
+      "pattern": "vi\\.(advanceTimersByTime|advanceTimersByTimeAsync|setSystemTime)\\s*\\(",
+      "flags": "",
+      "message": "Move time with vi.advanceTimersByTime(...) or vi.setSystemTime(...)"
+    }
+  ],
+  "forbids": [
+    {
+      "pattern": "new Promise\\s*\\([^)]*setTimeout",
+      "flags": "",
+      "message": "Do not really wait with setTimeout in a test. Move fake time instead."
+    }
+  ],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "limit-off-by-one",
+      "file": "src/rateLimiter.ts",
+      "find": "if (w.count >= limit) return false;",
+      "replace": "if (w.count > limit) return false;",
+      "message": "one extra call was allowed (limit 3 let 4 calls through)"
+    },
+    {
+      "id": "never-resets",
+      "file": "src/rateLimiter.ts",
+      "find": "if (!w || now - w.start >= windowMs) {",
+      "replace": "if (!w) {",
+      "message": "the window never reset, so a blocked key stayed blocked forever"
+    },
+    {
+      "id": "shared-counter",
+      "file": "src/rateLimiter.ts",
+      "find": "let w = windows.get(key);\n      if (!w || now - w.start >= windowMs) {\n        w = { start: now, count: 0 };\n        windows.set(key, w);",
+      "replace": "let w = windows.get('shared');\n      if (!w || now - w.start >= windowMs) {\n        w = { start: now, count: 0 };\n        windows.set('shared', w);",
+      "message": "all keys shared one counter (user B was blocked because user A used the limit)"
+    },
+    {
+      "id": "reset-one-ms-late",
+      "file": "src/rateLimiter.ts",
+      "find": "now - w.start >= windowMs",
+      "replace": "now - w.start > windowMs",
+      "message": "the window reset 1 ms too late (a call exactly windowMs later was still blocked)"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/rateLimiter.ts": "// A fixed-window rate limiter.\n// Each key (for example a user id or an IP address) may make `limit` calls per window.\n// The window starts at the key's first call and lasts `windowMs` milliseconds.\nexport interface RateLimiterOptions {\n  limit: number;\n  windowMs: number;\n}\n\nexport function createRateLimiter({ limit, windowMs }: RateLimiterOptions) {\n  const windows = new Map<string, { start: number; count: number }>();\n\n  return {\n    allow(key: string): boolean {\n      const now = Date.now();\n      let w = windows.get(key);\n      if (!w || now - w.start >= windowMs) {\n        w = { start: now, count: 0 };\n        windows.set(key, w);\n      }\n      if (w.count >= limit) return false;\n      w.count++;\n      return true;\n    },\n  };\n}\n"
+  },
+  "reference": {}
+}

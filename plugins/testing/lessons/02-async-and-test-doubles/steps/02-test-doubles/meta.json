@@ -1,0 +1,48 @@
+{
+  "testFile": "reminders.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\bvi\\.fn\\s*\\(",
+      "flags": "",
+      "message": "Create the fake SMS function with vi.fn()"
+    },
+    {
+      "pattern": "\\.toHaveBeenCalledWith\\s*\\(|\\.toHaveBeenCalledTimes\\s*\\(",
+      "flags": "",
+      "message": "Check how the SMS function was called (toHaveBeenCalledWith / toHaveBeenCalledTimes)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "paid-not-skipped",
+      "file": "src/reminders.ts",
+      "find": "    if (inv.paid) continue;\n",
+      "replace": "",
+      "message": "customers who already paid also got an SMS"
+    },
+    {
+      "id": "failures-counted",
+      "file": "src/reminders.ts",
+      "find": "if (ok) sent++;",
+      "replace": "sent++;",
+      "message": "SMS that failed to deliver were counted as sent"
+    },
+    {
+      "id": "amount-missing",
+      "file": "src/reminders.ts",
+      "find": "`Hi ${inv.name}, invoice ${inv.id} of Rs ${inv.amount} is due.`",
+      "replace": "`Hi ${inv.name}, invoice ${inv.id} is due.`",
+      "message": "the SMS text did not include the amount"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/reminders.ts": "export interface Invoice {\n  id: string;\n  name: string;\n  phone: string;\n  amount: number;\n  paid: boolean;\n}\n\n// The SMS sender is passed in as a function: (phone, text) => Promise<boolean>.\n// It resolves to true when the SMS was delivered.\nexport type SendSms = (to: string, text: string) => Promise<boolean>;\n\n// Sends an SMS for every UNPAID invoice. Returns how many SMS were delivered.\nexport async function sendReminders(invoices: Invoice[], sms: SendSms): Promise<number> {\n  let sent = 0;\n  for (const inv of invoices) {\n    if (inv.paid) continue;\n    const ok = await sms(inv.phone, `Hi ${inv.name}, invoice ${inv.id} of Rs ${inv.amount} is due.`);\n    if (ok) sent++;\n  }\n  return sent;\n}\n"
+  },
+  "reference": {}
+}

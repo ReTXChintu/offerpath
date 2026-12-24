@@ -1,0 +1,37 @@
+{
+  "id": "testing",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Testing with Vitest",
+  "summary": "Write tests that catch real bugs: Vitest, mocks, fake timers, Supertest, React Testing Library, TDD. Hidden buggy versions check your tests.",
+  "topics": [
+    "testing",
+    "unit testing",
+    "vitest",
+    "jest",
+    "supertest",
+    "react testing library",
+    "tdd",
+    "integration testing"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+vitest@3",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 90000,
+    "memoryMb": 512
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "an interview round",
+  "dependsOn": [],
+  "recommends": [
+    "rest"
+  ],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/testing"
+}

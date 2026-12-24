@@ -1,0 +1,19 @@
+{
+  "name": "offerpath-plugin-orm-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The ORM plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "@prisma/client": "6.19.3",
+    "better-sqlite3": "^11.10.0",
+    "drizzle-orm": "^0.44.0",
+    "mongodb-memory-server": "^10.1.4",
+    "mongoose": "^8.9.0",
+    "prisma": "6.19.3",
+    "reflect-metadata": "^0.2.2",
+    "sequelize": "^6.37.5",
+    "sqlite3": "^5.1.7",
+    "typeorm": "^0.3.20"
+  }
+}

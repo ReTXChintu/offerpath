@@ -1,0 +1,64 @@
+{
+  "testFile": "greeting.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "dailyGreeting\\s*\\(\\s*[^,)]+,",
+      "flags": "",
+      "message": "Call dailyGreeting(userId, deps) with fake deps in your tests"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [
+    {
+      "pattern": "deps\\s*\\.\\s*now\\s*\\(|\\bnow\\s*\\(\\s*\\)",
+      "flags": "",
+      "message": "src/greeting.ts gets the time from deps.now()"
+    }
+  ],
+  "sourceForbids": [
+    {
+      "pattern": "new\\s+Date\\s*\\(\\s*\\)",
+      "flags": "",
+      "message": "src/greeting.ts must not call new Date() itself — take now() from deps"
+    },
+    {
+      "pattern": "\\bfetch\\s*\\(",
+      "flags": "",
+      "message": "src/greeting.ts must not call fetch itself — take getUser() from deps"
+    }
+  ],
+  "mutants": [
+    {
+      "id": "noon-is-morning",
+      "file": "src/greeting.ts",
+      "find": "hour < 12",
+      "replace": "hour <= 12",
+      "message": "12:00 noon was greeted with \"Good morning\""
+    },
+    {
+      "id": "five-pm-afternoon",
+      "file": "src/greeting.ts",
+      "find": "hour < 17",
+      "replace": "hour < 18",
+      "message": "17:00 (5 pm) was greeted with \"Good afternoon\" instead of \"Good evening\""
+    },
+    {
+      "id": "name-missing",
+      "file": "src/greeting.ts",
+      "find": "`Good ${part}, ${user.name}!`",
+      "replace": "`Good ${part}!`",
+      "message": "the greeting did not include the user's name"
+    }
+  ],
+  "editable": [
+    "src/greeting.ts"
+  ],
+  "sources": {
+    "src/greeting.ts": "// HARD TO TEST: this function reaches out to the network and to the clock by itself.\n// A test cannot control what fetch returns or what time it is.\n//\n// TODO: refactor it to this signature (keep the export name):\n//   dailyGreeting(userId: string, deps: { getUser(id: string): Promise<{ name: string }>; now(): Date }): Promise<string>\nexport async function dailyGreeting(userId: string): Promise<string> {\n  const res = await fetch(`https://api.example.com/users/${userId}`);\n  const user = await res.json();\n  const hour = new Date().getHours();\n  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';\n  return `Good ${part}, ${user.name}!`;\n}\n"
+  },
+  "reference": {
+    "src/greeting.ts": "// The dependencies come in from outside. Production passes real ones, tests pass fakes.\nexport interface GreetingDeps {\n  getUser(id: string): Promise<{ name: string }>;\n  now(): Date;\n}\n\nexport async function dailyGreeting(userId: string, deps: GreetingDeps): Promise<string> {\n  const user = await deps.getUser(userId);\n  const hour = deps.now().getHours();\n  const part = hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';\n  return `Good ${part}, ${user.name}!`;\n}\n\n// Production wiring (not used in tests):\n// dailyGreeting(id, {\n//   getUser: (id) => fetch(`https://api.example.com/users/${id}`).then((r) => r.json()),\n//   now: () => new Date(),\n// });\n"
+  }
+}

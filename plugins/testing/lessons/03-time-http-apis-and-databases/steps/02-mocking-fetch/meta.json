@@ -1,0 +1,50 @@
+{
+  "testFile": "weather.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.stubGlobal\\s*\\(\\s*['\"]fetch['\"]|vi\\.spyOn\\s*\\(\\s*(globalThis|global|window)\\s*,\\s*['\"]fetch['\"]",
+      "flags": "",
+      "message": "Replace fetch with a test double: vi.stubGlobal('fetch', ...) or vi.spyOn(globalThis, 'fetch')"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "no-encode",
+      "file": "src/weather.ts",
+      "find": "${encodeURIComponent(city)}",
+      "replace": "${city}",
+      "message": "the city name was not URL-encoded (\"New Delhi\" was sent with a raw space)"
+    },
+    {
+      "id": "no-404",
+      "file": "src/weather.ts",
+      "find": "  if (res.status === 404) throw new Error(`Unknown city: ${city}`);\n",
+      "replace": "",
+      "message": "a 404 gave \"Weather service error: 404\" instead of \"Unknown city: ...\""
+    },
+    {
+      "id": "no-round",
+      "file": "src/weather.ts",
+      "find": "return Math.round(body.temp_c);",
+      "replace": "return body.temp_c;",
+      "message": "the temperature was not rounded (21.6 stayed 21.6 instead of 22)"
+    },
+    {
+      "id": "no-ok-check",
+      "file": "src/weather.ts",
+      "find": "  if (!res.ok) throw new Error(`Weather service error: ${res.status}`);\n",
+      "replace": "",
+      "message": "a 500 from the server was not turned into an error"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/weather.ts": "// Gets the current temperature for a city from a weather API.\nexport async function getTemperature(city: string): Promise<number> {\n  const res = await fetch(`https://api.weather.test/v1/current?city=${encodeURIComponent(city)}`);\n  if (res.status === 404) throw new Error(`Unknown city: ${city}`);\n  if (!res.ok) throw new Error(`Weather service error: ${res.status}`);\n  const body = (await res.json()) as { temp_c: number };\n  return Math.round(body.temp_c);\n}\n"
+  },
+  "reference": {}
+}

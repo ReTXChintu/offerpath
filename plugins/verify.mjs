@@ -1,19 +1,102 @@
 #!/usr/bin/env node
-// pnpm plugins:verify [id …]: proves each plugin is sound, the same way the
-// playgrounds' own verify scripts did, through the same engines the app runs:
+// pnpm plugins:verify [id …] [--jobs N] [--verbose]: proves each plugin is
+// sound, the same way the playgrounds' own verify scripts did, through the
+// same engines the app runs:
 //   - the plugin loads (format, every step's files, hints);
 //   - every code step's solution passes all its checks;
 //   - every code step's starter fails at least one check (and does not crash the runner);
 //   - every code step has at least one hint.
+// Node plugins (rest, testing, orm) run in Offerpath's Node helper
+// (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
+// dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
+// For them also:
+//   - the solution's demo output has no errors;
+//   - a step with mutants (Testing) has at least two, and the solution kills every one
+//     (a mutant whose search text is missing or found twice can't be planted, and fails).
 /* eslint-disable no-console -- a command-line script */
+import { existsSync, readFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+import { startHelper } from '@offerpath/playgrounds/node-helper/client';
 import { createNodeChecker } from '@offerpath/playgrounds/node';
 
 import { BUILT_IN, bundlePlugin } from './build.mjs';
 
-const ids = process.argv.slice(2).filter((a) => !a.startsWith('-'));
+const here = dirname(fileURLToPath(import.meta.url));
+const args = process.argv.slice(2);
+const jobsAt = args.indexOf('--jobs');
+const jobs = jobsAt >= 0 ? Number(args[jobsAt + 1]) : null;
+const ids = args.filter((a, i) => !a.startsWith('-') && (jobsAt < 0 || i !== jobsAt + 1));
 const only = ids.length ? ids : BUILT_IN;
-const verbose = process.argv.includes('--verbose');
+const verbose = args.includes('--verbose');
 let failed = 0;
+
+/**
+ * The Node the packs were built for (their native modules need it): the
+ * pinned one build-packs.mjs downloaded, else OFFERPATH_PLAYGROUND_NODE, else this one.
+ */
+function helperNode() {
+  if (process.env.OFFERPATH_PLAYGROUND_NODE) return process.env.OFFERPATH_PLAYGROUND_NODE;
+  const pin = JSON.parse(readFileSync(join(here, 'runtime-node.json'), 'utf8'));
+  const platform = `${process.platform}-${process.arch}`;
+  const build = pin.builds[platform];
+  const pinned =
+    build &&
+    join(
+      here,
+      '..',
+      '.cache',
+      'playground-packs',
+      `node-v${pin.version}-${platform}`,
+      build.binary,
+    );
+  if (pinned && existsSync(pinned)) return pinned;
+  if (Number(process.versions.node.split('.')[0]) !== pin.major)
+    console.warn(
+      `Node ${process.version} is not the pinned ${pin.version}: run build-packs.mjs first, or native modules may not load.`,
+    );
+  return process.execPath;
+}
+
+/** The Node helper as a checker: one run per check, like the desktop. */
+async function createHelperChecker(id, plugin) {
+  const root = join(here, id);
+  if (!existsSync(join(root, 'node_modules'))) {
+    throw new Error(
+      `plugins/${id} has no dependency pack. Run: node scripts/playgrounds/build-packs.mjs ${id} --install`,
+    );
+  }
+  const helper = await startHelper({ node: helperNode(), roots: [root] });
+  const { runtime } = plugin.manifest;
+  return {
+    check: (step, code) =>
+      helper.run({
+        root,
+        content: root,
+        harness: runtime.harness,
+        services: runtime.services,
+        timeoutMs: runtime.timeoutMs,
+        memoryMb: runtime.memoryMb,
+        // The first ORM run waits for the in-memory MongoDB.
+        setupTimeoutMs: 120_000,
+        step: {
+          id: step.id,
+          key: step.key,
+          title: step.title,
+          check: step.check,
+          starter: step.starter,
+          solution: step.solution,
+          checks: step.checks,
+          extra: step.extra,
+        },
+        code,
+      }),
+    close: () => helper.stop(),
+  };
+}
+
+const DEFAULT_JOBS = { testing: 2, orm: 3, rest: 4 };
 
 for (const id of only) {
   if (!BUILT_IN.includes(id)) {
@@ -22,49 +105,71 @@ for (const id of only) {
   }
   const started = Date.now();
   const { plugin } = await bundlePlugin(id);
-  const checker = await createNodeChecker(plugin);
+  const node = plugin.manifest.runtime.kind === 'node';
+  let checker;
+  try {
+    checker = node ? await createHelperChecker(id, plugin) : await createNodeChecker(plugin);
+  } catch (e) {
+    console.log(`\n${id}: ${e.message}`);
+    failed++;
+    continue;
+  }
   console.log(
-    `\n${id} ${plugin.manifest.version}: ready in ${((Date.now() - started) / 1000).toFixed(1)} s`,
+    `\n${id} ${plugin.manifest.version}: ready in ${((Date.now() - started) / 1000).toFixed(1)} s${node ? ' (Node helper)' : ''}`,
   );
   const problems = [];
   let verified = 0;
-  let total = 0;
-  for (const lesson of plugin.lessons) {
-    for (const step of lesson.steps) {
-      if (step.kind !== 'code') continue;
-      total++;
-      const t = Date.now();
-      const mine = [];
-      if (!step.hints.length) mine.push('no hint');
-      const sol = await checker
-        .check(step, step.solution ?? '')
-        .catch((e) => ({ crash: e.message }));
-      const sta = await checker
-        .check(step, step.starter ?? '')
-        .catch((e) => ({ crash: e.message }));
-      if (sol.crash) mine.push(`solution crashed the runner: ${sol.crash}`);
-      else if (!sol.passed) {
-        for (const c of sol.checks.filter((c) => !c.ok))
-          mine.push(`solution fails "${c.label}": ${c.message ?? ''}`);
-        if (!sol.checks.length) mine.push('solution: no checks ran');
-      }
-      if (sta.crash) mine.push(`starter crashed the runner: ${sta.crash}`);
-      else if (sta.passed) mine.push('starter passes every check (it should fail)');
-      else if (sta.stopped) mine.push(`starter was stopped: ${sta.checks[0]?.message}`);
-      const ms = String(Date.now() - t).padStart(5);
-      const label = `${step.key}`.padEnd(52);
-      if (mine.length) {
-        problems.push(...mine.map((p) => `${step.key}: ${p}`));
-        console.log(`  FAIL ${label} ${ms} ms`);
-      } else {
-        verified++;
-        const red = sta.checks.find((c) => !c.ok);
-        console.log(
-          `  ok   ${label} ${ms} ms${verbose && red ? `\n       starter: ${red.label}: ${(red.message ?? '').split('\n')[0]}` : ''}`,
-        );
-      }
+  const steps = plugin.lessons.flatMap((l) => l.steps).filter((s) => s.kind === 'code');
+  const total = steps.length;
+
+  async function verify(step) {
+    const t = Date.now();
+    const mine = [];
+    if (!step.hints.length) mine.push('no hint');
+    const sol = await checker.check(step, step.solution ?? '').catch((e) => ({ crash: e.message }));
+    const sta = await checker.check(step, step.starter ?? '').catch((e) => ({ crash: e.message }));
+    if (sol.crash) mine.push(`solution crashed the runner: ${sol.crash}`);
+    else if (!sol.passed) {
+      for (const c of sol.checks.filter((c) => !c.ok))
+        mine.push(`solution fails "${c.label}": ${c.message ?? ''}`);
+      if (!sol.checks.length) mine.push('solution: no checks ran');
+    }
+    if (node && !sol.crash) {
+      for (const o of sol.output ?? [])
+        if (o.type === 'text' && o.tone === 'error') mine.push(`solution output: ${o.text}`);
+      const mutants = sol.checks.filter((c) => c.id.startsWith('mutant-'));
+      const meta = step.extra['meta.json'] ? JSON.parse(step.extra['meta.json']) : null;
+      if (meta && meta.mutants.length < 2)
+        mine.push(`only ${meta.mutants.length} mutant(s); want 2-4`);
+      if (meta && mutants.length !== meta.mutants.length)
+        mine.push(`${meta.mutants.length} mutants, ${mutants.length} checked`);
+    }
+    if (sta.crash) mine.push(`starter crashed the runner: ${sta.crash}`);
+    else if (sta.passed) mine.push('starter passes every check (it should fail)');
+    else if (sta.stopped) mine.push(`starter was stopped: ${sta.checks[0]?.message}`);
+    const ms = String(Date.now() - t).padStart(6);
+    const label = `${step.key}`.padEnd(52);
+    if (mine.length) {
+      problems.push(...mine.map((p) => `${step.key}: ${p}`));
+      console.log(`  FAIL ${label} ${ms} ms`);
+    } else {
+      verified++;
+      const red = sta.checks.find((c) => !c.ok);
+      const killed = sol.checks.filter((c) => c.id.startsWith('mutant-')).length;
+      console.log(
+        `  ok   ${label} ${ms} ms${killed ? ` · kills ${killed}/${killed} mutants` : ''}${verbose && red ? `\n       starter: ${red.label}: ${(red.message ?? '').split('\n')[0]}` : ''}`,
+      );
     }
   }
+
+  // wasm plugins share one database: one step at a time. Node runs are separate processes.
+  const width = node ? (jobs ?? DEFAULT_JOBS[id] ?? 2) : 1;
+  const queue = [...steps];
+  await Promise.all(
+    Array.from({ length: width }, async () => {
+      while (queue.length) await verify(queue.shift());
+    }),
+  );
   await checker.close();
   console.log(
     `${id}: ${verified}/${total} code steps verified in ${((Date.now() - started) / 1000).toFixed(1)} s.`,

@@ -1,0 +1,61 @@
+{
+  "testFile": "shipping.test.ts",
+  "env": "node",
+  "coverage": true,
+  "requires": [
+    {
+      "pattern": "\\.toThrow\\s*\\(",
+      "flags": "",
+      "message": "Check the negative-total error with toThrow(...)"
+    }
+  ],
+  "forbids": [
+    {
+      "pattern": "\\.toBeDefined\\s*\\(",
+      "flags": "",
+      "message": "No toBeDefined(): it passes for almost any value. Check the exact fee."
+    },
+    {
+      "pattern": "\\.toBeTruthy\\s*\\(",
+      "flags": "",
+      "message": "No toBeTruthy(): a wrong fee is still \"truthy\". Check the exact fee."
+    }
+  ],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "boundary-500",
+      "file": "src/shipping.ts",
+      "find": "orderTotal >= 500 ? 0 : 49",
+      "replace": "orderTotal > 500 ? 0 : 49",
+      "message": "an order of exactly 500 was charged 49 (it should ship free)"
+    },
+    {
+      "id": "express-price",
+      "file": "src/shipping.ts",
+      "find": "fee += 99;",
+      "replace": "fee += 49;",
+      "message": "express delivery added 49 instead of 99"
+    },
+    {
+      "id": "abroad-replaces",
+      "file": "src/shipping.ts",
+      "find": "fee += 500;",
+      "replace": "fee = 500;",
+      "message": "shipping abroad REPLACED the fee instead of adding 500 (express + abroad lost the express part)"
+    },
+    {
+      "id": "only-us",
+      "file": "src/shipping.ts",
+      "find": "opts.country !== 'IN'",
+      "replace": "opts.country === 'US'",
+      "message": "the abroad fee was charged only for 'US', not for other countries like 'DE'"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/shipping.ts": "// Shipping fee in rupees.\n// - Orders of 500 or more ship free, smaller orders pay 49.\n// - Express delivery adds 99.\n// - Shipping outside India ('IN') adds 500.\nexport function shippingFee(\n  orderTotal: number,\n  opts: { express?: boolean; country?: string } = {},\n): number {\n  if (orderTotal < 0) throw new RangeError('Order total cannot be negative');\n  let fee = orderTotal >= 500 ? 0 : 49;\n  if (opts.express) fee += 99;\n  if (opts.country && opts.country !== 'IN') fee += 500;\n  return fee;\n}\n"
+  },
+  "reference": {}
+}

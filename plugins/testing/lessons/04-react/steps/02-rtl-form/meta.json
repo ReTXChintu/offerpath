@@ -1,0 +1,55 @@
+{
+  "testFile": "SignupForm.test.tsx",
+  "env": "jsdom",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "userEvent",
+      "flags": "",
+      "message": "Type and click like a user with userEvent"
+    },
+    {
+      "pattern": "getByLabelText\\s*\\(|getByRole\\s*\\(\\s*['\"]textbox",
+      "flags": "",
+      "message": "Find the inputs by their label: getByLabelText(...) (or getByRole(\"textbox\", ...))"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "min-6",
+      "file": "src/SignupForm.tsx",
+      "find": "password.length < 8",
+      "replace": "password.length < 6",
+      "message": "a 6-character password was accepted (the rule is at least 8)"
+    },
+    {
+      "id": "no-email-check",
+      "file": "src/SignupForm.tsx",
+      "find": "    if (!EMAIL_RE.test(email)) found.push('Enter a valid email');\n",
+      "replace": "",
+      "message": "an invalid email like \"asha\" was accepted"
+    },
+    {
+      "id": "submits-when-invalid",
+      "file": "src/SignupForm.tsx",
+      "find": "    if (found.length > 0) return;\n",
+      "replace": "",
+      "message": "onSubmit was called even though the form had errors"
+    },
+    {
+      "id": "no-error-shown",
+      "file": "src/SignupForm.tsx",
+      "find": "    setErrors(found);\n",
+      "replace": "",
+      "message": "the error messages were never shown to the user"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/SignupForm.tsx": "import { useState, type FormEvent } from 'react';\n\nconst EMAIL_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;\n\nexport function SignupForm({ onSubmit }: { onSubmit: (data: { email: string; password: string }) => void }) {\n  const [email, setEmail] = useState('');\n  const [password, setPassword] = useState('');\n  const [errors, setErrors] = useState<string[]>([]);\n\n  function handleSubmit(e: FormEvent) {\n    e.preventDefault();\n    const found: string[] = [];\n    if (!EMAIL_RE.test(email)) found.push('Enter a valid email');\n    if (password.length < 8) found.push('Password must be at least 8 characters');\n    setErrors(found);\n    if (found.length > 0) return;\n    onSubmit({ email, password });\n  }\n\n  return (\n    <form onSubmit={handleSubmit} noValidate>\n      <label htmlFor=\"email\">Email</label>\n      <input id=\"email\" type=\"email\" value={email} onChange={(e) => setEmail(e.target.value)} />\n\n      <label htmlFor=\"password\">Password</label>\n      <input id=\"password\" type=\"password\" value={password} onChange={(e) => setPassword(e.target.value)} />\n\n      {errors.map((msg) => (\n        <p key={msg} role=\"alert\">\n          {msg}\n        </p>\n      ))}\n\n      <button type=\"submit\">Sign up</button>\n    </form>\n  );\n}\n"
+  },
+  "reference": {}
+}

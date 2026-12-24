@@ -1,0 +1,60 @@
+{
+  "testFile": "parseDuration.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\.toThrow\\s*\\(",
+      "flags": "",
+      "message": "Test the invalid inputs with toThrow(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [
+    {
+      "pattern": "Not implemented",
+      "flags": "",
+      "message": "Implement parseDuration in src/parseDuration.ts (green step)"
+    }
+  ],
+  "mutants": [
+    {
+      "id": "minutes-100",
+      "file": "src/parseDuration.ts",
+      "find": "{ h: 3600, m: 60, s: 1 }",
+      "replace": "{ h: 3600, m: 100, s: 1 }",
+      "message": "a minute was counted as 100 seconds"
+    },
+    {
+      "id": "no-seconds",
+      "file": "src/parseDuration.ts",
+      "find": "    total += Number(amount) * UNIT_SECONDS[unit];",
+      "replace": "    if (unit !== 's') total += Number(amount) * UNIT_SECONDS[unit];",
+      "message": "seconds were ignored (\"1m 30s\" gave 60)"
+    },
+    {
+      "id": "case-sensitive",
+      "file": "src/parseDuration.ts",
+      "find": "text.trim().toLowerCase()",
+      "replace": "text.trim()",
+      "message": "capital units like \"1H 30M\" were rejected"
+    },
+    {
+      "id": "invalid-skipped",
+      "file": "src/parseDuration.ts",
+      "find": "if (!match) throw new Error(`Invalid duration part: \"${part}\"`);",
+      "replace": "if (!match) continue;",
+      "message": "an invalid part like \"1x\" or \"abc\" was silently skipped instead of throwing"
+    }
+  ],
+  "editable": [
+    "src/parseDuration.ts"
+  ],
+  "sources": {
+    "src/parseDuration.ts": "// Turns a text like \"1h 30m\" into a number of seconds (5400).\n// Write the tests FIRST (red), then make them pass here (green), then clean up (refactor).\nexport function parseDuration(text: string): number {\n  throw new Error('Not implemented');\n}\n"
+  },
+  "reference": {
+    "src/parseDuration.ts": "const UNIT_SECONDS: Record<string, number> = { h: 3600, m: 60, s: 1 };\n\n// Turns a text like \"1h 30m\" into a number of seconds (5400).\nexport function parseDuration(text: string): number {\n  const parts = text.trim().toLowerCase().split(/\\s+/).filter(Boolean);\n  if (parts.length === 0) throw new Error('Duration is empty');\n\n  let total = 0;\n  for (const part of parts) {\n    const match = /^(\\d+)([hms])$/.exec(part);\n    if (!match) throw new Error(`Invalid duration part: \"${part}\"`);\n    const [, amount, unit] = match;\n    total += Number(amount) * UNIT_SECONDS[unit];\n  }\n  return total;\n}\n"
+  }
+}
