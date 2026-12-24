@@ -39,6 +39,12 @@ export const manifestSchema = z.object({
     lib: z.string().optional(),
     /** A file prepended to every script check (shared helpers). */
     checkLib: z.string().optional(),
+    /**
+     * wasm-js: a declaration file with the ES library (plugins/build.mjs writes
+     * it). When set, the learner's code is TypeScript: it is type-checked and
+     * compiled in the worker, and the JavaScript runs in QuickJS.
+     */
+    typecheck: z.string().optional(),
     /** How long one check run may take before its worker is stopped. */
     timeoutMs: z.number().int().min(1000).max(120_000).optional(),
     /**

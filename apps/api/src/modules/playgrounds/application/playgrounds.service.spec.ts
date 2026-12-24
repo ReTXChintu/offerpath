@@ -284,9 +284,14 @@ describe('PlaygroundsService', () => {
     const svc = new PlaygroundsService(prisma, config);
     expect(await svc.installed('u1')).toBeNull();
     const after = await svc.uninstall('u1', 'graphql');
-    expect(after.map((p) => p.pluginId)).toEqual(['sql']);
+    expect(after.map((p) => p.pluginId)).toEqual(['sql', 'javascript', 'typescript']);
     const back = await svc.install('u1', 'graphql');
-    expect(back.map((p) => p.pluginId).sort()).toEqual(['graphql', 'sql']);
+    expect(back.map((p) => p.pluginId).sort()).toEqual([
+      'graphql',
+      'javascript',
+      'sql',
+      'typescript',
+    ]);
     await expect(svc.install('u1', 'nope')).rejects.toThrow();
   });
 
@@ -316,11 +321,17 @@ describe('PlaygroundsService', () => {
     expect(s.installed).toBeNull();
   });
 
-  it('installs only SQL and GraphQL for a new user; Node plugins are chosen', async () => {
+  it('installs SQL, GraphQL, JavaScript and TypeScript for a new user; Node plugins are chosen', async () => {
     const { prisma } = fakePrisma();
     const svc = new PlaygroundsService(prisma, config);
     const after = await svc.install('u1', 'rest');
-    expect(after.map((p) => p.pluginId).sort()).toEqual(['graphql', 'rest', 'sql']);
+    expect(after.map((p) => p.pluginId).sort()).toEqual([
+      'graphql',
+      'javascript',
+      'rest',
+      'sql',
+      'typescript',
+    ]);
     const view = await svc.catalogue();
     const rest = view.plugins.find((p) => p.manifest.id === 'rest')!;
     expect(rest).toMatchObject({ builtIn: true, default: false });
@@ -409,7 +420,12 @@ describe('PlaygroundsService', () => {
       kind: 'continue',
       target: { pluginId: 'sql', lessonId: 'basics', stepId: 'select-basics' },
     });
-    expect(t.plugins.map((p) => p.pluginId)).toEqual(['sql', 'graphql']);
+    expect(t.plugins.map((p) => p.pluginId)).toEqual([
+      'sql',
+      'graphql',
+      'javascript',
+      'typescript',
+    ]);
     expect(t.totals.stepsTotal).toBeGreaterThan(70);
   });
 

@@ -1,0 +1,1 @@
+Write `mapLimit(items, limit, fn)`: it calls `fn(item)` (which returns a promise) for every item, with **at most `limit` calls running at the same time**, and resolves with the results **in item order**. A new call starts as soon as one finishes. If a call rejects, `mapLimit` rejects with that error. No items gives `[]`.

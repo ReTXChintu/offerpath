@@ -78,17 +78,17 @@ describe('the assistant’s actions', () => {
     const { service } = setup();
     const first = await service.run('u1', {
       type: 'ADD_TO_TODAY',
-      topic: 'Exponential backoff',
+      topic: 'Salary negotiation',
       minutes: 25,
     });
     expect(first).toEqual({
       type: 'ADD_TO_TODAY',
       ok: true,
-      summary: 'Added "Exponential backoff" to today\'s learning (25 min).',
+      summary: 'Added "Salary negotiation" to today\'s learning (25 min).',
       link: { page: 'today' },
       navigate: false,
     });
-    const again = await service.run('u1', { type: 'ADD_TO_TODAY', topic: 'Exponential backoff' });
+    const again = await service.run('u1', { type: 'ADD_TO_TODAY', topic: 'Salary negotiation' });
     expect(again.summary).toContain('already on today');
     expect((await service.run('u1', { type: 'ADD_TO_TODAY' })).ok).toBe(false);
   });

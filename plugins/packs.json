@@ -35,6 +35,42 @@
           "installedSize": 493339239
         }
       }
+    },
+    "mongodb": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "mongodb-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "d61871a0a75ec8178d36c6455e4f8d15e89a34a300a2f0a2da5801e55c9663f2",
+          "size": 35048865,
+          "installedSize": 99013321
+        }
+      }
+    },
+    "node": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "node-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "d487b5df0986263cc43e2be1dc640d1e1e42218dd52a4c67d49b80ed084bd980",
+          "size": 346,
+          "installedSize": 501
+        }
+      }
+    },
+    "react": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "react-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "4638e10c96f69ee15d2183c4edc4bca4cb6479df1e38dd1ca8120d169e2bdb8a",
+          "size": 11191088,
+          "installedSize": 46996666
+        }
+      }
     }
   },
   "comment": "Written by scripts/playgrounds/build-packs.mjs: the dependency packs of the Node plugins, per OS. The archives are published to the server (docs/learn.md), not committed.",

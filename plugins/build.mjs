@@ -8,8 +8,11 @@
 //                        (`phoneContent`), served by the API (docs/learn.md)
 // A plugin with a `lib-src/index.js` gets it bundled by esbuild into the file
 // its manifest names as `runtime.lib` (one script QuickJS can evaluate).
+// A plugin with `runtime.typecheck` (TypeScript) gets that file written from
+// TypeScript's own ES2023 library files (no DOM), for the in-app type check.
 /* eslint-disable no-console -- a command-line script */
 import { mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -18,9 +21,20 @@ import { loadPlugin, phoneContent } from '@offerpath/playgrounds';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
-export const BUILT_IN = ['sql', 'graphql', 'rest', 'testing', 'orm'];
+export const BUILT_IN = [
+  'sql',
+  'graphql',
+  'javascript',
+  'typescript',
+  'rest',
+  'testing',
+  'orm',
+  'mongodb',
+  'node',
+  'react',
+];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
-export const DEFAULT_INSTALLED = ['sql', 'graphql'];
+export const DEFAULT_INSTALLED = ['sql', 'graphql', 'javascript', 'typescript'];
 /** Folders in a plugin that are not plugin files: sources, the dependency pack, work folders. */
 const SKIP = new Set(['lib-src', 'node_modules', 'deps', 'pack-data', 'runs']);
 
@@ -71,6 +85,34 @@ async function bundleLib(dir) {
   return result.outputFiles[0].text;
 }
 
+/** TypeScript's ES2023 library as one declaration file, following its `reference lib` lines. */
+export function typeScriptLib(target = 'es2023') {
+  const require = createRequire(import.meta.url);
+  const libDir = dirname(require.resolve('typescript/lib/lib.es5.d.ts'));
+  const { version } = require('typescript/package.json');
+  const seen = new Set();
+  const parts = [];
+  let notice = '';
+  const add = (name) => {
+    if (seen.has(name)) return;
+    seen.add(name);
+    const text = readFileSync(join(libDir, `lib.${name}.d.ts`), 'utf8').replace(/\r\n/g, '\n');
+    notice ||= /^\/\*![\s\S]*?\*\//.exec(text)?.[0] ?? '';
+    for (const m of text.matchAll(/\/\/\/\s*<reference lib="([^"]+)"\s*\/>/g)) add(m[1]);
+    parts.push(
+      `// lib.${name}.d.ts\n` +
+        text.replace(/\/\/\/\s*<reference [^>]*\/>\n?/g, '').replace(/^\/\*![\s\S]*?\*\/\n?/, ''),
+    );
+  };
+  add(target);
+  return [
+    '/// <reference no-default-lib="true"/>',
+    `// TypeScript ${version}'s ${target} library, written by plugins/build.mjs.`,
+    notice,
+    ...parts,
+  ].join('\n');
+}
+
 /** Loads and bundles one plugin folder: its files, with the library built. */
 export async function bundlePlugin(id) {
   const dir = join(here, id);
@@ -78,6 +120,7 @@ export async function bundlePlugin(id) {
   const manifest = JSON.parse(files['plugin.json']);
   const lib = await bundleLib(dir);
   if (lib) files[manifest.runtime.lib] = lib;
+  if (manifest.runtime.typecheck) files[manifest.runtime.typecheck] = typeScriptLib();
   // Throws with every problem if the plugin breaks the format.
   const plugin = loadPlugin(files);
   return { files, plugin };

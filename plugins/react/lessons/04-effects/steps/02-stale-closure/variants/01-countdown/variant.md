@@ -1,0 +1,1 @@
+`Countdown` (default export) gets `from` and `every` (ms) and shows `Left: N`, going down by one every `every` ms and stopping at `0` (it must never show a negative number). It gets stuck one below `from`. Fix it without restarting the interval on every tick.
