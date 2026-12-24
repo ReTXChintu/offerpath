@@ -4,6 +4,7 @@ import '../models/assistant.dart';
 import '../services/api_client.dart';
 import 'prep_detail_page.dart';
 import '../models/interview_prep.dart' show prepErrorMessage;
+import 'play/tutor_policy.dart';
 import 'simple_markdown.dart';
 import 'ui.dart';
 import 'voice.dart';
@@ -195,7 +196,7 @@ class _AssistantPageState extends State<AssistantPage> {
                           ),
                         ),
                     ],
-                    for (final m in _messages) _Bubble(message: m, onOpen: _open),
+                    for (final m in _messages) _Bubble(message: m, onOpen: _open, noCode: widget.page == lessonAssistantPage),
                     if (_pending != null) ...[
                       _Bubble(message: AssistantMessage(id: 'pending', fromUser: true, content: _pending!), onOpen: _open),
                       const Padding(padding: EdgeInsets.symmetric(vertical: 8), child: LinearProgressIndicator()),
@@ -235,10 +236,13 @@ class _AssistantPageState extends State<AssistantPage> {
 }
 
 class _Bubble extends StatelessWidget {
-  const _Bubble({required this.message, required this.onOpen});
+  const _Bubble({required this.message, required this.onOpen, this.noCode = false});
 
   final AssistantMessage message;
   final ValueChanged<AssistantAction> onOpen;
+
+  /// Opened from a lesson: the tutor policy holds, so code blocks are removed.
+  final bool noCode;
 
   @override
   Widget build(BuildContext context) {
@@ -257,7 +261,7 @@ class _Bubble extends StatelessWidget {
     return Padding(
       padding: const EdgeInsets.only(bottom: 14),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        SimpleMarkdown(message.content, fontSize: 14.5),
+        SimpleMarkdown(noCode ? stripCodeBlocks(message.content) : message.content, fontSize: 14.5),
         for (final a in message.actions)
           Padding(
             padding: const EdgeInsets.only(top: 6),

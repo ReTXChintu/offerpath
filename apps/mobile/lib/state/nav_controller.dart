@@ -9,7 +9,7 @@ import '../logic/links.dart';
 class NavController extends ChangeNotifier {
   int tab = tabToday;
   int huntPage = huntApplications;
-  int learnPage = learnRoutine;
+  int learnPage = learnHome;
   ApplicationBucket? requestedBucket;
   JobFilter? requestedJobFilter;
 
@@ -25,7 +25,7 @@ class NavController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void openLearn([int page = learnRoutine]) {
+  void openLearn([int page = learnHome]) {
     learnPage = page;
     tab = tabLearn;
     notifyListeners();

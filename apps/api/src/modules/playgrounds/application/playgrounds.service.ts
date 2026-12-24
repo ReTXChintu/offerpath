@@ -1,7 +1,9 @@
 import { Inject, Injectable } from '@nestjs/common';
+import { enforceNoCode } from '@offerpath/ai';
 import type { AppConfig } from '@offerpath/config';
 import {
   addDaysToKey,
+  buildLearnToday,
   computeStreak,
   matchSkill,
   firstReview,
@@ -11,12 +13,14 @@ import {
   minutesOf,
   type InstalledPluginView,
   type LearnSummary,
+  type LearnToday,
+  type PhoneContent,
   type ReviewItemView,
   type StepEventInput,
   type StepProgressView,
   type StudyDayView,
 } from '@offerpath/playgrounds';
-import { catalogue } from '@offerpath/plugins';
+import { catalogue, loadPhoneContent } from '@offerpath/plugins';
 import { learningDayKey } from '@offerpath/shared';
 
 import { Problems } from '../../../common/http/problem-details.js';
@@ -45,6 +49,9 @@ interface StudyDayRow {
   steps: number;
   goalMet: boolean;
 }
+
+/** An interview stays "next" until a few hours after it started (as on the desktop). */
+const NEXT_INTERVIEW_GRACE_MS = 3 * 3_600_000;
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 const dateOf = (key: string) => new Date(`${key}T00:00:00.000Z`);
@@ -200,6 +207,75 @@ export class PlaygroundsService {
       progress,
       installed,
       review,
+    };
+  }
+
+  /**
+   * Learn's day for the phone (plan phase 7), which has no plugin catalogue:
+   * the routine, the plugins, due review cards, readiness for the next
+   * interview and the totals, from the same rules as the desktop's Today card.
+   */
+  async today(userId: string, tz?: string | null, now = new Date()): Promise<LearnToday> {
+    const [summary, goal] = await Promise.all([
+      this.summary(userId, tz),
+      this.nextInterviewGoal(userId, now),
+    ]);
+    return buildLearnToday({ summary, catalogue, goal, now });
+  }
+
+  /** The next interview's skills: its job's technologies and its "Learn first" topics. */
+  private async nextInterviewGoal(
+    userId: string,
+    now: Date,
+  ): Promise<{ label: string; skills: string[] } | null> {
+    const prep = await this.prisma.interviewPrep.findFirst({
+      where: { userId, scheduledAt: { gt: new Date(now.getTime() - NEXT_INTERVIEW_GRACE_MS) } },
+      orderBy: { scheduledAt: 'asc' },
+      select: {
+        company: true,
+        role: true,
+        scheduledAt: true,
+        technologies: true,
+        lessons: { select: { topic: true }, orderBy: { order: 'asc' } },
+      },
+    });
+    if (!prep) return null;
+    const seen = new Set<string>();
+    const skills = [...prep.technologies, ...prep.lessons.map((l) => l.topic)].filter((s) => {
+      const k = s.trim().toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    const when = prep.scheduledAt.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: this.config.env.APP_TIMEZONE,
+    });
+    return { label: `${prep.company ?? prep.role ?? 'Next'} interview · ${when}`, skills };
+  }
+
+  /**
+   * A plugin's reading content for the phone: lessons, steps, read-and-predict
+   * questions and its interview questions. Plugin hints are rungs below the
+   * solution, so they pass through the tutor policy's `enforceNoCode` here,
+   * as on the desktop; the solution itself is never sent.
+   */
+  content(pluginId: string): PhoneContent {
+    this.knownPlugin(pluginId);
+    const content = loadPhoneContent(pluginId);
+    if (!content) throw Problems.notFound('Plugin');
+    return {
+      ...content,
+      lessons: content.lessons.map((lesson) => ({
+        ...lesson,
+        steps: lesson.steps.map((step) => ({
+          ...step,
+          hints: step.hints.map(
+            (hint, i) => enforceNoCode(i === 0 ? 'SMALL_HINT' : 'HINT', hint).text,
+          ),
+        })),
+      })),
     };
   }
 
