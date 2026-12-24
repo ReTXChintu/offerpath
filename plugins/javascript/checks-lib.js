@@ -189,3 +189,39 @@ function codeOnly(code) {
 function uses(code, re) {
   return re.test(codeOnly(code));
 }
+
+/**
+ * Timers for learner code that catch errors thrown inside callbacks, so one
+ * bad callback becomes a red check instead of ending the whole run:
+ * `const timers = catchingTimers(); load(code, names, timers.scope)`, then
+ * read `timers.errors`.
+ */
+function catchingTimers() {
+  const errors = [];
+  const wrap = (fn) => (...args) => {
+    try {
+      return fn(...args);
+    } catch (e) {
+      errors.push(e);
+    }
+  };
+  return {
+    errors,
+    scope: {
+      setTimeout: (fn, ms, ...args) => setTimeout(wrap(fn), ms, ...args),
+      setInterval: (fn, ms, ...args) => setInterval(wrap(fn), ms, ...args),
+      clearTimeout,
+      clearInterval,
+    },
+  };
+}
+
+/** Calls fn and reports a throw as a red line; returns `{ value }` or null. */
+function callOrFail(t, label, fn) {
+  try {
+    return { value: fn() };
+  } catch (e) {
+    t.fail(label, `It threw: ${describeError(e)}`);
+    return null;
+  }
+}
