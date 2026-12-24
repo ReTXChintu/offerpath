@@ -1,4 +1,5 @@
 import type { CheckRun, Step } from '../format';
+import type { NodeHost } from '../registry';
 
 /** What the Learn page shows while a runner gets ready. */
 export type RunnerStatus =
@@ -22,6 +23,8 @@ export interface RunnerOptions {
   onStatus?: (status: RunnerStatus) => void;
   /** Tests pass fake workers. */
   createWorker?: () => Worker;
+  /** The desktop's Node helper, for `node` plugins (none on the web). */
+  nodeHost?: NodeHost | null;
 }
 
 /** A run that was stopped (too slow, or the runner died) as a check result. */

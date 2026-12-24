@@ -2,6 +2,8 @@ import type { Plugin } from '@offerpath/playgrounds';
 import type { PluginRunner, RunnerStatus } from '@offerpath/playgrounds/browser';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
+import { useLearnClient } from '../../context';
+
 import { useLearnDeps } from './deps';
 
 /**
@@ -13,18 +15,20 @@ export function useRunner(plugin: Plugin | null | undefined): {
   status: RunnerStatus;
 } {
   const deps = useLearnDeps();
+  // Node plugins run in the desktop's helper; the web has none.
+  const nodeHost = useLearnClient().playgrounds ?? null;
   const [status, setStatus] = useState<RunnerStatus>({ state: 'idle' });
   const [runner, setRunner] = useState<PluginRunner | null>(null);
   useEffect(() => {
     if (!plugin) return;
-    const r = deps.createRunner(plugin, { onStatus: setStatus });
+    const r = deps.createRunner(plugin, { onStatus: setStatus, nodeHost });
     setRunner(r);
     r?.warm();
     return () => {
       r?.dispose();
       setRunner(null);
     };
-  }, [plugin, deps]);
+  }, [plugin, deps, nodeHost]);
   return { runner, status };
 }
 

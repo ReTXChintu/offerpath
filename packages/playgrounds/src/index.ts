@@ -15,3 +15,4 @@ export * from './loop/progress';
 export * from './loop/review';
 export * from './loop/routine';
 export * from './loop/path';
+export * from './registry';

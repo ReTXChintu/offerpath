@@ -20,10 +20,15 @@
     "./node": {
       "types": "./dist/node.d.ts",
       "import": "./dist/node.js"
+    },
+    "./node-helper/client": {
+      "types": "./node-helper/client.d.mts",
+      "import": "./node-helper/client.mjs"
     }
   },
   "files": [
-    "dist"
+    "dist",
+    "node-helper"
   ],
   "scripts": {
     "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
