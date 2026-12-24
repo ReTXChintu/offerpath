@@ -67,8 +67,17 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
-      - name: Learn plugins (every solution passes, every starter fails)
-        run: pnpm plugins:verify
+      # The Node plugins (REST, Testing, ORM) run in the Node helper against their
+      # dependency packs, built here for Linux with the pinned Node (docs/learn.md).
+      - name: Learn's Node plugin packs
+        if: matrix.node == 22
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm --install
+      - name: Learn plugins (every solution passes, every starter fails, mutants killed)
+        if: matrix.node == 22
+        run: node plugins/verify.mjs
+      - name: Learn plugins (the in-app ones)
+        if: matrix.node != 22
+        run: node plugins/verify.mjs sql graphql
       - name: Web end to end (Playwright)
         if: matrix.node == 22
         run: |
