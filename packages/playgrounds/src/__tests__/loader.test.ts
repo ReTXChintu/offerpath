@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { contentHash, findStep, loadPlugin, PluginLoadError, stepsOf } from '../loader';
+import { reviewVariant, withVariant } from '../format';
 import { formatHints, parseHints, parseLessonMd } from '../lesson-md';
 
 import { tinyPlugin } from './fixtures';
@@ -84,5 +85,64 @@ describe('loadPlugin', () => {
     expect(a.lessons[0]!.steps[1]!.contentHash).not.toBe(b.lessons[0]!.steps[1]!.contentHash);
     expect(a.lessons[0]!.steps[2]!.contentHash).toBe(b.lessons[0]!.steps[2]!.contentHash);
     expect(contentHash('x')).toMatch(/^[0-9a-f]{16}$/);
+  });
+});
+
+describe('review variants', () => {
+  const V = 'lessons/01-basics/steps/02-select/variants/';
+  const withVariants = (extra: Record<string, string>) => loadPlugin(tinyPlugin(extra));
+
+  it("loads a step's variants in folder order, with their own task, code and extra files", () => {
+    const plugin = withVariants({
+      [`${V}02-by-price/variant.md`]: 'Names by price.\n',
+      [`${V}02-by-price/starter.sql`]: 'SELECT 1;',
+      [`${V}02-by-price/solution.sql`]: 'SELECT name FROM t ORDER BY price;',
+      [`${V}01-by-id/starter.sql`]: 'SELECT 2;',
+      [`${V}01-by-id/solution.sql`]: 'SELECT name FROM t ORDER BY id;',
+      [`${V}01-by-id/variables.json`]: '{}',
+    });
+    const step = findStep(plugin, 'basics/select')!.step;
+    expect(step.variants.map((v) => v.id)).toEqual(['by-id', 'by-price']);
+    expect(step.variants[0]).toMatchObject({ task: undefined, extra: { 'variables.json': '{}' } });
+    expect(step.variants[1]!.task).toBe('Names by price.');
+
+    const asked = withVariant(step, step.variants[1]);
+    expect(asked).toMatchObject({
+      key: 'basics/select',
+      task: 'Names by price.',
+      starter: 'SELECT 1;',
+      solution: 'SELECT name FROM t ORDER BY price;',
+      contentHash: step.contentHash,
+    });
+    expect(withVariant(step, step.variants[0]).task).toBe(step.task);
+    expect(withVariant(step, null)).toBe(step);
+  });
+
+  it('takes turns: each variant, then the step itself', () => {
+    const plugin = withVariants({
+      [`${V}01-a/starter.sql`]: 'SELECT 1;',
+      [`${V}01-a/solution.sql`]: 'SELECT 2;',
+    });
+    const step = findStep(plugin, 'basics/select')!.step;
+    expect(reviewVariant(step, 0)?.id).toBe('a');
+    expect(reviewVariant(step, 1)).toBeNull();
+    expect(reviewVariant(step, 2)?.id).toBe('a');
+    expect(reviewVariant({ ...step, variants: [] }, 0)).toBeNull();
+  });
+
+  it('refuses a variant without a solution, or for a step that is not there', () => {
+    expect(() =>
+      withVariants({
+        [`${V}01-a/starter.sql`]: 'SELECT 1;',
+        'lessons/01-basics/steps/09-nope/variants/01-b/starter.sql': 'SELECT 1;',
+      }),
+    ).toThrow(
+      expect.objectContaining({
+        problems: expect.arrayContaining([
+          expect.stringMatching(/variants\.0\.solution/),
+          expect.stringMatching(/nope\/variants: no "## step nope"/),
+        ]),
+      }),
+    );
   });
 });

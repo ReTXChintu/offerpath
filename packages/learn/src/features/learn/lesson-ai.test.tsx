@@ -1,5 +1,5 @@
 import { EditorView } from '@codemirror/view';
-import { allPassed, type CheckRun, type LearnSummary } from '@offerpath/playgrounds';
+import { allPassed, type CheckRun, type LearnSummary, type Step } from '@offerpath/playgrounds';
 import type { PluginRunner } from '@offerpath/playgrounds/browser';
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
@@ -56,13 +56,21 @@ const files: Record<string, string> = {
   ].join('\n'),
   'lessons/05-windows/steps/01-latest/starter.sql': 'SELECT 1;\n',
   'lessons/05-windows/steps/01-latest/solution.sql': 'SELECT name FROM t;\n',
+  'lessons/05-windows/steps/01-latest/variants/01-biggest/variant.md':
+    "Show each customer's biggest order.",
+  'lessons/05-windows/steps/01-latest/variants/01-biggest/starter.sql': 'SELECT 2;\n',
+  'lessons/05-windows/steps/01-latest/variants/01-biggest/solution.sql':
+    'SELECT name, total FROM t;\n',
 };
+
+const checkedSteps: Step[] = [];
 
 function fakeRunner(): PluginRunner {
   return {
     warm: () => undefined,
     dispose: () => undefined,
-    async check(_step, code): Promise<CheckRun> {
+    async check(step, code): Promise<CheckRun> {
+      checkedSteps.push(step);
       const ok = code.includes('name');
       const checks = [
         ok
@@ -388,6 +396,7 @@ describe('Practise saying it and explain it back', () => {
       choices: [],
       extra: {},
       formerIds: [],
+      variants: [],
       contentHash: 'x',
       interview: 'Use ROW_NUMBER.',
     };
@@ -396,5 +405,59 @@ describe('Practise saying it and explain it back', () => {
         'Explain window functions to an interviewer: what it is, when you use it, and one thing to watch out for.',
       keyPoints: ['A window keeps rows.', 'Use ROW_NUMBER.'],
     });
+  });
+});
+
+describe('review with a variant', () => {
+  it('asks the same idea on a new task, and keeps progress on the step', async () => {
+    checkedSteps.length = 0;
+    const due = {
+      ...summary(),
+      progress: [
+        {
+          pluginId: 'sql',
+          stepId: 'windows/latest',
+          status: 'PASSED' as const,
+          contentHash: 'x',
+          attempts: 3,
+          hintsUsed: 1,
+          solutionSeen: false,
+          seconds: 300,
+          firstPassedAt: '2026-12-20T10:00:00.000Z',
+          lastAt: '2026-12-20T10:00:00.000Z',
+        },
+      ],
+      review: [
+        {
+          pluginId: 'sql',
+          stepId: 'windows/latest',
+          reason: 'HINT',
+          dueAt: '2026-12-21T10:00:00.000Z',
+          repetitions: 0,
+          intervalDays: 1,
+          hasVariant: false,
+        },
+      ],
+    };
+    const { request } = renderLearn(page('latest'), {
+      request: routes((path) => (path.startsWith('/playgrounds/summary') ? due : undefined)),
+    });
+    expect(await screen.findByText("Show each customer's biggest order.")).toBeInTheDocument();
+    expect(screen.getByRole('note')).toHaveTextContent(/the same idea on a new task/);
+    await waitFor(() => expect(checkedSteps.length).toBeGreaterThan(0));
+    expect(checkedSteps.at(-1)).toMatchObject({
+      key: 'windows/latest',
+      starter: 'SELECT 2;\n',
+      solution: 'SELECT name, total FROM t;\n',
+    });
+    typeCode('SELECT name, total FROM t;');
+    expect(await screen.findByText('Step done.')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(
+        request.mock.calls.some(([path]) =>
+          String(path).startsWith('/playgrounds/sql/steps/windows/latest/events'),
+        ),
+      ).toBe(true),
+    );
   });
 });

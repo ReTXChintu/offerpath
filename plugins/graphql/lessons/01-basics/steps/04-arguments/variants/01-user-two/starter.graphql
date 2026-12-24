@@ -1,0 +1,7 @@
+query {
+  # TODO: change this to the user with id "2", and ask for the email
+  user(id: "1") {
+    name
+  }
+  # TODO: add posts with limit 3, with title and likes
+}

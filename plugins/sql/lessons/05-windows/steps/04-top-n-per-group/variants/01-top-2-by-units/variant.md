@@ -1,0 +1,1 @@
+Find the **top 2 products by units sold in each category**. Units = `SUM(quantity)` from `order_items`. Columns: `category`, `product`, `units`. If units tie, the smaller product id wins. (Products without a category are ignored.)
