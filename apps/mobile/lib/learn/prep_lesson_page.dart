@@ -4,8 +4,11 @@ import 'package:flutter/material.dart';
 
 import '../models/interview_prep.dart';
 import '../services/api_client.dart';
+import '../services/learn_api.dart';
+import '../state/learn_home_controller.dart';
 import '../widgets/common.dart';
 import 'assistant_page.dart';
+import 'play/learn_home_page.dart';
 import 'technology_concepts_page.dart';
 import 'prep_widgets.dart';
 import 'ui.dart';
@@ -87,9 +90,19 @@ class _PrepLessonPageState extends State<PrepLessonPage> {
   Future<void> _readInDepth([String? technologyId]) async {
     setState(() => _busy = true);
     try {
-      final (id, name) = await widget.api.readInDepth(widget.prepId, _lesson.id, technologyId: technologyId);
+      final target = await widget.api.readInDepthTarget(widget.prepId, _lesson.id, technologyId: technologyId);
       if (!mounted) return;
-      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TechnologyConceptsPage(api: widget.api, technologyId: id, name: name)));
+      // A Learn plugin teaches it hands-on: open its lesson on the phone.
+      if (target.pluginId != null) {
+        final learn = LearnHomeController(LearnApi(widget.api));
+        try {
+          await openPluginLesson(context, learn, target.pluginId!, target.lessonId, name: target.name);
+        } finally {
+          learn.dispose();
+        }
+        return;
+      }
+      await Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => TechnologyConceptsPage(api: widget.api, technologyId: target.technologyId ?? '', name: target.name)));
     } catch (error) {
       if (mounted) setState(() => _error = prepErrorMessage(error));
     } finally {

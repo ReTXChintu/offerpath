@@ -3,6 +3,7 @@ import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 import {
   assistantAgent,
   describeAIFailure,
+  enforceNoCodeInProse,
   type AssistantAction,
   type JobFitOutput,
 } from '@offerpath/ai';
@@ -15,7 +16,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js'
 import { AI_PROVIDER, type OptionalAIProvider } from '../../ai/ai.tokens.js';
 import { CalendarService } from '../../calendar/application/calendar.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
-import { NoPrepAiError, PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
+import { NoUserAiError, UserAiRouter } from '../../ai/application/user-ai.router.js';
 import { RoutinesService } from '../../routines/application/routines.service.js';
 import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
 import { AISettingsService } from '../../settings/application/ai-settings.service.js';
@@ -54,6 +55,9 @@ export interface AskInput {
   screen?: string | null;
 }
 
+/** The page name a Learn lesson registers with `useAssistantScreen`. */
+export const LEARN_LESSON_PAGE = 'Learn lesson';
+
 /** Past turns replayed to the model: enough for a thread, not a transcript. */
 const HISTORY_TURNS = 12;
 /** Messages the panel shows. */
@@ -80,7 +84,7 @@ export class AssistantService {
     private readonly calendar: CalendarService,
     private readonly preps: InterviewPrepService,
     private readonly hunt: HuntViewsService,
-    private readonly router: PrepAiRouter,
+    private readonly router: UserAiRouter,
     @Inject(AI_PROVIDER) private readonly ai: OptionalAIProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     // Learn's plugins, for START_LESSON (docs/learn.md).
@@ -144,10 +148,16 @@ export class AssistantService {
         ),
       ));
     } catch (error) {
-      if (error instanceof NoPrepAiError) throw Problems.aiUnavailable(error.message);
+      if (error instanceof NoUserAiError) throw Problems.aiUnavailable(error.message);
       this.logger.warn(`Assistant failed for ${userId}: ${describeAIFailure(error)}`);
       // Thrown, not stored: "try later" is wrong for ever after in a transcript.
       throw Problems.aiUnavailable(describeAIFailure(error));
+    }
+
+    // On a Learn lesson the assistant teaches and never writes the learner's answer:
+    // the tutor policy's guard applies to its reply too (docs/learn.md).
+    if (input.page?.trim() === LEARN_LESSON_PAGE) {
+      reply = { ...reply, reply: enforceNoCodeInProse('HINT', reply.reply).text };
     }
 
     const results: ActionResult[] = [];
@@ -185,6 +195,28 @@ export class AssistantService {
     try {
       switch (action.type) {
         case 'ADD_TO_TODAY': {
+          if (!action.topic && !action.lessonId) return result(false, 'No topic was given to add.');
+          // A topic a Learn plugin lesson teaches goes on today's Learn card (docs/learn.md).
+          const lesson = this.playgrounds
+            ? action.pluginId && action.lessonId
+              ? this.playgrounds.lessonById(action.pluginId, action.lessonId)
+              : this.playgrounds.lessonFor(action.topic ?? '', action.pluginId)
+            : null;
+          if (this.playgrounds && lesson?.lessonId) {
+            await this.playgrounds.ensureInstalled(userId, lesson.pluginId);
+            const added = await this.playgrounds.pickForToday(
+              userId,
+              lesson.pluginId,
+              lesson.lessonId,
+            );
+            return result(
+              true,
+              added
+                ? `Added ${lesson.name} to today's Learn.`
+                : `${lesson.name} is already on today's Learn.`,
+              { page: 'learn-lesson', id: `${lesson.pluginId}/${lesson.lessonId}` },
+            );
+          }
           if (!action.topic) return result(false, 'No topic was given to add.');
           const { item, added } = await this.routines.addTopic(userId, {
             topic: action.topic,

@@ -8,7 +8,7 @@ import { PlaygroundsService } from './playgrounds.service.js';
 type Row = Record<string, unknown>;
 
 /** Just enough of Prisma for Learn's service, in memory. */
-function fakePrisma(goal = 20) {
+function fakePrisma(goal = 20, preps: Row[] = []) {
   const steps = new Map<string, Row>();
   const days = new Map<string, Row>();
   const plugins = new Map<string, Row>();
@@ -25,6 +25,16 @@ function fakePrisma(goal = 20) {
     `${w.userId}|${w.pluginId}|${w.stepId}`;
   const dayKey = (w: { userId: string; date: Date }) => `${w.userId}|${w.date.toISOString()}`;
   const prisma = {
+    interviewPrep: {
+      findFirst: async ({ where }: { where: { userId: string; scheduledAt: { gt: Date } } }) =>
+        preps
+          .filter(
+            (p) => p.userId === where.userId && (p.scheduledAt as Date) > where.scheduledAt.gt,
+          )
+          .sort(
+            (a, b) => (a.scheduledAt as Date).getTime() - (b.scheduledAt as Date).getTime(),
+          )[0] ?? null,
+    },
     userPreferences: {
       findUnique: async () => ({ learnGoalMinutes: goal }),
       upsert: async () => ({}),
@@ -374,5 +384,60 @@ describe('PlaygroundsService', () => {
     await svc.install('u1', 'rest');
     expect(steps.size).toBe(3);
     expect(reviews.size).toBe(1);
+  });
+
+  it("plans the phone's day from the summary and the next interview", async () => {
+    const prep = {
+      userId: 'u1',
+      company: 'Gravity',
+      role: null,
+      scheduledAt: new Date('2026-12-28T05:00:00.000Z'),
+      technologies: ['PostgreSQL', 'Kafka'],
+      lessons: [{ topic: 'window functions' }],
+    };
+    const { prisma } = fakePrisma(20, [prep]);
+    const svc = new PlaygroundsService(prisma, config);
+    await svc.recordEvent('u1', 'sql', 'basics/select-basics', { ...base, type: 'START' }, NOW);
+    const t = await svc.today('u1', 'Asia/Kolkata', NOW);
+    expect(t.goal).toMatchObject({
+      kind: 'interview',
+      label: 'Gravity interview · 28 Dec',
+      skills: ['PostgreSQL', 'Kafka', 'window functions'],
+    });
+    expect(t.goal.readiness.find((r) => r.skill === 'Kafka')).toMatchObject({ covered: false });
+    expect(t.routine.items[0]).toMatchObject({
+      kind: 'continue',
+      target: { pluginId: 'sql', lessonId: 'basics', stepId: 'select-basics' },
+    });
+    expect(t.plugins.map((p) => p.pluginId)).toEqual(['sql', 'graphql']);
+    expect(t.totals.stepsTotal).toBeGreaterThan(70);
+  });
+
+  it('has no interview goal without an upcoming prep', async () => {
+    const old = {
+      userId: 'u1',
+      company: 'Old',
+      role: null,
+      scheduledAt: new Date('2026-12-01'),
+      technologies: ['SQL'],
+      lessons: [],
+    };
+    const svc = new PlaygroundsService(fakePrisma(20, [old]).prisma, config);
+    const t = await svc.today('u1', 'Asia/Kolkata', NOW);
+    expect(t.goal).toMatchObject({ kind: 'none', skills: [] });
+  });
+
+  it("serves a plugin's phone content with hints under the tutor policy and no solutions", () => {
+    const svc = new PlaygroundsService(fakePrisma().prisma, config);
+    const content = svc.content('sql');
+    expect(content.pluginId).toBe('sql');
+    expect(content.lessons.length).toBeGreaterThan(5);
+    expect(content.questions.length).toBeGreaterThan(5);
+    const steps = content.lessons.flatMap((l) => l.steps);
+    expect(steps.some((s) => s.predict.length > 0)).toBe(true);
+    // Below SHOW_SOLUTION: no fenced code in any hint.
+    for (const s of steps) for (const h of s.hints) expect(h).not.toMatch(/```/);
+    expect(JSON.stringify(content)).not.toContain('"solution"');
+    expect(() => svc.content('nope')).toThrow();
   });
 });

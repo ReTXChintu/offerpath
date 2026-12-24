@@ -393,6 +393,15 @@ class ApiClient {
     return (str(m['technologyId']), str(m['name']));
   }
 
+  /// "Read in depth" as the API answers it now: the Learn plugin lesson that
+  /// teaches the topic hands-on (installed if needed; [lessonId] null for the
+  /// whole plugin), else the old Learn's technology.
+  Future<({String name, String? pluginId, String? lessonId, String? technologyId})> readInDepthTarget(String prepId, String lessonId, {String? technologyId}) async {
+    final j = await post('${_prepPath(prepId)}/lessons/${Uri.encodeComponent(lessonId)}/read-in-depth', body: {'technologyId': ?technologyId});
+    final m = j is Map ? j : const {};
+    return (name: str(m['name']), pluginId: optStr(m['pluginId']), lessonId: optStr(m['lessonId']), technologyId: optStr(m['technologyId']));
+  }
+
   /// A technology's concepts in learning order (id, name, description).
   Future<List<(String, String, String)>> technologyConcepts(String technologyId) async {
     final j = await get('/concepts', query: {'technologyId': technologyId});

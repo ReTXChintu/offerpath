@@ -5,7 +5,8 @@
 //   - the plugin loads (format, every step's files, hints);
 //   - every code step's solution passes all its checks;
 //   - every code step's starter fails at least one check (and does not crash the runner);
-//   - every code step has at least one hint.
+//   - every code step has at least one hint;
+//   - every review variant's solution passes and its starter fails, like its step.
 // Node plugins (rest, testing, orm) run in Offerpath's Node helper
 // (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
 // dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
@@ -18,6 +19,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { withVariant } from '@offerpath/playgrounds';
 import { startHelper } from '@offerpath/playgrounds/node-helper/client';
 import { createNodeChecker } from '@offerpath/playgrounds/node';
 
@@ -119,10 +121,21 @@ for (const id of only) {
   );
   const problems = [];
   let verified = 0;
-  const steps = plugin.lessons.flatMap((l) => l.steps).filter((s) => s.kind === 'code');
-  const total = steps.length;
+  // Each step, then each of its review variants, as the step it becomes.
+  const checked = plugin.lessons.flatMap((lesson) =>
+    lesson.steps
+      .filter((step) => step.kind === 'code')
+      .flatMap((step) => [
+        { step, key: step.key },
+        ...step.variants.map((v) => ({
+          step: withVariant(step, v),
+          key: `${step.key} (variant ${v.id})`,
+        })),
+      ]),
+  );
+  const total = checked.length;
 
-  async function verify(step) {
+  async function verify({ step, key }) {
     const t = Date.now();
     const mine = [];
     if (!step.hints.length) mine.push('no hint');
@@ -148,9 +161,9 @@ for (const id of only) {
     else if (sta.passed) mine.push('starter passes every check (it should fail)');
     else if (sta.stopped) mine.push(`starter was stopped: ${sta.checks[0]?.message}`);
     const ms = String(Date.now() - t).padStart(6);
-    const label = `${step.key}`.padEnd(52);
+    const label = `${key}`.padEnd(52);
     if (mine.length) {
-      problems.push(...mine.map((p) => `${step.key}: ${p}`));
+      problems.push(...mine.map((p) => `${key}: ${p}`));
       console.log(`  FAIL ${label} ${ms} ms`);
     } else {
       verified++;
@@ -164,7 +177,7 @@ for (const id of only) {
 
   // wasm plugins share one database: one step at a time. Node runs are separate processes.
   const width = node ? (jobs ?? DEFAULT_JOBS[id] ?? 2) : 1;
-  const queue = [...steps];
+  const queue = [...checked];
   await Promise.all(
     Array.from({ length: width }, async () => {
       while (queue.length) await verify(queue.shift());
@@ -172,7 +185,7 @@ for (const id of only) {
   );
   await checker.close();
   console.log(
-    `${id}: ${verified}/${total} code steps verified in ${((Date.now() - started) / 1000).toFixed(1)} s.`,
+    `${id}: ${verified}/${total} code steps and variants verified in ${((Date.now() - started) / 1000).toFixed(1)} s.`,
   );
   if (problems.length) {
     failed++;

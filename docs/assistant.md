@@ -21,6 +21,10 @@ language, and the assistant answers or does things for you in Offerpath.
     and **Done**.
   - Topics you add stay when you press Replan, and carry to the next day if
     they aren't done.
+  - If a Learn plugin lesson teaches the topic ("put window functions on
+    today"), that lesson goes on today's Learn card instead, as "You added
+    this for today", installing the plugin if needed; it stays for a week
+    until its steps are done.
 - **Add to the calendar**: "remind me tomorrow at 7 pm to revise GraphQL". It
   uses your time zone.
 - **Add a practice question to an interview prep**: "add a question on
@@ -50,6 +54,9 @@ you can do it.
 - The reply has `reply` (text) and `actions`, each one of `ADD_TO_TODAY`,
   `ADD_EVENT`, `ADD_PREP_QUESTION`, `OPEN_PAGE` or `START_LESSON` (`packages/ai`,
   `assistant.agent.ts`).
+- On a Learn lesson page, the reply goes through the tutor policy's guard
+  (`enforceNoCodeInProse`): it teaches the idea and never writes the learner's
+  answer (`docs/learn.md`).
 - `START_LESSON` ("teach me GraphQL fragments") opens the Learn plugin lesson
   that teaches the topic, installing the plugin if needed, or says that no
   plugin teaches it yet (`docs/learn.md`).

@@ -4,6 +4,8 @@
 //   dist/catalogue.js   manifests and the lesson/step outline, no file bodies
 //   dist/index.js       the ids, the catalogue and a lazy loader per plugin
 //   dist/index.cjs      the ids and the catalogue, for the API
+//   dist/phone/<id>.json the reading content and predict questions for the phone
+//                        (`phoneContent`), served by the API (docs/learn.md)
 // A plugin with a `lib-src/index.js` gets it bundled by esbuild into the file
 // its manifest names as `runtime.lib` (one script QuickJS can evaluate).
 /* eslint-disable no-console -- a command-line script */
@@ -12,7 +14,7 @@ import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { build } from 'esbuild';
-import { loadPlugin } from '@offerpath/playgrounds';
+import { loadPlugin, phoneContent } from '@offerpath/playgrounds';
 
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
@@ -115,13 +117,14 @@ const outline = (plugin, packs) => ({
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   rmSync(dist, { recursive: true, force: true });
-  mkdirSync(dist, { recursive: true });
+  mkdirSync(join(dist, 'phone'), { recursive: true });
   const catalogue = [];
   const packs = readPacks();
   for (const id of BUILT_IN) {
     const { files, plugin } = await bundlePlugin(id);
     writeFileSync(join(dist, `${id}.js`), `export default ${JSON.stringify(files)};\n`);
     catalogue.push(outline(plugin, packs));
+    writeFileSync(join(dist, 'phone', `${id}.json`), JSON.stringify(phoneContent(plugin)));
     const steps = plugin.lessons.reduce((n, l) => n + l.steps.length, 0);
     console.log(`${id}: ${plugin.lessons.length} lessons, ${steps} steps`);
   }
@@ -142,17 +145,33 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       `  if (!load) return null;`,
       `  return (await load()).default;`,
       `}`,
+      `/** The phone's content is read from disk by the API (index.cjs); none in the browser. */`,
+      `export const loadPhoneContent = () => null;`,
       '',
     ].join('\n'),
   );
   writeFileSync(
     join(dist, 'index.cjs'),
-    `'use strict';\nexports.catalogue = ${json};\nexports.builtInPluginIds = ${JSON.stringify(BUILT_IN)};\nexports.defaultPluginIds = ${JSON.stringify(DEFAULT_INSTALLED)};\nexports.loadBuiltInFiles = async () => null;\n`,
+    [
+      `'use strict';`,
+      `exports.catalogue = ${json};`,
+      `exports.builtInPluginIds = ${JSON.stringify(BUILT_IN)};`,
+      `exports.defaultPluginIds = ${JSON.stringify(DEFAULT_INSTALLED)};`,
+      `exports.loadBuiltInFiles = async () => null;`,
+      `/** A built-in plugin as the phone reads it (dist/phone/<id>.json), or null. */`,
+      `exports.loadPhoneContent = (id) => {`,
+      `  if (!exports.builtInPluginIds.includes(id)) return null;`,
+      `  const fs = require('node:fs');`,
+      `  const path = require('node:path');`,
+      `  return JSON.parse(fs.readFileSync(path.join(__dirname, 'phone', id + '.json'), 'utf8'));`,
+      `};`,
+      '',
+    ].join('\n'),
   );
   writeFileSync(
     join(dist, 'index.d.ts'),
     [
-      `import type { Lesson, PluginManifest, Step } from '@offerpath/playgrounds';`,
+      `import type { Lesson, PhoneContent, PluginManifest, Step } from '@offerpath/playgrounds';`,
       `export type CatalogueStep = Pick<Step, 'id' | 'key' | 'title' | 'kind' | 'minutes' | 'contentHash'> & { formerIds?: string[] };`,
       `export type CatalogueLesson = Pick<Lesson, 'id' | 'title' | 'order' | 'minutes' | 'interviewWeight' | 'topics' | 'project'> & { steps: CatalogueStep[] };`,
       `/** One OS's dependency pack: the archive's name, sha256, download and unpacked sizes. */`,
@@ -167,6 +186,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       `export declare const defaultPluginIds: string[];`,
       `/** A built-in plugin's files (path → text), or null for an unknown id. */`,
       `export declare function loadBuiltInFiles(id: string): Promise<Record<string, string> | null>;`,
+      `/** A built-in plugin as the phone reads it, or null for an unknown id. CommonJS (the API) only. */`,
+      `export declare function loadPhoneContent(id: string): PhoneContent | null;`,
       '',
     ].join('\n'),
   );

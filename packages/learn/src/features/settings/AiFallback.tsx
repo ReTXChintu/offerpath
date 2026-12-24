@@ -13,6 +13,7 @@ import { useEffect, useState, type FormEvent } from 'react';
 
 import { describeError } from '../../components/AiOffline';
 import { Spinner } from '../../components/ui';
+import { LearnAiCapSettings } from '../learn/LearnAiCap';
 import {
   useFallbackKey,
   useFallbackModels,
@@ -48,7 +49,12 @@ export function AiFallbackSettings() {
       </Panel>
     );
   }
-  return <FallbackForm view={data} />;
+  return (
+    <>
+      <FallbackForm view={data} />
+      {data.configured ? <LearnAiCapSettings /> : null}
+    </>
+  );
 }
 
 function FallbackForm({ view }: { view: FallbackKeyView }) {
@@ -115,10 +121,10 @@ function FallbackForm({ view }: { view: FallbackKeyView }) {
       }
     >
       <div className="t-small mb4">
-        Interview prep runs on your laptop&apos;s Claude. Only when your laptop is offline does it
-        use your own OpenAI key instead, so a new prep or a practice answer does not have to wait.
-        Nothing else uses this key. It is checked with OpenAI before it is saved, stored encrypted,
-        and never shown again.
+        Interview prep, the assistant and Learn&apos;s lesson help run on your laptop&apos;s Claude.
+        Only when your laptop is offline do they use your own OpenAI key instead, so a new prep or a
+        practice answer does not have to wait. It is checked with OpenAI before it is saved, stored
+        encrypted, and never shown again.
       </div>
 
       {!view.available ? (

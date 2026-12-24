@@ -66,6 +66,11 @@ export interface LearnSummary {
   installed: InstalledPluginView[] | null;
   /** Every step in spaced review, soonest due first (due when `dueAt` has passed). */
   review: ReviewItemView[];
+  /**
+   * Lessons the assistant added to Learn in the last week (`pluginId/lessonId`),
+   * newest first; Today shows the ones not done yet.
+   */
+  picks?: string[];
 }
 
 /** The most active time one event may add, so a tab left open does not count. */

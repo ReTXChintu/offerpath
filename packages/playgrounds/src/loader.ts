@@ -109,12 +109,22 @@ export function loadPlugin(files: PluginFiles): Plugin {
 
       // steps/<NN-id>/<files>
       const stepFiles = new Map<string, Record<string, string>>();
+      // steps/<NN-id>/variants/<NN-id>/<files>: review variants.
+      const variantFiles = new Map<string, Map<string, Record<string, string>>>();
       const stepPrefix = `${root}${dir}/steps/`;
       for (const [path, text] of Object.entries(files)) {
         if (!path.startsWith(stepPrefix)) continue;
-        const [stepDir, name] = path.slice(stepPrefix.length).split('/');
+        const [stepDir, name, variantDir, variantFile] = path.slice(stepPrefix.length).split('/');
         if (!stepDir || !name) continue;
         const stepId = stripOrder(stepDir).id;
+        if (name === 'variants' && variantDir && variantFile) {
+          const byStep = variantFiles.get(stepId) ?? new Map<string, Record<string, string>>();
+          const bag = byStep.get(variantDir) ?? {};
+          bag[variantFile] = text;
+          byStep.set(variantDir, bag);
+          variantFiles.set(stepId, byStep);
+          continue;
+        }
         const bag = stepFiles.get(stepId) ?? {};
         bag[name] = text;
         stepFiles.set(stepId, bag);
@@ -140,6 +150,26 @@ export function loadPlugin(files: PluginFiles): Plugin {
           problems.push(`${where}: unknown check "${asString(block.meta.check)}"`);
         }
         const s = block.sections;
+        const variants = [
+          ...(variantFiles.get(block.id) ?? new Map<string, Record<string, string>>()),
+        ]
+          .sort(([a], [b]) => a.localeCompare(b))
+          .map(([vdir, vbag]) => {
+            const vextra: Record<string, string> = {};
+            for (const [name, text] of Object.entries(vbag)) {
+              if (!STEP_FILE.test(name) && name !== 'checks.js' && name !== 'variant.md')
+                vextra[name] = text;
+            }
+            return {
+              id: stripOrder(vdir).id,
+              task: vbag['variant.md']?.trim() || undefined,
+              starter: Object.entries(vbag).find(([n]) => n.startsWith('starter.'))?.[1],
+              solution: Object.entries(vbag).find(([n]) => n.startsWith('solution.'))?.[1],
+              checks: vbag['checks.js'],
+              extra: vextra,
+            };
+          });
+        variantFiles.delete(block.id);
         const candidate = {
           id: block.id,
           key: `${lessonId}/${block.id}`,
@@ -162,6 +192,7 @@ export function loadPlugin(files: PluginFiles): Plugin {
           checks,
           extra,
           formerIds: asList(block.meta.formerIds),
+          variants,
           contentHash: contentHash(s.task, starter, solution, checks, asString(block.meta.check)),
         };
         const result = lessonSchema.shape.steps.element.safeParse(candidate);
@@ -179,10 +210,19 @@ export function loadPlugin(files: PluginFiles): Plugin {
           }
           if (!step.hints.length) problems.push(`${where}: needs at least one hint`);
         }
+        if (step.variants.length && step.kind !== 'code') {
+          problems.push(`${where}: only code steps have review variants`);
+        }
+        if (new Set(step.variants.map((v) => v.id)).size !== step.variants.length) {
+          problems.push(`${where}: two review variants have the same id`);
+        }
         if (step.kind === 'predict' && (step.answer === undefined || !step.choices.length)) {
           problems.push(`${where}: a predict step needs choices and "answer:"`);
         }
         steps.push(step);
+      }
+      for (const orphan of variantFiles.keys()) {
+        problems.push(`${stepPrefix}${orphan}/variants: no "## step ${orphan}" for these variants`);
       }
       for (const orphan of stepFiles.keys()) {
         problems.push(`${stepPrefix}${orphan}: a step folder with no "## step ${orphan}"`);

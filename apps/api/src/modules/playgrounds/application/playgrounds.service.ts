@@ -1,7 +1,9 @@
 import { Inject, Injectable, Optional } from '@nestjs/common';
+import { enforceNoCode } from '@offerpath/ai';
 import type { AppConfig } from '@offerpath/config';
 import {
   addDaysToKey,
+  buildLearnToday,
   computeStreak,
   matchSkill,
   firstReview,
@@ -12,13 +14,16 @@ import {
   minutesOf,
   type InstalledPluginView,
   type LearnSummary,
+  type LearnToday,
   type OutlineStep,
+  type PhoneContent,
+  type ReviewReason,
   type ReviewItemView,
   type StepEventInput,
   type StepProgressView,
   type StudyDayView,
 } from '@offerpath/playgrounds';
-import { catalogue, defaultPluginIds } from '@offerpath/plugins';
+import { catalogue, defaultPluginIds, loadPhoneContent } from '@offerpath/plugins';
 import { learningDayKey } from '@offerpath/shared';
 
 import { Problems } from '../../../common/http/problem-details.js';
@@ -29,6 +34,8 @@ import { PlaygroundRegistryService } from './playground-registry.service.js';
 
 /** How many learning days the summary carries (the progress page's 5-week calendar). */
 export const SUMMARY_DAYS = 35;
+/** Lessons the assistant added stay on Today this many learning days, until done. */
+export const PICK_DAYS = 7;
 
 interface StepProgressRow {
   pluginId: string;
@@ -49,6 +56,9 @@ interface StudyDayRow {
   steps: number;
   goalMet: boolean;
 }
+
+/** An interview stays "next" until a few hours after it started (as on the desktop). */
+const NEXT_INTERVIEW_GRACE_MS = 3 * 3_600_000;
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 const dateOf = (key: string) => new Date(`${key}T00:00:00.000Z`);
@@ -192,13 +202,14 @@ export class PlaygroundsService {
     const today = this.todayKey(tz);
     // A newer plugin version (an app update or a published one) keeps progress.
     await this.syncVersions(userId);
-    const [goalMinutes, days, streak, progress, installed, review] = await Promise.all([
+    const [goalMinutes, days, streak, progress, installed, review, picks] = await Promise.all([
       this.goalMinutes(userId),
       this.studyDays(userId, today),
       this.streakFor(userId, today),
       this.progress(userId),
       this.installed(userId),
       this.review(userId),
+      this.picks(userId, today),
     ]);
     return {
       goalMinutes,
@@ -208,6 +219,109 @@ export class PlaygroundsService {
       progress,
       installed,
       review,
+      picks,
+    };
+  }
+
+  /** Lessons added to Learn in the last week, newest first, each once. */
+  private async picks(userId: string, today: string): Promise<string[]> {
+    const rows = await this.prisma.studyDay.findMany({
+      where: { userId, date: { gte: dateOf(addDaysToKey(today, -(PICK_DAYS - 1))) } },
+      select: { picks: true, date: true },
+      orderBy: { date: 'desc' },
+    });
+    return [...new Set(rows.flatMap((r) => [...(r.picks ?? [])].reverse()))];
+  }
+
+  /**
+   * Adds a plugin lesson to today's Learn (the assistant's ADD_TO_TODAY).
+   * Returns false when it is there already.
+   */
+  async pickForToday(
+    userId: string,
+    pluginId: string,
+    lessonId: string,
+    tz?: string | null,
+  ): Promise<boolean> {
+    const date = dateOf(this.todayKey(tz));
+    const key = `${pluginId}/${lessonId}`;
+    const where = { userId_date: { userId, date } };
+    const day = await this.prisma.studyDay.findUnique({ where, select: { picks: true } });
+    if (day?.picks.includes(key)) return false;
+    await this.prisma.studyDay.upsert({
+      where,
+      create: { userId, date, picks: [key] },
+      update: { picks: { push: key } },
+    });
+    return true;
+  }
+
+  /**
+   * Learn's day for the phone (plan phase 7), which has no plugin catalogue:
+   * the routine, the plugins, due review cards, readiness for the next
+   * interview and the totals, from the same rules as the desktop's Today card.
+   */
+  async today(userId: string, tz?: string | null, now = new Date()): Promise<LearnToday> {
+    const [summary, goal] = await Promise.all([
+      this.summary(userId, tz),
+      this.nextInterviewGoal(userId, now),
+    ]);
+    return buildLearnToday({ summary, catalogue, goal, now, defaults: defaultPluginIds });
+  }
+
+  /** The next interview's skills: its job's technologies and its "Learn first" topics. */
+  private async nextInterviewGoal(
+    userId: string,
+    now: Date,
+  ): Promise<{ label: string; skills: string[] } | null> {
+    const prep = await this.prisma.interviewPrep.findFirst({
+      where: { userId, scheduledAt: { gt: new Date(now.getTime() - NEXT_INTERVIEW_GRACE_MS) } },
+      orderBy: { scheduledAt: 'asc' },
+      select: {
+        company: true,
+        role: true,
+        scheduledAt: true,
+        technologies: true,
+        lessons: { select: { topic: true }, orderBy: { order: 'asc' } },
+      },
+    });
+    if (!prep) return null;
+    const seen = new Set<string>();
+    const skills = [...prep.technologies, ...prep.lessons.map((l) => l.topic)].filter((s) => {
+      const k = s.trim().toLowerCase();
+      if (!k || seen.has(k)) return false;
+      seen.add(k);
+      return true;
+    });
+    const when = prep.scheduledAt.toLocaleDateString('en-GB', {
+      day: 'numeric',
+      month: 'short',
+      timeZone: this.config.env.APP_TIMEZONE,
+    });
+    return { label: `${prep.company ?? prep.role ?? 'Next'} interview · ${when}`, skills };
+  }
+
+  /**
+   * A plugin's reading content for the phone: lessons, steps, read-and-predict
+   * questions and its interview questions. Plugin hints are rungs below the
+   * solution, so they pass through the tutor policy's `enforceNoCode` here,
+   * as on the desktop; the solution itself is never sent.
+   */
+  content(pluginId: string): PhoneContent {
+    this.knownPlugin(pluginId);
+    const content = loadPhoneContent(pluginId);
+    if (!content) throw Problems.notFound('Plugin');
+    return {
+      ...content,
+      lessons: content.lessons.map((lesson) => ({
+        ...lesson,
+        steps: lesson.steps.map((step) => ({
+          ...step,
+          hints: step.hints.map(
+            (hint, i) => enforceNoCode(i === 0 ? 'SMALL_HINT' : 'HINT', hint).text,
+          ),
+        })),
+      })),
     };
   }
 
@@ -438,6 +552,36 @@ export class PlaygroundsService {
         dueAt: first.dueAt,
       },
     });
+  }
+
+  /**
+   * Puts a step in review for tomorrow (a low explain-back), unless it is
+   * there already. Returns whether it was added.
+   */
+  async addReview(
+    userId: string,
+    pluginId: string,
+    stepId: string,
+    reason: ReviewReason,
+    now = new Date(),
+  ): Promise<boolean> {
+    const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
+    if (await this.prisma.reviewItem.findUnique({ where })) return false;
+    const first = firstReview(now);
+    await this.prisma.reviewItem.create({
+      data: {
+        userId,
+        pluginId,
+        stepId,
+        reason,
+        easeFactor: first.easeFactor,
+        intervalDays: first.intervalDays,
+        repetitions: first.repetitions,
+        lapses: first.lapses,
+        dueAt: first.dueAt,
+      },
+    });
+    return true;
   }
 
   /**

@@ -1,0 +1,9 @@
+query {
+  users {
+    name
+    role
+    posts {
+      title
+    }
+  }
+}

@@ -99,6 +99,8 @@ model UserPreferences {
   interviewDate        DateTime?
   /// Learn's daily goal in minutes (docs/learn.md): the streak counts days it was met.
   learnGoalMinutes     Int             @default(20)
+  /// Learn's lesson help on the OpenAI key: at most this many calls a learning day (desktop Claude is not counted).
+  learnAiDailyCap      Int             @default(40)
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
@@ -2223,7 +2225,32 @@ model StudyDay {
   seconds Int      @default(0)
   steps   Int      @default(0)
   goalMet Boolean  @default(false)
+  /// Lesson help calls that ran on the user's OpenAI key this day, for the daily cap.
+  aiCalls Int      @default(0)
+  /// Lessons the assistant added to this day's Learn (`pluginId/lessonId`).
+  picks   String[] @default([])
 
   @@id([userId, date])
   @@map("study_days")
+}
+
+/// An explain-it-back or "Practise saying it" answer and its grade.
+model ExplainBack {
+  id        String   @id @default(cuid())
+  userId    String
+  pluginId  String
+  /// `lessonId/stepId`.
+  stepId    String
+  /// explain-back | say-it
+  mode      String
+  question  String
+  answer    String
+  spoken    Boolean  @default(false)
+  score     Int
+  /// covered, missed, corrections ({quote, problem, better}), feedback.
+  grade     Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, pluginId])
+  @@map("explain_backs")
 }

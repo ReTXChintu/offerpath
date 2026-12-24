@@ -10,6 +10,7 @@ const KIND_LABEL = {
   mission: 'Daily mission · always first',
   continue: 'Continue where you stopped',
   review: 'Review',
+  added: 'You added this for today',
   interview: 'For your next interview',
   next: 'Next on your path',
 } as const;
@@ -18,6 +19,7 @@ const KIND_COLOR = {
   mission: 'var(--text-secondary)',
   continue: 'var(--primary-hover)',
   review: 'var(--warning)',
+  added: 'var(--primary-hover)',
   interview: 'var(--highlight)',
   next: 'var(--text-secondary)',
 } as const;

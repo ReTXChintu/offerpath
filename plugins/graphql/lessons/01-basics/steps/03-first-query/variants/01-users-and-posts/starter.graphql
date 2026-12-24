@@ -1,0 +1,7 @@
+query {
+  users {
+    name
+    # TODO: the user's role
+    # TODO: the title of each of their posts
+  }
+}
