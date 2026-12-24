@@ -8,6 +8,7 @@ function show(v, depth = 0) {
   if (v === null) return 'null';
   if (typeof v === 'string') return depth ? JSON.stringify(v) : JSON.stringify(v);
   if (typeof v === 'number') return Object.is(v, -0) ? '-0' : String(v);
+  if (typeof v === 'boolean') return String(v);
   if (typeof v === 'bigint') return `${v}n`;
   if (typeof v === 'symbol') return v.toString();
   if (typeof v === 'function') return `[Function${v.name ? ` ${v.name}` : ''}]`;
