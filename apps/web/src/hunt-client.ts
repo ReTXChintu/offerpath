@@ -254,6 +254,17 @@ export function httpHuntClient(api: LearnClient): HuntClient {
         resume: docs.resumes.find((r) => r.id === item.application.resumeId) ?? null,
         coverLetter: docs.coverLetters.find((c) => c.id === item.application.coverLetterId) ?? null,
       };
+      // An email application's mail is composed by the desktop's core (from the
+      // application, job, profile and cover letter), not synced: ask the desktop
+      // for it, as the phone does. Offline, the page says it's still being prepared.
+      if (item.job.applyEmail) {
+        try {
+          const full = await desktop<ApplicationDetail>('get_application', { id: String(id) });
+          detail.email = full?.email ?? null;
+        } catch {
+          detail.email = null;
+        }
+      }
       return detail;
     },
     list_jobs: () => jobItems(),

@@ -1,0 +1,297 @@
+# Surfaces: which feature works where
+
+A list of every Offerpath feature and where it works today: the **desktop app** (Tauri, Windows), the **web app** (browser, `http://<server-ip>:50004`) and the **phone app** (Flutter, Android). Each row also says what the feature needs and what we recommend for the redesign.
+
+Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 3 and 7 of the Learn plan), 2026-12-24: the routers and navs (`apps/desktop/src/router.tsx`, `apps/desktop/src/shell/nav.ts`, `apps/web/src/router.tsx`, `apps/web/src/shell/nav.ts`), the phone's tabs (`apps/mobile/lib/screens/shell_screen.dart`, `learn/learn_screen.dart`, `screens/more_screen.dart`), the desktop's Tauri commands (`apps/desktop/src-tauri/src/commands.rs`, `practice_call.rs`), the requests the web and phone may send to the desktop (`crates/offerpath-core/src/remote/dispatch.rs`, `apps/web/src/hunt-client.ts`) and the API modules (`apps/api/src/modules/`).
+
+## How to read the tables
+
+| Mark | Meaning |
+|---|---|
+| ✅ | Works on this surface |
+| 👀 | View only (it shows the data, it can't change it) |
+| 🎛 | Remote control: this surface asks the desktop, which does the work. Needs the desktop online |
+| ⏳ | Coming: built on a branch that isn't merged yet |
+| ❌ | Not available |
+| 🔒 | Needs HTTPS. The web app runs on plain `http://`, and browsers give the microphone and camera only to HTTPS pages. Works once the planned HTTPS domain is set up (`docs/deploy.md`, `docs/practice-room.md`) |
+
+"Needs" is the reason a feature lives where it does:
+
+- **Claude CLI**: the user's own `claude` on the desktop. Learning AI also runs there, as jobs the API sends over the hub. Interview prep, the assistant and Learn's lesson help fall back to the user's **OpenAI key** when the desktop is offline (`UserAiRouter`).
+- **Chrome**: the user's own Chrome with their job-site and Gmail sign-ins.
+- **System audio**: hearing another app's sound (WASAPI loopback, Windows).
+- **Mic / camera**: the browser's microphone or camera. In a browser this needs a secure context (HTTPS). The desktop webview is allowed on the app's own pages.
+- **Node helper**: the Node process the desktop starts for Node plugins (branch `worktree-agent-ab7c4054b2564d73a`).
+- **OpenAI key**: the user's own key, saved in Settings → AI. Never a server-wide key.
+- **Local files**: files on the user's computer (resumes, project folders, logs).
+
+---
+
+## Today
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Today page (daily plan: learning, hunt to-dos, interviews coming up) | ✅ | ✅ | ✅ | Account | Keep on all three as the home screen. |
+| Agent panel on Today (state, start / stop the hunt) | ✅ | ❌ (it is on "Needs you") | 🎛 | Desktop agent | Show the same small agent card on web Today too, as a remote control. |
+| Today's Learn card (minutes, streak, routine) | ✅ | ✅ | ✅ | Account | Keep. |
+| Daily mission (one 10–15 minute problem) | ✅ | ✅ | ❌ | Runs in the page (QuickJS) | Medals are kept in each browser's `localStorage`, so desktop and web count separately. Sync them to the account. |
+| Coming up (interviews and preps in the next three days, reminders) | ✅ | ✅ | 👀 (interviews on Today) | Account | Add today's own events and reminders to the phone's Today. |
+| Desktop online / offline status | ✅ (top bar pill) | ✅ (strip at the top) | ✅ (banner) | Hub | Keep. |
+
+## Job hunt
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Start / stop a job hunt, find jobs only, prepare applications only | ✅ | 🎛 | 🎛 | Claude CLI, Chrome | Keep the remote control. |
+| Company careers / Telegram / sources in a hunt | ✅ | 🎛 (start only) | 🎛 (start only) | Claude CLI, Chrome | Keep. |
+| Jobs list and filters | ✅ | 👀 | 👀 | Synced data | Keep. |
+| Job detail: match analysis, skills | ✅ | 👀 | 👀 | Synced data | Keep. |
+| Reject a job, generate a resume for it | ✅ | 🎛 | 🎛 | Claude CLI | Keep. |
+| Save a job, analyse again, delete a job | ✅ | ❌ (buttons show but fail) | ❌ | Desktop store | On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. |
+| Apply from a link / "A job I found" | ✅ | 🎛 | 🎛 | Claude CLI, Chrome | Keep. |
+| Queue (what the agent runs next, remove, clear) | ✅ (Agent page) | ❌ | 🎛 | Desktop agent | The web client already allows `list_queue`, `remove_queued_task` and `clear_queue`; add a small queue panel on web "Needs you". |
+| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 | Rust core gating | Keep. The gating stays in the Rust core; web and phone only send the request. |
+| Answer an application's questions | ✅ | 🎛 | 🎛 | Rust core gating | Keep. |
+| Auto-apply (approves matches ≥ score itself, daily cap) | ✅ | ❌ | ❌ | Desktop settings only (CLAUDE.md) | Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. |
+| Apply runs in Chrome (stops on unknown questions, assessments, accounts, payment) | ✅ | 🎛 (Apply now) | 🎛 (Apply now) | Claude CLI, Chrome | Keep. |
+| Email applications: review and edit the email, then "Approve & Send" | ✅ | ❌ (broken: see Surprises) | 🎛 (approve as prepared, no edit) | Gmail in Chrome | Fix the web: its client doesn't fill the email draft, so the button stays disabled. Then allow editing on the phone too. Email applications are never auto-approved. |
+| Mark a manual step done, set an application's status | ✅ | 🎛 | 🎛 | Desktop store | Keep. |
+| Application notes | ✅ | ❌ (button fails) | ❌ | Desktop store | Add `add_application_note` to the desktop requests, or hide it on the web. |
+| Resumes and cover letters: view | ✅ | 👀 | 👀 | Synced data | Keep. |
+| Resumes and cover letters: edit, restore files | ✅ | ❌ (buttons fail) | ❌ | Local files | Hide editing on the web; it needs the desktop's files. |
+| Master resume import, candidate profile, experiences, projects | ✅ | ❌ | ❌ | Local files, desktop store | Editing stays on the desktop. A read-only profile view on the web would help the portfolio work. |
+| Saved answers (reused on application forms) | ✅ (Candidate → Additional details) | ❌ | 🎛 | Desktop store | The web client already allows `list_answers` / `save_answer`; add a page. |
+| Inbox tracking (Gmail check: replies, interview invites) | ✅ | 🎛 (Check inbox) | 🎛 | Chrome, Claude CLI | Keep. |
+| Job-site profile sync (LinkedIn, Naukri…) | ✅ | ❌ | 🎛 | Chrome, Claude CLI | The web client already allows the requests; add a Job sites page to the web. |
+| Work abroad (groups, verdicts, sponsor lists) | ✅ (Settings → Where to work) | ❌ | ❌ | Rust core `targeting.rs` | Settings stay desktop-only. Show each job's verdict (GO / REVIEW / HOLD / DROP) on web and phone job cards, read-only. |
+| Agent activity, runs, logs | ✅ | ❌ | ❌ | Desktop | Keep desktop-only. |
+
+## Applications
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Applications list with "needs you" count | ✅ | ✅ (reads synced data) | ✅ | Synced data | Keep. |
+| Application review page | ✅ | 👀 + 🎛 | 👀 + 🎛 | Synced data, desktop for actions | Keep. Hide the buttons the web can't do (see Job hunt). |
+| Record an interview ("Got an interview call") | ✅ | 🎛 | 🎛 | Desktop store | It fails while the desktop is offline, though the user may be on the phone right after the call. Queue it on the server and let the desktop pick it up. |
+| Hunt funnel (found → applied → interviews → offers) | ✅ | ✅ | ✅ | Synced data | Keep. |
+
+## Interviews and calendar
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Calendar: month, week, agenda (interviews, preps, own events) | ✅ | ✅ | ❌ | Account | Add a phone agenda view (`GET /calendar/events`); the API is ready. |
+| Add / edit own events with reminders | ✅ | ✅ | ❌ | Account | Add to the phone with the agenda. |
+| Link Google Calendar (secret iCal address) | ✅ | ✅ | ❌ | Account | Keep linking on desktop and web (copying the address needs a computer). |
+| Add to Google Calendar | ✅ | ✅ | ❌ | Browser link | Add to the phone. |
+| System notification before an interview | ✅ (a day before, an hour before) | ❌ | ✅ (push, when Firebase is set up) | Desktop running / FCM | Keep. |
+
+## Interview prep
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Prep list, create a prep (job description, CV) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Preps made by themselves for recorded interviews | ✅ | ✅ | ✅ | API (`AutoPrepService`) | Keep. |
+| How you fit the job (Compare again) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Company brief and intro / HR questions (Write again) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Plan (focus areas, day by day) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Practice questions in sections, More questions | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Grading line by line, stronger answer (typed) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Spoken answers | ✅ (OpenAI key, or Win+H) | 🔒 (typing works) | ✅ (OpenAI key, or the phone's dictation) | Mic, OpenAI key | HTTPS unlocks it on the web. |
+| Learn first lessons (by area, new / refresh) | ✅ | ✅ | ✅ (opened lessons read offline) | Claude CLI or OpenAI key | See "Features and flows to rethink": link each to a plugin lesson. |
+| Read in depth (opens the plugin lesson, else classic Learn) | ✅ | ✅ | ✅ (plugin lesson to read) | Account | Drop the classic Learn fallback when classic Learn goes. |
+
+## Interview practice
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Practice hub (one place, prep picker, Past practice) | ✅ | ✅ | ❌ (prep page + Interviews + Live practice tabs) | Account | Give the phone one Practice page with the same choices and one Past practice list. |
+| Voice mock interview with camera coaching | ✅ | 🔒 | ❌ | Mic and camera; Claude CLI or OpenAI key; OpenAI key for transcription | HTTPS unlocks the web. Still "to confirm for real" in WebView2 (`docs/mock-interview.md`). |
+| Natural voice for the interviewer | ✅ | 🔒 | ❌ | OpenAI key (Realtime) | Keep optional; the system voice is the default. |
+| Typed mock interview (prep's mock interview) | ✅ | ✅ | ✅ (typed or dictated, coding round too) | Claude CLI or OpenAI key | Keep. |
+| Classic Interviews (readiness guide, ForgeRoutine sessions) | ✅ | ✅ | ✅ (spoken, no coding modes) | Claude CLI | Merge into the Practice hub (see "Features and flows to rethink"). |
+| Practice call (friend on WhatsApp / Teams, feedback after your own answer) | ✅ (Windows) | 👀 (past calls and reviews) | ❌ | System audio, mic, OpenAI key | Capture must stay desktop-only (hard rule). Add the read-only review to the phone. |
+| Practice room (friend joins by link, live hints, feedback) | 🔒 | 🔒 | ❌ | HTTPS join page, mic, OpenAI key | Not usable anywhere today: the API can't make a room until `PRACTICE_ROOM_PUBLIC_URL` (an HTTPS address) is set. Set up the domain first. Then add past-room reviews to the phone. |
+| Live practice (phone on the table, answers as the question is spoken) | ✅ | 🔒 (list, restart, typed questions work) | ✅ | Mic, OpenAI key (Realtime only, never Claude) | Keep. HTTPS unlocks listening on the web. |
+| Voiceprint ("Your voice", threshold check) | ✅ | 🔒 | ✅ | Mic, speaker model download | Keep; one voiceprint per account. |
+| Past practice (all modes, newest first, scores) | ✅ | ✅ | 👀 (per prep and per tab) | Account | One list on the phone too. |
+
+## Learn
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Learn home (goal, streak, continue, review, plugins) | ✅ | ✅ | ✅ | Account | Keep. |
+| SQL plugin (real PostgreSQL in a worker) | ✅ | ✅ | 👀 (read and predict) | Runs in the page (PGlite) | Keep. |
+| GraphQL plugin (QuickJS in a worker) | ✅ | ✅ | 👀 (read and predict) | Runs in the page (QuickJS) | Keep. |
+| REST, Testing and ORM (Prisma) plugins | ⏳ | ⏳ 👀 (read, "Open in the desktop app to run code") | ⏳ | Node helper (branch `worktree-agent-ab7c4054b2564d73a`) | Merge the branch. |
+| JavaScript, TypeScript, Node, React, MongoDB plugins | ⏳ | ⏳ | ⏳ | In progress (branch `worktree-agent-a645ffc9ab143cef8`, not committed) | Run JS/TS in the page where possible, so the web can run them too. |
+| Plugin library (install, remove, details, "Works offline") | ✅ | ✅ | ❌ (installed list only) | Account | Add install / remove to the phone. |
+| Plugin install with downloads (Node, dependency packs) | ⏳ | ❌ | ❌ | Node helper | Desktop-only by nature. |
+| Lesson steps with live checks | ✅ | ✅ | 👀 (read steps, predict steps; code steps pass only on desktop / web) | Runner in the page | Keep. |
+| "I know this, test me" | ✅ | ✅ | ❌ | Runner | Keep. |
+| Hint ladder: plugin hints, Explain the red check, bigger hint, approach, gated solution | ✅ | ✅ | 👀 (plugin hints; solution gate on the wrong-line fix) | Claude CLI or OpenAI key (daily cap on the key) | Keep. The tutor policy is binding. |
+| Ask about this lesson | ✅ | ✅ | ✅ (through the assistant, code removed) | Claude CLI or OpenAI key | Keep. |
+| Review my code | ✅ | ✅ | ❌ | Claude CLI or OpenAI key | Desktop and web only (needs passing code). |
+| Explain it back / Practise saying it | ✅ | ✅ (speaking 🔒) | ✅ (spoken or typed) | Claude CLI or OpenAI key; OpenAI key for speech | Keep. |
+| Spaced review (SM-2, review variants) | ✅ | ✅ | ✅ (review cards) | Account | Keep. |
+| Path by goal (next interview or chosen skills) | ✅ | ✅ | ❌ | Account | Add a read-only path to the phone. The chosen skills are kept per device today; move them to the account. |
+| Learn progress (readiness, weak spots, five weeks) | ✅ | ✅ | ✅ | Account | Keep. |
+| Daily goal minutes | ✅ | ✅ | 👀 | Account | Let the phone change it (`PUT /playgrounds/goal`). |
+| Missions | ✅ | ✅ | ❌ | Runs in the page | See Today. |
+| Classic Learn: technologies, concepts, concept tutor | ✅ (palette only) | ✅ (palette only) | ✅ (Read tab, concept pages) | Claude CLI | Remove at plan phase 8 (see "Features and flows to rethink"). |
+| Classic Practice: exercises, projects, challenges (Monaco + sandbox) | ✅ | ✅ | ❌ | Sandbox worker on the server | Fold into Learn as plugins, or keep as one "Coding exercises" area. |
+| Classic Recall (flashcards) | ✅ | ✅ | ✅ | Account | Merge into Learn's Review. |
+| Classic Routine | ✅ (inside Today) | ✅ (inside Today) | ✅ (Routine tab) | Account | Remove; Today's Learn card replaces it. |
+| Roadmap and onboarding | ✅ | ✅ | 👀 (reading list) | Claude CLI | Merge the roadmap into Learn's Path. |
+| Progress page (coding score, skills, funnel) | ✅ | ✅ | ✅ (summary) | Account | Merge with Learn progress (see below). |
+
+## Assistant
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Ask Offerpath (answers, page context, Ctrl+J) | ✅ | ✅ | ✅ (only from the Learn tab) | Claude CLI or OpenAI key | Put the button on every phone tab. |
+| Actions: add to today, add event, add prep question, open page, start lesson | ✅ | ✅ | ✅ | API checks each action | Keep. It can never apply, approve, change settings or delete. |
+| Speak a question | ✅ | 🔒 | ✅ | Mic, OpenAI key | HTTPS for the web. |
+
+## Portfolio
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Edit the site's content (settings, projects, skills, experience, tools) | ✅ | ✅ | ❌ | Account | Keep on desktop and web. |
+| Drafts from the profile, publish / unpublish | ✅ | ✅ | ✅ | Synced profile | Keep. |
+| Contact messages inbox, push for new messages | ✅ (unread badge) | ✅ (unread badge) | ✅ (push) | Account, FCM | Keep. |
+| Generate a project mockup image | ✅ | ❌ | ❌ | Claude CLI in the project folder, headless Chrome / Edge | Must stay desktop-only. |
+
+## Settings
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| AI: Claude models, OpenAI key (fallback), Learn's daily cap | ✅ | ✅ | ❌ | Account | Show on the phone which features the key unlocks, with a link to set it on the web. |
+| Goal and learning | ✅ | ✅ | ❌ | Account | Allow small edits on the phone (target date, daily minutes). |
+| Auto-apply | ✅ | ❌ | ❌ | CLAUDE.md rule | Must stay desktop-only. |
+| Where to work (targeting, visa minimums) | ✅ | ❌ | ❌ | Rust core `targeting.rs` | Keep desktop-only. |
+| Job sources, agent limits, resume options | ✅ | ❌ | ❌ | Desktop settings file | Keep desktop-only. |
+| Claude and Chrome setup, first-run Setup page | ✅ | ❌ | ❌ | Claude CLI, Chrome | Desktop-only by nature. |
+| Logs (view, clear, export) | ✅ | ❌ | ❌ | Local files | Desktop-only. |
+| Appearance (theme; Learn dark by default) | ✅ | ✅ | ✅ (Learn dark) | – | Keep. |
+
+## Account and devices
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Sign up / sign in | ✅ (Settings → Account) | ✅ | ✅ | API | Keep. |
+| Pair a phone by QR code | ✅ (shows the code) | ❌ | ✅ (scans) | Desktop | Show the pairing code on the web too, so a phone can pair without the desktop. |
+| Devices list, sign a device out | ✅ (Mobile app tab) | ✅ | ❌ | API | Keep; phone stays a client. |
+| Downloads (Windows installer, Android APK) | – | ✅ | – | API | Keep on the web. |
+| Sign out | ✅ | ✅ | ✅ | – | Keep. |
+
+## Notifications and updates
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Notification list | ✅ (bell) | ❌ | ✅ (Alerts tab) | Synced notifications | Add a bell to the web; the web client already reads `notifications`. |
+| System / push notifications | ✅ (system) | ❌ | ✅ (FCM, when configured) | Desktop running / Firebase | Keep. |
+| App updates | ✅ (signed auto-update, banner) | – (always the latest) | ✅ (APK update banner) | Updater key / downloads folder | Keep. |
+
+## Offline
+
+| Feature | Desktop | Web | Phone | Needs | Recommended change |
+|---|---|---|---|---|---|
+| Hunt data with no server (local-first store) | ✅ | ❌ | 👀 (last copy kept on the phone) | Desktop store | Keep. |
+| Learn with no internet | 👀 (plugins run locally; progress needs the server) | ❌ | ✅ (day and plugin content kept, events wait in an outbox) | – | Add the same outbox to desktop and web. |
+| Prep lessons with no internet | ❌ | ❌ | ✅ (opened lessons) | – | Keep phone-only. |
+| Learning while the desktop is off | ✅ | ✅ (AI on the OpenAI key) | ✅ (AI on the OpenAI key) | OpenAI key | Keep. |
+
+---
+
+## Gaps worth closing
+
+Most useful first:
+
+1. **Set up the HTTPS domain.** One Traefik hostname unlocks the practice room on every surface (today no room can be made at all), and on the web: voice mock interviews, live practice, the voiceprint, spoken answers and speaking to the assistant.
+2. **Web: approve email applications.** Today the web can't (see Surprises). Small fix in `apps/web/src/hunt-client.ts`.
+3. **Web: notifications bell.** The web shows no alerts at all; the data is already synced.
+4. **Phone: calendar agenda and own events.** The API is ready (`/calendar/events`, `/calendar/reminders`); the phone shows only interviews on Today.
+5. **Phone: reviews of practice calls, practice rooms and voice mocks, in one Past practice list.** The web already shows practice call reviews; the phone shows none.
+6. **Web: queue, saved answers and job sites.** The web client already allows these desktop requests (`list_queue`, `list_answers`, `sync_platform_profile`…); only the pages are missing.
+7. **Web: hide the hunt buttons it can't do** (save, analyse, delete a job; notes; editing resumes and cover letters; restoring files). Today they show and then fail.
+8. **Phone: plugin library and path.** Install / remove plugins and see the path for the next interview, so the phone plans the day too.
+9. **Record an interview while the desktop is off.** Queue it on the server so the prep starts at once.
+10. **Mission medals synced to the account,** so desktop and web count as one.
+11. **Assistant on every phone tab,** not only Learn.
+12. **Pairing a phone from the web,** without the desktop.
+
+## Surprises found while checking
+
+- **The web can't approve email applications.** The review page takes the email draft from `detail.email`. The desktop builds that, but the web client (`apps/web/src/hunt-client.ts`, `get_application`) doesn't, so the page says "The email is still being prepared." and "Approve & Send email" stays disabled. The phone is fine: it approves and the desktop builds the email.
+- **Practice rooms can't be made anywhere yet.** `PRACTICE_ROOM_PUBLIC_URL` (HTTPS) isn't set up (`docs/deploy.md`), so the create screen refuses, on the desktop too, though the Practice hub offers "Send a call link".
+- **The web shows buttons it can't do.** It reuses the desktop's hunt pages, so save / analyse / delete a job, notes, editing resumes and cover letters and restoring files appear and then fail with "That can only be done in the desktop app". Its `get_settings` call fails quietly the same way (Applications, Application review).
+- **The web has no notifications at all.** No bell and no list, though the client reads the synced `notifications`.
+- **The web client allows requests no web page uses:** `list_queue`, `remove_queued_task`, `clear_queue`, `list_answers`, `save_answer`, `list_platform_profiles`, `sync_platform_profile`, `queue_profile_updates`, `answer_platform_questions`.
+- **Three nav entries for interviews** on desktop and web: Interviews (classic), Interview prep, Interview practice.
+- **Daily mission medals** live in each browser's `localStorage`, so the desktop and the web app keep separate counts (`docs/daily-mission.md` says the mission lives on the desktop, but the web routes it too).
+- **Two redirect-only routes** on both apps: `/live-practice` and `/practice-call`.
+- **The web's "Get the apps" item** links to `/settings?tab=downloads`, so it never shows as the active page.
+- **`docs/plan.md` section 5.1 is out of date**: for example, the web now has the AI settings tab, and the phone mock interview is typed or dictated, not only spoken.
+- **`main` in the `offerpath` folder has no common history with `profile-sync-same`** (`git diff main...profile-sync-same` finds no merge base), and `main` is at v0.8.0. Worth checking before the next merge or release.
+
+## Must stay desktop-only
+
+| Feature | Why |
+|---|---|
+| Running hunts, apply runs, inbox checks, profile sync, resume generation | They need the Claude CLI and the user's own Chrome with their sign-ins. Web and phone only send requests, which the desktop runs through the same code as its own buttons. |
+| Approval gating | CLAUDE.md: approval gating lives in the Rust core and is never weakened; every remote action goes through the dispatcher. |
+| Auto-apply settings | CLAUDE.md: only the desktop's own settings screen can turn it on; the phone and web have no settings command. Email applications are never auto-approved. |
+| Work-abroad decisions and settings | CLAUDE.md: Claude reports, `targeting.rs` decides; visa, permit and pay answers never cross a border; auto-apply needs a clear "open to you". This logic is in the Rust core. |
+| Practice call capture | CLAUDE.md hard rule and technical reason: it hears another app's sound (WASAPI, Windows). It must never become a live interview-answering tool: nothing about a question shows before the user has answered. Only the after-call review may go elsewhere. |
+| Running learning AI jobs | The desktop's Claude CLI runs them with no tools, in an empty folder, with no Chrome and no `--resume`, never through the hunt dispatcher. |
+| Node plugins' code runs | They need the Node helper process and its downloads. |
+| Portfolio mockups | Claude CLI reads a local project folder, then a headless Chrome / Edge renders the PNG. |
+| Job sources, agent, Claude and Chrome settings, logs, master resume, local files | They are the desktop's own files and settings. |
+
+Two more rules shape every surface: **live help only inside a practice room** (hints only while a friend who joined by the room link is connected; never on WhatsApp, Teams or system audio), and the **tutor policy** (no code below SHOW_SOLUTION, on every surface).
+
+---
+
+## Features and flows to rethink
+
+The redesign may change flows and features. Each row: what overlaps or is clumsy, a one-line recommendation, and the reason. Every recommendation keeps the CLAUDE.md rules.
+
+### Features that overlap
+
+| What | Recommendation | Why |
+|---|---|---|
+| Classic Learn (technologies, AI-written concepts) vs the new plugin Learn | **Remove** classic Learn at plan phase 8, as planned. Topics no plugin covers go to "Ask Offerpath to teach it" instead of a classic technology. | Two Learns confuse the user; classic Learn is already hidden in the palette, and its data is wiped at phase 8. |
+| Classic Recall vs Learn's spaced review | **Merge** into one Review (Learn's SM-2 queue). | Both are spaced review of the same skills; two queues split the habit. |
+| Classic Routine vs Today's Learn card | **Remove** the Routine. | Today's Learn card already builds the day (mission, unfinished step, reviews, interview lessons). |
+| Roadmap vs Learn's Path by goal | **Merge** into Path. | Both answer "what should I learn next for my goal"; Path is based on real plugin lessons. |
+| Progress page vs Learn progress | **Merge**: one Progress with two parts, Learning and Hunt funnel. | Today the user has two progress pages with different numbers. |
+| Classic Practice (exercises, projects, challenges) vs plugin code steps | **Move** good exercises into plugins (for example a "Coding exercises" plugin on the server sandbox). | One way to write and check code. |
+| Prep's "Learn first" lessons (AI-written) vs Learn plugin lessons | **Merge the flow**: keep Learn first as the prep's checklist, but each item opens the plugin lesson when one teaches it; an AI-written lesson only when none does. Mark "learned" from plugin progress. | The same topic is taught twice in two styles, and progress isn't shared. Plugin lessons have real checks. |
+| Prep practice questions vs plugin `questions.md` | **Merge** in the prep: show the plugin's questions in that topic's section. | One question bank per topic. |
+| Four practice modes + classic Interviews + prep questions | **Simplify** to two doors in the Practice hub: **With Offerpath AI** (voice or typed mock, one setup) and **With a friend**. Remove classic Interviews; move its readiness guide into the hub. | Six ways to practise, in three nav entries (Interviews, Interview prep, Interview practice), is too many. |
+| With a friend: practice room vs practice call vs live practice | **Simplify**: once HTTPS exists, make the practice room the default friend mode; keep practice call under "Friend on WhatsApp or Teams (desktop)", and live practice under "Phone on the table". Keep each mode's own rules unchanged. | The room is the only mode allowed live hints (with a joined, informed guest); practice call must stay feedback-after-answer only; live practice runs on the OpenAI key only. Merging them into one mode would break these rules, so only the menu changes. |
+| Phone's 8 Learn tabs (Learn, Review, Interview prep, Interviews, Live practice, Routine, Recall, Read) | **Simplify** to 4: Learn, Review, Prep, Practice. Drop Routine, Recall and Read at phase 8. | Eight scrolling tabs hide the important ones; three are classic Learn. |
+| Old routes that redirect (`/live-practice`, `/practice-call` → the hub) | **Remove** after one release; keep only the session pages (`/live-practice/:id`, `/practice-call/:id`). Check notification links first. | They exist only for old links. |
+| Web "Needs you" vs Applications vs Today | **Merge** "Needs you" into Applications as its first filter, and put the agent card on Today. | Three places show the same waiting applications. |
+| Desktop "Hunt overview" (`/hunt`), Agent page, Today's agent panel | **Merge** the overview into Today and the Agent page. | The overview is reached only from the section header and the palette. |
+
+### Flows with too many steps
+
+| Flow | Recommendation | Why |
+|---|---|---|
+| Practise for a prep: prep → Practise → hub → AI or partner → sub-mode → setup | **Simplify**: one "Practise now" button that starts the last mode used for that prep, with "Other ways" next to it. | Four or five clicks before the first question. |
+| Everything that needs the OpenAI key (live practice, room captions, call transcription, spoken answers, natural voice, fallback when the desktop is off) | **Simplify**: one "OpenAI key" card that lists what it unlocks and its status, shown where a feature needs it. | Today each feature fails in its own words when the key is missing. |
+| Acting from web or phone while the desktop is off | **Simplify**: grey out remote actions with "Your desktop is offline" before the tap, not after. | The user taps, waits, then sees an error. |
+| Installing Node plugins (Node download, packs) | **Simplify**: install by itself on the first open of a lesson, with progress. | A separate library step before the first lesson. |
+| Speaking on the web over plain http | **Fix** with HTTPS; until then say up front that typing is the only way here. | It falls back without saying why. |
+
+### Hard to find or rarely used
+
+| What | Recommendation | Why |
+|---|---|---|
+| Classic Learn, Candidate profile, Resumes, Setup (desktop) | **Move** profile and resumes into one "Profile" page in the sidebar; Setup into Settings. Classic Learn goes (above). | Today they are only in the command palette. |
+| Assistant on the phone | **Move** to every tab. | It is only on the Learn tab. |
+| "Your voice" setup | **Move** into the live practice start flow, as its first step when no voiceprint exists. | It is a separate page users must find first. |
+| Saved answers | **Move** next to application questions ("save this answer"). | Users meet them while answering, not in a menu. |
+| Daily mission medals | **Keep**, but sync them (see Gaps). | Separate counts per device make the medals feel random. |
+| The web's "Get the apps" item | **Keep**, but highlight it correctly (it links to `/settings?tab=downloads` and never shows as active). | Small polish. |
