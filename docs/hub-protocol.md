@@ -1,5 +1,7 @@
 # Hub protocol
 
+Practice rooms have their own small signalling gateway next to the hub (`/api/v1/practice-room/signal`, ticketed, for a friend without an account): see `practice-room.md`.
+
 Every desktop and phone holds one WebSocket to the API:
 
 ```

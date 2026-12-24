@@ -66,6 +66,15 @@ PM2 runs `offerpath-api`, `offerpath-web` (static files) and `offerpath-sandbox`
 
 `/data/downloads` holds the app builds, with the speaker model in `models/`. Keep the files' dates when copying them: the API offers the newest.
 
+### The practice room's HTTPS address (not set up yet)
+
+A friend's browser only allows the microphone on an HTTPS page, so practice
+rooms need one HTTPS hostname through the server's Traefik: `/api` to the API
+(50005, WebSockets included), everything else to the web app (50004), and
+`PRACTICE_ROOM_PUBLIC_URL` set to it. The exact routers and settings are in
+`practice-room.md` ("The hosting change"). Until then, rooms can't be made and
+the create screen says why.
+
 ## 2. GitHub secrets
 
 Repository → Settings → Secrets and variables → Actions.
