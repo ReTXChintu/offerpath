@@ -35,7 +35,11 @@ import { planLessonMerge } from '../domain/lesson-merge.js';
 import { matchTechnologies } from '../domain/lesson-technologies.js';
 
 import { MockInterviewService, type MockInterviewSummary } from './mock-interview.service.js';
-import { NoPrepAiError, PrepAiRouter, type PrepAiSource } from './prep-ai.router.js';
+import {
+  NoUserAiError,
+  UserAiRouter,
+  type UserAiSource,
+} from '../../ai/application/user-ai.router.js';
 
 export interface PrepInput {
   company?: string | null;
@@ -122,7 +126,7 @@ export interface PrepView {
   scheduledAt: string;
   status: 'GENERATING' | 'READY' | 'FAILED';
   error: string | null;
-  generatedBy: PrepAiSource | null;
+  generatedBy: UserAiSource | null;
   plan: Pick<InterviewPrepOutput, 'summary' | 'focusAreas' | 'schedule'> | null;
   /** How the user fits the job; null until written, or without a job description. */
   fit: JobFitOutput | null;
@@ -162,7 +166,7 @@ type PrepRow = Prisma.InterviewPrepGetPayload<{ include: typeof withLinks }>;
  * practice answers.
  *
  * AI runs on the user's desktop (Claude) when it is online, otherwise on the
- * user's own OpenAI fallback key (`PrepAiRouter`). Generation runs in the
+ * user's own OpenAI fallback key (`UserAiRouter`). Generation runs in the
  * background; when it's done the phone hears about it at once (a hub frame
  * if the app is open, a push otherwise). A prep that could not start because
  * no AI was reachable starts by itself when the desktop comes online.
@@ -185,7 +189,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly ai: PrepAiRouter,
+    private readonly ai: UserAiRouter,
     private readonly hub: HubService,
     private readonly push: PushService,
     private readonly mocks: MockInterviewService,
@@ -439,7 +443,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       await this.writeTopics(userId, prepId);
     } catch (error) {
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 500);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 500);
       this.logger.warn(`Prep ${prepId} failed: ${message}`);
       await this.prisma.interviewPrep
         .update({ where: { id: prepId }, data: { status: 'FAILED', error: message } })
@@ -484,7 +488,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     } catch (error) {
       this.fitFailedAt.set(prepId, Date.now());
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 300);
       this.logger.warn(`Fit for prep ${prepId} not written: ${message}`);
     } finally {
       this.fitRunning.delete(prepId);
@@ -586,7 +590,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     } catch (error) {
       this.topicsFailedAt.set(prepId, Date.now());
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 300);
       this.logger.warn(`Lessons for prep ${prepId} not listed: ${message}`);
     } finally {
       this.topicsRunning.delete(prepId);
@@ -740,7 +744,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
       void this.writeLessonQuestions(userId, prepId, lessonId);
     } catch (error) {
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 300);
       this.logger.warn(`Lesson ${lessonId} not written: ${message}`);
       await this.prisma.interviewPrepLesson
         .update({ where: { id: lessonId }, data: { status: 'FAILED', error: message } })
@@ -851,7 +855,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     } catch (error) {
       this.lessonQuestionsFailedAt.set(lessonId, Date.now());
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 300);
       this.logger.warn(`Questions for lesson ${lessonId} not written: ${message}`);
       await this.prisma.interviewPrepLesson
         .update({
@@ -998,7 +1002,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     } catch (error) {
       this.basicsFailedAt.set(prepId, Date.now());
       const message =
-        error instanceof NoPrepAiError ? error.message : describeAIFailure(error).slice(0, 300);
+        error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 300);
       this.logger.warn(`Basics for prep ${prepId} not written: ${message}`);
     } finally {
       this.basicsRunning.delete(prepId);
@@ -1171,7 +1175,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         ),
       ));
     } catch (error) {
-      if (error instanceof NoPrepAiError) throw Problems.aiUnavailable(error.message);
+      if (error instanceof NoUserAiError) throw Problems.aiUnavailable(error.message);
       throw Problems.aiUnavailable(describeAIFailure(error));
     }
 
@@ -1291,7 +1295,7 @@ function toView(
     scheduledAt: prep.scheduledAt.toISOString(),
     status: prep.status,
     error: prep.error,
-    generatedBy: (prep.generatedBy as PrepAiSource | null) ?? null,
+    generatedBy: (prep.generatedBy as UserAiSource | null) ?? null,
     plan: (prep.plan as PrepView['plan']) ?? null,
     fit: (prep.fit as PrepView['fit']) ?? null,
     companyBrief: (prep.companyBrief as PrepView['companyBrief']) ?? null,

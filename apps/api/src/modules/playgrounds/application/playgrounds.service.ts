@@ -11,6 +11,7 @@ import {
   minutesOf,
   type InstalledPluginView,
   type LearnSummary,
+  type ReviewReason,
   type ReviewItemView,
   type StepEventInput,
   type StepProgressView,
@@ -349,6 +350,36 @@ export class PlaygroundsService {
         dueAt: first.dueAt,
       },
     });
+  }
+
+  /**
+   * Puts a step in review for tomorrow (a low explain-back), unless it is
+   * there already. Returns whether it was added.
+   */
+  async addReview(
+    userId: string,
+    pluginId: string,
+    stepId: string,
+    reason: ReviewReason,
+    now = new Date(),
+  ): Promise<boolean> {
+    const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
+    if (await this.prisma.reviewItem.findUnique({ where })) return false;
+    const first = firstReview(now);
+    await this.prisma.reviewItem.create({
+      data: {
+        userId,
+        pluginId,
+        stepId,
+        reason,
+        easeFactor: first.easeFactor,
+        intervalDays: first.intervalDays,
+        repetitions: first.repetitions,
+        lapses: first.lapses,
+        dueAt: first.dueAt,
+      },
+    });
+    return true;
   }
 
   /**

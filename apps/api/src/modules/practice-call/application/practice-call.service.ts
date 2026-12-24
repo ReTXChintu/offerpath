@@ -19,7 +19,7 @@ import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import { CvService } from '../../interview-prep/application/cv.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
-import { NoPrepAiError, PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
+import { NoUserAiError, UserAiRouter } from '../../ai/application/user-ai.router.js';
 import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import {
   gradableDuringCall,
@@ -118,7 +118,7 @@ type Full = PracticeCall & { exchanges: PracticeCallExchange[]; prep: InterviewP
  * over a WhatsApp or Teams call, heard by the desktop app on two channels.
  * This service mints the two transcription passes (the user's OpenAI key
  * never leaves the server), grades the user's own answers with interview
- * prep's grader through the PrepAiRouter (desktop Claude first, then the
+ * prep's grader through the UserAiRouter (desktop Claude first, then the
  * OpenAI key), and writes the after-call review.
  *
  * Never an answer before the user's own: during a call an exchange is graded
@@ -133,7 +133,7 @@ export class PracticeCallService {
 
   constructor(
     private readonly prisma: PrismaService,
-    private readonly ai: PrepAiRouter,
+    private readonly ai: UserAiRouter,
     private readonly fallback: AiFallbackService,
     private readonly cv: CvService,
     private readonly preps: InterviewPrepService,
@@ -479,7 +479,7 @@ function assertActive(call: PracticeCall): void {
 }
 
 function aiMessage(error: unknown): string {
-  if (error instanceof NoPrepAiError) return error.message;
+  if (error instanceof NoUserAiError) return error.message;
   return describeAIFailure(error);
 }
 

@@ -15,7 +15,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js'
 import { AI_PROVIDER, type OptionalAIProvider } from '../../ai/ai.tokens.js';
 import { CalendarService } from '../../calendar/application/calendar.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
-import { NoPrepAiError, PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
+import { NoUserAiError, UserAiRouter } from '../../ai/application/user-ai.router.js';
 import { RoutinesService } from '../../routines/application/routines.service.js';
 import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
 import { AISettingsService } from '../../settings/application/ai-settings.service.js';
@@ -80,7 +80,7 @@ export class AssistantService {
     private readonly calendar: CalendarService,
     private readonly preps: InterviewPrepService,
     private readonly hunt: HuntViewsService,
-    private readonly router: PrepAiRouter,
+    private readonly router: UserAiRouter,
     @Inject(AI_PROVIDER) private readonly ai: OptionalAIProvider,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     // Learn's plugins, for START_LESSON (docs/learn.md).
@@ -144,7 +144,7 @@ export class AssistantService {
         ),
       ));
     } catch (error) {
-      if (error instanceof NoPrepAiError) throw Problems.aiUnavailable(error.message);
+      if (error instanceof NoUserAiError) throw Problems.aiUnavailable(error.message);
       this.logger.warn(`Assistant failed for ${userId}: ${describeAIFailure(error)}`);
       // Thrown, not stored: "try later" is wrong for ever after in a transcript.
       throw Problems.aiUnavailable(describeAIFailure(error));

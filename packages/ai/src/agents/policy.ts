@@ -193,6 +193,69 @@ export function enforceNoCode(kind: HintKind, text: string): { text: string; red
   return stripCodeBlocks(text);
 }
 
+// -- Prose guard (Learn's AI paths) -------------------------------------------
+
+/**
+ * Learn's AI answers (Explain the red check, Ask about this lesson, the
+ * review's `better`, explain-back corrections) are prose about SQL or
+ * GraphQL, where an answer fits on one line. Fenced and indented blocks are
+ * not the only way code gets through there, so this guard also removes:
+ *
+ * - inline code spans that are a statement rather than a name (`WHERE rn = 1`,
+ *   `{ id name }`, a call with arguments, anything long);
+ * - lines that are a bare SQL statement or a GraphQL operation;
+ * - lines with an inline JS declaration (`const x = …`).
+ *
+ * Names stay: `ROW_NUMBER()`, `PARTITION BY`, `rn`, `LEFT JOIN`.
+ */
+export function looksLikeCodeSpan(span: string): boolean {
+  const s = span.trim();
+  if (s.length > 40) return true;
+  if (/[;{}]|=>|[^<>!]=|:=/.test(s)) return true;
+  if (/\w\s*\(\s*[^)\s][^)]*\)/.test(s)) return true;
+  if (/\b(SELECT|INSERT|UPDATE|DELETE|WITH)\b.*\b(FROM|INTO|SET|AS|WHERE|VALUES)\b/i.test(s))
+    return true;
+  return /^(query|mutation|subscription|fragment)\b/.test(s);
+}
+
+const INLINE_SPAN = /`([^`\n]+)`/g;
+const SQL_STATEMENT_LINE =
+  /^\s*(?:[-*>]\s+|\d+[.)]\s+)?(?:SELECT|INSERT INTO|UPDATE|DELETE FROM|WITH|CREATE|ALTER|DROP)\b.*\b(?:FROM|WHERE|SET|VALUES|AS|TABLE|INDEX|BY|JOIN|OVER)\b/;
+const GRAPHQL_LINE = /^\s*(?:query|mutation|subscription|fragment|type|input)\b[^\n]*\{/;
+const JS_STATEMENT_LINE = /(^|\s)(const|let|var|function|class|return|await)\s+\w+\s*[=({]/;
+
+export const INLINE_CODE_NOTICE = '_(code removed)_';
+
+export function stripInlineCode(text: string): { text: string; redacted: boolean } {
+  const blocks = stripCodeBlocks(text);
+  let redacted = blocks.redacted;
+  const lines = blocks.text.split('\n').map((line) => {
+    if (SQL_STATEMENT_LINE.test(line) || GRAPHQL_LINE.test(line) || JS_STATEMENT_LINE.test(line)) {
+      redacted = true;
+      return CODE_REDACTED_NOTICE;
+    }
+    return line.replace(INLINE_SPAN, (whole, inner: string) => {
+      if (!looksLikeCodeSpan(inner)) return whole;
+      redacted = true;
+      return INLINE_CODE_NOTICE;
+    });
+  });
+  return { text: lines.join('\n').trim(), redacted };
+}
+
+/**
+ * The guard for every AI path in Learn: everything there is below
+ * SHOW_SOLUTION (the solution is the plugin's own file, not AI), so code is
+ * always removed, inline spans included.
+ */
+export function enforceNoCodeInProse(
+  kind: HintKind,
+  text: string,
+): { text: string; redacted: boolean } {
+  if (kind === 'SHOW_SOLUTION') return { text, redacted: false };
+  return stripInlineCode(text);
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }

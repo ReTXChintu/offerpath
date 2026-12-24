@@ -7,7 +7,7 @@ import type { PushService } from '../../sync/application/push.service.js';
 import type { AnswerDelivery } from '../domain/delivery.js';
 
 import { MockInterviewService, READER_INSTRUCTIONS } from './mock-interview.service.js';
-import type { PrepAiRouter } from './prep-ai.router.js';
+import type { UserAiRouter } from '../../ai/application/user-ai.router.js';
 
 type Row = Record<string, unknown> & { id: string };
 
@@ -181,7 +181,7 @@ function setup({ key = true }: { key?: boolean } = {}) {
       };
       return { result: await call(provider), source: 'desktop' };
     },
-  } as unknown as PrepAiRouter;
+  } as unknown as UserAiRouter;
   const hub = {
     pushToMobiles: () => undefined,
     onDesktopPresence: () => () => undefined,

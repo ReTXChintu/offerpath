@@ -198,7 +198,7 @@ the socket and falls back to polling if a proxy won't pass WebSockets.
 - **Feedback**: `POST .../exchanges/:eid/answer` `{ answer }` sends the
   question, the key points and the answer to the interview-prep grader
   (`prepAnswerGraderAgent`: CV, honesty and line-by-line rules) through the
-  **PrepAiRouter**: Claude on the desktop first, the OpenAI key as the
+  **UserAiRouter**: Claude on the desktop first, the OpenAI key as the
   fallback. With hints off, the key points are written at this point, for
   grading only (`hintShown` stays false).
 - Grading may take a while on Claude; the card says "Grading your answer…".

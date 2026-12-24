@@ -137,7 +137,7 @@ What the user says before the first question isn't an answer.
 When an answer is ready, the desktop posts `{ question, answer, speechMs }`.
 The API saves the exchange and grades it with **interview prep's grader**
 (`prepAnswerGraderAgent`'s prompt, word for word: the CV, honesty and
-line-by-line rules), through the **PrepAiRouter**: Claude on the user's
+line-by-line rules), through the **UserAiRouter**: Claude on the user's
 desktop first, then the user's OpenAI key. Live practice's "OpenAI only"
 doesn't apply here. `practiceCallGraderAgent` adds:
 

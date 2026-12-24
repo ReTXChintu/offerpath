@@ -7,8 +7,11 @@ import {
   checkEscalationGate,
   containsCode,
   enforceNoCode,
+  enforceNoCodeInProse,
+  looksLikeCodeSpan,
   shouldIntervene,
   stripCodeBlocks,
+  stripInlineCode,
 } from './policy.js';
 import { tutorAgent } from './tutor.agent.js';
 
@@ -225,5 +228,50 @@ describe('tutor prompt construction', () => {
 
     expect(body).toContain('What structure tracks requests?');
     expect(body).toContain('do not repeat');
+  });
+});
+
+describe("Learn's prose guard (enforceNoCodeInProse)", () => {
+  it.each([
+    ['an inline SQL condition', 'Then keep only `WHERE rn = 1` in the outer query.', 'rn = 1'],
+    ['a GraphQL selection', 'Ask for `{ id name }` on the user.', '{ id name }'],
+    ['a call with arguments', 'Use `COALESCE(total, 0)` there.', 'COALESCE(total, 0)'],
+    [
+      'a bare SQL statement line',
+      'Try this:\nSELECT id FROM orders WHERE total > 10\nThen check.',
+      'SELECT id FROM orders',
+    ],
+    ['a GraphQL operation line', 'query Jobs { jobs { id } }', 'jobs { id }'],
+    ['an inline JS declaration', 'Write const seen = new Set() first.', 'new Set()'],
+    ['a fenced block', 'Here:\n```sql\nSELECT 1;\n```', 'SELECT 1'],
+  ])('removes %s', (_name, input, leaked) => {
+    const result = enforceNoCodeInProse('EXPLAIN_ERROR', input);
+    expect(result.redacted).toBe(true);
+    expect(result.text).not.toContain(leaked);
+  });
+
+  it('keeps names of clauses and functions, which prose needs', () => {
+    const text =
+      'Your `ROW_NUMBER()` is right, and `PARTITION BY` picks the group. Where can you filter `rn`?';
+    expect(enforceNoCodeInProse('HINT', text)).toEqual({ text, redacted: false });
+  });
+
+  it('keeps plain prose about a result', () => {
+    const text = 'You got 61 rows instead of 20 because every order is kept. Which one is latest?';
+    expect(stripInlineCode(text)).toEqual({ text, redacted: false });
+  });
+
+  it('is off only at SHOW_SOLUTION', () => {
+    const text = 'Use `WHERE rn = 1`.';
+    expect(enforceNoCodeInProse('SHOW_SOLUTION', text).text).toBe(text);
+    expect(enforceNoCodeInProse('SHOW_APPROACH', text).redacted).toBe(true);
+  });
+
+  it('flags code-like spans but not names', () => {
+    expect(looksLikeCodeSpan('rn = 1')).toBe(true);
+    expect(looksLikeCodeSpan('SELECT * FROM t')).toBe(true);
+    expect(looksLikeCodeSpan('LEFT JOIN')).toBe(false);
+    expect(looksLikeCodeSpan('ROW_NUMBER()')).toBe(false);
+    expect(looksLikeCodeSpan('a >= b')).toBe(false);
   });
 });
