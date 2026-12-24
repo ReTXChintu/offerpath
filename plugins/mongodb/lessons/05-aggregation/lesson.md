@@ -134,7 +134,7 @@ Write `bestRated()`. It returns a pipeline for **`reviews`** that finds the 5 be
 ```
 
 - `avgStars`: the average of `stars`, rounded to 2 decimals;
-- sorted by the average (not the rounded one) descending, then by `reviews` descending;
+- sorted by the average (not the rounded one) descending, then by `reviews` descending, then by the product id ascending (so ties always come out in the same order);
 - `name` comes from `products`; do the `$lookup` **after** the `$limit`.
 
 ### hints

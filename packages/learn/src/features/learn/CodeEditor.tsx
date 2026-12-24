@@ -84,11 +84,13 @@ function languageFor(lang: string | undefined): Extension {
       return StreamLanguage.define(graphqlParser);
     case 'javascript':
     case 'js':
+    case 'jsx':
     case 'typescript':
+    case 'ts':
     case 'tsx':
       return javascript({
-        typescript: lang !== 'javascript' && lang !== 'js',
-        jsx: lang === 'tsx',
+        typescript: lang === 'typescript' || lang === 'ts' || lang === 'tsx',
+        jsx: lang === 'jsx' || lang === 'tsx',
       });
     default:
       return [];

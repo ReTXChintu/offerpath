@@ -222,6 +222,47 @@ describe('LearnStepPage', () => {
     expect(navigator.navigate.mock.calls).toEqual([['/learn/sql', undefined]]);
   });
 
+  it('opens a predict step, and explains why once the right choice is picked', async () => {
+    const predictFiles = {
+      'plugin.json': files['plugin.json']!,
+      'seed.sql': files['seed.sql']!,
+      'lessons/01-basics/lesson.md': [
+        '---',
+        'id: basics',
+        'title: Basics',
+        '---',
+        '## step guess',
+        'title: Guess the output',
+        'kind: predict',
+        'answer: 1',
+        '',
+        '### task',
+        'What does it print?',
+        '### choices',
+        '1. undefined',
+        '2. A ReferenceError',
+        '### why',
+        'The variable is still in the temporal dead zone.',
+      ].join('\n'),
+    };
+    const deps: Partial<LearnDeps> = {
+      loadFiles: async () => predictFiles,
+      createRunner: () => fakeRunner(),
+    };
+    renderLearn(
+      <LearnDepsProvider deps={deps}>
+        <LearnStepPage pluginId="sql" lessonId="basics" stepId="guess" />
+      </LearnDepsProvider>,
+      { request: routes() },
+    );
+    fireEvent.click(await screen.findByRole('radio', { name: 'undefined' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Not quite.');
+    expect(screen.queryByText(/temporal dead zone/)).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('radio', { name: 'A ReferenceError' }));
+    expect(screen.getByRole('status')).toHaveTextContent('Right.');
+    expect(screen.getByText(/temporal dead zone/)).toBeInTheDocument();
+  });
+
   it('opens the first step not passed when the link names only the lesson', async () => {
     const { navigator } = renderLearn(
       withDeps(<LearnStepPage pluginId="sql" lessonId="basics" />),
