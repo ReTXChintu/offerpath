@@ -1,0 +1,33 @@
+{
+  "id": "react",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "React",
+  "summary": "Components, state, keys, effects and cleanup, forms, context, custom hooks, memo and render counts, reducers, error boundaries, Suspense and React 19 actions.",
+  "topics": [
+    "react",
+    "react.js",
+    "reactjs",
+    "hooks",
+    "jsx",
+    "frontend",
+    "react 19"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+react@19+jsdom",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 512
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job tracker board",
+  "dependsOn": [],
+  "recommends": ["javascript", "testing"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
