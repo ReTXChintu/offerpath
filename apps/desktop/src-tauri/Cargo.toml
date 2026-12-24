@@ -36,3 +36,5 @@ dotenvy = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_Input_KeyboardAndMouse"] }
+# Practice call: the call's sound by WASAPI loopback, and the microphone.
+cpal = "0.18"

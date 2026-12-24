@@ -9,16 +9,20 @@ import {
   LivePracticeSession,
   MissionPage,
   MockInterviewPage,
+  PracticeCallPage,
   PrepDetail,
   ProgressPage,
   ProjectWorkspace,
   TechnologyView,
+  untagChunk,
+  type CallAudioCapture,
+  type CallSide,
   type LearnClient,
   type RequestOptions,
 } from '@offerpath/learn';
 import { EmptyState } from '@offerpath/ui';
 import { useParams } from '@tanstack/react-router';
-import { invoke } from '@tauri-apps/api/core';
+import { Channel, invoke } from '@tauri-apps/api/core';
 import type { ReactNode } from 'react';
 
 import { NavLink } from './shell/NavLink';
@@ -39,6 +43,7 @@ type Invoke = (command: string, args?: Record<string, unknown>) => Promise<unkno
  */
 export function tauriLearnClient(call: Invoke = invoke as Invoke): LearnClient {
   return {
+    callAudio: tauriCallAudio(call),
     async request<T>(path: string, options: RequestOptions = {}): Promise<T> {
       let reply: ApiReply;
       try {
@@ -115,6 +120,64 @@ export function tauriLearnClient(call: Invoke = invoke as Invoke): LearnClient {
   };
 }
 
+/** A channel's message as bytes: raw IPC gives an ArrayBuffer (or, in older paths, numbers). */
+function asBytes(data: unknown): Uint8Array | null {
+  if (data instanceof ArrayBuffer) return new Uint8Array(data);
+  if (ArrayBuffer.isView(data))
+    return new Uint8Array(data.buffer, data.byteOffset, data.byteLength);
+  if (Array.isArray(data)) return Uint8Array.from(data as number[]);
+  return null;
+}
+
+/**
+ * Practice call's capture (docs/practice-call.md): the Rust side records the
+ * call's sound (WASAPI loopback: the friend) and the microphone (the user)
+ * on one clock and streams both as tagged 24 kHz PCM16 chunks over a
+ * channel (`practice_call_start`). Windows only; elsewhere
+ * `practice_call_support` says so.
+ */
+export function tauriCallAudio(
+  call: Invoke = invoke as Invoke,
+  makeChannel: () => Channel<unknown> = () => new Channel<unknown>(),
+): CallAudioCapture {
+  let channel: Channel<unknown> | null = null;
+  const message = (e: unknown) =>
+    typeof e === 'string' ? e : ((e as { message?: string } | null)?.message ?? String(e));
+  return {
+    async supported() {
+      try {
+        const s = (await call('practice_call_support', {})) as {
+          supported: boolean;
+          reason: string | null;
+        };
+        return { supported: !!s?.supported, reason: s?.reason ?? null };
+      } catch (e) {
+        return { supported: false, reason: message(e) };
+      }
+    },
+    async start(onAudio: (side: CallSide, pcm: Uint8Array) => void) {
+      const ch = makeChannel();
+      ch.onmessage = (data) => {
+        const bytes = asBytes(data);
+        const chunk = bytes ? untagChunk(bytes) : null;
+        if (chunk) onAudio(chunk.side, chunk.pcm);
+      };
+      channel = ch;
+      try {
+        await call('practice_call_start', { channel: ch });
+      } catch (e) {
+        channel = null;
+        throw new Error(message(e));
+      }
+    },
+    async stop() {
+      if (channel) channel.onmessage = () => undefined;
+      channel = null;
+      await call('practice_call_stop', {});
+    },
+  };
+}
+
 /**
  * The learning side needs an account: its data lives on the server. Until
  * this desktop is signed in, say so and point at Settings → Account.
@@ -176,6 +239,11 @@ export function InterviewPrepRoute() {
 export function LivePracticeRoute() {
   const { sessionId } = useParams({ strict: false }) as { sessionId?: string };
   return <LivePracticeSession key={sessionId} sessionId={sessionId ?? ''} />;
+}
+
+export function PracticeCallRoute() {
+  const { callId } = useParams({ strict: false }) as { callId?: string };
+  return <PracticeCallPage key={callId} callId={callId ?? ''} />;
 }
 
 export function MockInterviewRoute() {

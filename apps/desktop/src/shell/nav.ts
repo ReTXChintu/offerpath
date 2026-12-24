@@ -51,6 +51,12 @@ export const GROW: NavSection = {
       icon: 'mic',
       keywords: 'partner listen microphone answers voice realtime',
     },
+    {
+      path: '/practice-call',
+      label: 'Practice call',
+      icon: 'volume',
+      keywords: 'friend whatsapp teams call feedback answers review headphones',
+    },
   ],
 };
 

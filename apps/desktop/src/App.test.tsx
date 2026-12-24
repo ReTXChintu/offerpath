@@ -12,7 +12,7 @@ import userEvent from '@testing-library/user-event';
 import { describe, expect, it, vi } from 'vitest';
 
 import { App } from './App';
-import { tauriLearnClient } from './learn';
+import { tauriCallAudio, tauriLearnClient } from './learn';
 
 vi.mock('@tauri-apps/api/core', () => ({ invoke: vi.fn(() => Promise.resolve(null)) }));
 vi.mock('@tauri-apps/api/event', () => ({ listen: vi.fn(() => Promise.resolve(() => {})) }));
@@ -320,5 +320,41 @@ describe('the desktop learning client', () => {
     await expect(client.download?.('/downloads/speaker-model/file')).rejects.toMatchObject({
       status: 0,
     });
+  });
+
+  it('captures a practice call through practice_call_start, side by side', async () => {
+    const channel = { onmessage: (_data: unknown) => undefined as void };
+    const call = vi.fn(async (command: string) =>
+      command === 'practice_call_support' ? { supported: true, reason: null } : undefined,
+    );
+    const audio = tauriCallAudio(call, () => channel as never);
+    await expect(audio.supported()).resolves.toEqual({ supported: true, reason: null });
+    const heard: [string, number[]][] = [];
+    await audio.start((side, pcm) => heard.push([side, [...pcm]]));
+    expect(call).toHaveBeenCalledWith('practice_call_start', { channel });
+    channel.onmessage(new Uint8Array([0, 1, 2]).buffer);
+    channel.onmessage(new Uint8Array([1, 3, 4]).buffer);
+    channel.onmessage(new Uint8Array([7, 3, 4]).buffer);
+    expect(heard).toEqual([
+      ['friend', [1, 2]],
+      ['you', [3, 4]],
+    ]);
+    await audio.stop();
+    expect(call).toHaveBeenCalledWith('practice_call_stop', {});
+  });
+
+  it("says why when the desktop can't capture a call", async () => {
+    const call = vi.fn(async (command: string) => {
+      if (command === 'practice_call_support') {
+        return { supported: false, reason: 'Practice call needs Windows for now.' };
+      }
+      throw 'No microphone was found.';
+    });
+    const audio = tauriCallAudio(call, () => ({ onmessage: null }) as never);
+    await expect(audio.supported()).resolves.toEqual({
+      supported: false,
+      reason: 'Practice call needs Windows for now.',
+    });
+    await expect(audio.start(() => undefined)).rejects.toThrow('No microphone was found.');
   });
 });

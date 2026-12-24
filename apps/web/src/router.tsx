@@ -9,6 +9,8 @@ import {
   InterviewSession,
   LivePracticeList,
   LivePracticeSession,
+  PracticeCallList,
+  PracticeCallPage,
   MissionPage,
   MockInterviewPage,
   Onboarding,
@@ -108,6 +110,13 @@ const routeTree = rootRoute.addChildren([
   page(
     '/live-practice/$sessionId',
     withParam('sessionId', (id) => <LivePracticeSession key={id} sessionId={id} />),
+  ),
+  // Practice call (docs/practice-call.md): it listens on the desktop only;
+  // here the past calls and their reviews.
+  page('/practice-call', PracticeCallList),
+  page(
+    '/practice-call/$callId',
+    withParam('callId', (id) => <PracticeCallPage key={id} callId={id} />),
   ),
   page('/progress', WebProgress),
   page('/onboarding', Onboarding),

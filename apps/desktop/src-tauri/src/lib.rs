@@ -3,6 +3,7 @@
 //! change notifications as Tauri events.
 
 mod commands;
+mod practice_call;
 mod tray;
 mod updates;
 
@@ -188,6 +189,8 @@ pub fn run() {
         .plugin(tauri_plugin_dialog::init())
         .plugin(tauri_plugin_notification::init())
         .plugin(tauri_plugin_updater::Builder::new().build())
+        // Practice call's capture of both sides of a call (practice_call.rs).
+        .manage(practice_call::CallCapture::default())
         // Closing the window hides it: this desktop runs the user's AI and
         // their job hunt, so it keeps running in the tray until Quit.
         .on_window_event(|window, event| {
@@ -251,6 +254,9 @@ pub fn run() {
             commands::show_notification,
             commands::start_voice_typing,
             commands::learn_api_download,
+            practice_call::practice_call_support,
+            practice_call::practice_call_start,
+            practice_call::practice_call_stop,
             commands::get_candidate_profile,
             commands::save_candidate_profile,
             commands::list_experiences,

@@ -13,6 +13,7 @@ import {
   InterviewGuide,
   InterviewPrepList,
   LivePracticeList,
+  PracticeCallList,
   Onboarding,
   PracticePage,
   PrepCreate,
@@ -39,6 +40,7 @@ import {
   InterviewPrepRoute,
   InterviewRoute,
   LivePracticeRoute,
+  PracticeCallRoute,
   MissionRoute,
   MockInterviewRoute,
   ProjectRoute,
@@ -88,6 +90,10 @@ const routeTree = rootRoute.addChildren([
   learn('/live-practice', LivePracticeList),
   learn('/live-practice/voice', VoiceSetupPage),
   learn('/live-practice/$sessionId', LivePracticeRoute),
+  // Practice call with a friend over WhatsApp or Teams (docs/practice-call.md):
+  // Rust captures the call's sound and the microphone.
+  learn('/practice-call', PracticeCallList),
+  learn('/practice-call/$callId', PracticeCallRoute),
   learn('/progress', DesktopProgress),
   learn('/onboarding', Onboarding),
   // The portfolio site's content (docs/portfolio.md): one path per tab.
