@@ -10,7 +10,9 @@ import { LearnDepsProvider, type LearnDeps } from './deps';
 import { hintText, solutionGate } from './help';
 import { LearnHome } from './LearnHome';
 import { LearnPluginPage } from './PluginPage';
+import { LearnPathPage } from './PathPage';
 import { LearnPluginsPage } from './PluginsPage';
+import { LearnProgressPage } from './ProgressPage';
 import { LearnStepPage } from './StepPage';
 
 const files: Record<string, string> = {
@@ -99,11 +101,12 @@ function summary(partial: Partial<LearnSummary> = {}): LearnSummary {
   };
 }
 
-function routes(s = summary()): RequestMock {
+function routes(s = summary(), preps: unknown[] = []): RequestMock {
   const request: RequestMock = vi.fn();
   request.mockImplementation(
     async (path: string, options?: { method?: string; body?: unknown }) => {
       if (path.startsWith('/playgrounds/summary')) return s;
+      if (path === '/interview-preps') return { preps };
       if (path.includes('/events')) {
         const body = options?.body as { type: string; contentHash: string };
         return {
@@ -342,5 +345,149 @@ describe('LearnPluginsPage', () => {
     expect(
       await within(screen.getByRole('article', { name: 'GraphQL' })).findByText('✓ Installed'),
     ).toBeInTheDocument();
+  });
+});
+
+const passedStep = (stepId: string, extra: Record<string, unknown> = {}) => ({
+  pluginId: 'sql',
+  stepId,
+  status: 'PASSED' as const,
+  contentHash: 'x',
+  attempts: 0,
+  hintsUsed: 0,
+  solutionSeen: false,
+  seconds: 120,
+  firstPassedAt: '2026-12-23T18:00:00.000Z',
+  lastAt: '2026-12-23T18:00:00.000Z',
+  ...extra,
+});
+
+describe('a step due for review', () => {
+  it('starts again from the starter and reports how the try went', async () => {
+    const runner = fakeRunner();
+    const { request } = renderLearn(
+      withDeps(<LearnStepPage pluginId="sql" lessonId="basics" stepId="select-basics" />, runner),
+      {
+        request: routes(
+          summary({
+            progress: [passedStep('basics/select-basics', { hintsUsed: 1 })],
+            review: [
+              {
+                pluginId: 'sql',
+                stepId: 'basics/select-basics',
+                reason: 'HINT',
+                dueAt: '2026-01-01T00:00:00.000Z',
+                repetitions: 1,
+                intervalDays: 1,
+                hasVariant: false,
+              },
+            ],
+          }),
+        ),
+      },
+    );
+    expect(await screen.findByText(/You found this step hard before/)).toBeInTheDocument();
+    expect(await screen.findByText('Columns are name')).toBeInTheDocument();
+    expect(runner.calls[0]).toBe('SELECT 1;\n');
+    fireEvent.click(screen.getByRole('button', { name: '1 · Hint' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Solution' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Put it in the editor' }));
+    await waitFor(() => {
+      const pass = request.mock.calls.find(
+        ([path, o]) =>
+          String(path).includes('/events') &&
+          (o as { body: { type: string } }).body.type === 'PASS',
+      );
+      expect((pass?.[1] as { body: unknown } | undefined)?.body).toMatchObject({
+        attempt: { hints: 1, solution: true },
+      });
+    });
+  });
+});
+
+describe('LearnPathPage', () => {
+  it('builds the path from picked skills, and shows every plugin by plugin', async () => {
+    window.localStorage.setItem(
+      'offerpath.learn.goalSkills',
+      JSON.stringify(['window functions', 'Kubernetes']),
+    );
+    renderLearn(<LearnPathPage />, {
+      request: routes(summary({ progress: [passedStep('windows/window-basics')] })),
+    });
+    const core = await screen.findByRole('region', { name: 'Core for this job' });
+    await waitFor(() => expect(core).toHaveTextContent('step 2 of 6'));
+    expect(within(core).getByText('SQL (PostgreSQL) · Window functions')).toBeInTheDocument();
+    expect(screen.getByText(/No plugin covers Kubernetes yet/)).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'By plugin' }));
+    expect(screen.getByRole('region', { name: 'GraphQL' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'SQL (PostgreSQL)' })).toHaveTextContent(
+      '0 of 13 lessons',
+    );
+  });
+
+  it('follows the next interview when there is one', async () => {
+    const tomorrow = new Date(Date.now() + 86_400_000).toISOString();
+    renderLearn(<LearnPathPage />, {
+      request: routes(summary(), [
+        {
+          id: 'p1',
+          company: 'Gravity',
+          role: 'Engineer',
+          scheduledAt: tomorrow,
+          technologies: ['PostgreSQL', 'GraphQL', 'AWS'],
+          lessons: [],
+        },
+      ]),
+    });
+    expect(
+      await screen.findByRole('button', { name: /By goal: Gravity interview/ }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/Skills from the job: PostgreSQL, GraphQL, AWS/)).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: 'Core for this job' })).toBeInTheDocument();
+    expect(screen.getByText(/No plugin covers AWS yet/)).toBeInTheDocument();
+  });
+});
+
+describe('LearnProgressPage', () => {
+  it('shows totals, readiness, weak spots, the calendar and the plugins', async () => {
+    window.localStorage.setItem('offerpath.learn.goalSkills', JSON.stringify(['GraphQL']));
+    const days = Array.from({ length: 35 }, (_, i) => ({
+      date: new Date(Date.UTC(2026, 10, 20 + i)).toISOString().slice(0, 10),
+      minutes: i % 2 ? 25 : 0,
+      steps: 0,
+      goalMet: i % 2 === 1,
+    }));
+    renderLearn(<LearnProgressPage />, {
+      request: routes(
+        summary({
+          today: days[34]!,
+          days,
+          progress: [
+            passedStep('basics/select-basics'),
+            passedStep('basics/null-logic', { hintsUsed: 2 }),
+          ],
+          review: [
+            {
+              pluginId: 'sql',
+              stepId: 'basics/null-logic',
+              reason: 'HINT',
+              dueAt: '2027-01-30T00:00:00.000Z',
+              repetitions: 1,
+              intervalDays: 6,
+              hasVariant: false,
+            },
+          ],
+        }),
+      ),
+    });
+    const totals = await screen.findByRole('region', { name: 'Totals' });
+    await waitFor(() => expect(totals).toHaveTextContent('2steps done'));
+    expect(totals).toHaveTextContent('50%checks passed on the first try');
+    expect(screen.getByLabelText('GraphQL: 0%')).toBeInTheDocument();
+    expect(screen.getByText('opened a hint')).toBeInTheDocument();
+    expect(screen.getByRole('img', { name: /17 days with the goal met/ })).toBeInTheDocument();
+    const table = screen.getByRole('table');
+    expect(within(table).getByText('2 / 48')).toBeInTheDocument();
   });
 });

@@ -507,3 +507,100 @@
     border-right: 0;
   }
 }
+
+/* ---- Today's Learn card ---- */
+
+.today-learn-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  padding: 12px 14px;
+}
+
+.lp-num {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: var(--surface);
+  border: 1px solid var(--border-strong);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.lp-week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 8px;
+}
+
+.lp-week-day {
+  width: 100%;
+  height: 28px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+}
+
+.lp-week-day.is-some {
+  background: color-mix(in srgb, var(--success) 25%, transparent);
+}
+
+.lp-week-day.is-met {
+  background: var(--success);
+}
+
+.lp-week-day.is-today {
+  outline: 2px solid var(--primary);
+}
+
+/* ---- the path ---- */
+
+.lp-stage {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.lp-stage.is-here {
+  border-color: var(--primary-border);
+}
+
+.lp-path-item {
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px 14px;
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  text-align: left;
+  color: inherit;
+  font: inherit;
+  width: 100%;
+}
+
+button.lp-path-item {
+  cursor: pointer;
+}
+
+button.lp-path-item:hover {
+  border-color: var(--border-strong);
+}
+
+.lp-skill-row {
+  display: grid;
+  grid-template-columns: minmax(110px, 180px) minmax(0, 1fr) 48px;
+  gap: 12px;
+  align-items: center;
+  font-size: 14px;
+}
+
+.lp-metric {
+  font-size: 26px;
+  font-weight: 700;
+}

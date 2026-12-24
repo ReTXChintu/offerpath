@@ -128,6 +128,7 @@ function StepView({
   const isCode = step.kind === 'code';
 
   const [code, setCode] = useState(() => readDraft(pluginId, step.key) ?? step.starter ?? '');
+  const reviewStart = useRef(false);
   const [run, setRun] = useState<CheckRun | null>(null);
   const [running, setRunning] = useState(false);
   const [hintsOpen, setHintsOpen] = useState(0);
@@ -135,7 +136,18 @@ function StepView({
   const [gateReason, setGateReason] = useState<string | null>(null);
   const [passedNow, setPassedNow] = useState(false);
   const lastCheckEvent = useRef(0);
-  const passed = passedNow || isPassed(mine);
+  // How this try goes, for spaced review: red runs reported, hints, the solution.
+  const attempt = useRef({ failedRuns: 0, hints: 0, solution: false });
+  // A step due for review starts again from the starter and counts as a new try.
+  const [reviewing] = useState(() =>
+    (summary.data?.review ?? []).some(
+      (r) =>
+        r.pluginId === pluginId &&
+        r.stepId === step.key &&
+        new Date(r.dueAt).getTime() <= Date.now(),
+    ),
+  );
+  const passed = passedNow || (!reviewing && isPassed(mine));
 
   // START when the step opens; the time spent is sent with each event and when it closes.
   useEffect(() => {
@@ -158,10 +170,15 @@ function StepView({
           writeDraft(pluginId, step.key, null);
           if (!passedNow) {
             setPassedNow(true);
-            send('PASS', { ms: clock.take(), contentHash: step.contentHash });
+            send('PASS', {
+              ms: clock.take(),
+              contentHash: step.contentHash,
+              attempt: { ...attempt.current },
+            });
           }
         } else if (Date.now() - lastCheckEvent.current > CHECK_EVENT_EVERY_MS && !result.stopped) {
           lastCheckEvent.current = Date.now();
+          attempt.current.failedRuns++;
           send('CHECK', {
             ms: clock.take(),
             contentHash: step.contentHash,
@@ -174,6 +191,14 @@ function StepView({
     },
     [runner, isCode, step, pluginId, passedNow, send, clock],
   );
+
+  // A review starts from the starter, not the last code.
+  useEffect(() => {
+    if (reviewing && !reviewStart.current && step.starter !== undefined) {
+      reviewStart.current = true;
+      setCode(step.starter);
+    }
+  }, [reviewing, step.starter]);
 
   // Checks run by themselves 0.7 s after typing stops (and once the runner is there).
   useEffect(() => {
@@ -189,6 +214,7 @@ function StepView({
 
   const openHint = () => {
     setHintsOpen((n) => Math.min(step.hints.length, n + 1));
+    attempt.current.hints++;
     send('HINT', { ms: clock.take(), contentHash: step.contentHash });
   };
 
@@ -205,7 +231,10 @@ function StepView({
     }
     setGateReason(null);
     setSolutionOpen(true);
-    if (!passed) send('SOLUTION', { ms: clock.take(), contentHash: step.contentHash });
+    if (!passed) {
+      attempt.current.solution = true;
+      send('SOLUTION', { ms: clock.take(), contentHash: step.contentHash });
+    }
   };
 
   const next = nextOf(plugin, lesson, step);
@@ -309,6 +338,12 @@ function StepView({
             {step.minutes ? ` · about ${step.minutes} min` : ''}
           </div>
           <h1>{step.title}</h1>
+          {reviewing && !passedNow && (
+            <div className="lp-help" role="note">
+              <strong>Review.</strong> You found this step hard before. Solve it again from the
+              start; it comes back later, further apart, until it feels easy.
+            </div>
+          )}
           {stepIndex === 1 && lesson.concept && <LessonMarkdown content={lesson.concept} />}
           {step.concept && <LessonMarkdown content={step.concept} />}
           {step.interview && (

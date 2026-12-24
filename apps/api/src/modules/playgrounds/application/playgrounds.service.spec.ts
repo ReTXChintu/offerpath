@@ -11,7 +11,7 @@ function fakePrisma(goal = 20) {
   const steps = new Map<string, Row>();
   const days = new Map<string, Row>();
   const plugins = new Map<string, Row>();
-  const reviews: Row[] = [];
+  const reviews = new Map<string, Row>();
   const apply = (row: Row, data: Row) => {
     for (const [k, v] of Object.entries(data)) {
       if (v && typeof v === 'object' && 'increment' in (v as Row)) {
@@ -116,9 +116,22 @@ function fakePrisma(goal = 20) {
         if (row) apply(row, data);
       },
     },
-    reviewItem: { findMany: async () => reviews },
+    reviewItem: {
+      findMany: async ({ where }: { where: { userId: string } }) =>
+        [...reviews.values()].filter((r) => r.userId === where.userId),
+      findUnique: async ({ where }: { where: { userId_pluginId_stepId: never } }) =>
+        reviews.get(stepKey(where.userId_pluginId_stepId)) ?? null,
+      create: async ({ data }: { data: Row }) => {
+        reviews.set(stepKey(data as never), { variant: null, ...data });
+      },
+      update: async ({ where, data }: { where: { userId_pluginId_stepId: never }; data: Row }) =>
+        apply(reviews.get(stepKey(where.userId_pluginId_stepId))!, data),
+      delete: async ({ where }: { where: { userId_pluginId_stepId: never } }) => {
+        reviews.delete(stepKey(where.userId_pluginId_stepId));
+      },
+    },
   };
-  return { prisma: prisma as unknown as PrismaService, steps, days, plugins };
+  return { prisma: prisma as unknown as PrismaService, steps, days, plugins, reviews };
 }
 
 const config = { env: { APP_TIMEZONE: 'Asia/Kolkata' } } as unknown as AppConfig;
@@ -161,6 +174,47 @@ describe('PlaygroundsService', () => {
     });
     expect(again.today).toMatchObject({ date: '2026-12-24', steps: 1, minutes: 1 });
     expect([...days.values()]).toHaveLength(1);
+  });
+
+  it('puts a hard step in review for tomorrow, and reschedules it when reviewed', async () => {
+    const { prisma, reviews } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    const pass = (attempt: { failedRuns: number; hints: number; solution: boolean }, at: Date) =>
+      svc.recordEvent('u1', 'sql', 'joins/left-join', { ...base, type: 'PASS', attempt }, at);
+
+    await pass({ failedRuns: 0, hints: 0, solution: false }, NOW);
+    expect(reviews.size).toBe(0);
+
+    await svc.recordEvent(
+      'u1',
+      'sql',
+      'joins/anti-join',
+      { ...base, type: 'PASS', attempt: { failedRuns: 0, hints: 1, solution: false } },
+      NOW,
+    );
+    const item = [...reviews.values()][0]!;
+    expect(item).toMatchObject({ stepId: 'joins/anti-join', reason: 'HINT', repetitions: 1 });
+    expect((item.dueAt as Date).getTime() - NOW.getTime()).toBe(86_400_000);
+    expect((await svc.summary('u1', 'Asia/Kolkata')).review).toHaveLength(1);
+
+    // Not due yet: nothing changes. Due: rescheduled further out.
+    await svc.recordEvent(
+      'u1',
+      'sql',
+      'joins/anti-join',
+      { ...base, type: 'PASS', attempt: { failedRuns: 0, hints: 0, solution: false } },
+      NOW,
+    );
+    expect(item.repetitions).toBe(1);
+    const later = new Date(NOW.getTime() + 2 * 86_400_000);
+    await svc.recordEvent(
+      'u1',
+      'sql',
+      'joins/anti-join',
+      { ...base, type: 'PASS', attempt: { failedRuns: 0, hints: 0, solution: false } },
+      later,
+    );
+    expect(item).toMatchObject({ repetitions: 2, intervalDays: 6 });
   });
 
   it('caps the time one event can add', async () => {

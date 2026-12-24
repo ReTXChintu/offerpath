@@ -35,6 +35,8 @@ export interface StepEventInput {
   pluginVersion: string;
   /** The device's IANA time zone, for the learning day. */
   tz?: string;
+  /** With PASS: how this try went, for spaced review. */
+  attempt?: { failedRuns: number; hints: number; solution: boolean };
 }
 
 export interface InstalledPluginView {
@@ -62,6 +64,7 @@ export interface LearnSummary {
   progress: StepProgressView[];
   /** null until the user first installs or removes a plugin: the built-ins count as installed. */
   installed: InstalledPluginView[] | null;
+  /** Every step in spaced review, soonest due first (due when `dueAt` has passed). */
   review: ReviewItemView[];
 }
 

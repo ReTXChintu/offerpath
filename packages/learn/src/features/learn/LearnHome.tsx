@@ -1,12 +1,12 @@
 import { Alert, Button, Spinner } from '@offerpath/ui';
 import type { CataloguePlugin } from '@offerpath/plugins';
-import type { ReactNode } from 'react';
 
 import { describeError } from '../../components/AiOffline';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
-import { installedIds, progressMap, useCatalogue, useLearnSummary } from './data';
-import { continueTarget, findRef, pluginCounts, stepMinutes } from './outline';
+import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } from './data';
+import { dueReview, goalPathFor, useLearnGoal } from './goal';
+import { continueTarget, pluginCounts, stepMinutes } from './outline';
 import { Bar, GoalRing, RunsBadge } from './parts';
 import { useLearnDark } from './theme';
 
@@ -19,7 +19,7 @@ const dayTime = (now: Date) =>
  * `/learn`: today's goal and streak, where to pick up, what to review, and
  * the installed plugins. Learn is dark unless the user chose Light.
  */
-export function LearnHome({ forInterview }: { forInterview?: ReactNode } = {}) {
+export function LearnHome() {
   useLearnDark();
   const navigate = useLearnNavigate();
   const summary = useLearnSummary();
@@ -28,13 +28,7 @@ export function LearnHome({ forInterview }: { forInterview?: ReactNode } = {}) {
   const plugins = all.filter((p) => installed.has(p.manifest.id));
   const target = continueTarget(summary.data, plugins);
   const s = summary.data;
-  const review = (s?.review ?? [])
-    .map((r) => {
-      const plugin = all.find((p) => p.manifest.id === r.pluginId);
-      const ref = plugin && findRef(plugin, r.stepId);
-      return ref ? { item: r, ref } : null;
-    })
-    .filter((x) => x !== null);
+  const review = dueReview(s, plugins);
 
   return (
     <div className="lp-page">
@@ -178,7 +172,7 @@ export function LearnHome({ forInterview }: { forInterview?: ReactNode } = {}) {
           )}
         </article>
 
-        {forInterview}
+        <InterviewCard />
       </section>
 
       <section aria-labelledby="lp-plugins-h" className="col g4">
@@ -230,5 +224,88 @@ function PluginCard({
         <Bar percent={counts.percent} done={counts.done === counts.total && counts.total > 0} />
       </div>
     </button>
+  );
+}
+
+/** "For your next interview": the goal path's next lessons, from the job's skills. */
+function InterviewCard() {
+  const navigate = useLearnNavigate();
+  const goal = useLearnGoal();
+  const summary = useLearnSummary();
+  const all = useCatalogue();
+  const install = useInstall();
+  if (goal.kind === 'none') {
+    return (
+      <article className="lp-card">
+        <div className="lp-eyebrow" style={{ color: 'var(--highlight)' }}>
+          A path by goal
+        </div>
+        <p className="t-body lp-muted" style={{ margin: 0 }}>
+          Prepare for an interview, or pick the skills you want, and Learn lays out one path across
+          your plugins.
+        </p>
+        <div>
+          <LearnLink to={learnPaths.learnPath}>Choose skills</LearnLink>
+        </div>
+      </article>
+    );
+  }
+  const path = goalPathFor(goal, all, summary.data);
+  const items = path.stages
+    .filter((st) => st.id === 'core' || st.id === 'next')
+    .flatMap((st) => st.items)
+    .slice(0, 3);
+  return (
+    <article className="lp-card">
+      <div className="lp-eyebrow" style={{ color: 'var(--highlight)' }}>
+        {goal.kind === 'interview' ? `For your ${goal.label}` : 'For your skills'}
+      </div>
+      <p className="t-small lp-muted" style={{ margin: 0 }}>
+        {goal.kind === 'interview'
+          ? 'The job asks for these. Picked from the job description.'
+          : 'Picked from the skills you chose.'}
+      </p>
+      {items.length ? (
+        items.map((i) => (
+          <div key={`${i.pluginId}/${i.lessonId}`} className="lp-row">
+            {i.installed ? (
+              <LearnLink
+                to={learnPaths.learnLesson(i.pluginId, i.lessonId, i.nextStepKey?.split('/')[1])}
+              >
+                {i.pluginTitle} · {i.title}
+              </LearnLink>
+            ) : (
+              <span>
+                {i.pluginTitle} · {i.title}
+              </span>
+            )}
+            {i.installed ? (
+              <span className="lp-faint">
+                {i.state === 'started' ? `step ${i.done + 1} of ${i.total}` : 'not started'}
+              </span>
+            ) : (
+              <Button
+                size="xs"
+                variant="ghost"
+                onClick={() => install.mutate({ pluginId: i.pluginId, install: true })}
+              >
+                Install {i.pluginTitle}
+              </Button>
+            )}
+          </div>
+        ))
+      ) : (
+        <p className="t-small lp-muted" style={{ margin: 0 }}>
+          {path.uncovered.length
+            ? `No plugin covers ${path.uncovered.join(', ')} yet.`
+            : 'Everything on this path is done.'}
+        </p>
+      )}
+      <div>
+        <Button variant="ghost" size="sm" onClick={() => navigate(learnPaths.learnPath)}>
+          See the whole path
+        </Button>
+      </div>
+    </article>
   );
 }

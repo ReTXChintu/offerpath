@@ -26,8 +26,8 @@ import {
 } from '../../lib/plan';
 import { useStartInterview } from '../../lib/queries';
 import { UpcomingPreps } from '../interview-prep/UpcomingPreps';
+import { TodayLearnCard } from '../learn/TodayLearnCard';
 import { MissionCard } from '../mission/MissionCard';
-import { RoutineSection } from '../routine/RoutineSection';
 
 /**
  * Today: the home screen (plan sections 3 and 5.2).
@@ -95,11 +95,10 @@ export function TodayPage({ agent }: { agent?: ReactNode }) {
         <div className="col g5" style={{ minWidth: 0 }}>
           <Panel>
             <MissionCard />
-            {/* The full plan is there for whoever wants more; it never nags. */}
-            <details className="today-more">
-              <summary>More to learn, if you feel like it</summary>
-              <RoutineSection routine={plan.learning} />
-            </details>
+          </Panel>
+          {/* Learn's routine (docs/learn.md): mission, unfinished, review, interview, next. */}
+          <Panel>
+            <TodayLearnCard />
           </Panel>
           <HuntTodos plan={plan} />
           <UpcomingPreps />

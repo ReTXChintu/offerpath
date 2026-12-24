@@ -3,6 +3,9 @@ import type { AppConfig } from '@offerpath/config';
 import {
   addDaysToKey,
   computeStreak,
+  firstReview,
+  nextReview,
+  reviewReason,
   MAX_EVENT_MS,
   minutesOf,
   type InstalledPluginView,
@@ -160,9 +163,10 @@ export class PlaygroundsService {
       }));
   }
 
-  async reviewDue(userId: string, now = new Date()): Promise<ReviewItemView[]> {
+  /** Every step in review, soonest first; the pages show the due ones today. */
+  async review(userId: string): Promise<ReviewItemView[]> {
     const rows = await this.prisma.reviewItem.findMany({
-      where: { userId, dueAt: { lte: now } },
+      where: { userId },
       orderBy: { dueAt: 'asc' },
       take: 50,
     });
@@ -185,7 +189,7 @@ export class PlaygroundsService {
       this.streakFor(userId, today),
       this.progress(userId),
       this.installed(userId),
-      this.reviewDue(userId),
+      this.review(userId),
     ]);
     return {
       goalMinutes,
@@ -244,6 +248,8 @@ export class PlaygroundsService {
       },
     });
 
+    if (passed) await this.reviewAfterPass(userId, pluginId, stepId, input, now);
+
     const today = this.todayKey(input.tz, now);
     const goal = await this.goalMinutes(userId);
     const date = dateOf(today);
@@ -288,6 +294,60 @@ export class PlaygroundsService {
       data: { removedAt: new Date() },
     });
     return (await this.installed(userId)) ?? [];
+  }
+
+  /**
+   * Spaced review (packages/playgrounds loop/review.ts): a pass that was hard
+   * (red runs, a hint, the solution) puts the step in review for tomorrow; a
+   * pass of a due review reschedules it with SM-2, or takes it out after
+   * clean reviews.
+   */
+  private async reviewAfterPass(
+    userId: string,
+    pluginId: string,
+    stepId: string,
+    input: StepEventInput,
+    now: Date,
+  ) {
+    const attempt = input.attempt ?? { failedRuns: 0, hints: 0, solution: false };
+    const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
+    const item = await this.prisma.reviewItem.findUnique({ where });
+    if (item) {
+      if (item.dueAt > now) return;
+      const next = nextReview(item, attempt, true, now);
+      if (next.graduated) {
+        await this.prisma.reviewItem.delete({ where });
+        return;
+      }
+      await this.prisma.reviewItem.update({
+        where,
+        data: {
+          easeFactor: next.easeFactor,
+          intervalDays: next.intervalDays,
+          repetitions: next.repetitions,
+          lapses: next.lapses,
+          dueAt: next.dueAt,
+          lastReviewedAt: now,
+        },
+      });
+      return;
+    }
+    const reason = reviewReason(attempt);
+    if (!reason) return;
+    const first = firstReview(now);
+    await this.prisma.reviewItem.create({
+      data: {
+        userId,
+        pluginId,
+        stepId,
+        reason,
+        easeFactor: first.easeFactor,
+        intervalDays: first.intervalDays,
+        repetitions: first.repetitions,
+        lapses: first.lapses,
+        dueAt: first.dueAt,
+      },
+    });
   }
 
   /** The plugins this server knows: the built-in catalogue (a registry comes in phase 4). */

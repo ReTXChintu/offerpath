@@ -35,6 +35,13 @@ const eventSchema = z.object({
   contentHash: z.string().min(1).max(64),
   pluginVersion: z.string().min(1).max(40),
   tz: z.string().max(60).optional(),
+  attempt: z
+    .object({
+      failedRuns: z.number().int().min(0).max(10_000),
+      hints: z.number().int().min(0).max(100),
+      solution: z.boolean(),
+    })
+    .optional(),
 });
 
 const tzSchema = z.object({ tz: z.string().max(60).optional() });

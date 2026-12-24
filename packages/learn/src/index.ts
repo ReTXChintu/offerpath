@@ -109,5 +109,8 @@ export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
 export { LearnHome } from './features/learn/LearnHome';
 export { LearnPluginPage } from './features/learn/PluginPage';
 export { LearnPluginsPage } from './features/learn/PluginsPage';
+export { LearnPathPage } from './features/learn/PathPage';
+export { LearnProgressPage } from './features/learn/ProgressPage';
+export { TodayLearnCard } from './features/learn/TodayLearnCard';
 export { LearnStepPage } from './features/learn/StepPage';
 export { LearnDepsProvider, type LearnDeps } from './features/learn/deps';

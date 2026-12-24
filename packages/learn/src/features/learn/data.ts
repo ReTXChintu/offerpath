@@ -116,15 +116,26 @@ export function useStepEvents(plugin: Plugin | null | undefined, stepKey: string
         { method: 'POST', body: input },
       );
     },
-    onSuccess: (reply) => {
+    onSuccess: (reply, input) => {
       queryClient.setQueryData<LearnSummary>(learnKeys.summary, (old) =>
         old ? mergeEvent(old, reply) : old,
       );
+      // A pass can add or move a review item.
+      if (input.type === 'PASS')
+        void queryClient.invalidateQueries({ queryKey: learnKeys.summary });
     },
   });
   const { mutate } = mutation;
   return useCallback(
-    (type: StepEventType, extra: { ms?: number; failedChecks?: string[]; contentHash: string }) => {
+    (
+      type: StepEventType,
+      extra: {
+        ms?: number;
+        failedChecks?: string[];
+        contentHash: string;
+        attempt?: StepEventInput['attempt'];
+      },
+    ) => {
       if (!plugin) return;
       mutate({
         type,
