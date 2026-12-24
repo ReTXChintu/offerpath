@@ -15,7 +15,8 @@ sees for an answer. Each question and its answer is saved to review later.
 It's for practice with a partner, never for a real interview.
 
 The desktop app and the web app do the same with the laptop on the table
-(Learn → Live practice, and "Practise live with a partner" on a prep); see
+(Learn → Interview practice → With a partner → "In the same room", and
+"Practise" on a prep, which opens that hub; `/live-practice` redirects there); see
 [Desktop and web](#desktop-and-web). Everything below about "the phone"
 applies to them too. One voiceprint per account serves every device.
 

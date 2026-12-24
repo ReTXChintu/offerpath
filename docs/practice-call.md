@@ -11,7 +11,10 @@ After the user has answered a question, the app shows feedback on **their own
 answer**. After the call, a full review. **Desktop only, Windows for now.**
 The web app shows past calls and their reviews; the phone has nothing.
 
-Learn → Practice call, and "Practise on a call" on a ready prep.
+Learn → Interview practice → With a partner → "Monitor a WhatsApp or Teams
+call" (the Practice hub, `docs/mock-interview.md`), and "Practise" on a ready
+prep, which opens the hub with that prep. The old `/practice-call` address
+opens the hub with this option chosen; a call keeps `/practice-call/:id`.
 
 ## The hard rule: never an answer before the user's own
 

@@ -50,6 +50,15 @@ curl -L -o apps/api/downloads/models/wespeaker_en_voxceleb_resnet34_LM.onnx \
 sha256sum apps/api/downloads/models/*.onnx   # e9848563da86f263117134dfd7ad63c92355b37de492b55e325400c9d9c39012
 ```
 
+Voice mock interviews' camera coaching needs two MediaPipe models (Face Landmarker and Pose Landmarker lite, Apache-2.0). Nothing to do by hand: the first time a device asks for one, the API fetches it from Google's MediaPipe model storage into `downloads/models/vision/` and keeps it only if its pinned sha256 matches (`vision-models.service.ts`). The server needs outbound HTTPS to `storage.googleapis.com` once; to place them yourself instead:
+
+```bash
+mkdir -p apps/api/downloads/models/vision && cd apps/api/downloads/models/vision
+curl -LO https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
+curl -LO https://storage.googleapis.com/mediapipe-models/pose_landmarker/pose_landmarker_lite/float16/1/pose_landmarker_lite.task
+sha256sum *.task   # 64184e22…bc9ff face, 59929e1d…d574a pose
+```
+
 Open both ports in the firewall. Check: `curl http://<ip>:50005/api/v1/health/live` prints `{"status":"ok"}` and the web app loads at `http://<ip>:50004/`.
 
 PM2 runs `offerpath-api`, `offerpath-web` (static files) and `offerpath-sandbox`, one instance each. Device presence and the hub live in memory, so never cluster the API. Day to day: `pnpm server:status | server:logs | server:restart | server:update`.
@@ -64,7 +73,7 @@ PM2 runs `offerpath-api`, `offerpath-web` (static files) and `offerpath-sandbox`
 | Web app | `node scripts/serve-web.mjs` | `/` on `OFFERPATH_WEB_PORT` |
 | Sandbox | `node apps/sandbox/dist/main.js` | none |
 
-`/data/downloads` holds the app builds, with the speaker model in `models/`. Keep the files' dates when copying them: the API offers the newest.
+`/data/downloads` holds the app builds, with the speaker model in `models/` and the vision models in `models/vision/`. Keep the files' dates when copying them: the API offers the newest.
 
 ## 2. GitHub secrets
 
