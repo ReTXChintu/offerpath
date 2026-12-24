@@ -1,0 +1,30 @@
+{
+  "id": "graphql",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "GraphQL",
+  "summary": "Write queries, then your own schema and resolvers. Errors, partial failure, DataLoader, pagination.",
+  "topics": [
+    "graphql",
+    "apollo",
+    "graphql-yoga",
+    "api",
+    "apis",
+    "dataloader"
+  ],
+  "runtime": {
+    "kind": "wasm-js",
+    "engine": "quickjs+graphql-js@16",
+    "lib": "lib.js",
+    "timeoutMs": 8000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "a jobs board API",
+  "dependsOn": [],
+  "recommends": [],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/graphql"
+}

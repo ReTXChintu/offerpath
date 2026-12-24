@@ -1,0 +1,8 @@
+# TODO: 1) declare a variable $id of type ID! after the name GetUser
+#       2) use $id instead of the hard-coded "1"
+query GetUser {
+  user(id: "1") {
+    name
+    email
+  }
+}

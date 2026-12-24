@@ -151,3 +151,12 @@ export { MissionCard } from './features/mission/MissionCard';
 export { MissionPage } from './features/mission/MissionPage';
 export { TodayPage } from './features/today/TodayPage';
 export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
+// The new Learn: playground plugins (docs/learn.md).
+export { LearnHome } from './features/learn/LearnHome';
+export { LearnPluginPage } from './features/learn/PluginPage';
+export { LearnPluginsPage } from './features/learn/PluginsPage';
+export { LearnPathPage } from './features/learn/PathPage';
+export { LearnProgressPage } from './features/learn/ProgressPage';
+export { TodayLearnCard } from './features/learn/TodayLearnCard';
+export { LearnStepPage } from './features/learn/StepPage';
+export { LearnDepsProvider, type LearnDeps } from './features/learn/deps';

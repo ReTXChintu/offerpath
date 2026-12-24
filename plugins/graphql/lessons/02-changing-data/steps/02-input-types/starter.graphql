@@ -1,0 +1,8 @@
+# TODO: declare $input: CreatePostInput! and pass it to createPost.
+# TODO: also ask for status and the author's name.
+mutation CreatePost {
+  createPost(input: { title: "Hard-coded", body: "Hard-coded", authorId: "1" }) {
+    id
+    title
+  }
+}

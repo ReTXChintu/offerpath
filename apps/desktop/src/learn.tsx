@@ -6,6 +6,8 @@ import {
   ExerciseWorkspace,
   FunnelPanel,
   InterviewSession,
+  LearnPluginPage,
+  LearnStepPage,
   LivePracticeSession,
   MissionPage,
   MockInterviewPage,
@@ -227,6 +229,24 @@ export function MissionRoute() {
   const { missionId } = useParams({ strict: false }) as { missionId?: string };
   return <MissionPage key={missionId} missionId={missionId ?? ''} />;
 }
+export function LearnPluginRoute() {
+  const { pluginId } = useParams({ strict: false }) as { pluginId?: string };
+  return <LearnPluginPage key={pluginId} pluginId={pluginId ?? ''} />;
+}
+
+/** One Learn step; the page stays mounted between steps of a plugin (its runner stays warm). */
+export function LearnStepRoute() {
+  const p = useParams({ strict: false }) as Record<string, string | undefined>;
+  return (
+    <LearnStepPage
+      key={p.pluginId}
+      pluginId={p.pluginId ?? ''}
+      lessonId={p.lessonId ?? ''}
+      stepId={p.stepId}
+    />
+  );
+}
+
 export function InterviewRoute() {
   const { interviewId } = useParams({ strict: false }) as { interviewId?: string };
   return <InterviewSession key={interviewId} interviewId={interviewId ?? ''} />;

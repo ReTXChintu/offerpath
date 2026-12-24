@@ -387,6 +387,14 @@ export function pathFor(link: { page: string; id?: string }): string {
       return learnPaths.roadmap;
     case 'learn':
       return learnPaths.learn;
+    case 'learn-lesson': {
+      // START_LESSON: "pluginId/lessonId", or a plugin alone.
+      const [pluginId, lessonId] = (link.id ?? '').split('/');
+      if (!pluginId) return learnPaths.learn;
+      return lessonId
+        ? learnPaths.learnLesson(pluginId, lessonId)
+        : learnPaths.learnPlugin(pluginId);
+    }
     case 'practice':
       return learnPaths.practice;
     case 'progress':

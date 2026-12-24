@@ -1,0 +1,8 @@
+query {
+  user(id: "3") {
+    name
+  }
+  posts(limit: 2) {
+    title
+  }
+}

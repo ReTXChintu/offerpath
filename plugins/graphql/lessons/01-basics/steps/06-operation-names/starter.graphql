@@ -1,0 +1,8 @@
+# TODO: give this operation the name UserNames
+query {
+  users {
+    name
+  }
+}
+
+# TODO: add a second operation named PostTitles that gets the title of every post

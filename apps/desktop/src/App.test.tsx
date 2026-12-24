@@ -227,7 +227,6 @@ describe('desktop shell', () => {
   it('opens on Today, the daily plan, with the local agent beside it', async () => {
     renderApp('/');
     expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
-    expect(await screen.findByText('Closures')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start my day' })).toBeInTheDocument();
     expect(screen.getByText('Agent on this desktop')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start a job hunt' })).toBeInTheDocument();

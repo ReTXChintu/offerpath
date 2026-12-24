@@ -1,0 +1,7 @@
+query {
+  # TODO: change this to the user with id "3"
+  user(id: "1") {
+    name
+  }
+  # TODO: add posts with limit 2, and ask for title
+}

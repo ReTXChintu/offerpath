@@ -22,6 +22,7 @@ import { PracticeCallModule } from './modules/practice-call/practice-call.module
 import { PracticeRoomModule } from './modules/practice-room/practice-room.module.js';
 import { InterviewsModule } from './modules/interviews/interviews.module.js';
 import { OnboardingModule } from './modules/onboarding/onboarding.module.js';
+import { PlaygroundsModule } from './modules/playgrounds/playgrounds.module.js';
 import { ProgressModule } from './modules/progress/progress.module.js';
 import { ProjectsModule } from './modules/projects/projects.module.js';
 import { RecallModule } from './modules/recall/recall.module.js';
@@ -87,6 +88,9 @@ import { TodayModule } from './modules/today/today.module.js';
     // A practice room with a friend, over WebRTC (docs/practice-room.md)
     PracticeRoomModule,
     PortfolioModule,
+
+    // Learn: playground plugins (docs/learn.md)
+    PlaygroundsModule,
   ],
 })
 export class AppModule {}

@@ -8,6 +8,12 @@ import {
   InterviewPrepList,
   InterviewSession,
   hubSearch,
+  LearnHome,
+  LearnPluginPage,
+  LearnPathPage,
+  LearnPluginsPage,
+  LearnProgressPage,
+  LearnStepPage,
   LivePracticeSession,
   PRACTICE_REDIRECTS,
   PracticeCallPage,
@@ -97,9 +103,20 @@ const routeTree = rootRoute.addChildren([
   // The learning side: the same @offerpath/learn pages as the desktop.
   page('/calendar', CalendarPage),
   page('/roadmap', RoadmapPage),
-  page('/learn', Technologies),
+  // Learn: playground plugins (docs/learn.md); the old Learn is at /learn-classic.
+  page('/learn', () => <LearnHome />),
+  page('/learn/plugins', LearnPluginsPage),
+  page('/learn/path', LearnPathPage),
+  page('/learn/progress', LearnProgressPage),
   page(
-    '/learn/$technologyId',
+    '/learn/$pluginId',
+    withParam('pluginId', (id) => <LearnPluginPage key={id} pluginId={id} />),
+  ),
+  page('/learn/$pluginId/$lessonId', LearnStepRoute),
+  page('/learn/$pluginId/$lessonId/$stepId', LearnStepRoute),
+  page('/learn-classic', Technologies),
+  page(
+    '/learn-classic/$technologyId',
     withParam('technologyId', (id) => <TechnologyView technologyId={id} />),
   ),
   page(
@@ -188,6 +205,19 @@ const routeTree = rootRoute.addChildren([
   ),
   page('/settings', SettingsPage),
 ]);
+
+/** One Learn step; the page stays mounted between steps of a plugin (its runner stays warm). */
+function LearnStepRoute() {
+  const p = useParams({ strict: false }) as Record<string, string | undefined>;
+  return (
+    <LearnStepPage
+      key={p.pluginId}
+      pluginId={p.pluginId ?? ''}
+      lessonId={p.lessonId ?? ''}
+      stepId={p.stepId}
+    />
+  );
+}
 
 export function createAppRouter(history: RouterHistory = createBrowserHistory()) {
   return createRouter({ routeTree, history, defaultPreload: 'intent' });

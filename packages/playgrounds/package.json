@@ -1,0 +1,47 @@
+{
+  "name": "@offerpath/playgrounds",
+  "version": "0.10.23",
+  "private": true,
+  "description": "Learn's playground plugins: the plugin format, its loader, the check result type, the runners (PGlite and QuickJS) and the daily loop's rules.",
+  "type": "module",
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js",
+      "require": "./dist/index.cjs"
+    },
+    "./browser": {
+      "types": "./dist/browser.d.ts",
+      "import": "./dist/browser.js"
+    },
+    "./node": {
+      "types": "./dist/node.d.ts",
+      "import": "./dist/node.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "scripts": {
+    "build": "node -e \"require('fs').rmSync('dist',{recursive:true,force:true})\" && tsup",
+    "dev": "tsup --watch",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
+    "@offerpath/shared": "workspace:*",
+    "quickjs-emscripten-core": "0.32.0",
+    "zod": "^3.24.1"
+  },
+  "devDependencies": {
+    "tsup": "^8.3.5",
+    "typescript": "^5.9.0",
+    "vitest": "^3.2.0"
+  }
+}

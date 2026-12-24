@@ -8,6 +8,7 @@
   "testTimeout": 60000,
   "moduleNameMapper": {
     "^(\\.{1,2}/.*)\\.js$": "$1",
+    "^@offerpath/plugins$": "<rootDir>/../../plugins/dist/index.cjs",
     "^@offerpath/(.*)$": "<rootDir>/../../packages/$1/dist/index.cjs"
   }
 }

@@ -21,6 +21,7 @@ import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js'
 import { JwtAuthGuard } from '../../auth/infrastructure/jwt-auth.guard.js';
 import {
   InterviewPrepService,
+  type ReadInDepthTarget,
   type PrepQuestionView,
   type PrepView,
 } from '../application/interview-prep.service.js';
@@ -86,7 +87,14 @@ const transcribeSchema = z.object({
   mimeType: z.string().trim().min(1).max(80),
   context: z.string().max(2_000).nullish(),
 });
-const readInDepthSchema = z.object({ technologyId: z.string().min(1).max(64).optional() });
+const readInDepthSchema = z.object({
+  technologyId: z.string().min(1).max(64).optional(),
+  pluginId: z
+    .string()
+    .regex(/^[a-z0-9][a-z0-9-]*$/)
+    .max(60)
+    .optional(),
+});
 const lessonQuestionsSchema = z.object({ count: z.number().int().min(1).max(10).optional() });
 
 @ApiTags('interview-prep')
@@ -256,15 +264,16 @@ export class InterviewPrepController {
   @Post(':id/lessons/:lessonId/read-in-depth')
   @HttpCode(HttpStatus.OK)
   @ApiOperation({
-    summary: "The lesson's technology in Learn, added to yours if needed; where to go",
+    summary:
+      'Where to read the lesson in depth: a matching Learn plugin lesson, else its technology',
   })
   readInDepth(
     @CurrentUser() user: AuthenticatedUser,
     @Param('id') id: string,
     @Param('lessonId') lessonId: string,
     @Body(new ZodValidationPipe(readInDepthSchema)) body: z.infer<typeof readInDepthSchema>,
-  ): Promise<{ technologyId: string; name: string }> {
-    return this.preps.readInDepth(user.userId, id, lessonId, body.technologyId);
+  ): Promise<ReadInDepthTarget> {
+    return this.preps.readInDepth(user.userId, id, lessonId, body.technologyId, body.pluginId);
   }
 
   @Patch(':id/lessons/:lessonId')

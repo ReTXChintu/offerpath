@@ -1,6 +1,7 @@
 import {
   Injectable,
   Logger,
+  Optional,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -28,6 +29,7 @@ import { HubService } from '../../hub/application/hub.service.js';
 import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import { SyncService } from '../../sync/application/sync.service.js';
+import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
 import { TechnologiesService } from '../../technologies/application/technologies.service.js';
 import { planLessonMerge } from '../domain/lesson-merge.js';
 import { matchTechnologies } from '../domain/lesson-technologies.js';
@@ -190,6 +192,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     private readonly hunt: HuntViewsService,
     private readonly sync: SyncService,
     private readonly technologies: TechnologiesService,
+    // Learn's plugins: "Read in depth" opens a matching plugin lesson (docs/learn.md).
+    @Optional() private readonly playgrounds?: PlaygroundsService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -869,7 +873,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
   }
 
   /**
-   * "Read in depth": the technology in Learn a lesson is about, added to the
+   * "Read in depth": a Learn plugin lesson that teaches the topic hands-on
+   * (docs/learn.md), or else the technology in Learn a lesson is about, added to the
    * user's technologies if it isn't yet. A lesson that matches none (say
    * "Automated testing") becomes a technology of its own, which Learn then
    * fills with concepts. Returns where to go.
@@ -879,12 +884,21 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     prepId: string,
     lessonId: string,
     technologyId?: string,
-  ): Promise<{ technologyId: string; name: string }> {
+    pluginId?: string,
+  ): Promise<ReadInDepthTarget> {
     const lesson = await this.prisma.interviewPrepLesson.findFirst({
       where: { id: lessonId, prepId, prep: { userId } },
       select: { topic: true },
     });
     if (!lesson) throw Problems.notFound('Lesson');
+    // A Learn plugin that teaches it hands-on comes first (installed if needed).
+    if (!technologyId && this.playgrounds) {
+      const target = this.playgrounds.lessonFor(lesson.topic, pluginId);
+      if (target) {
+        await this.playgrounds.ensureInstalled(userId, target.pluginId);
+        return target;
+      }
+    }
     const matched = matchTechnologies(lesson.topic, await this.catalogue());
     const chosen = technologyId ? matched.find((t) => t.id === technologyId) : matched[0];
     if (technologyId && !chosen) throw Problems.notFound('Technology');
@@ -1313,3 +1327,8 @@ function toView(
     createdAt: prep.createdAt.toISOString(),
   };
 }
+
+/** Where "Read in depth" goes: a Learn plugin lesson, or an old Learn technology. */
+export type ReadInDepthTarget =
+  | { pluginId: string; lessonId: string | null; name: string }
+  | { technologyId: string; name: string };

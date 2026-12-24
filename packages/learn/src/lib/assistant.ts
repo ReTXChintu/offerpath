@@ -7,7 +7,8 @@ import { useApi } from '../context';
  * It answers, or does things in the app and says what it did.
  */
 
-export type AssistantActionType = 'ADD_TO_TODAY' | 'ADD_EVENT' | 'ADD_PREP_QUESTION' | 'OPEN_PAGE';
+export type AssistantActionType =
+  'ADD_TO_TODAY' | 'ADD_EVENT' | 'ADD_PREP_QUESTION' | 'OPEN_PAGE' | 'START_LESSON';
 
 export interface AssistantActionResult {
   type: AssistantActionType;
@@ -15,7 +16,7 @@ export interface AssistantActionResult {
   summary: string;
   /** Where the result is, for "Open". `page` is one of the assistant's page names. */
   link: { page: string; id?: string } | null;
-  /** OPEN_PAGE: go there at once. */
+  /** OPEN_PAGE and START_LESSON: go there at once. */
   navigate: boolean;
 }
 

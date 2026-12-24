@@ -48,8 +48,11 @@ you can do it.
   - the page and what it shows;
   - the last 12 messages.
 - The reply has `reply` (text) and `actions`, each one of `ADD_TO_TODAY`,
-  `ADD_EVENT`, `ADD_PREP_QUESTION` or `OPEN_PAGE` (`packages/ai`,
+  `ADD_EVENT`, `ADD_PREP_QUESTION`, `OPEN_PAGE` or `START_LESSON` (`packages/ai`,
   `assistant.agent.ts`).
+- `START_LESSON` ("teach me GraphQL fragments") opens the Learn plugin lesson
+  that teaches the topic, installing the plugin if needed, or says that no
+  plugin teaches it yet (`docs/learn.md`).
 - The API checks and runs each action (`AssistantService.run`), using the same
   services the pages use, and stores the outcome with the reply.
 - The model never writes to the database itself.

@@ -1,0 +1,13 @@
+# A shop sells products. Finish the Product type and the Query type.
+type Product {
+  id: ID!
+  # TODO: name     - text, never null
+  # TODO: price    - decimal number, never null
+  # TODO: inStock  - true/false, never null
+  # TODO: tags     - list of text; the list is never null and has no null items
+  # TODO: rating   - decimal number, CAN be null
+}
+
+type Query {
+  # TODO: products - a list of Product; never null, no null items
+}

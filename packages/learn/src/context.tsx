@@ -17,8 +17,17 @@ import type { LearnClient, RequestOptions } from './lib/api';
 export const learnPaths = {
   today: '/',
   roadmap: '/roadmap',
+  // The new Learn: playground plugins (docs/learn.md).
   learn: '/learn',
-  technology: (technologyId: string) => `/learn/${encodeURIComponent(technologyId)}`,
+  learnPlugins: '/learn/plugins',
+  learnPath: '/learn/path',
+  learnProgress: '/learn/progress',
+  learnPlugin: (pluginId: string) => `/learn/${encodeURIComponent(pluginId)}`,
+  learnLesson: (pluginId: string, lessonId: string, stepId?: string) =>
+    `/learn/${encodeURIComponent(pluginId)}/${encodeURIComponent(lessonId)}${stepId ? `/${encodeURIComponent(stepId)}` : ''}`,
+  // The old Learn (technologies and concepts), until it is removed (plan phase 8).
+  learnClassic: '/learn-classic',
+  technology: (technologyId: string) => `/learn-classic/${encodeURIComponent(technologyId)}`,
   concept: (conceptId: string) => `/concept/${encodeURIComponent(conceptId)}`,
   exercise: (exerciseId: string) => `/exercise/${encodeURIComponent(exerciseId)}`,
   project: (exerciseId: string) => `/project/${encodeURIComponent(exerciseId)}`,

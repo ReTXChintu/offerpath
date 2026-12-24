@@ -591,13 +591,29 @@ export function useWriteLessonQuestions(id: string) {
 export function useReadInDepth(id: string) {
   const api = useApi();
   return useMutation({
-    mutationFn: ({ lessonId, technologyId }: { lessonId: string; technologyId?: string }) =>
-      api<{ technologyId: string; name: string }>(
+    mutationFn: ({
+      lessonId,
+      technologyId,
+      pluginId,
+    }: {
+      lessonId: string;
+      technologyId?: string;
+      pluginId?: string;
+    }) =>
+      api<ReadInDepthTarget>(
         `${prepPath(id)}/lessons/${encodeURIComponent(lessonId)}/read-in-depth`,
-        { method: 'POST', body: technologyId ? { technologyId } : {} },
+        {
+          method: 'POST',
+          body: technologyId ? { technologyId } : pluginId ? { pluginId } : {},
+        },
       ),
   });
 }
+
+/** Where "Read in depth" goes: a Learn plugin lesson (docs/learn.md), or an old Learn technology. */
+export type ReadInDepthTarget =
+  | { pluginId: string; lessonId: string | null; name: string }
+  | { technologyId: string; name: string };
 
 export function useMarkLesson(id: string) {
   const api = useApi();

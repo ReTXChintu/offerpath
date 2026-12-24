@@ -28,12 +28,23 @@
     "test": "vitest run"
   },
   "dependencies": {
+    "@codemirror/commands": "^6.11.2",
+    "@codemirror/lang-javascript": "^6.2.5",
+    "@codemirror/lang-sql": "^6.10.0",
+    "@codemirror/language": "^6.13.1",
+    "@codemirror/state": "^6.7.6",
+    "@codemirror/theme-one-dark": "^6.1.3",
+    "@codemirror/view": "^6.44.4",
     "@jitl/quickjs-singlefile-browser-release-sync": "0.32.0",
     "@mediapipe/tasks-vision": "^1.5.0",
     "@monaco-editor/react": "^4.7.0",
+    "@offerpath/ai": "workspace:*",
+    "@offerpath/playgrounds": "workspace:*",
+    "@offerpath/plugins": "workspace:*",
     "@offerpath/shared": "workspace:*",
     "@offerpath/types": "workspace:*",
     "@offerpath/ui": "workspace:*",
+    "codemirror": "^6.0.2",
     "onnxruntime-web": "^1.31.1",
     "quickjs-emscripten-core": "0.32.0"
   },

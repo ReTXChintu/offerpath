@@ -1,0 +1,8 @@
+# TODO: this is a query. Turn it into a mutation that likes post "1" twice.
+# Use the aliases "first" and "second". Ask for id and likes each time.
+query {
+  post(id: "1") {
+    id
+    likes
+  }
+}

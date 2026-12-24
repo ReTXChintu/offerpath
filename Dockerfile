@@ -14,6 +14,8 @@ COPY package.json ./
 RUN npm install --global "$(node -p 'require("./package.json").packageManager')"
 COPY pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
 COPY packages ./packages
+# Learn's built-in plugins (docs/learn.md): the web app bundles them, the API reads their outline.
+COPY plugins ./plugins
 COPY apps/api ./apps/api
 COPY apps/sandbox ./apps/sandbox
 COPY apps/web ./apps/web

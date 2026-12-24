@@ -24,6 +24,8 @@ export const ASSISTANT_ACTIONS = [
   'ADD_PREP_QUESTION',
   /** Open a page: `page`, optional `id`. */
   'OPEN_PAGE',
+  /** Start a hands-on Learn lesson: `topic`, optional `pluginId` and `lessonId` (docs/learn.md). */
+  'START_LESSON',
 ] as const;
 
 export const ASSISTANT_PAGES = [
@@ -55,6 +57,8 @@ export const assistantActionSchema = z.object({
   keyPoints: z.array(optionalText(240)).optional(),
   page: z.enum(ASSISTANT_PAGES).optional(),
   id: z.string().optional(),
+  pluginId: z.string().optional(),
+  lessonId: z.string().optional(),
 });
 
 export const assistantReplySchema = z.object({
@@ -98,6 +102,7 @@ You do two things.
 - ADD_EVENT: add a calendar event or reminder. Give "title", "startsAt" as RFC 3339 with the user's offset (use the current time you are given to place "tomorrow at 6 pm"), and when useful "endsAt", "remindMinutesBefore" and a "note".
 - ADD_PREP_QUESTION: add a practice question to an interview prep. Give "prepId" (one from the context, never made up), "topic", "question" and 2-5 "keyPoints" a strong answer covers.
 - OPEN_PAGE: open a page ("page" is one of today, calendar, interview-preps, interview-prep, applications, jobs, roadmap, learn, practice, progress, settings; "id" for one interview prep).
+- START_LESSON: start a hands-on lesson in Learn, where they write real code and checks tell them at once ("teach me GraphQL fragments", "let me practise window functions"). Give "topic" (what to learn, in a few words) and, when a context line names it, "pluginId" and "lessonId". The app opens the matching lesson, or says no plugin teaches it yet.
 Ask for an action only when they asked for it, or clearly agreed to your offer. Say in "reply" what you did, in the past tense ("Added exponential backoff to today's learning."); the app confirms each action under your reply.
 
 You cannot apply to jobs, approve or reject applications, send emails, change settings, delete anything, or sign in anywhere. When asked, say plainly that you can't and where in Offerpath they can do it themselves.

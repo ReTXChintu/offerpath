@@ -1,6 +1,7 @@
 packages:
   - 'apps/*'
   - 'packages/*'
+  - 'plugins'
 
 # Dependencies permitted to run install scripts (pnpm 12 supply-chain policy).
 allowBuilds:

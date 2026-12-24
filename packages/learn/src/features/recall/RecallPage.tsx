@@ -66,7 +66,7 @@ export function RecallPage() {
             <Button
               variant="secondary"
               icon="arrowRight"
-              onClick={() => navigate(learnPaths.learn)}
+              onClick={() => navigate(learnPaths.learnClassic)}
             >
               Go to Learn
             </Button>

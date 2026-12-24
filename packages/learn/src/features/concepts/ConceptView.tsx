@@ -64,7 +64,7 @@ export function ConceptView({ conceptId }: { conceptId: string }) {
   return (
     <>
       <div className="breadcrumbs mb4">
-        <LearnLink to={learnPaths.learn}>Learn</LearnLink>
+        <LearnLink to={learnPaths.learnClassic}>Learn (classic)</LearnLink>
         <Icon name="chevronRight" size={12} />
         <LearnLink to={learnPaths.technology(concept.technologyId)}>
           {concept.technologyName}

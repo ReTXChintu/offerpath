@@ -130,6 +130,19 @@ describe('Today', () => {
         return { ...PLAN, ...overrides, startedAt: '2026-10-16T07:00:00Z' };
       if (path === '/goal/skill-gaps/add') return undefined;
       if (path === '/recall/due') return [];
+      if (path.startsWith('/playgrounds/summary')) {
+        const day = { date: '2026-10-16', minutes: 2, steps: 1, goalMet: false };
+        return {
+          goalMinutes: 20,
+          today: day,
+          streak: { current: 9, freeDaysLeft: 1, metToday: false },
+          days: [day],
+          progress: [],
+          installed: null,
+          review: [],
+        };
+      }
+      if (path === '/interview-preps') return { preps: [] };
       if (path === '/interviews' && options?.method === 'POST') {
         return {
           id: 'iv1',
@@ -152,9 +165,13 @@ describe('Today', () => {
     expect(within(goal).getByText('Frontend engineer')).toBeInTheDocument();
     expect(screen.getByText('76')).toBeInTheDocument();
     expect(screen.getByText('4 days')).toBeInTheDocument();
-    // The learning routine.
-    expect(screen.getByText('15 of 45 minutes · 2 due for review')).toBeInTheDocument();
-    expect(screen.getByText('Mock interview')).toBeInTheDocument();
+    // Learn's routine: the goal and streak, then the mission first and the next lessons.
+    expect(
+      await screen.findByText('2 / 20 min today · streak 9 days (1 free day left this week)'),
+    ).toBeInTheDocument();
+    const learn = screen.getByRole('heading', { name: 'Learn' }).closest('section')!;
+    expect(within(learn).getByText('Daily mission · always first')).toBeInTheDocument();
+    expect(within(learn).getAllByText('Next on your path').length).toBeGreaterThan(0);
     // Hunt to-dos.
     expect(screen.getByText('Acme · Ready to approve')).toBeInTheDocument();
     expect(screen.getByText('Globex · Questions to answer (3)')).toBeInTheDocument();

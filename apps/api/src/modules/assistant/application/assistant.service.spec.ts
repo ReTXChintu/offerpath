@@ -6,6 +6,7 @@ import type { InterviewPrepService } from '../../interview-prep/application/inte
 import type { RoutinesService } from '../../routines/application/routines.service.js';
 import type { AISettingsService } from '../../settings/application/ai-settings.service.js';
 import type { PrepAiRouter } from '../../interview-prep/application/prep-ai.router.js';
+import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
 import type { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { localIso, sayWhen } from '../domain/local-time.js';
 
@@ -44,6 +45,12 @@ function setup() {
     get: async () => ({ company: 'Gravity Engineering Services', role: null }),
   } as unknown as InterviewPrepService;
   const config = { env: { APP_TIMEZONE: 'Asia/Kolkata' } } as unknown as AppConfig;
+  // Learn's lesson matching is the real one, over the built-in catalogue; installing is recorded.
+  const installed: string[] = [];
+  const learn = new PlaygroundsService({} as PrismaService, config);
+  learn.ensureInstalled = async (_u: string, pluginId: string) => {
+    installed.push(pluginId);
+  };
   const service = new AssistantService(
     {} as PrismaService,
     {} as AISettingsService,
@@ -54,8 +61,9 @@ function setup() {
     {} as PrepAiRouter,
     null,
     config,
+    learn,
   );
-  return { service, added, events, questions };
+  return { service, added, events, questions, installed };
 }
 
 describe('the assistant’s actions', () => {
@@ -119,6 +127,30 @@ describe('the assistant’s actions', () => {
     });
     expect(other).toMatchObject({ ok: false, summary: 'Interview prep not found.' });
     expect(questions).toHaveLength(1);
+  });
+
+  it('starts a hands-on lesson in Learn, or says no plugin teaches it', async () => {
+    const { service, installed } = setup();
+    expect(await service.run('u1', { type: 'START_LESSON', topic: 'GraphQL fragments' })).toEqual({
+      type: 'START_LESSON',
+      ok: true,
+      summary: 'Opened GraphQL · Basics in Learn.',
+      link: { page: 'learn-lesson', id: 'graphql/basics' },
+      navigate: true,
+    });
+    expect(installed).toEqual(['graphql']);
+    expect(
+      await service.run('u1', {
+        type: 'START_LESSON',
+        topic: 'windows',
+        pluginId: 'sql',
+        lessonId: 'windows',
+      }),
+    ).toMatchObject({ ok: true, link: { page: 'learn-lesson', id: 'sql/windows' } });
+    expect(await service.run('u1', { type: 'START_LESSON', topic: 'Kubernetes' })).toMatchObject({
+      ok: false,
+      summary: 'No Learn plugin teaches "Kubernetes" yet.',
+    });
   });
 
   it('opens a page', async () => {
