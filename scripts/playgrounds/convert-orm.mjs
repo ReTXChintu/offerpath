@@ -127,7 +127,8 @@ files['plugin.json'] = JSON.stringify(
       services: 'harness/services.mjs',
       node: 22,
       deps: '1.0.0',
-      timeoutMs: 10000,
+      // `prisma validate` alone can take 10 s on a busy Windows machine.
+      timeoutMs: 30000,
       memoryMb: 384,
     },
     offline: false,

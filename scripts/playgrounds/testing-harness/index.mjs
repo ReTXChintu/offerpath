@@ -12,7 +12,9 @@ import { spawn } from 'node:child_process';
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
-const RUN_TIMEOUT_MS = 60_000;
+// Two tries fit in the plugin's 120 s: the first jsdom run on a cold machine can stall
+// while several Vitest processes fill their caches at once.
+const RUN_TIMEOUT_MS = 50_000;
 const MAX_PARALLEL = 6;
 export const FILE_MARK = /^\/\/ ==== file: (.+?) ====\s*$/;
 
@@ -272,7 +274,10 @@ export async function check({ step, code, root, workDir }) {
       jobs.push(Promise.resolve(null));
     }
   }
-  const [main, reference, ...mutantRuns] = await Promise.all(jobs);
+  const [first, reference, ...mutantRuns] = await Promise.all(jobs);
+  const main = first.timedOut
+    ? await runVitest(lesson, learner, ctx, { coverage: lesson.coverage })
+    : first;
 
   const checks = [];
   rules.forEach((r, i) =>

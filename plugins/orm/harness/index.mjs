@@ -80,8 +80,14 @@ function runSchema(text, workDir) {
       [PRISMA_CLI, 'validate', '--schema', file],
       {
         cwd: workDir,
-        timeout: 10_000,
-        env: { ...process.env, PRISMA_HIDE_UPDATE_MESSAGE: '1', DATABASE_URL: 'file:./dev.db' },
+        timeout: 25_000,
+        // No update check or telemetry: offline, and without them it waits on the network.
+        env: {
+          ...process.env,
+          PRISMA_HIDE_UPDATE_MESSAGE: '1',
+          CHECKPOINT_DISABLE: '1',
+          DATABASE_URL: 'file:./dev.db',
+        },
       },
       (err, stdout, stderr) => {
         rmSync(file, { force: true });

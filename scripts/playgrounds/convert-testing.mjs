@@ -228,7 +228,7 @@ files['plugin.json'] = JSON.stringify(
       harness: 'harness/index.mjs',
       node: 22,
       deps: '1.0.0',
-      timeoutMs: 90000,
+      timeoutMs: 120000,
       memoryMb: 512,
     },
     offline: false,

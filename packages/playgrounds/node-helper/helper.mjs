@@ -217,7 +217,9 @@ async function run(job) {
       }
       if (msg?.type === 'result') finish(normalize(msg.result));
     });
-    child.on('exit', (code, signal) => {
+    // 'exit' can come before the child's last message has been read: wait for the channel to close.
+    child.on('exit', (code, signal) => setTimeout(() => exited(code, signal), 500));
+    const exited = (code, signal) => {
       if (/heap limit|out of memory|Allocation failed/i.test(stderr)) {
         finish(
           stoppedRun(
@@ -233,7 +235,7 @@ async function run(job) {
           `The run stopped early (${signal ?? `exit code ${code}`}).${stderr ? '\n' + stderr.trim().slice(-1500) : ''}`,
         ),
       );
-    });
+    };
     child.send({
       step: job.step,
       code: job.code,
