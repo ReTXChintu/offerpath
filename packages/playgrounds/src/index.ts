@@ -1,0 +1,11 @@
+/**
+ * @offerpath/playgrounds: Learn's plugin format (docs/learn.md), its loader,
+ * the check result type and the daily loop's rules. Pure: no workers, no
+ * PGlite, no QuickJS (those are in `/browser` and `/node`).
+ */
+export * from './format';
+export * from './lesson-md';
+export * from './loader';
+export { compareChecks, compareResults, type ResultSet } from './sql/compare';
+export { firstWord, isReadOnlyScript, splitSql, stripComments } from './sql/split';
+export { moduleToScript } from './quickjs/check-script';

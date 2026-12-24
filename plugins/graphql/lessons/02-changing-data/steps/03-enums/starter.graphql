@@ -1,0 +1,7 @@
+# TODO: enum values have no quotes in a query... but better: use a variable.
+# TODO: declare $status: PostStatus! and ask for title and status.
+query Posts {
+  posts(status: "PUBLISHED") {
+    title
+  }
+}

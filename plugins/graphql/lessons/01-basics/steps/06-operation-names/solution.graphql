@@ -1,0 +1,11 @@
+query UserNames {
+  users {
+    name
+  }
+}
+
+query PostTitles {
+  posts {
+    title
+  }
+}

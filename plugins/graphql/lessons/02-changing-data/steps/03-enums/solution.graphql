@@ -1,0 +1,6 @@
+query Posts($status: PostStatus!) {
+  posts(status: $status) {
+    title
+    status
+  }
+}

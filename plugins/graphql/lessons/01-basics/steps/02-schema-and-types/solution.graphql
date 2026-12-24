@@ -1,0 +1,13 @@
+# A shop sells products.
+type Product {
+  id: ID!
+  name: String!
+  price: Float!
+  inStock: Boolean!
+  tags: [String!]!
+  rating: Float
+}
+
+type Query {
+  products: [Product!]!
+}

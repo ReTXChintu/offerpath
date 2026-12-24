@@ -1,0 +1,10 @@
+mutation LikeTwice {
+  first: likePost(id: "1") {
+    id
+    likes
+  }
+  second: likePost(id: "1") {
+    id
+    likes
+  }
+}

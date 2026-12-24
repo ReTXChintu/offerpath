@@ -21,6 +21,7 @@
     "check:rust": "cargo clippy --workspace --all-targets -- -D warnings",
     "fmt:rust": "cargo fmt --all",
     "check": "bash scripts/check-all.sh",
+    "plugins:verify": "pnpm --filter @offerpath/plugins verify",
     "db:generate": "pnpm --filter @offerpath/database generate",
     "db:migrate": "pnpm --filter @offerpath/database migrate",
     "db:deploy": "pnpm --filter @offerpath/database migrate:deploy",

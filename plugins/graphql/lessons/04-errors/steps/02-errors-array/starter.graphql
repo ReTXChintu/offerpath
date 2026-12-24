@@ -1,0 +1,6 @@
+query {
+  alice: user(id: "1") {
+    name
+  }
+  # TODO: add the alias ghost for user(id: "999") and ask for name
+}

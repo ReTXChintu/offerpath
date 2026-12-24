@@ -1,0 +1,6 @@
+# TODO: ask for each user's name and email (and NOT the id)
+query {
+  users {
+    id
+  }
+}

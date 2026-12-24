@@ -1,0 +1,17 @@
+query {
+  users {
+    ...UserCard
+  }
+  post(id: "1") {
+    title
+    author {
+      ...UserCard
+    }
+  }
+}
+
+fragment UserCard on User {
+  id
+  name
+  email
+}

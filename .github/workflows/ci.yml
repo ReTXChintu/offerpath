@@ -67,6 +67,8 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
+      - name: Learn plugins (every solution passes, every starter fails)
+        run: pnpm plugins:verify
       - name: Seed the curriculum
         run: pnpm --filter @offerpath/database exec tsx prisma/seed.ts
       - name: API end to end

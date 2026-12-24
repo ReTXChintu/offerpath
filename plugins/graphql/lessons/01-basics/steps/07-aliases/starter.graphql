@@ -1,0 +1,12 @@
+# This fails: two fields called "user" with different arguments.
+# TODO: use the aliases alice and bob
+query {
+  user(id: "1") {
+    name
+    email
+  }
+  user(id: "2") {
+    name
+    email
+  }
+}

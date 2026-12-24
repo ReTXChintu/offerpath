@@ -1,0 +1,32 @@
+{
+  "id": "sql",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "SQL (PostgreSQL)",
+  "summary": "Joins, GROUP BY, window functions, indexes and EXPLAIN, transactions, JSONB, plus MySQL differences.",
+  "topics": [
+    "sql",
+    "postgresql",
+    "postgres",
+    "mysql",
+    "database",
+    "databases",
+    "rdbms"
+  ],
+  "runtime": {
+    "kind": "wasm-sql",
+    "engine": "pglite@0.6",
+    "seed": "seed.sql",
+    "checkLib": "checks-lib.js",
+    "timeoutMs": 20000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "an interview round",
+  "dependsOn": [],
+  "recommends": [],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/sql"
+}

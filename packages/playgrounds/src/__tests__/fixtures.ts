@@ -1,0 +1,83 @@
+import type { PluginFiles } from '../loader';
+
+/** A small plugin with one read step and two code steps. */
+export function tinyPlugin(overrides: Partial<Record<string, string>> = {}): PluginFiles {
+  const files: PluginFiles = {
+    'plugin.json': JSON.stringify({
+      id: 'tiny',
+      version: '1.0.0',
+      format: 1,
+      title: 'Tiny',
+      summary: 'A plugin for tests.',
+      topics: ['sql'],
+      runtime: { kind: 'wasm-sql', seed: 'seed.sql', checkLib: 'lib.js' },
+      offline: true,
+    }),
+    'seed.sql': 'CREATE TABLE t (id int, name text); INSERT INTO t VALUES (1, $$a$$), (2, $$b$$);',
+    'lib.js': 'const pass = (message) => ({ ok: true, message });',
+    'lessons/01-basics/lesson.md': [
+      '---',
+      'id: basics',
+      'title: Basics',
+      'minutes: 10',
+      'topics: [sql, postgresql]',
+      '---',
+      '## concept',
+      'The lesson intro.',
+      '',
+      '## step intro',
+      'title: Read me',
+      'kind: read',
+      '',
+      '### concept',
+      'Some text.',
+      '### Frames',
+      'A heading that is part of the text.',
+      '',
+      '## step select',
+      'title: Select names',
+      'kind: code',
+      'lang: sql',
+      'check: result ordered',
+      'formerIds: [old-select]',
+      '',
+      '### task',
+      'Select the names in id order.',
+      '### hints',
+      '1. Use SELECT.',
+      '2. ORDER BY id:',
+      '   ```sql',
+      '   SELECT name FROM t ORDER BY id;',
+      '   ```',
+      '',
+      '## step insert',
+      'title: Insert a row',
+      'kind: code',
+      'check: script',
+      '',
+      '### task',
+      'Insert id 3.',
+      '### hints',
+      '1. INSERT INTO t.',
+    ].join('\n'),
+    'lessons/01-basics/steps/02-select/starter.sql': 'SELECT name FROM t;\n',
+    'lessons/01-basics/steps/02-select/solution.sql': 'SELECT name FROM t ORDER BY id;\n',
+    'lessons/01-basics/steps/03-insert/starter.sql': '-- write it\nSELECT 1;\n',
+    'lessons/01-basics/steps/03-insert/solution.sql': 'INSERT INTO t VALUES (3, $$c$$);\n',
+    'lessons/01-basics/steps/03-insert/checks.js': [
+      'export async function before({ q }) {',
+      "  return (await q('SELECT count(*) AS n FROM t'))[0].n;",
+      '}',
+      'export default async function check(ctx, t) {',
+      "  const rows = await ctx.q('SELECT id FROM t WHERE id = 3');",
+      "  t.ok(rows.length === 1, 'Row 3 is there', 'There is no row with id 3.');",
+      "  t.equal(ctx.before, '2', 'Two rows before');",
+      '}',
+    ].join('\n'),
+  };
+  for (const [k, v] of Object.entries(overrides)) {
+    if (v === undefined) delete files[k];
+    else files[k] = v;
+  }
+  return files;
+}

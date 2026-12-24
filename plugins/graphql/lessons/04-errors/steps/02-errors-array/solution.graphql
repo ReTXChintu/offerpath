@@ -1,0 +1,8 @@
+query {
+  alice: user(id: "1") {
+    name
+  }
+  ghost: user(id: "999") {
+    name
+  }
+}

@@ -1,0 +1,19 @@
+query {
+  users {
+    # TODO: replace these 3 fields with ...UserCard
+    id
+    name
+    email
+  }
+  post(id: "1") {
+    title
+    author {
+      # TODO: and here too
+      id
+      name
+      email
+    }
+  }
+}
+
+# TODO: define the fragment UserCard on User

@@ -1,0 +1,11 @@
+query {
+  posts {
+    title
+    author {
+      name
+    }
+    comments {
+      text
+    }
+  }
+}
