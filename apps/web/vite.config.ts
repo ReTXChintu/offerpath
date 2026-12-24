@@ -1,4 +1,6 @@
 /// <reference types="vitest/config" />
+import { resolve } from 'node:path';
+
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 
@@ -17,7 +19,8 @@ export default defineConfig({
     port: 50004,
     strictPort: true,
     // In development the API runs separately on 50005; the client calls /api/v1.
-    proxy: { '/api': 'http://localhost:50005' },
+    // `ws`: the practice room's signalling socket goes through it too.
+    proxy: { '/api': { target: 'http://localhost:50005', ws: true } },
   },
   preview: { port: 50004 },
   // onnxruntime-web (live practice's voice check, loaded on demand) finds its
@@ -25,6 +28,15 @@ export default defineConfig({
   // from it, so development serves it as it is.
   optimizeDeps: { exclude: ['onnxruntime-web'] },
   build: {
+    // Two pages: the web app, and the practice room's join page for a friend
+    // with no account (room.html, docs/practice-room.md), which loads none of
+    // the app.
+    rollupOptions: {
+      input: {
+        main: resolve(__dirname, 'index.html'),
+        room: resolve(__dirname, 'room.html'),
+      },
+    },
     // Live practice's AudioWorklet stays a file served from this origin: a
     // data: URL module would need the CSP to allow data: scripts.
     assetsInlineLimit: (file: string) => (file.endsWith('.worklet.js') ? false : undefined),

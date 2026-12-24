@@ -9,6 +9,7 @@ import {
   LivePracticeSession,
   MissionPage,
   MockInterviewPage,
+  PracticeRoomPage,
   PrepDetail,
   ProgressPage,
   ProjectWorkspace,
@@ -176,6 +177,11 @@ export function InterviewPrepRoute() {
 export function LivePracticeRoute() {
   const { sessionId } = useParams({ strict: false }) as { sessionId?: string };
   return <LivePracticeSession key={sessionId} sessionId={sessionId ?? ''} />;
+}
+
+export function PracticeRoomRoute() {
+  const { roomId } = useParams({ strict: false }) as { roomId?: string };
+  return <PracticeRoomPage key={roomId} roomId={roomId ?? ''} />;
 }
 
 export function MockInterviewRoute() {

@@ -15,6 +15,7 @@ import {
   LivePracticeList,
   Onboarding,
   PracticePage,
+  PracticeRoomList,
   PrepCreate,
   RecallPage,
   RoadmapPage,
@@ -41,6 +42,7 @@ import {
   LivePracticeRoute,
   MissionRoute,
   MockInterviewRoute,
+  PracticeRoomRoute,
   ProjectRoute,
   RequireAccount,
   TechnologyRoute,
@@ -88,6 +90,9 @@ const routeTree = rootRoute.addChildren([
   learn('/live-practice', LivePracticeList),
   learn('/live-practice/voice', VoiceSetupPage),
   learn('/live-practice/$sessionId', LivePracticeRoute),
+  // A practice room with a friend (docs/practice-room.md): the call runs here.
+  learn('/practice-room', PracticeRoomList),
+  learn('/practice-room/$roomId', PracticeRoomRoute),
   learn('/progress', DesktopProgress),
   learn('/onboarding', Onboarding),
   // The portfolio site's content (docs/portfolio.md): one path per tab.

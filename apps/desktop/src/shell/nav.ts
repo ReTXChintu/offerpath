@@ -51,6 +51,12 @@ export const GROW: NavSection = {
       icon: 'mic',
       keywords: 'partner listen microphone answers voice realtime',
     },
+    {
+      path: '/practice-room',
+      label: 'Practice room',
+      icon: 'userPlus',
+      keywords: 'friend call video link mock interview hints feedback',
+    },
   ],
 };
 

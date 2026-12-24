@@ -42,6 +42,12 @@ export const GROW: NavEntry[] = [
     icon: 'mic',
     keywords: 'partner listen microphone answers voice realtime',
   },
+  {
+    path: '/practice-room',
+    label: 'Practice room',
+    icon: 'userPlus',
+    keywords: 'friend call video link mock interview hints feedback',
+  },
 ];
 
 /** Reached from the palette (and the Interview prep page) rather than the sidebar. */
