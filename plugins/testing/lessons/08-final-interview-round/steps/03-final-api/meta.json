@@ -1,0 +1,55 @@
+{
+  "testFile": "products.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "from\\s+['\"]supertest['\"]",
+      "flags": "",
+      "message": "Call the API through Supertest: import request from 'supertest'"
+    },
+    {
+      "pattern": "400",
+      "flags": "",
+      "message": "Test the 400 response for a bad maxPrice"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "less-than",
+      "file": "src/app.ts",
+      "find": "p.price <= max",
+      "replace": "p.price < max",
+      "message": "products priced EXACTLY at maxPrice were left out (< instead of <=)"
+    },
+    {
+      "id": "invalid-ignored",
+      "file": "src/app.ts",
+      "find": "return res.status(400).json({ error: 'maxPrice must be a number' });",
+      "replace": "return res.json(result);",
+      "message": "maxPrice=abc returned 200 with all products instead of 400"
+    },
+    {
+      "id": "case-sensitive",
+      "file": "src/app.ts",
+      "find": "result = result.filter((p) => p.category.toLowerCase() === wanted);",
+      "replace": "result = result.filter((p) => p.category === category);",
+      "message": "category=books found nothing, because \"Books\" was compared case-sensitively"
+    },
+    {
+      "id": "not-sorted",
+      "file": "src/app.ts",
+      "find": "    result.sort((a, b) => a.price - b.price);\n",
+      "replace": "",
+      "message": "the products were not sorted by price"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/app.ts": "// GET /products?maxPrice=500&category=books\n//   maxPrice  optional, a number. Keeps products with price <= maxPrice. Not a number -> 400.\n//   category  optional, compared without caring about upper/lower case.\n// The result is always sorted by price, cheapest first.\nimport express from 'express';\n\nexport interface Product {\n  id: number;\n  name: string;\n  category: string;\n  price: number;\n}\n\nexport const defaultProducts: Product[] = [\n  { id: 1, name: 'Clean Code', category: 'Books', price: 450 },\n  { id: 2, name: 'USB-C Cable', category: 'Electronics', price: 299 },\n  { id: 3, name: 'Desk Lamp', category: 'Home', price: 1200 },\n  { id: 4, name: 'TypeScript Handbook', category: 'Books', price: 299 },\n  { id: 5, name: 'Headphones', category: 'Electronics', price: 1999 },\n  { id: 6, name: 'Notebook', category: 'Books', price: 99 },\n];\n\nexport function createApp(products: Product[] = defaultProducts) {\n  const app = express();\n\n  app.get('/products', (req, res) => {\n    let result = [...products];\n    const { maxPrice, category } = req.query;\n\n    if (maxPrice !== undefined) {\n      const max = Number(maxPrice);\n      if (typeof maxPrice !== 'string' || maxPrice.trim() === '' || Number.isNaN(max)) {\n        return res.status(400).json({ error: 'maxPrice must be a number' });\n      }\n      result = result.filter((p) => p.price <= max);\n    }\n\n    if (typeof category === 'string' && category !== '') {\n      const wanted = category.toLowerCase();\n      result = result.filter((p) => p.category.toLowerCase() === wanted);\n    }\n\n    result.sort((a, b) => a.price - b.price);\n    res.json(result);\n  });\n\n  return app;\n}\n"
+  },
+  "reference": {}
+}

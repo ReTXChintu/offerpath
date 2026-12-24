@@ -3,6 +3,7 @@
 //! change notifications as Tauri events.
 
 mod commands;
+mod playgrounds;
 mod practice_call;
 mod tray;
 mod updates;
@@ -179,6 +180,10 @@ pub fn run() {
         None => {}
     }
 
+    // Learn's Node helper: started by the first check of a Node plugin.
+    let learn_node = offerpath_playgrounds::Playgrounds::new(paths.root.join("playgrounds"));
+    let learn_node_idle = learn_node.clone();
+
     tauri::Builder::default()
         // First, so a second launch only brings the running window forward:
         // two desktops would fight over the hub and the local store.
@@ -191,6 +196,8 @@ pub fn run() {
         .plugin(tauri_plugin_updater::Builder::new().build())
         // Practice call's capture of both sides of a call (practice_call.rs).
         .manage(practice_call::CallCapture::default())
+        // Learn's Node helper and Node plugins (playgrounds.rs).
+        .manage(learn_node.clone())
         // Closing the window hides it: this desktop runs the user's AI and
         // their job hunt, so it keeps running in the tray until Quit.
         .on_window_event(|window, event| {
@@ -235,6 +242,7 @@ pub fn run() {
             forward_remote_events(handle.clone(), remote.clone());
             app.manage(ctx);
             app.manage(remote);
+            playgrounds::spawn_idle_stop(learn_node_idle.clone());
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
@@ -336,9 +344,21 @@ pub fn run() {
             commands::remote_create_pairing_code,
             commands::remote_list_devices,
             commands::remote_revoke_device,
+            playgrounds::playground_status,
+            playgrounds::playground_helper_start,
+            playgrounds::playground_helper_stop,
+            playgrounds::playground_install,
+            playgrounds::playground_remove,
+            playgrounds::playground_run,
         ])
-        .run(tauri::generate_context!())
-        .expect("error while running Offerpath");
+        .build(tauri::generate_context!())
+        .expect("error while building Offerpath")
+        .run(move |_app, event| {
+            // A clean stop for Learn's Node helper (its mongod and runs too).
+            if let tauri::RunEvent::Exit = event {
+                tauri::async_runtime::block_on(learn_node.stop_helper());
+            }
+        });
 }
 
 #[cfg(test)]

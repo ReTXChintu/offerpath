@@ -85,7 +85,11 @@ function languageFor(lang: string | undefined): Extension {
     case 'javascript':
     case 'js':
     case 'typescript':
-      return javascript({ typescript: lang === 'typescript' });
+    case 'tsx':
+      return javascript({
+        typescript: lang !== 'javascript' && lang !== 'js',
+        jsx: lang === 'tsx',
+      });
     default:
       return [];
   }

@@ -11,6 +11,9 @@ import { LearnDepsProvider, type LearnDeps } from './deps';
 import { nextAiRung, solutionGate } from './help';
 import { LearnStepPage } from './StepPage';
 
+// The live checks run ~0.7 s after typing stops, then the runner: give a busy CI machine time.
+const CHECK_WAIT = { timeout: 10_000 };
+
 /** Offerpath AI on a lesson step (plan section 5), over a fake API and runner. */
 
 const files: Record<string, string> = {
@@ -181,7 +184,9 @@ describe('the help ladder', () => {
           : undefined,
       ),
     });
-    expect(await screen.findByText('One row per customer')).toBeInTheDocument();
+    expect(
+      await screen.findByText('One row per customer', undefined, CHECK_WAIT),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '2 · Explain the red check' }));
 
     const answer = await screen.findByTestId('ai-answer');
@@ -220,7 +225,9 @@ describe('the help ladder', () => {
         return undefined;
       }),
     });
-    expect(await screen.findByText('One row per customer')).toBeInTheDocument();
+    expect(
+      await screen.findByText('One row per customer', undefined, CHECK_WAIT),
+    ).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: '2 · Explain the red check' }));
     expect(await screen.findByRole('alert')).toHaveTextContent(/today's 40 Learn AI calls/);
     expect(
@@ -251,7 +258,9 @@ describe('Ask about this lesson', () => {
           : undefined,
       ),
     });
-    expect(await screen.findByText('One row per customer')).toBeInTheDocument();
+    expect(
+      await screen.findByText('One row per customer', undefined, CHECK_WAIT),
+    ).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Your question about this lesson'), {
       target: { value: 'just give me the query' },
     });
@@ -287,7 +296,9 @@ describe('after a pass', () => {
           : undefined,
       ),
     });
-    expect(await screen.findByText('One row per customer')).toBeInTheDocument();
+    expect(
+      await screen.findByText('One row per customer', undefined, CHECK_WAIT),
+    ).toBeInTheDocument();
     // "I know this, test me": the lesson folds away; a pass counts the step done.
     fireEvent.click(screen.getByRole('button', { name: 'I know this, test me' }));
     expect(screen.queryByText('ROW_NUMBER numbers rows inside each group.')).toBeNull();

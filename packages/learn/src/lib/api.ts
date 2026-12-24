@@ -1,3 +1,4 @@
+import type { NodeHost } from '@offerpath/playgrounds';
 import type { ProblemDetails } from '@offerpath/types';
 
 import type { CallAudioCapture } from './practice-call/audio';
@@ -87,6 +88,12 @@ export interface LearnClient {
    * reaches the API only through Rust) signals over HTTP instead.
    */
   apiOrigin?(): string;
+  /**
+   * Learn's Node helper (docs/learn.md, "The Node helper"): installs Node
+   * plugins (REST, Testing, ORM) on this computer and runs their checks.
+   * Only the desktop has it; on the web those lessons are for reading.
+   */
+  playgrounds?: NodeHost;
 }
 
 export interface FetchClientOptions {

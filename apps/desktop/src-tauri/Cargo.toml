@@ -21,6 +21,8 @@ tauri-build = { version = "2", features = [] }
 
 [dependencies]
 offerpath-core = { path = "../../../crates/offerpath-core" }
+# Learn's Node helper (docs/learn.md).
+offerpath-playgrounds = { path = "../../../crates/offerpath-playgrounds" }
 tauri = { version = "2", features = ["tray-icon"] }
 tauri-plugin-opener = "2"
 tauri-plugin-dialog = "2"

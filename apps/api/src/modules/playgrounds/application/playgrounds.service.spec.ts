@@ -2,6 +2,7 @@ import type { AppConfig } from '@offerpath/config';
 
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 
+import type { PlaygroundRegistryService } from './playground-registry.service.js';
 import { PlaygroundsService } from './playgrounds.service.js';
 
 type Row = Record<string, unknown>;
@@ -60,6 +61,14 @@ function fakePrisma(goal = 20, preps: Row[] = []) {
         [...steps.values()].filter(
           (r) => r.userId === where.userId && (!where.pluginId || r.pluginId === where.pluginId),
         ),
+      update: async ({ where, data }: { where: { userId_pluginId_stepId: never }; data: Row }) => {
+        const k = stepKey(where.userId_pluginId_stepId);
+        const row = steps.get(k)!;
+        steps.delete(k);
+        apply(row, data);
+        steps.set(stepKey(row as never), row);
+        return row;
+      },
     },
     studyDay: {
       upsert: async ({
@@ -138,6 +147,15 @@ function fakePrisma(goal = 20, preps: Row[] = []) {
         apply(reviews.get(stepKey(where.userId_pluginId_stepId))!, data),
       delete: async ({ where }: { where: { userId_pluginId_stepId: never } }) => {
         reviews.delete(stepKey(where.userId_pluginId_stepId));
+      },
+      updateMany: async ({ where, data }: { where: Row; data: Row }) => {
+        for (const [k, r] of [...reviews]) {
+          if (Object.entries(where).every(([f, v]) => r[f] === v)) {
+            reviews.delete(k);
+            apply(r, data);
+            reviews.set(stepKey(r as never), r);
+          }
+        }
       },
     },
   };
@@ -296,6 +314,76 @@ describe('PlaygroundsService', () => {
     expect(s.today.steps).toBe(1);
     expect(s.goalMinutes).toBe(20);
     expect(s.installed).toBeNull();
+  });
+
+  it('installs only SQL and GraphQL for a new user; Node plugins are chosen', async () => {
+    const { prisma } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    const after = await svc.install('u1', 'rest');
+    expect(after.map((p) => p.pluginId).sort()).toEqual(['graphql', 'rest', 'sql']);
+    const view = await svc.catalogue();
+    const rest = view.plugins.find((p) => p.manifest.id === 'rest')!;
+    expect(rest).toMatchObject({ builtIn: true, default: false });
+    expect(rest.manifest.runtime.kind).toBe('node');
+    expect(view.plugins.find((p) => p.manifest.id === 'sql')!.default).toBe(true);
+  });
+
+  it('keeps progress through an update: renamed steps move, changed ones go to review once', async () => {
+    const { prisma, steps, reviews } = fakePrisma();
+    let version = '1.0.0';
+    const outline = () =>
+      version === '1.0.0'
+        ? [
+            { key: 'basics/one', contentHash: 'a1' },
+            { key: 'basics/two', contentHash: 'b1' },
+            { key: 'basics/old-name', contentHash: 'c1' },
+          ]
+        : [
+            { key: 'basics/one', contentHash: 'a1' },
+            { key: 'basics/two', contentHash: 'b2' },
+            { key: 'basics/new-name', contentHash: 'c1', formerIds: ['old-name'] },
+          ];
+    const plugin = () => ({
+      manifest: { id: 'rest', version } as never,
+      builtIn: false,
+      default: false,
+      steps: outline(),
+    });
+    const registry = {
+      find: async (id: string) => (id === 'rest' ? plugin() : null),
+      view: async () => ({ plugins: [plugin()], node: null }),
+    } as unknown as PlaygroundRegistryService;
+    const svc = new PlaygroundsService(prisma, config, registry);
+    await svc.install('u1', 'rest');
+    for (const [key, hash] of [
+      ['basics/one', 'a1'],
+      ['basics/two', 'b1'],
+      ['basics/old-name', 'c1'],
+    ] as const) {
+      const [lessonId, stepId] = key.split('/');
+      await svc.recordEvent(
+        'u1',
+        'rest',
+        `${lessonId}/${stepId}`,
+        { ...base, contentHash: hash, type: 'PASS' },
+        NOW,
+      );
+    }
+    version = '1.1.0';
+    // The next summary notices the newer version by itself.
+    const summary = await svc.summary('u1', 'Asia/Kolkata');
+    expect(summary.installed?.find((p) => p.pluginId === 'rest')?.version).toBe('1.1.0');
+    const keys = [...steps.values()].map((r) => r.stepId).sort();
+    expect(keys).toEqual(['basics/new-name', 'basics/one', 'basics/two']);
+    expect([...steps.values()].every((r) => r.status === 'PASSED')).toBe(true);
+    expect([...reviews.values()].map((r) => [r.stepId, r.reason])).toEqual([
+      ['basics/two', 'UPDATED'],
+    ]);
+    // Removing and installing again changes nothing: progress stays.
+    await svc.uninstall('u1', 'rest');
+    await svc.install('u1', 'rest');
+    expect(steps.size).toBe(3);
+    expect(reviews.size).toBe(1);
   });
 
   it("plans the phone's day from the summary and the next interview", async () => {

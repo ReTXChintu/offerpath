@@ -1,0 +1,60 @@
+{
+  "testFile": "SearchBox.test.tsx",
+  "env": "jsdom",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.useFakeTimers\\s*\\(",
+      "flags": "",
+      "message": "Control the 300 ms with vi.useFakeTimers()"
+    },
+    {
+      "pattern": "advanceTimers\\s*:",
+      "flags": "",
+      "message": "Connect user-event to fake timers: userEvent.setup({ advanceTimers: ... })"
+    },
+    {
+      "pattern": "getByRole\\s*\\(|getByLabelText\\s*\\(",
+      "flags": "",
+      "message": "Find the input like a user would: getByRole or getByLabelText"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "no-cancel",
+      "file": "src/SearchBox.tsx",
+      "find": "    return () => clearTimeout(timer); // a new keystroke cancels the old timer\n",
+      "replace": "",
+      "message": "old timers were not cancelled, so onSearch ran once per keystroke"
+    },
+    {
+      "id": "delay-30ms",
+      "file": "src/SearchBox.tsx",
+      "find": ", 300);",
+      "replace": ", 30);",
+      "message": "the search ran after 30 ms instead of 300 ms"
+    },
+    {
+      "id": "not-trimmed",
+      "file": "src/SearchBox.tsx",
+      "find": "() => onSearch(q)",
+      "replace": "() => onSearch(query)",
+      "message": "the query was sent with its spaces (\"  react \" instead of \"react\")"
+    },
+    {
+      "id": "empty-search",
+      "file": "src/SearchBox.tsx",
+      "find": "    if (q === '') return;\n",
+      "replace": "",
+      "message": "a query of only spaces still called onSearch(\"\")"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/SearchBox.tsx": "// A search box that waits until the user STOPS typing for 300 ms,\n// then calls onSearch with the trimmed text (\"debounce\").\n// It never searches for an empty (or only-spaces) query.\nimport { useEffect, useState } from 'react';\n\nexport function SearchBox({ onSearch }: { onSearch: (query: string) => void }) {\n  const [query, setQuery] = useState('');\n\n  useEffect(() => {\n    const q = query.trim();\n    if (q === '') return;\n    const timer = setTimeout(() => onSearch(q), 300);\n    return () => clearTimeout(timer); // a new keystroke cancels the old timer\n  }, [query]);\n\n  return (\n    <label>\n      Search products\n      <input type=\"search\" value={query} onChange={(e) => setQuery(e.target.value)} />\n    </label>\n  );\n}\n"
+  },
+  "reference": {}
+}

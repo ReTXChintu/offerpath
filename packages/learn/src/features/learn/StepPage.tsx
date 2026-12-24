@@ -21,7 +21,7 @@ import { readDraft, writeDraft } from './drafts';
 import { CHECK_AFTER_MS, useActiveTime, useRunner } from './hooks';
 import { AiSourceNote, AskLesson, CodeReview, ExplainBack, HelpLadder } from './LessonAi';
 import { isPassed, lessonState } from './outline';
-import { ChecksPanel, LessonMarkdown, OutputPanel } from './parts';
+import { ChecksPanel, LessonMarkdown, NodeRunNote, OutputPanel } from './parts';
 import { useLearnDark } from './theme';
 
 /** A CHECK event (a red run) is sent at most this often; typing runs checks many times. */
@@ -31,6 +31,9 @@ const FILE_NAME: Record<string, string> = {
   sql: 'query.sql',
   graphql: 'operation.graphql',
   javascript: 'code.js',
+  typescript: 'tests.ts',
+  tsx: 'tests.tsx',
+  prisma: 'schema.prisma',
 };
 
 /**
@@ -128,6 +131,8 @@ function StepView({
   const send = useStepEvents(plugin, step.key);
   const clock = useActiveTime();
   const isCode = step.kind === 'code';
+  // Node plugins run in the desktop's helper: a run takes seconds, so they check on Check only.
+  const nodePlugin = plugin.manifest.runtime.kind === 'node';
 
   // A step due for review starts again from the starter and counts as a new try.
   const [reviewItem] = useState(() =>
@@ -213,10 +218,10 @@ function StepView({
 
   // Checks run by themselves 0.7 s after typing stops (and once the runner is there).
   useEffect(() => {
-    if (!runner || !isCode) return;
+    if (!runner || !isCode || nodePlugin) return;
     const timer = window.setTimeout(() => void check(code), CHECK_AFTER_MS);
     return () => window.clearTimeout(timer);
-  }, [code, runner, isCode, check]);
+  }, [code, runner, isCode, nodePlugin, check]);
 
   const onChange = (next: string) => {
     setCode(next);
@@ -505,7 +510,11 @@ function StepView({
             <div className="row justify-between items-center g2 wrap">
               <div className="t-small lp-muted">
                 {FILE_NAME[step.lang ?? ''] ?? 'code'} ·{' '}
-                {plugin.manifest.offline ? 'runs in the app, offline' : 'runs on this computer'}
+                {plugin.manifest.offline
+                  ? 'runs in the app, offline'
+                  : nodePlugin && !runner
+                    ? 'runs in the desktop app'
+                    : 'runs on this computer'}
               </div>
               <div className="row g2">
                 <Button size="sm" variant="secondary" onClick={() => onChange(shown.starter ?? '')}>
@@ -523,7 +532,20 @@ function StepView({
               onCheck={() => void check(code)}
               label={`${step.title}: your code`}
             />
-            <ChecksPanel run={run} running={running || !runner} status={statusText} />
+            {nodePlugin && !runner ? (
+              <NodeRunNote />
+            ) : (
+              <ChecksPanel
+                run={run}
+                running={running || !runner}
+                status={
+                  statusText ??
+                  (nodePlugin && !run && !running
+                    ? 'Press Check to run them on this computer.'
+                    : null)
+                }
+              />
+            )}
             {run && <OutputPanel output={run.output} />}
           </section>
         )}

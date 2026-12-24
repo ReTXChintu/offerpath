@@ -1,0 +1,55 @@
+{
+  "testFile": "app.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "from\\s+['\"]supertest['\"]",
+      "flags": "",
+      "message": "Use Supertest: import request from 'supertest'"
+    },
+    {
+      "pattern": "\\brequest\\s*\\(",
+      "flags": "",
+      "message": "Send requests with request(app)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "status-200",
+      "file": "src/app.ts",
+      "find": "return res.status(201).json(todo);",
+      "replace": "return res.status(200).json(todo);",
+      "message": "creating a todo answered 200 OK instead of 201 Created"
+    },
+    {
+      "id": "no-auth",
+      "file": "src/app.ts",
+      "find": "if (req.headers.authorization !== `Bearer ${API_TOKEN}`) {",
+      "replace": "if (false) {",
+      "message": "POST /todos worked without a token (it should answer 401)"
+    },
+    {
+      "id": "empty-title",
+      "file": "src/app.ts",
+      "find": " || title.trim().length === 0",
+      "replace": "",
+      "message": "an empty title \"   \" was accepted (it should answer 400)"
+    },
+    {
+      "id": "missing-200",
+      "file": "src/app.ts",
+      "find": "if (!todo) return res.status(404).json({ error: 'todo not found' });",
+      "replace": "if (!todo) return res.status(200).json(null);",
+      "message": "GET /todos/999 answered 200 with null instead of 404"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/app.ts": "import express from 'express';\n\ninterface Todo {\n  id: number;\n  title: string;\n  done: boolean;\n}\n\nconst API_TOKEN = 'secret-token';\n\n// A factory: every call returns a NEW app with its OWN empty store.\n// Tests call createApp() and never app.listen() — Supertest handles the port.\nexport function createApp() {\n  const app = express();\n  app.use(express.json());\n\n  const todos = new Map<number, Todo>();\n  let nextId = 1;\n\n  app.get('/health', (_req, res) => {\n    res.status(200).json({ status: 'ok' });\n  });\n\n  app.post('/todos', (req, res) => {\n    if (req.headers.authorization !== `Bearer ${API_TOKEN}`) {\n      return res.status(401).json({ error: 'missing or wrong token' });\n    }\n    const title = req.body?.title;\n    if (typeof title !== 'string' || title.trim().length === 0 || title.length > 100) {\n      return res.status(400).json({ error: 'title is required' });\n    }\n    const todo: Todo = { id: nextId++, title: title.trim(), done: false };\n    todos.set(todo.id, todo);\n    return res.status(201).json(todo);\n  });\n\n  app.get('/todos/:id', (req, res) => {\n    const todo = todos.get(Number(req.params.id));\n    if (!todo) return res.status(404).json({ error: 'todo not found' });\n    return res.status(200).json(todo);\n  });\n\n  return app;\n}\n"
+  },
+  "reference": {}
+}

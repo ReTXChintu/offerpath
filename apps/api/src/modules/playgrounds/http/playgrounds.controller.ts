@@ -17,6 +17,7 @@ import type {
   LearnSummary,
   LearnToday,
   PhoneContent,
+  RegistryView,
   StepProgressView,
 } from '@offerpath/playgrounds';
 import { z } from 'zod';
@@ -91,6 +92,14 @@ export class PlaygroundsController {
     return { minutes: await this.playgrounds.setGoalMinutes(user.userId, body.minutes) };
   }
 
+  @Get('catalogue')
+  @ApiOperation({
+    summary: 'The plugin registry: every plugin, its latest version, dependency packs and sizes',
+  })
+  catalogue(): Promise<RegistryView> {
+    return this.playgrounds.catalogue();
+  }
+
   @Get('installed')
   @ApiOperation({ summary: 'Installed plugins; null means the built-ins (none chosen yet)' })
   installed(@CurrentUser() user: AuthenticatedUser): Promise<InstalledPluginView[] | null> {
@@ -98,7 +107,9 @@ export class PlaygroundsController {
   }
 
   @Post('installed/:pluginId')
-  @ApiOperation({ summary: 'Install a plugin (built-in catalogue only for now)' })
+  @ApiOperation({
+    summary: "Install a plugin, or update it to the registry's latest version (progress is kept)",
+  })
   install(
     @CurrentUser() user: AuthenticatedUser,
     @Param('pluginId', new ZodValidationPipe(slug)) pluginId: string,

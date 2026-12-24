@@ -41,6 +41,19 @@ export const manifestSchema = z.object({
     checkLib: z.string().optional(),
     /** How long one check run may take before its worker is stopped. */
     timeoutMs: z.number().int().min(1000).max(120_000).optional(),
+    /**
+     * node: the plugin's check harness, a module the desktop's Node helper
+     * runs in a child process per check (`export async function check(job)`).
+     */
+    harness: z.string().optional(),
+    /** node: a module started once per helper and shared by runs (e.g. an in-memory MongoDB). */
+    services: z.string().optional(),
+    /** node: the Node major version the dependency pack is built for. */
+    node: z.number().int().min(18).max(40).optional(),
+    /** node: the memory cap of one run, in MB (V8's old space; the helper adds a hard cap). */
+    memoryMb: z.number().int().min(64).max(4096).optional(),
+    /** node: the dependency pack's version; bumped when `deps/package.json` changes. */
+    deps: z.string().optional(),
   }),
   offline: z.boolean(),
   phone: z.enum(['full', 'read-and-predict', 'none']).default('read-and-predict'),

@@ -1,0 +1,55 @@
+{
+  "testFile": "paginate.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\b(it|test|describe)\\.each\\b",
+      "flags": "",
+      "message": "Use it.each (or test.each) for a table of cases"
+    },
+    {
+      "pattern": "\\.toThrow\\s*\\(",
+      "flags": "",
+      "message": "Check the invalid input with toThrow(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "floor-not-ceil",
+      "file": "src/paginate.ts",
+      "find": "Math.ceil(items.length / pageSize)",
+      "replace": "Math.floor(items.length / pageSize)",
+      "message": "totalPages was rounded DOWN (10 items, 3 per page gave 3 pages, not 4)"
+    },
+    {
+      "id": "start-one-page-late",
+      "file": "src/paginate.ts",
+      "find": "const start = (page - 1) * pageSize;",
+      "replace": "const start = page * pageSize;",
+      "message": "every page started one page too late (page 1 showed items 4-6)"
+    },
+    {
+      "id": "page-zero-allowed",
+      "file": "src/paginate.ts",
+      "find": "|| page < 1)",
+      "replace": "|| page < 0)",
+      "message": "page 0 was accepted instead of throwing an error"
+    },
+    {
+      "id": "hasNext-on-last-page",
+      "file": "src/paginate.ts",
+      "find": "hasNext: page < totalPages",
+      "replace": "hasNext: page <= totalPages",
+      "message": "the LAST page said hasNext: true"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/paginate.ts": "// Splits a list into pages. Pages are numbered from 1.\nexport interface Page<T> {\n  items: T[];\n  page: number;\n  totalPages: number;\n  hasNext: boolean;\n}\n\nexport function paginate<T>(items: T[], page: number, pageSize: number): Page<T> {\n  if (!Number.isInteger(page) || page < 1) {\n    throw new RangeError('page must be a whole number, 1 or more');\n  }\n  if (!Number.isInteger(pageSize) || pageSize < 1) {\n    throw new RangeError('pageSize must be a whole number, 1 or more');\n  }\n  const totalPages = Math.ceil(items.length / pageSize);\n  const start = (page - 1) * pageSize;\n  return {\n    items: items.slice(start, start + pageSize),\n    page,\n    totalPages,\n    hasNext: page < totalPages,\n  };\n}\n"
+  },
+  "reference": {}
+}

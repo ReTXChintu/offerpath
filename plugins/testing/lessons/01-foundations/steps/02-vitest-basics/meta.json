@@ -1,0 +1,55 @@
+{
+  "testFile": "slugify.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\bdescribe\\s*\\(",
+      "flags": "",
+      "message": "Group your tests with describe(...)"
+    },
+    {
+      "pattern": "\\bexpect\\s*\\(",
+      "flags": "",
+      "message": "Check results with expect(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "no-lowercase",
+      "file": "src/slugify.ts",
+      "find": "    .toLowerCase()\n",
+      "replace": "",
+      "message": "the slug kept capital letters (\"Hello\" stayed \"Hello\")"
+    },
+    {
+      "id": "no-trim",
+      "file": "src/slugify.ts",
+      "find": "    .trim()\n",
+      "replace": "",
+      "message": "spaces at the start and end were not removed (\"  hi  \" became \"-hi-\")"
+    },
+    {
+      "id": "first-space-only",
+      "file": "src/slugify.ts",
+      "find": ".replace(/\\s+/g, '-')",
+      "replace": ".replace(/\\s+/, '-')",
+      "message": "only the FIRST space became a dash (\"a b c\" became \"a-b c\")"
+    },
+    {
+      "id": "keeps-symbols",
+      "file": "src/slugify.ts",
+      "find": "    .replace(/[^a-z0-9\\s-]/g, '')\n",
+      "replace": "",
+      "message": "symbols like \"!\" and \",\" stayed in the slug"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/slugify.ts": "// Turns a blog post title into a URL-friendly \"slug\".\n// \"  Hello World!  \" -> \"hello-world\"\nexport function slugify(title: string): string {\n  return title\n    .trim()\n    .toLowerCase()\n    .replace(/[^a-z0-9\\s-]/g, '')\n    .replace(/\\s+/g, '-');\n}\n"
+  },
+  "reference": {}
+}

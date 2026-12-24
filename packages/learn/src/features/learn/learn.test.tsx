@@ -491,3 +491,110 @@ describe('LearnProgressPage', () => {
     expect(within(table).getByText('2 / 48')).toBeInTheDocument();
   });
 });
+
+describe('Node plugins (REST, Testing, ORM)', () => {
+  const nodeSummary = () => summary({ installed: null });
+
+  it('shows them in the library with the Desktop helper badge and real pack sizes; on the web, for reading', async () => {
+    const request: RequestMock = vi.fn(async (path: string) => {
+      if (path.startsWith('/playgrounds/summary')) return nodeSummary();
+      throw new Error(`unrouted ${path}`);
+    });
+    renderLearn(<LearnPluginsPage />, { request });
+    const rest = await screen.findByRole('article', { name: 'REST APIs with Express' });
+    expect(within(rest).getByText('Desktop helper')).toBeInTheDocument();
+    expect(within(rest).getByTestId('pack-size')).toHaveTextContent(
+      /Download [\d.]+ MB · [\d.]+ MB on disk/,
+    );
+    expect(within(rest).getByText(/Runs code in the desktop app/)).toBeInTheDocument();
+    // Not installed for a new user: Node plugins are chosen.
+    expect(
+      within(rest).getByRole('button', { name: 'Install REST APIs with Express' }),
+    ).toBeInTheDocument();
+    expect(
+      within(screen.getByRole('article', { name: 'SQL (PostgreSQL)' })).getByText('✓ Installed'),
+    ).toBeInTheDocument();
+  });
+
+  it('installs one on the desktop: files and dependency pack, then the account', async () => {
+    let installed: { pluginId: string; version: string; installedAt: string }[] | null = null;
+    const request: RequestMock = vi.fn(async (path: string, options?: { method?: string }) => {
+      if (path.startsWith('/playgrounds/summary')) return summary({ installed });
+      if (path === '/playgrounds/installed/rest' && options?.method === 'POST') {
+        installed = ['sql', 'graphql', 'rest'].map((pluginId) => ({
+          pluginId,
+          version: '1.0.0',
+          installedAt: '2026-12-24T00:00:00.000Z',
+        }));
+        return installed;
+      }
+      throw new Error(`unrouted ${path}`);
+    });
+    const local: { pluginId: string; version: string }[] = [];
+    const host = {
+      status: vi.fn(async () => ({
+        platform: 'win32-x64',
+        supported: true,
+        nodeInstalled: false,
+        nodeVersion: '22.24.0',
+        nodeDownloadSize: 35_732_120,
+        running: null,
+        plugins: local.map((p) => ({
+          ...p,
+          deps: '1.0.0',
+          packSha256: 'x',
+          installedSize: 1,
+          installedAt: 1,
+        })),
+      })),
+      install: vi.fn(
+        async (input: { pluginId: string; version: string }, onProgress?: (p: never) => void) => {
+          onProgress?.({ stage: 'download', done: 1, total: 2 } as never);
+          local.push({ pluginId: input.pluginId, version: input.version });
+          return { ...input, deps: '1.0.0', packSha256: 'x', installedSize: 1, installedAt: 1 };
+        },
+      ),
+      remove: vi.fn(async () => undefined),
+      run: vi.fn(),
+      stopHelper: vi.fn(),
+    };
+    renderLearn(<LearnPluginsPage />, { request, surface: 'desktop', playgrounds: host as never });
+    const rest = await screen.findByRole('article', { name: 'REST APIs with Express' });
+    await waitFor(() =>
+      expect(within(rest).getByTestId('pack-size')).toHaveTextContent(/plus Node once, 36 MB/),
+    );
+    fireEvent.click(within(rest).getByRole('button', { name: 'Install REST APIs with Express' }));
+    expect(await within(rest).findByText('✓ Installed')).toBeInTheDocument();
+    const [input] = host.install.mock.calls[0]! as unknown as [
+      { pluginId: string; files: Record<string, string>; pack: { file: string; sha256: string } },
+    ];
+    expect(input.pluginId).toBe('rest');
+    expect(input.files['plugin.json']).toContain('"kind": "node"');
+    expect(input.pack.file).toMatch(/^rest-deps-.+-win32-x64\.tar\.gz$/);
+    expect(input.pack.sha256).toHaveLength(64);
+    expect(request).toHaveBeenCalledWith('/playgrounds/installed/rest', { method: 'POST' });
+  });
+
+  it('on the web, a Node step can be read but says to open the desktop app to run code', async () => {
+    const restFiles = (await loadBuiltInFiles('rest'))!;
+    const rest = loadPlugin(restFiles);
+    const lesson = rest.lessons.find((l) => l.steps.some((s) => s.kind === 'code'))!;
+    const step = lesson.steps.find((s) => s.kind === 'code')!;
+    const deps: Partial<LearnDeps> = { loadFiles: async () => restFiles };
+    renderLearn(
+      <LearnDepsProvider deps={deps}>
+        <LearnStepPage pluginId="rest" lessonId={lesson.id} stepId={step.id} />
+      </LearnDepsProvider>,
+      {
+        request: vi.fn(async (path: string) => {
+          if (path.startsWith('/playgrounds/summary')) return summary();
+          if (path.includes('/events'))
+            return { progress: {}, today: summary().today, streak: summary().streak };
+          throw new Error(`unrouted ${path}`);
+        }),
+      },
+    );
+    expect(await screen.findByText('Open in the desktop app to run code')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: step.title, level: 1 })).toBeInTheDocument();
+  });
+});

@@ -1,0 +1,62 @@
+{
+  "testFile": "checkout.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\bvi\\.mock\\s*\\(",
+      "flags": "",
+      "message": "Replace the payments module with vi.mock('./src/payments')"
+    },
+    {
+      "pattern": "\\bvi\\.spyOn\\s*\\(",
+      "flags": "",
+      "message": "Control Math.random with vi.spyOn(...)"
+    },
+    {
+      "pattern": "restoreAllMocks|mockRestore|restoreMocks",
+      "flags": "",
+      "message": "Restore the spies after each test (vi.restoreAllMocks() or .mockRestore())"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "paise",
+      "file": "src/checkout.ts",
+      "find": "chargeCard(cardToken, cart.total)",
+      "replace": "chargeCard(cardToken, cart.total * 100)",
+      "message": "the card was charged 100 times the cart total"
+    },
+    {
+      "id": "reason-lost",
+      "file": "src/checkout.ts",
+      "find": "reason: result.error",
+      "replace": "reason: 'unknown'",
+      "message": "a failed payment lost the reason from the gateway"
+    },
+    {
+      "id": "short-id",
+      "file": "src/ids.ts",
+      "find": "Math.random() * 1_000_000",
+      "replace": "Math.random() * 1000",
+      "message": "order ids had only 3 digits instead of 6"
+    },
+    {
+      "id": "empty-cart",
+      "file": "src/checkout.ts",
+      "find": "cart.total <= 0",
+      "replace": "cart.total < 0",
+      "message": "an empty cart (total 0) went to the payment gateway"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/checkout.ts": "import { chargeCard } from './payments';\nimport { newOrderId } from './ids';\n\nexport type CheckoutResult =\n  | { status: 'PAID'; orderId: string }\n  | { status: 'FAILED'; reason: string | undefined };\n\nexport async function checkout(cart: { total: number }, cardToken: string): Promise<CheckoutResult> {\n  if (cart.total <= 0) throw new Error('Cart is empty');\n\n  const result = await chargeCard(cardToken, cart.total);\n  if (!result.ok) return { status: 'FAILED', reason: result.error };\n\n  return { status: 'PAID', orderId: newOrderId() };\n}\n",
+    "src/ids.ts": "// \"ORD-\" followed by a random number from 0 to 999999.\nexport function newOrderId(): string {\n  return 'ORD-' + Math.floor(Math.random() * 1_000_000);\n}\n",
+    "src/payments.ts": "export interface ChargeResult {\n  ok: boolean;\n  error?: string;\n}\n\n// Pretend this calls a real bank (Razorpay, Stripe ...). Tests must never run it.\nexport async function chargeCard(cardToken: string, amount: number): Promise<ChargeResult> {\n  throw new Error(`Real payment gateway called in a test! (${cardToken}, ${amount})`);\n}\n"
+  },
+  "reference": {}
+}

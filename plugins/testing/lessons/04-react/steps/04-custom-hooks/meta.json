@@ -1,0 +1,55 @@
+{
+  "testFile": "useCounter.test.ts",
+  "env": "jsdom",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "renderHook\\s*\\(",
+      "flags": "",
+      "message": "Render the hook with renderHook(...)"
+    },
+    {
+      "pattern": "\\bact\\s*\\(",
+      "flags": "",
+      "message": "Change hook state inside act(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "no-max",
+      "file": "src/useCounter.ts",
+      "find": "setCount((c) => Math.min(c + 1, max))",
+      "replace": "setCount((c) => c + 1)",
+      "message": "the count went above max"
+    },
+    {
+      "id": "no-min",
+      "file": "src/useCounter.ts",
+      "find": "setCount((c) => Math.max(c - 1, min))",
+      "replace": "setCount((c) => c - 1)",
+      "message": "the count went below min"
+    },
+    {
+      "id": "reset-to-zero",
+      "file": "src/useCounter.ts",
+      "find": "const reset = useCallback(() => setCount(initial), [initial]);",
+      "replace": "const reset = useCallback(() => setCount(0), []);",
+      "message": "reset() went back to 0 instead of the initial value"
+    },
+    {
+      "id": "step-2",
+      "file": "src/useCounter.ts",
+      "find": "Math.min(c + 1, max)",
+      "replace": "Math.min(c + 2, max)",
+      "message": "increment() added 2 instead of 1"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/useCounter.ts": "import { useCallback, useState } from 'react';\n\nexport interface CounterOptions {\n  initial?: number;\n  min?: number;\n  max?: number;\n}\n\n// A counter that never goes below `min` or above `max`.\nexport function useCounter({ initial = 0, min = 0, max = 10 }: CounterOptions = {}) {\n  const [count, setCount] = useState(initial);\n\n  const increment = useCallback(() => setCount((c) => Math.min(c + 1, max)), [max]);\n  const decrement = useCallback(() => setCount((c) => Math.max(c - 1, min)), [min]);\n  const reset = useCallback(() => setCount(initial), [initial]);\n\n  return { count, increment, decrement, reset };\n}\n"
+  },
+  "reference": {}
+}

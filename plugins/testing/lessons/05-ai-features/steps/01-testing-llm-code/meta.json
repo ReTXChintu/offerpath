@@ -1,0 +1,60 @@
+{
+  "testFile": "extractJob.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.fn\\b",
+      "flags": "",
+      "message": "Use a fake LLM client built with vi.fn() (never call a real API in a unit test)"
+    },
+    {
+      "pattern": "mockResolvedValueOnce\\s*\\(",
+      "flags": "",
+      "message": "Give the fake model different answers per call with mockResolvedValueOnce(...)"
+    },
+    {
+      "pattern": "toHaveBeenCalledTimes\\s*\\(",
+      "flags": "",
+      "message": "Check how many times the model was called with toHaveBeenCalledTimes(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "no-retry",
+      "file": "src/extractJob.ts",
+      "find": "const MAX_ATTEMPTS = 2;",
+      "replace": "const MAX_ATTEMPTS = 1;",
+      "message": "the code gave up after the first bad answer instead of asking the model again"
+    },
+    {
+      "id": "no-fence-strip",
+      "file": "src/extractJob.ts",
+      "find": "    .replace(/^```(?:json)?\\s*/i, '')\n    .replace(/\\s*```$/, '');",
+      "replace": ";",
+      "message": "an answer wrapped in ```json fences was treated as invalid"
+    },
+    {
+      "id": "no-validation",
+      "file": "src/extractJob.ts",
+      "find": "    Array.isArray(data.skills) &&\n    data.skills.every((s: unknown) => typeof s === 'string') &&\n",
+      "replace": "",
+      "message": "a reply with \"skills\" that was not an array of strings was accepted"
+    },
+    {
+      "id": "job-text-missing",
+      "file": "src/extractJob.ts",
+      "find": "messages: [{ role: 'user', content: jobText }],",
+      "replace": "messages: [{ role: 'user', content: 'Extract the job details.' }],",
+      "message": "the job post text was never sent to the model"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/extractJob.ts": "// Our own small interface around the LLM SDK. The app depends on THIS, not on the SDK,\n// so tests can pass a fake client.\nexport interface LlmMessage {\n  role: 'user' | 'assistant';\n  content: string;\n}\nexport interface LlmRequest {\n  system: string;\n  messages: LlmMessage[];\n  maxTokens: number;\n}\nexport interface LlmClient {\n  complete(req: LlmRequest): Promise<string>;\n}\n\nexport interface JobInfo {\n  title: string;\n  skills: string[];\n  remote: boolean;\n}\n\nexport const SYSTEM_PROMPT =\n  'You extract job details from a job post. Reply with JSON only, no prose: ' +\n  '{\"title\": string, \"skills\": string[], \"remote\": boolean}';\n\nconst MAX_ATTEMPTS = 2;\n\nexport async function extractJobInfo(client: LlmClient, jobText: string): Promise<JobInfo> {\n  const req: LlmRequest = {\n    system: SYSTEM_PROMPT,\n    messages: [{ role: 'user', content: jobText }],\n    maxTokens: 500,\n  };\n  for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {\n    const text = await client.complete(req);\n    const info = parseJobInfo(text);\n    if (info) return info;\n  }\n  throw new Error('Model returned invalid JSON twice');\n}\n\n// Returns null when the text is not valid JobInfo JSON.\nexport function parseJobInfo(text: string): JobInfo | null {\n  const cleaned = text\n    .trim()\n    .replace(/^```(?:json)?\\s*/i, '')\n    .replace(/\\s*```$/, '');\n  let data: any;\n  try {\n    data = JSON.parse(cleaned);\n  } catch {\n    return null;\n  }\n  if (!isValid(data)) return null;\n  return {\n    title: data.title.trim(),\n    skills: [...new Set<string>(data.skills.map((s: string) => s.trim().toLowerCase()))],\n    remote: data.remote,\n  };\n}\n\nfunction isValid(data: any): boolean {\n  return (\n    typeof data === 'object' &&\n    data !== null &&\n    typeof data.title === 'string' &&\n    data.title.trim() !== '' &&\n    Array.isArray(data.skills) &&\n    data.skills.every((s: unknown) => typeof s === 'string') &&\n    typeof data.remote === 'boolean'\n  );\n}\n"
+  },
+  "reference": {}
+}

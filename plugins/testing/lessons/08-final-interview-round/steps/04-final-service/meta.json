@@ -1,0 +1,55 @@
+{
+  "testFile": "passwordReset.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.fn\\s*\\(",
+      "flags": "",
+      "message": "Use vi.fn() for the dependencies you want to check (mailer, tokens)"
+    },
+    {
+      "pattern": "toHaveBeenCalled(With|Times)?\\s*\\(|not\\.toHaveBeenCalled",
+      "flags": "",
+      "message": "Assert on the calls: toHaveBeenCalledWith(...) / not.toHaveBeenCalled()"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "throws-for-unknown",
+      "file": "src/passwordReset.ts",
+      "find": "  if (!user) return;",
+      "replace": "  if (!user) throw new Error('No account with this email');",
+      "message": "an unknown email made the function throw (this tells attackers which emails exist)"
+    },
+    {
+      "id": "expires-in-24h",
+      "file": "src/passwordReset.ts",
+      "find": "RESET_TOKEN_TTL_MS = 60 * 60 * 1000;",
+      "replace": "RESET_TOKEN_TTL_MS = 24 * 60 * 60 * 1000;",
+      "message": "the token expired after 24 hours instead of 1 hour"
+    },
+    {
+      "id": "link-without-token",
+      "file": "src/passwordReset.ts",
+      "find": "https://app.test/reset?token=${token}",
+      "replace": "https://app.test/reset",
+      "message": "the email link did not contain the token"
+    },
+    {
+      "id": "saved-for-wrong-user",
+      "file": "src/passwordReset.ts",
+      "find": "userId: user.id",
+      "replace": "userId: email",
+      "message": "the token was saved with the typed email instead of the user's id"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/passwordReset.ts": "// \"Forgot password?\" flow.\n// All dependencies come in through `deps`, so a test can pass fakes.\nexport interface User {\n  id: string;\n  email: string;\n}\n\nexport interface ResetDeps {\n  users: { findByEmail(email: string): Promise<User | null> };\n  tokens: { save(record: { userId: string; token: string; expiresAt: Date }): Promise<void> };\n  mailer: { send(message: { to: string; subject: string; text: string }): Promise<void> };\n  clock: { now(): Date };\n  randomToken(): string;\n}\n\nexport const RESET_TOKEN_TTL_MS = 60 * 60 * 1000; // 1 hour\n\nexport async function requestPasswordReset(email: string, deps: ResetDeps): Promise<void> {\n  const user = await deps.users.findByEmail(email.trim().toLowerCase());\n\n  // Unknown email: do nothing, but do NOT throw.\n  // The caller always shows \"If this email exists, we sent a link\", so attackers\n  // cannot find out which emails have an account.\n  if (!user) return;\n\n  const token = deps.randomToken();\n  const expiresAt = new Date(deps.clock.now().getTime() + RESET_TOKEN_TTL_MS);\n  await deps.tokens.save({ userId: user.id, token, expiresAt });\n\n  await deps.mailer.send({\n    to: user.email,\n    subject: 'Reset your password',\n    text: `Open this link to reset your password: https://app.test/reset?token=${token}\\nThe link expires in 1 hour.`,\n  });\n}\n"
+  },
+  "reference": {}
+}

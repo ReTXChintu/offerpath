@@ -1,0 +1,55 @@
+{
+  "testFile": "userRepo.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "\\bbeforeEach\\s*\\(",
+      "flags": "",
+      "message": "Create a fresh database in beforeEach(...)"
+    },
+    {
+      "pattern": "\\bafterEach\\s*\\(",
+      "flags": "",
+      "message": "Close the database in afterEach(...)"
+    }
+  ],
+  "forbids": [],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "case-sensitive",
+      "file": "src/userRepo.ts",
+      "find": "'SELECT * FROM users WHERE lower(email) = lower(?)'",
+      "replace": "'SELECT * FROM users WHERE email = ?'",
+      "message": "findByEmail(\"ASHA@test.com\") did not find \"asha@test.com\" (search was case-sensitive)"
+    },
+    {
+      "id": "no-unique",
+      "file": "src/userRepo.ts",
+      "find": "TEXT NOT NULL UNIQUE",
+      "replace": "TEXT NOT NULL",
+      "message": "two users could be added with the same email"
+    },
+    {
+      "id": "deactivate-all",
+      "file": "src/userRepo.ts",
+      "find": "'UPDATE users SET active = 0 WHERE id = ?', [id]",
+      "replace": "'UPDATE users SET active = 0'",
+      "message": "deactivate(id) switched off EVERY user, not only one"
+    },
+    {
+      "id": "list-all",
+      "file": "src/userRepo.ts",
+      "find": "'SELECT * FROM users WHERE active = 1 ORDER BY id'",
+      "replace": "'SELECT * FROM users ORDER BY id'",
+      "message": "listActive() also returned deactivated users"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/userRepo.ts": "import type { Database } from 'sql.js';\n\nexport interface User {\n  id: number;\n  email: string;\n  name: string;\n  active: boolean;\n}\n\n// Creates the tables. Run once on a new database.\nexport function migrate(db: Database) {\n  db.run(`\n    CREATE TABLE users (\n      id     INTEGER PRIMARY KEY AUTOINCREMENT,\n      email  TEXT NOT NULL UNIQUE,\n      name   TEXT NOT NULL,\n      active INTEGER NOT NULL DEFAULT 1\n    )\n  `);\n}\n\nfunction rows(db: Database, sql: string, params: (string | number)[] = []): User[] {\n  const stmt = db.prepare(sql);\n  stmt.bind(params);\n  const out: User[] = [];\n  while (stmt.step()) {\n    const r = stmt.getAsObject() as { id: number; email: string; name: string; active: number };\n    out.push({ id: r.id, email: r.email, name: r.name, active: r.active === 1 });\n  }\n  stmt.free();\n  return out;\n}\n\n// The repository: the only place that knows SQL. Services call these methods.\nexport function createUserRepo(db: Database) {\n  return {\n    add(email: string, name: string): User {\n      db.run('INSERT INTO users (email, name) VALUES (?, ?)', [email, name]);\n      const id = db.exec('SELECT last_insert_rowid()')[0].values[0][0] as number;\n      return { id, email, name, active: true };\n    },\n\n    findByEmail(email: string): User | undefined {\n      return rows(db, 'SELECT * FROM users WHERE lower(email) = lower(?)', [email])[0];\n    },\n\n    deactivate(id: number): void {\n      db.run('UPDATE users SET active = 0 WHERE id = ?', [id]);\n    },\n\n    listActive(): User[] {\n      return rows(db, 'SELECT * FROM users WHERE active = 1 ORDER BY id');\n    },\n  };\n}\n"
+  },
+  "reference": {}
+}

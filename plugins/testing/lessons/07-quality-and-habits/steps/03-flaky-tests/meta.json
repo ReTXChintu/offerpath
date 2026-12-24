@@ -1,0 +1,54 @@
+{
+  "testFile": "tokens.test.ts",
+  "env": "node",
+  "coverage": false,
+  "requires": [
+    {
+      "pattern": "vi\\.(useFakeTimers|setSystemTime)\\s*\\(",
+      "flags": "",
+      "message": "Control time with vi.useFakeTimers() / vi.setSystemTime(...)"
+    },
+    {
+      "pattern": "\\bbeforeEach\\s*\\(",
+      "flags": "",
+      "message": "Reset shared state (fake clock, revoked tokens) in beforeEach(...)"
+    }
+  ],
+  "forbids": [
+    {
+      "pattern": "new\\s+Promise[\\s\\S]{0,60}?setTimeout",
+      "flags": "",
+      "message": "No real sleeps (new Promise + setTimeout): move the fake clock instead"
+    }
+  ],
+  "sourceRequires": [],
+  "sourceForbids": [],
+  "mutants": [
+    {
+      "id": "valid-at-expiry",
+      "file": "src/tokens.ts",
+      "find": "Date.now() < token.expiresAt",
+      "replace": "Date.now() <= token.expiresAt",
+      "message": "a token was still valid at the exact moment it expired"
+    },
+    {
+      "id": "revoke-ignored",
+      "file": "src/tokens.ts",
+      "find": "  revoked.add(token.id);\n",
+      "replace": "",
+      "message": "revoke() did nothing, so a revoked token stayed valid"
+    },
+    {
+      "id": "ttl-seconds",
+      "file": "src/tokens.ts",
+      "find": "expiresAt: Date.now() + ttlMs }",
+      "replace": "expiresAt: Date.now() + ttlMs * 1000 }",
+      "message": "ttlMs was treated as seconds, so tokens lived 1000 times too long"
+    }
+  ],
+  "editable": [],
+  "sources": {
+    "src/tokens.ts": "export interface Token {\n  id: string;\n  userId: string;\n  expiresAt: number; // milliseconds since 1970 (like Date.now())\n}\n\n// Module-level state: shared by every test in the file! Tests must reset it.\nconst revoked = new Set<string>();\nlet counter = 0;\n\nexport function createToken(userId: string, ttlMs: number): Token {\n  counter++;\n  return { id: `tok-${counter}`, userId, expiresAt: Date.now() + ttlMs };\n}\n\n// Valid = not revoked AND not expired yet. At exactly expiresAt it is expired.\nexport function isValid(token: Token): boolean {\n  return !revoked.has(token.id) && Date.now() < token.expiresAt;\n}\n\nexport function revoke(token: Token): void {\n  revoked.add(token.id);\n}\n\n// For tests: forget all revoked tokens.\nexport function resetRevoked(): void {\n  revoked.clear();\n}\n"
+  },
+  "reference": {}
+}

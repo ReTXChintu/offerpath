@@ -74,6 +74,8 @@ export interface LearnTodayInput {
   catalogue: TodayPluginOutline[];
   /** The next interview, when there is one. */
   goal?: { label: string; skills: string[] } | null;
+  /** The plugins a new user has (SQL and GraphQL); all of the catalogue when not given. */
+  defaults?: string[];
   now?: Date;
 }
 
@@ -85,7 +87,7 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
   const now = input.now ?? new Date();
   const installedIds =
     summary.installed === null
-      ? new Set(input.catalogue.map((p) => p.manifest.id))
+      ? new Set(input.defaults ?? input.catalogue.map((p) => p.manifest.id))
       : new Set(summary.installed.map((p) => p.pluginId));
   const plugins = input.catalogue.filter((p) => installedIds.has(p.manifest.id));
   const progress = new Map<string, Map<string, StepProgressView>>();
