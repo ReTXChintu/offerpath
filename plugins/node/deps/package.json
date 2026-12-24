@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-node-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Node.js plugin's dependency pack (scripts/playgrounds/build-packs.mjs). Empty on purpose: the lessons use only Node's built-in modules.",
+  "type": "module",
+  "dependencies": {}
+}

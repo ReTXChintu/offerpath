@@ -1,0 +1,34 @@
+{
+  "id": "node",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Node.js",
+  "summary": "Real Node: the event loop and nextTick, EventEmitter, streams and backpressure, fs/promises, worker threads, http without a framework, config and graceful shutdown, a job queue.",
+  "topics": [
+    "node",
+    "node.js",
+    "nodejs",
+    "streams",
+    "event loop",
+    "worker threads",
+    "eventemitter",
+    "backend"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a streaming CSV report",
+  "dependsOn": [],
+  "recommends": ["javascript", "rest"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
