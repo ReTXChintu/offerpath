@@ -50,6 +50,7 @@ model User {
   mockInterviews     MockInterview[]
   livePractice       LivePracticeSession[]
   liveVoice          LivePracticeVoice?
+  practiceCalls      PracticeCall[]
   portfolio          Portfolio?
   conceptChats       ConceptChatMessage[]
   questionAnswers    ConceptQuestionAnswer[]
@@ -1559,6 +1560,7 @@ model InterviewPrep {
   questions      InterviewPrepQuestion[]
   mockInterviews MockInterview[]
   livePractice   LivePracticeSession[]
+  practiceCalls  PracticeCall[]
   links          InterviewPrepLink[]
   lessons        InterviewPrepLesson[]
 
@@ -1801,6 +1803,64 @@ model LivePracticeVoice {
   updatedAt DateTime @updatedAt
 
   @@map("live_practice_voices")
+}
+
+enum PracticeCallStatus {
+  ACTIVE
+  ENDED
+}
+
+/// A practice interview over a WhatsApp or Teams call, heard by the desktop
+/// app: the friend (system audio) asks, the user (the microphone) answers,
+/// and each answer is graded only after the user has given it. Never shows
+/// an answer before the user's own. See docs/practice-call.md.
+model PracticeCall {
+  id        String             @id @default(cuid())
+  userId    String
+  user      User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  /// The prep whose CV, job description and technologies the grader uses; optional.
+  prepId    String?
+  prep      InterviewPrep?     @relation(fields: [prepId], references: [id], onDelete: SetNull)
+  title     String
+  status    PracticeCallStatus @default(ACTIVE)
+  startedAt DateTime           @default(now())
+  endedAt   DateTime?
+  createdAt DateTime           @default(now())
+  updatedAt DateTime           @updatedAt
+
+  exchanges PracticeCallExchange[]
+
+  @@index([userId, createdAt])
+  @@map("practice_calls")
+}
+
+/// One question the friend asked and the user's own answer, with its grade.
+/// An unanswered question has an empty answer and no score; its stronger
+/// answer is written only after the call ends.
+model PracticeCallExchange {
+  id             String       @id @default(cuid())
+  callId         String
+  call           PracticeCall @relation(fields: [callId], references: [id], onDelete: Cascade)
+  order          Int
+  question       String
+  /// The user's own words, as transcribed; "" when they didn't answer.
+  answer         String       @default("")
+  score          Int?
+  /// The question's subject in a few words (from the grader), for "weakest topics".
+  topic          String?
+  /// Line by line: [{ quote, problem, better }] from the grader.
+  corrections    Json?
+  /// { covered[], missed[], mistakes[], feedback } from the grader.
+  feedback       Json?
+  /// The stronger answer: the user's own rewritten, or (unanswered) a strong one.
+  improvedAnswer String?
+  /// Set when it was copied into the prep's practice questions.
+  prepQuestionId String?
+  createdAt      DateTime     @default(now())
+  updatedAt      DateTime     @updatedAt
+
+  @@unique([callId, order])
+  @@map("practice_call_exchanges")
 }
 
 /// A user's portfolio: its content is edited in Offerpath and read by any

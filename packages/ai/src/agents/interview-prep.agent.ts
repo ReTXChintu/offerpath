@@ -190,7 +190,22 @@ export interface PrepAnswerInput {
   role: string | null;
   /** The candidate's CV, so experience questions are judged against their real history. */
   resume?: string | null;
+  /**
+   * The job description, when the question came from a practice call linked
+   * to a prep (`practice-call.agent.ts`): there are no key points then.
+   */
+  jobDescription?: string | null;
+  /** The prep's technologies, with the job description. */
+  technologies?: readonly string[];
 }
+
+/**
+ * What the grader is told when a question has no written key points (a
+ * question a friend asked on a practice call): it decides what a strong
+ * answer covers first, then grades against that.
+ */
+export const NO_KEY_POINTS_NOTE =
+  'Key points: none were written for this question (a partner asked it in a practice interview). First decide what a strong answer to it covers, 3 to 6 points, for this role and job; then grade against those, and list covered and missed in your own short phrases.';
 
 export const prepAnswerGraderAgent = {
   name: 'interview-prep-grader' as const,
@@ -229,8 +244,16 @@ Sizes: feedback is plain sentences (no markdown, no asterisks, no bullet lists),
             input.resume
               ? `The candidate's CV (their real experience):\n"""\n${input.resume.slice(0, 6_000)}\n"""`
               : '',
+            input.jobDescription
+              ? `Job description:\n"""\n${input.jobDescription.slice(0, 4_000)}\n"""`
+              : '',
+            input.technologies && input.technologies.length > 0
+              ? `Technologies: ${input.technologies.join(', ')}`
+              : '',
             `Question: ${input.question}`,
-            `Key points:\n${input.keyPoints.map((p) => `- ${p}`).join('\n')}`,
+            input.keyPoints.length > 0
+              ? `Key points:\n${input.keyPoints.map((p) => `- ${p}`).join('\n')}`
+              : NO_KEY_POINTS_NOTE,
             `Answer:\n"""\n${input.answer.slice(0, 6_000)}\n"""`,
           ]
             .filter(Boolean)
