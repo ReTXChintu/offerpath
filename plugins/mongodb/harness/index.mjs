@@ -41,7 +41,8 @@ export async function prepare({ services, workDir }) {
   mongoUri = services?.mongoUri;
   if (!mongoUri) throw new Error('The in-memory MongoDB did not start.');
   mongodb = await import('mongodb');
-  client = new mongodb.MongoClient(mongoUri, { serverSelectionTimeoutMS: 10_000 });
+  // monitorCommands: checks can count the commands a function sends (one round trip, N+1).
+  client = new mongodb.MongoClient(mongoUri, { serverSelectionTimeoutMS: 10_000, monitorCommands: true });
   await client.connect();
   dbName = `learn_${basename(workDir).replace(/[^a-z0-9]/gi, '')}`.slice(0, 60);
   db = client.db(dbName);
