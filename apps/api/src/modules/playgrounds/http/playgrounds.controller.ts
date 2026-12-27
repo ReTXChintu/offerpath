@@ -18,6 +18,7 @@ import type {
   LearnToday,
   PhoneContent,
   RegistryView,
+  StepEventReply,
   StepProgressView,
 } from '@offerpath/playgrounds';
 import { z } from 'zod';
@@ -49,6 +50,32 @@ const eventSchema = z.object({
       solution: z.boolean(),
     })
     .optional(),
+  medal: z
+    .object({
+      stretch: z.boolean(),
+      helped: z.boolean(),
+      fromScratch: z.boolean(),
+      seconds: z.number().int().min(0).max(86_400),
+    })
+    .optional(),
+});
+
+const dayKey = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
+const importSchema = z.object({
+  records: z
+    .array(
+      z.object({
+        stepId: z
+          .string()
+          .regex(/^[a-z0-9][a-z0-9-]*\/[a-z0-9][a-z0-9-]*$/)
+          .max(121),
+        medal: z.enum(['BRONZE', 'SILVER', 'GOLD']),
+        bronzeOn: dayKey.nullish(),
+        silverOn: dayKey.nullish(),
+        bestSeconds: z.number().int().min(0).max(86_400).nullish(),
+      }),
+    )
+    .max(200),
 });
 
 const tzSchema = z.object({ tz: z.string().max(60).optional() });
@@ -126,6 +153,29 @@ export class PlaygroundsController {
     return this.playgrounds.uninstall(user.userId, pluginId);
   }
 
+  @Post('mission/swap')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'Another daily mission for today ("Give me another one")' })
+  swapMission(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(tzSchema)) body: z.infer<typeof tzSchema>,
+  ): Promise<{ mission: string | null }> {
+    return this.playgrounds.swapMission(user.userId, body.tz);
+  }
+
+  @Post(':pluginId/medals/import')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: "Import medals once from a browser's old localStorage (merged, never lowered)",
+  })
+  importMedals(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('pluginId', new ZodValidationPipe(slug)) pluginId: string,
+    @Body(new ZodValidationPipe(importSchema)) body: z.infer<typeof importSchema>,
+  ): Promise<{ imported: number; progress: StepProgressView[] }> {
+    return this.playgrounds.importMedals(user.userId, pluginId, body.records);
+  }
+
   @Get(':pluginId/progress')
   @ApiOperation({ summary: "One plugin's step progress" })
   progress(
@@ -154,7 +204,7 @@ export class PlaygroundsController {
     @Param('lessonId', new ZodValidationPipe(slug)) lessonId: string,
     @Param('stepId', new ZodValidationPipe(slug)) stepId: string,
     @Body(new ZodValidationPipe(eventSchema)) body: z.infer<typeof eventSchema>,
-  ) {
+  ): Promise<StepEventReply> {
     return this.playgrounds.recordEvent(user.userId, pluginId, `${lessonId}/${stepId}`, body);
   }
 }

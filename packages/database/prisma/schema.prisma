@@ -2188,6 +2188,14 @@ model StepProgress {
   seconds       Int       @default(0)
   firstPassedAt DateTime?
   lastAt        DateTime  @default(now())
+  /// A step with medals (the daily missions): BRONZE | SILVER | GOLD, and the
+  /// learning days each was won (packages/playgrounds loop/medals.ts).
+  medal         String?
+  bronzeOn      DateTime? @db.Date
+  silverOn      DateTime? @db.Date
+  goldOn        DateTime? @db.Date
+  /// Fastest silver from the starter, in seconds.
+  bestSeconds   Int?
 
   @@unique([userId, pluginId, stepId])
   @@index([userId, lastAt])
@@ -2229,6 +2237,8 @@ model StudyDay {
   aiCalls Int      @default(0)
   /// Lessons the assistant added to this day's Learn (`pluginId/lessonId`).
   picks   String[] @default([])
+  /// Today's daily mission (a step key of the missions plugin), kept all day.
+  mission String?
 
   @@id([userId, date])
   @@map("study_days")
