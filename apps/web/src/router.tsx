@@ -1,4 +1,10 @@
-import { ApplicationReviewPage, ApplicationsPage, JobDetailPage, JobsPage } from '@offerpath/hunt';
+import {
+  ApplicationReviewPage,
+  ApplicationsPage,
+  CompanyScanPage,
+  JobDetailPage,
+  JobsPage,
+} from '@offerpath/hunt';
 import {
   CalendarPage,
   ChallengeWorkspace,
@@ -41,6 +47,7 @@ import {
   createRoute,
   createRouter,
   redirect,
+  useNavigate,
   useParams,
   useRouter,
   useSearch,
@@ -64,6 +71,18 @@ function withParam(name: string, render: (value: string) => ReactNode) {
     const params = useParams({ strict: false }) as Record<string, string | undefined>;
     return <>{render(params[name] ?? '')}</>;
   };
+}
+
+function CompanyScanWebRoute() {
+  const { scanId } = useParams({ strict: false }) as { scanId?: string };
+  const navigate = useNavigate();
+  return (
+    <CompanyScanPage
+      key={scanId ?? 'new'}
+      scanId={scanId}
+      onOpenPlugin={(pluginId) => void navigate({ to: `/learn/${encodeURIComponent(pluginId)}` })}
+    />
+  );
 }
 
 /** An old entry point that now opens the Practice hub with its choice made. */
@@ -192,6 +211,9 @@ const routeTree = rootRoute.addChildren([
     '/applications/$applicationId',
     withParam('applicationId', (id) => <ApplicationReviewPage key={id} applicationId={id} />),
   ),
+  // Hunt → Company scan (docs/company-scan.md): results synced, actions ask the desktop.
+  page('/company-scan', CompanyScanWebRoute),
+  page('/company-scan/$scanId', CompanyScanWebRoute),
   page('/jobs', JobsPage),
   page(
     '/jobs/$jobId',

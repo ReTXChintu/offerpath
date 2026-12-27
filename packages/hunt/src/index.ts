@@ -61,6 +61,7 @@ export { AgentPage, LogViewer } from './pages/Agent';
 export { ApplicationReviewPage } from './pages/ApplicationReview';
 export { ApplicationsPage } from './pages/Applications';
 export { CandidatePage, MasterResumeTab } from './pages/Candidate';
+export { CompanyScanPage, SYSTEM_LABELS } from './pages/CompanyScan';
 export { DashboardPage } from './pages/Dashboard';
 export { JobDetailPage } from './pages/JobDetail';
 export { JobSitesPage } from './pages/JobSites';

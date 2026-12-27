@@ -24,6 +24,8 @@ export function notificationTarget(n: Pick<Notification, 'linkPage' | 'linkId'>)
       return { to: 'job-sites' };
     case 'jobs':
       return { to: 'jobs' };
+    case 'company-scan':
+      return n.linkId ? { to: 'company-scan', scanId: n.linkId } : { to: 'company-scan' };
     default:
       return { to: 'agent' };
   }

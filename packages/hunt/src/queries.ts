@@ -17,6 +17,7 @@ import type {
   ApplicationAnswer,
   ApplicationStatus,
   CandidateProfile,
+  CompanyScanInput,
   Experience,
   InterviewInput,
   JobHuntOptions,
@@ -60,6 +61,8 @@ export const keys = {
   notifications: ['notifications'] as const,
   publishingPlan: ['publishingPlan'] as const,
   queue: ['queue'] as const,
+  companyScans: ['companyScans'] as const,
+  companyScan: (id: string) => ['companyScan', id] as const,
 };
 
 /** Collections → query keys to invalidate when the backend reports a change. */
@@ -81,6 +84,7 @@ export const COLLECTION_KEYS: Record<string, readonly (readonly string[])[]> = {
   agent_events: [['runEvents']],
   settings: [keys.settings],
   users: [],
+  company_scans: [keys.companyScans, ['companyScan']],
 };
 
 // ---- queued work ------------------------------------------------------------------------
@@ -882,5 +886,78 @@ export function useRemoteRevokeDevice() {
   return useMutation({
     mutationFn: (deviceId: string) => invoke('remote_revoke_device', { deviceId }),
     onSuccess: () => inv([keys.remoteStatus, keys.remoteDevices]),
+  });
+}
+
+// ---- company scan (docs/company-scan.md): a shortlist and a referral pack, never applies ----
+
+export function useCompanyScans() {
+  const invoke = useInvoke();
+  return useQuery({
+    queryKey: keys.companyScans,
+    queryFn: () => invoke('list_company_scans'),
+    // A running scan saves as it goes; keep the list fresh while one runs.
+    refetchInterval: (q) =>
+      q.state.data?.some((s) => s.status === 'RUNNING' || s.status === 'PACKING') ? 4_000 : false,
+  });
+}
+
+export function useCompanyScan(id: string | null | undefined) {
+  const invoke = useInvoke();
+  return useQuery({
+    queryKey: keys.companyScan(id ?? ''),
+    queryFn: () => invoke('get_company_scan', { id: id ?? '' }),
+    enabled: Boolean(id),
+    refetchInterval: (q) =>
+      q.state.data?.status === 'RUNNING' || q.state.data?.status === 'PACKING' ? 3_000 : false,
+  });
+}
+
+export function useStartCompanyScan() {
+  const invoke = useInvoke();
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (scan: CompanyScanInput) => invoke('start_company_scan', { scan }),
+    onSuccess: announcing(() => inv([keys.companyScans, keys.agentStatus, keys.runs])),
+  });
+}
+
+export function useChooseScanJobs() {
+  const invoke = useInvoke();
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (args: { id: string; jobIds: string[] }) =>
+      invoke('choose_company_scan_jobs', args),
+    onSuccess: (scan) => inv([keys.companyScans, keys.companyScan(scan.id)]),
+  });
+}
+
+export function useMakeReferralPack() {
+  const invoke = useInvoke();
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (args: { id: string; perJob: boolean; friendName: string | null }) =>
+      invoke('make_referral_pack', args),
+    onSuccess: announcing(() =>
+      inv([keys.companyScans, ['companyScan'], keys.agentStatus, keys.runs]),
+    ),
+  });
+}
+
+export function useSaveReferralNote() {
+  const invoke = useInvoke();
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (args: { id: string; note: string }) => invoke('save_referral_note', args),
+    onSuccess: (scan) => inv([keys.companyScan(scan.id)]),
+  });
+}
+
+export function useDeleteCompanyScan() {
+  const invoke = useInvoke();
+  const inv = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => invoke('delete_company_scan', { id }),
+    onSuccess: () => inv([keys.companyScans]),
   });
 }

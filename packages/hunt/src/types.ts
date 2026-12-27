@@ -590,7 +590,13 @@ export type AgentTask =
   | { kind: 'JOB_LINK'; url: string; applyNow?: boolean }
   | { kind: 'SHARED_JOB'; text: string; files?: string[]; draftEmail?: boolean }
   | { kind: 'INBOX_CHECK' }
-  | { kind: 'COMPANY_SCAN'; url: string; company?: string; locations?: string[]; keywords?: string[] }
+  | {
+      kind: 'COMPANY_SCAN';
+      url: string;
+      company?: string;
+      locations?: string[];
+      keywords?: string[];
+    }
   | { kind: 'REFERRAL_PACK'; scanId: string; perJob?: boolean; friendName?: string | null };
 
 /** Work waiting for the agent; runs by itself, in order, once the agent is free. */

@@ -70,6 +70,12 @@ export const HUNT: NavEntry[] = [
   { path: '/hunt', label: 'Needs you', icon: 'bell', keywords: 'approvals questions start stop' },
   { path: '/applications', label: 'Applications', icon: 'send', keywords: 'approve review' },
   { path: '/jobs', label: 'Jobs', icon: 'briefcase', keywords: 'search postings' },
+  {
+    path: '/company-scan',
+    label: 'Company scan',
+    icon: 'building',
+    keywords: 'careers referral refer friend company resume shortlist match',
+  },
 ];
 
 export const PROGRESS: NavEntry = {

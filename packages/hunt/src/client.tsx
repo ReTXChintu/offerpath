@@ -85,6 +85,7 @@ export type HuntTarget =
   | { to: 'candidate' }
   | { to: 'resumes' }
   | { to: 'job-sites' }
+  | { to: 'company-scan'; scanId?: string }
   | { to: 'agent' }
   | { to: 'settings' }
   | { to: 'setup' }
@@ -105,6 +106,8 @@ export function defaultHuntPath(target: HuntTarget): string {
       return `/jobs/${encodeURIComponent(target.jobId)}`;
     case 'application':
       return `/applications/${encodeURIComponent(target.applicationId)}`;
+    case 'company-scan':
+      return target.scanId ? `/company-scan/${encodeURIComponent(target.scanId)}` : '/company-scan';
     default:
       return `/${target.to}`;
   }

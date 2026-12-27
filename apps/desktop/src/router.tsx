@@ -60,6 +60,7 @@ import { DesktopToday } from './pages/Today';
 import { PortfolioTabRoute } from './portfolio';
 import {
   ApplicationReviewRoute,
+  CompanyScanRoute,
   JobDetailRoute,
   PracticeHubRoute,
   SettingsRoute,
@@ -145,6 +146,12 @@ const routeTree = rootRoute.addChildren([
   learn('/portfolio/$tab', PortfolioTabRoute),
   // Hunt: @offerpath/hunt's pages over the Tauri client.
   page('/hunt', DashboardPage),
+  page('/company-scan', CompanyScanRoute),
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/company-scan/$scanId',
+    component: CompanyScanRoute,
+  }),
   page('/jobs', JobsPage),
   createRoute({ getParentRoute: () => rootRoute, path: '/jobs/$jobId', component: JobDetailRoute }),
   page('/applications', ApplicationsPage),

@@ -72,6 +72,12 @@ export const HUNT: NavSection = {
       keywords: 'approve review apply',
     },
     { path: '/job-sites', label: 'Job sites', icon: 'globe', keywords: 'linkedin naukri profile' },
+    {
+      path: '/company-scan',
+      label: 'Company scan',
+      icon: 'building',
+      keywords: 'careers referral refer friend company resume shortlist match',
+    },
   ],
 };
 
