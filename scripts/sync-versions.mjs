@@ -20,7 +20,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
-const RUST_CRATES = ['offerpath-core', 'offerpath-desktop'];
+const RUST_CRATES = ['offerpath-core', 'offerpath-desktop', 'offerpath-playgrounds'];
 const TAURI_CONF = 'apps/desktop/src-tauri/tauri.conf.json';
 const PUBSPEC = 'apps/mobile/pubspec.yaml';
 
