@@ -1,0 +1,101 @@
+# Design system
+
+Offerpath's look for the desktop and web apps: "night ink, one blue, a little gold". The approved design is the "Offerpath redesign" canvas (claude.ai artifact `LU5rRhdnxmDZaZo2rJ38c7`: Foundations, Components, the shared parts and each screen). Everything here lives in `packages/ui` (`src/styles.css` and `src/components/`). The phone (Flutter) has its own copy of the tokens.
+
+## Rules
+
+- **Dark first.** Dark is the default theme; light has the same tokens. The user picks Dark, Light or "Match the system" in Settings → Appearance (and in the palette).
+- **Full width.** Pages use the whole window with grids and side columns; no centred max-width column (only modals, toasts and short empty states are centred). Side padding is `--page-pad-x`: 32 px on desktop, 16 px on phones.
+- **Gold means "needs you".** `--highlight` (#FFD34D) is only for what waits for the user's action, the streak and focus marks. **In light, gold is never text**: it is a background or highlight only; text that says "needs you" uses `--needs-you-text` (gold in dark, dark text in light).
+- **Never colour alone.** Scores show a number and a word (`ScoreChip`: "6/10 Almost").
+- **Plain words.** Short sentences; factual headings ("Interview today at 16:00").
+- All text at least 4.5:1 on its surface; every control has the focus ring (2 px primary, 2 px gap) and is at least 36 px tall (44 by default).
+- Every secret field uses `PasswordInput` (the show/hide eye, "Show password" / "Hide password").
+
+## Tokens (CSS custom properties)
+
+| Token | Dark | Light | Use |
+|---|---|---|---|
+| `--bg` | #0B0E15 | #F4F6FA | page ground |
+| `--surface` | #121722 | #FFFFFF | cards, side menu |
+| `--surface-2` | #181E2B | #F0F3F8 | wells, inputs, rows |
+| `--elevated` | #1D2434 | #FFFFFF + shadow | menus, modals, toasts |
+| `--border` / `--border-strong` | #262E3F / #364055 | #E0E5EE / #C9D1DE | lines / inputs |
+| `--text-primary` | #EDF0F6 | #0F1626 | titles, text |
+| `--text-body` | #CED5E1 | #2A3446 | long reading text |
+| `--text-secondary` | #A9B2C3 | #465166 | secondary text |
+| `--text-muted` | #8A95A8 | #5D687C | hints, captions |
+| `--primary` | #7896F8 | #1F4FD8 | buttons, links, focus |
+| `--on-primary` | #07102B | #FFFFFF | text on buttons |
+| `--link` | #A3B8FA | #1F4FD8 | inline links |
+| `--highlight` | #FFD34D | #FFD34D | gold backgrounds only in light |
+| `--needs-you-text` | #FFD34D | #0F1626 | "needs you" as text |
+| `--success` / `--warning` / `--error` / `--info` | #46B985 / #EBA640 / #F0716F / #56B8DC | #13774A / #9A5208 / #C2323A / #0B6E87 | states; each has a `-subtle` background |
+| `--code-bg`, `--code-keyword`, `--code-function`, `--code-comment` | | | editor and code blocks |
+
+Brand constants: `--brand-blue` #1F4FD8 (the logo, light buttons) and `--brand-gold` #FFD34D.
+
+Radius: `--r-sm` 6 (chips, badges), `--r-md` 10 (controls), `--r-lg` 14 (cards), `--r-xl` 20 (modals, the palette), `--r-full`. Spacing: 4 px steps (`--sp-1` … `--sp-10`; utilities `.g1`–`.g7`, `.p1`–`.p7`, `.mt1`…). Elevation: 0 page, 1 card (`--surface`), 2 menu (`--shadow-md`), 3 modal (`--shadow-lg`); in dark, higher is lighter.
+
+Controls: `--control-h` 44 px, `--control-h-sm` 36 px. Shell: `--side-menu-w` 248 px, `--ask-panel-w` 380 px.
+
+## Type
+
+Fonts are bundled with `@offerpath/ui` through `@fontsource-variable` (the desktop's CSP and offline use rule out a CDN): Space Grotesk (`--font-display`) for titles and numbers, Inter (`--font-ui`) for reading, JetBrains Mono (`--font-code`) for code.
+
+| Class | Size | Font |
+|---|---|---|
+| `.t-display` | 36/44 600 | Space Grotesk |
+| `.t-h1` (page title) | 28/36 600 | Space Grotesk |
+| `.t-h2` (section) | 20/28 600 | Space Grotesk |
+| `.t-h3` (card title) | 16/24 600 | Inter |
+| body, `.t-body` | 15/24 400 | Inter |
+| `.t-small` | 13/20 | Inter |
+| `.t-eyebrow` (label) | 12/16 600 caps | Inter |
+| `.t-code` | 13/22 | JetBrains Mono |
+| `.t-metric`, `.t-metric-lg` | 26, 44 | Space Grotesk |
+
+**Large text.** Every font size in the stylesheets is `calc(Npx * var(--text-scale))`; Settings → Appearance → Large text sets `<html data-text="large">` (scale 1.15, controls 48 px). Write new font sizes the same way. Inline `fontSize` numbers don't scale: prefer classes.
+
+## Theme handling
+
+`ThemeProvider` (inside `UiProvider`) reads `localStorage` (`offerpath.theme`: `dark` | `light` | `system`; `offerpath.textSize`: `normal` | `large`) and writes `data-theme` and `data-text` on `<html>`. `useTheme()` gives `preference`, `resolved`, `setPreference`, `textSize`, `setTextSize`. `applyAppearance()` applies a stored choice before React renders. `color-scheme` follows the theme, so native controls and scrollbars match.
+
+## Components
+
+Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpath/ui/styles.css'`).
+
+**Basics:** `Button` (primary, secondary, ghost, subtle, danger, success, highlight = gold "Start my day"; sizes xs/sm/md/lg; `loading`), `IconButton`, `Field`, `Input`, `PasswordInput`, `Textarea`, `Select`, `Checkbox`, `Switch`, `SegmentedControl`, `TagInput`, `LinesInput`, `Badge` (`highlight` = "Needs you"), `Tag`, `Chips`, `Kbd`, `Dot`, `Card`, `Panel`, `Stat`, `KeyValue`, `Alert`, `ProgressBar`, `CircularProgress`, `MatchScore`, `Table`, `Tabs`, `Menu`, `Popover`, `Tooltip`, `Dialog`, `ConfirmDialog`, `EmptyState`, `toast()` + `Toaster` (with one `action`, e.g. Undo), `Icon` (with `queue`, `review`, `flag` from the side menu).
+
+**Redesign building blocks** (for the screen work):
+
+| Component | What it is |
+|---|---|
+| `PageLayout` | A page: eyebrow, title, subtitle, actions, then the body at full width, or a main column plus `side` column (drops under it below 1100 px). |
+| `SidePanel` | A card for a side column: eyebrow (`eyebrowTone="needs-you"` for gold), title, action; `tone="focus"` (blue outline) or `"dashed"`. |
+| `CardList` | A list of cards worked by keyboard: J/K or arrows move, Enter opens, each action's letter runs it (A approve, E edit, R reject). Actions run **one at a time** (the review queue). `global` listens on the window, ignoring typing and dialogs. |
+| `ScoreChip` | "9/10 Strong", "6/10 Almost", "3/10 Missed" (`scoreLevel()` decides). |
+| `MatchChip` | "86 match". |
+| `CountBadge` | A gold (needs you) or grey count. |
+| `StepProgress` | "Step 3 of 5" as segments. |
+| `CorrectionRows` | An answer corrected line by line: ✓ / ~ / ✗, the line (struck, with the better one), a note. |
+| `StepPlayer` | Plays steps one after another ("Start my day"): progress, the current step's content, Next / Skip / Back, the list of steps beside it. Controlled (`current`, `done`). |
+| `SurfaceNotice` | "Open in the desktop app", "Needs HTTPS" or "Waits for your desktop", as a dashed card or a `compact` pill. |
+| `OfflineStrip` | The strip under the web menu while the desktop is away. |
+| `SettingsLayout` | Settings as one page: "Find a setting", the section list, every section (`desktopOnly` adds the "Desktop only" badge; `aliases` keep old `?tab=` links). |
+| `AppearanceSettings`, `ThemeSelect`, `TextSizeSelect`, `ThemeToggle` | Theme and text size. |
+| `AppShell`, `Sidebar`, `SidebarBrand`, `NavGroup`, `NavItem`, `TopBar`, `TopMenu`, `SubNav`, `StatusPill`, `CommandPalette` | The shells (below). |
+
+## The shells
+
+**Desktop** (`apps/desktop/src/shell/`): the side menu in five groups (Today and Calendar; Hunt: Review queue, Applications, Jobs, Job sites; Interviews: a row per upcoming interview with its readiness %, then Practice; Learn: Learn, Review, Exercises, Roadmap; You: Progress, Portfolio), Agent and Settings at the bottom, Ask Offerpath (Ctrl+J) at the top. The top bar: the page's name, the Ctrl+K search, the live agent pill (`AgentPill` from `@offerpath/hunt`, with pause and stop), Claude's state, sync problems, alerts.
+
+**Web** (`apps/web/src/shell/`): the top menu (Today, Learn, Interviews, Hunt remote, Calendar, Portfolio), the current place's pages in a row under it (`SubNav`), the desktop's online/offline pill, Ask and the account menu; the offline strip while the desktop is away. Desktop-only addresses render `SurfaceNotice kind="desktop"`.
+
+**Ask Offerpath** is a side panel (`AssistantProvider` in `@offerpath/learn`): it knows the page (`useAssistantScreen`) and every change it proposes waits for Confirm (`docs/assistant.md`). The shell gives up `--ask-panel-w` while it is open.
+
+**Command palette** (Ctrl+K): groups Go to, Hunt, Interviews, Learn, You, Do, Appearance, More; the last row asks Offerpath about what was typed (`ask` prop).
+
+## Names and addresses
+
+The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
