@@ -1,5 +1,6 @@
 import type {
   AgentStatus,
+  AppSettings,
   CommandName,
   HuntClient,
   SetupStatus,
@@ -168,45 +169,130 @@ function renderApp(
   return { history, invoke, learnRequest: learn.request };
 }
 
+const SETTINGS: AppSettings = {
+  jobSources: [{ platform: 'LinkedIn', enabled: true }],
+  maxJobsPerSource: 10,
+  maxApplicationsPerRun: 10,
+  approvalMode: 'REVIEW_REQUIRED',
+  autoApply: { minScore: 75, dailyCap: 25 },
+  recencyDays: 7,
+  resume: {
+    generateCoverLetter: true,
+    atsMaxIterations: 3,
+    minimumKeywordCoverage: 70,
+    generatePdf: true,
+    generateDocx: false,
+    deleteFilesAfterApplied: false,
+  },
+  browser: { chromePath: null, keepTabsOpen: false },
+  claude: {
+    cliPath: null,
+    model: null,
+    maxBudgetUsdPerCall: 1,
+    maxTurnsBrowser: 40,
+    timeoutSeconds: 600,
+  },
+  mockMode: false,
+  setupCompleted: true,
+  minimumMatchScore: 60,
+  remote: { relayUrl: '', accountEmail: '', deviceId: null, deviceName: 'PC' },
+  backend: { backendUrl: '', accountEmail: '', deviceId: null, deviceName: 'PC' },
+  inboxCheckHours: 3,
+  profileSync: { mode: 'OFF', nightlyHour: 2 },
+  telegramChannels: [],
+  targetCompanies: [],
+  targeting: {
+    enabled: false,
+    homeCountry: 'IN',
+    workRights: ['IN'],
+    home: true,
+    remoteAbroad: false,
+    remoteRegions: [],
+    remoteExpectedPayUsd: null,
+    relocation: false,
+    relocationCountries: [],
+    shares: { remoteAbroad: 40, relocation: 35, home: 25 },
+  },
+  applyOnCompanySite: true,
+};
+
 describe('desktop shell', () => {
-  it('has the sidebar of plan section 5.2', async () => {
+  it('has the side menu of the redesign: five groups, Agent and Settings at the bottom', async () => {
     renderApp('/');
-    const nav = await screen.findByRole('navigation', { name: 'Main' });
-    for (const label of [
-      'Today',
-      'Roadmap',
-      'Learn',
-      'Practice',
-      'Recall',
-      'Interviews',
-      'Interview prep',
-      'Interview practice',
-    ]) {
+    const nav = await screen.findByRole('navigation', { name: 'Offerpath' });
+    for (const label of ['Today', 'Calendar']) {
       expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
     }
-    // One entry for every way to practise an interview.
-    expect(within(nav).queryByRole('link', { name: 'Live practice' })).toBeNull();
-    expect(within(nav).queryByRole('link', { name: 'Practice call' })).toBeNull();
-    for (const label of ['Jobs', 'Applications', 'Job sites', 'Progress']) {
-      expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
+    const groups: Record<string, string[]> = {
+      Hunt: ['Review queue', 'Applications', 'Jobs', 'Job sites'],
+      Interviews: ['Practice'],
+      Learn: ['Learn', 'Review', 'Exercises', 'Roadmap'],
+      You: ['Progress', 'Portfolio'],
+    };
+    for (const [group, items] of Object.entries(groups)) {
+      const g = within(nav).getByRole('group', { name: group });
+      for (const label of items) {
+        expect(within(g).getByRole('link', { name: label })).toBeInTheDocument();
+      }
     }
-    expect(within(nav).getByRole('group', { name: 'Grow' })).toBeInTheDocument();
-    expect(within(nav).getByRole('group', { name: 'Hunt' })).toBeInTheDocument();
-    // Agent and Settings sit at the bottom, outside the groups.
+    // The old names are gone, and one entry covers every way to practise an interview.
+    for (const old of ['Recall', 'Interview practice', 'Interview prep', 'Live practice']) {
+      expect(within(nav).queryByRole('link', { name: old })).toBeNull();
+    }
     expect(screen.getByRole('link', { name: 'Agent' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Today' })).toHaveAttribute('aria-current', 'page');
-  });
-
-  it('opens the Practice hub, and sends the old entry points there', async () => {
-    const hub = renderApp('/interview-practice?prepId=p1');
-    expect(await screen.findByRole('heading', { name: 'Interview practice' })).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Interview practice' })).toHaveAttribute(
+    expect(screen.getByRole('button', { name: /Ask Offerpath/ })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Today' })).toHaveAttribute(
       'aria-current',
       'page',
     );
+  });
+
+  it('lists each upcoming interview under Interviews with its readiness', async () => {
+    const soon = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
+    renderApp(
+      '/',
+      {},
+      {
+        '/interview-preps': {
+          preps: [
+            {
+              id: 'p1',
+              company: 'Gravity',
+              role: 'Full Stack Developer',
+              scheduledAt: soon,
+              progress: { answered: 18, total: 24, averageScore: 9.6 },
+            },
+          ],
+        },
+      },
+    );
+    const group = await screen.findByRole('group', { name: 'Interviews' });
+    await waitFor(() => {
+      const row = within(group).getByRole('link', { name: /Gravity/ });
+      expect(row).toHaveAttribute('href', '#/interview-prep/p1');
+      expect(row).toHaveTextContent('72%');
+      expect(row).toHaveAttribute('title', 'Gravity: 72% ready');
+    });
+  });
+
+  it('redirects the renamed pages, keeping the query', async () => {
+    const app = renderApp('/recall');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/review'));
+    expect(await screen.findByRole('heading', { name: 'Review' })).toBeInTheDocument();
+    app.history.push('/practice');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/exercises'));
+    app.history.push('/interview-practice?prepId=p1');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interviews/practice'));
+    expect(app.history.location.search).toContain('prepId=p1');
+  });
+
+  it('opens the Practice hub under Interviews, and sends the old entry points there', async () => {
+    const hub = renderApp('/interviews/practice?prepId=p1');
+    expect(await screen.findByRole('heading', { name: 'Practice' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Practice' })).toHaveAttribute('aria-current', 'page');
     hub.history.push('/practice-call');
-    await waitFor(() => expect(hub.history.location.pathname).toBe('/interview-practice'));
+    await waitFor(() => expect(hub.history.location.pathname).toBe('/interviews/practice'));
     expect(hub.history.location.search).toContain('with=call');
     expect(
       await screen.findByRole('button', { name: /Monitor a WhatsApp or Teams call/ }),
@@ -235,8 +321,8 @@ describe('desktop shell', () => {
   it('shows the learning pages from @offerpath/learn', async () => {
     const user = userEvent.setup();
     const { learnRequest } = renderApp('/');
-    await user.click(await screen.findByRole('link', { name: 'Recall' }));
-    expect(await screen.findByRole('heading', { name: 'Recall' })).toBeInTheDocument();
+    await user.click(await screen.findByRole('link', { name: 'Review' }));
+    expect(await screen.findByRole('heading', { name: 'Review' })).toBeInTheDocument();
     expect(await screen.findByText('Nothing due for review')).toBeInTheDocument();
     expect(learnRequest).toHaveBeenCalledWith('/recall/due', undefined);
   });
@@ -280,23 +366,96 @@ describe('desktop shell', () => {
     await screen.findByRole('heading', { name: 'Today' });
     await user.keyboard('{Control>}k{/Control}');
     const input = await screen.findByRole('combobox', { name: 'Search pages and actions' });
-    await user.type(input, 'applications');
+    await user.type(input, 'job sites');
     await user.keyboard('{Enter}');
-    await waitFor(() => expect(history.location.pathname).toBe('/applications'));
+    await waitFor(() => expect(history.location.pathname).toBe('/job-sites'));
+    expect(screen.getByText('Job sites', { selector: '.app-crumb' })).toBeInTheDocument();
   });
 
-  it('shows what the agent is doing and its queue in the status bar', async () => {
+  it('the palette offers to ask Offerpath about what was typed, in the Ask panel', async () => {
+    const user = userEvent.setup();
+    const { learnRequest } = renderApp('/', {}, { '/assistant/messages': { messages: [] } });
+    await screen.findByRole('heading', { name: 'Today' });
+    await user.keyboard('{Control>}k{/Control}');
+    await user.type(
+      await screen.findByRole('combobox', { name: 'Search pages and actions' }),
+      'what is jitter',
+    );
+    await user.click(screen.getByRole('option', { name: /Ask Offerpath about “what is jitter”/ }));
+    expect(await screen.findByRole('complementary', { name: 'Ask Offerpath' })).toBeInTheDocument();
+    await waitFor(() =>
+      expect(learnRequest).toHaveBeenCalledWith(
+        '/assistant/messages',
+        expect.objectContaining({
+          method: 'POST',
+          body: expect.objectContaining({ message: 'what is jitter', confirm: true }),
+        }),
+      ),
+    );
+  });
+
+  it('opens Ask Offerpath beside the page from the side menu and with Ctrl+J', async () => {
+    const user = userEvent.setup();
+    renderApp('/', {}, { '/assistant/messages': { messages: [] } });
+    await screen.findByRole('heading', { name: 'Today' });
+    await user.click(screen.getByRole('button', { name: /Ask Offerpath/ }));
+    expect(await screen.findByRole('complementary', { name: 'Ask Offerpath' })).toBeInTheDocument();
+    expect(document.documentElement.dataset.assistant).toBe('open');
+    await user.keyboard('{Control>}j{/Control}');
+    await waitFor(() =>
+      expect(screen.queryByRole('complementary', { name: 'Ask Offerpath' })).toBeNull(),
+    );
+  });
+
+  it('shows what the agent is doing in the top bar pill, with its queue', async () => {
     renderApp('/', {
       get_agent_status: agentStatus({
         state: 'APPLYING',
         currentActivity: 'Filling the Acme form',
+        progress: 40,
         queued: 2,
       }),
     });
-    const bar = await screen.findByRole('status', { name: 'Agent status' });
-    expect(await within(bar).findByText('Applying')).toBeInTheDocument();
-    expect(within(bar).getByText('· 2 queued')).toBeInTheDocument();
-    expect(within(bar).getByText('Filling the Acme form')).toBeInTheDocument();
+    const pill = await screen.findByTitle('Agent: Applying · Filling the Acme form · 40%');
+    expect(pill).toHaveTextContent('· 2 queued');
+    expect(screen.getByRole('button', { name: 'Pause the agent' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Stop the agent' })).toBeInTheDocument();
+    expect(screen.getByText('Claude ready')).toBeInTheDocument();
+  });
+
+  it('Settings is one page of sections with a search, auto-apply marked Desktop only', async () => {
+    const user = userEvent.setup();
+    renderApp('/settings', { get_settings: SETTINGS });
+    expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument();
+    for (const name of ['Appearance', 'Account', 'Job sources', 'Hunt and auto-apply', 'Logs']) {
+      expect(screen.getByRole('heading', { name, level: 2 })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('tablist')).toBeNull();
+    const hunt = screen.getByRole('region', { name: 'Hunt and auto-apply' });
+    expect(within(hunt).getByText('Desktop only')).toBeInTheDocument();
+    expect(
+      within(hunt).getByRole('switch', { name: /Auto-apply to strong matches/ }),
+    ).toBeEnabled();
+
+    await user.type(screen.getByRole('searchbox'), 'daily cap');
+    expect(screen.queryByRole('heading', { name: 'Appearance', level: 2 })).toBeNull();
+    expect(
+      screen.getByRole('heading', { name: 'Hunt and auto-apply', level: 2 }),
+    ).toBeInTheDocument();
+  });
+
+  it('Settings → Appearance switches to light and to large text', async () => {
+    const user = userEvent.setup();
+    renderApp('/settings?tab=appearance', { get_settings: SETTINGS });
+    const appearance = await screen.findByRole('region', { name: 'Appearance' });
+    expect(document.documentElement).toHaveAttribute('data-theme', 'dark');
+    await user.click(within(appearance).getByRole('radio', { name: 'Light' }));
+    expect(document.documentElement).toHaveAttribute('data-theme', 'light');
+    expect(within(appearance).getByRole('radio', { name: 'Match Windows' })).toBeInTheDocument();
+    await user.click(within(appearance).getByRole('radio', { name: 'Large text' }));
+    expect(document.documentElement).toHaveAttribute('data-text', 'large');
+    await user.click(within(appearance).getByRole('radio', { name: 'Dark' }));
+    await user.click(within(appearance).getByRole('radio', { name: 'Normal text' }));
   });
 });
 

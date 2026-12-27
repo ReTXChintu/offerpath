@@ -35,7 +35,7 @@ export function RecallPage() {
     <>
       <SectionHead
         eyebrow="Grow"
-        title="Recall"
+        title="Review"
         description="Short questions on what you have already learnt, timed so it sticks."
         right={
           prompts.length > 0 ? (

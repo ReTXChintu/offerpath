@@ -97,7 +97,7 @@ export function PracticeHub({
     <div className="practice-hub">
       <PageHeader
         eyebrow="Grow"
-        title="Interview practice"
+        title="Practice"
         subtitle="Practise an interview out loud: with Offerpath’s AI interviewer, or with a friend. Everything is for practice, never for a real interview."
       />
 

@@ -34,7 +34,7 @@ export function PracticePage() {
     <>
       <SectionHead
         eyebrow="Grow"
-        title="Practice"
+        title="Exercises"
         description="Exercises, blind coding, projects and engineering challenges."
       />
 

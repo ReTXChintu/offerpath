@@ -3,16 +3,13 @@ import {
   Field,
   Input,
   LinesInput,
-  PageHeader,
   Panel,
   PasswordInput,
   SegmentedControl,
   Spinner,
   Switch,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
+  SettingsLayout,
+  type SettingsSectionDef,
 } from '@offerpath/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 
@@ -36,17 +33,24 @@ import {
 import type { AppSettings, SyncStatus } from '../types';
 import { LogViewer } from './Agent';
 
-/** A tab the host adds to Settings (e.g. Appearance). */
+/** A section the host adds to Settings (e.g. Appearance). Was a tab; the name stayed. */
 export interface SettingsTab {
   value: string;
   label: string;
   content: ReactNode;
+  description?: string;
+  /** Words "Find a setting" matches. */
+  keywords?: string;
+  half?: boolean;
+  aliases?: string[];
 }
 
 /**
- * The hunt's settings: account sign-in, job sources, agent behaviour,
- * resume generation, Claude and Chrome, mobile pairing and logs. `extraTabs`
- * go first (the host's own settings); `initialTab` opens one ("backend" is Account).
+ * Settings as one page of sections with "Find a setting" (the redesign, no
+ * tabs): the host's own sections first (`extraTabs`: appearance, goal, AI),
+ * then account sign-in, where to work, job sources, hunt and auto-apply
+ * (marked "Desktop only"), resume, Claude and Chrome, the phone app and logs.
+ * `initialTab` opens scrolled to one ("backend" or "account" is Account).
  */
 export function SettingsPage({
   extraTabs = [],
@@ -80,373 +84,393 @@ export function SettingsPage({
   const num = (v: string, fallback: number) =>
     v === '' || Number.isNaN(Number(v)) ? fallback : Number(v);
 
-  return (
-    <div>
-      <PageHeader
-        title="Settings"
-        actions={
-          <Button
-            variant="primary"
-            icon="save"
-            onClick={() => save.mutate(draft, { onSuccess: () => setDirty(false) })}
-            loading={save.isPending}
-            disabled={!dirty}
-          >
-            Save settings
-          </Button>
-        }
-      />
-      <ErrorBanner error={save.error} />
-      <Tabs defaultValue={initialTab ?? extraTabs[0]?.value ?? 'backend'}>
-        <TabsList label="Settings">
-          {extraTabs.map((t) => (
-            <TabsTrigger key={t.value} value={t.value}>
-              {t.label}
-            </TabsTrigger>
-          ))}
-          <TabsTrigger value="backend">Account</TabsTrigger>
-          <TabsTrigger value="where">Where to work</TabsTrigger>
-          <TabsTrigger value="sources">Job sources</TabsTrigger>
-          <TabsTrigger value="agent">Agent</TabsTrigger>
-          <TabsTrigger value="resume">Resume</TabsTrigger>
-          <TabsTrigger value="integrations">Claude &amp; Chrome</TabsTrigger>
-          <TabsTrigger value="mobile">Mobile app</TabsTrigger>
-          <TabsTrigger value="logs">Logs</TabsTrigger>
-        </TabsList>
-
-        {extraTabs.map((t) => (
-          <TabsContent key={t.value} value={t.value}>
-            {t.content}
-          </TabsContent>
-        ))}
-
-        <TabsContent value="backend">
-          <BackendSettingsPanel />
-        </TabsContent>
-
-        <TabsContent value="where">
-          <TargetingEditor
-            value={draft.targeting}
-            onChange={(v) =>
-              update((s) => {
-                s.targeting = v;
-              })
-            }
-          />
-        </TabsContent>
-
-        <TabsContent value="sources">
-          <Panel title="Job sources">
-            <p className="t-small text-muted mb4" style={{ marginTop: 0 }}>
-              Each enabled source is searched through Claude in Chrome using your own logged-in
-              browser session, in this order. Start with one or two sources; each search is a
-              separate Claude run. Y Combinator (workatastartup.com) and Welcome to the Jungle show
-              their jobs only when you&apos;re signed in. We Work Remotely is read from its public
-              feeds, and only when remote jobs abroad are on.
-            </p>
-            <div className="col g3">
-              {draft.jobSources.map((src, i) => (
-                <Switch
-                  key={src.platform}
-                  checked={src.enabled}
-                  onCheckedChange={(enabled) =>
-                    update((s) => {
-                      const source = s.jobSources[i];
-                      if (source) source.enabled = enabled;
-                    })
-                  }
-                >
-                  {src.platform}
-                </Switch>
-              ))}
-            </div>
-            <Field
-              label="Telegram channels and groups"
-              className="mt6"
-              hint="Read in Telegram Web: sign in once at web.telegram.org in Chrome. Each scan reads only the messages posted since the last one and keeps the job posts, with their apply links or email addresses."
-            >
-              <LinesInput
-                rows={4}
-                value={draft.telegramChannels}
-                placeholder="One per line, e.g. @techjobsindia or https://t.me/remotejobs"
-                onChange={(v) =>
+  const sections: SettingsSectionDef[] = [
+    ...extraTabs.map((t) => ({
+      id: t.value,
+      title: t.label,
+      description: t.description,
+      keywords: t.keywords,
+      half: t.half,
+      aliases: t.aliases,
+      content: t.content,
+    })),
+    {
+      id: 'backend',
+      title: 'Account',
+      description: 'Sign in to your Offerpath account: sync, the web and the phone.',
+      keywords: 'sign in server sync backend register password',
+      aliases: ['account'],
+      content: <BackendSettingsPanel />,
+    },
+    {
+      id: 'where',
+      title: 'Where to work',
+      description: 'Countries, visas and pay floors for jobs abroad.',
+      keywords: 'abroad countries visa sponsorship targeting pay',
+      content: (
+        <TargetingEditor
+          value={draft.targeting}
+          onChange={(v) =>
+            update((s) => {
+              s.targeting = v;
+            })
+          }
+        />
+      ),
+    },
+    {
+      id: 'sources',
+      title: 'Job sources',
+      description: 'Where hunts look for jobs.',
+      keywords: 'linkedin naukri telegram companies careers sources recency',
+      content: (
+        <Panel>
+          <p className="t-small text-muted mb4" style={{ marginTop: 0 }}>
+            Each enabled source is searched through Claude in Chrome using your own logged-in
+            browser session, in this order. Start with one or two sources; each search is a separate
+            Claude run. Y Combinator (workatastartup.com) and Welcome to the Jungle show their jobs
+            only when you&apos;re signed in. We Work Remotely is read from its public feeds, and
+            only when remote jobs abroad are on.
+          </p>
+          <div className="col g3">
+            {draft.jobSources.map((src, i) => (
+              <Switch
+                key={src.platform}
+                checked={src.enabled}
+                onCheckedChange={(enabled) =>
                   update((s) => {
-                    s.telegramChannels = v;
+                    const source = s.jobSources[i];
+                    if (source) source.enabled = enabled;
+                  })
+                }
+              >
+                {src.platform}
+              </Switch>
+            ))}
+          </div>
+          <Field
+            label="Telegram channels and groups"
+            className="mt6"
+            hint="Read in Telegram Web: sign in once at web.telegram.org in Chrome. Each scan reads only the messages posted since the last one and keeps the job posts, with their apply links or email addresses."
+          >
+            <LinesInput
+              rows={4}
+              value={draft.telegramChannels}
+              placeholder="One per line, e.g. @techjobsindia or https://t.me/remotejobs"
+              onChange={(v) =>
+                update((s) => {
+                  s.telegramChannels = v;
+                })
+              }
+            />
+          </Field>
+          <div className="field mt6">
+            <span className="field-label">Company careers sites</span>
+            <CompaniesEditor
+              value={draft.targetCompanies}
+              onChange={(v) =>
+                update((s) => {
+                  s.targetCompanies = v;
+                })
+              }
+            />
+            <div className="field-hint">
+              Searched by the &quot;Company careers&quot; source, straight on each company&apos;s
+              own site (no job boards). If a link moved, Claude finds the official careers site from
+              the company&apos;s homepage.
+            </div>
+          </div>
+          <div className="grid grid-3 g4 mt6">
+            <Field
+              label="Max jobs per source"
+              hint="Postings collected from each site per hunt (for Company careers, from each company). More takes longer and costs more Claude usage."
+            >
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={draft.maxJobsPerSource}
+                onChange={(e) =>
+                  update((s) => {
+                    s.maxJobsPerSource = num(e.target.value, 10);
                   })
                 }
               />
             </Field>
-            <div className="field mt6">
-              <span className="field-label">Company careers sites</span>
-              <CompaniesEditor
-                value={draft.targetCompanies}
-                onChange={(v) =>
+            <Field label="Only jobs posted in the last (days)">
+              <Input
+                type="number"
+                value={draft.recencyDays}
+                onChange={(e) =>
                   update((s) => {
-                    s.targetCompanies = v;
+                    s.recencyDays = num(e.target.value, 7);
                   })
                 }
               />
-              <div className="field-hint">
-                Searched by the &quot;Company careers&quot; source, straight on each company&apos;s
-                own site (no job boards). If a link moved, Claude finds the official careers site
-                from the company&apos;s homepage.
-              </div>
-            </div>
-            <div className="grid grid-3 g4 mt6">
+            </Field>
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: 'agent',
+      title: 'Hunt and auto-apply',
+      description:
+        'Only this desktop can change these. The web and the phone can see the results, not these settings.',
+      keywords:
+        'auto-apply approval threshold minimum match score daily cap applications per run mock company site',
+      desktopOnly: true,
+      aliases: ['auto-apply', 'hunt'],
+      content: (
+        <Panel>
+          <div className="grid grid-3 g4">
+            <Field
+              label="Max applications prepared per run"
+              hint="Of the jobs a hunt finds, the best matches above the minimum score get a tailored resume and an application for your review, up to this many. The rest stay in Jobs."
+            >
+              <Input
+                type="number"
+                min={1}
+                max={100}
+                value={draft.maxApplicationsPerRun}
+                onChange={(e) =>
+                  update((s) => {
+                    s.maxApplicationsPerRun = num(e.target.value, 10);
+                  })
+                }
+              />
+            </Field>
+            <Field label="Minimum match score to prepare (0-100)">
+              <Input
+                type="number"
+                value={draft.minimumMatchScore}
+                onChange={(e) =>
+                  update((s) => {
+                    s.minimumMatchScore = Math.min(100, Math.max(0, num(e.target.value, 60)));
+                  })
+                }
+              />
+            </Field>
+          </div>
+          <div className="mt6">
+            <Switch
+              checked={draft.applyOnCompanySite}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.applyOnCompanySite = on;
+                })
+              }
+            >
+              Apply on the company&apos;s own site when it lists the same job, and on the job site
+              only when it doesn&apos;t
+            </Switch>
+          </div>
+          <div className="mt6">
+            <Switch
+              checked={draft.approvalMode === 'AUTO_ABOVE_SCORE'}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.approvalMode = on ? 'AUTO_ABOVE_SCORE' : 'REVIEW_REQUIRED';
+                })
+              }
+            >
+              Auto-apply to strong matches (a hunt approves them for you and applies in Chrome)
+            </Switch>
+          </div>
+          {draft.approvalMode === 'AUTO_ABOVE_SCORE' && (
+            <div className="grid grid-3 g4 mt4">
               <Field
-                label="Max jobs per source"
-                hint="Postings collected from each site per hunt (for Company careers, from each company). More takes longer and costs more Claude usage."
+                label="Auto-apply at or above this match score (60-100)"
+                hint="Below it, applications wait for your approval as usual."
+              >
+                <Input
+                  type="number"
+                  min={60}
+                  max={100}
+                  value={draft.autoApply.minScore}
+                  onChange={(e) =>
+                    update((s) => {
+                      s.autoApply.minScore = Math.min(100, Math.max(60, num(e.target.value, 75)));
+                    })
+                  }
+                />
+              </Field>
+              <Field
+                label="Most auto-applications a day (1-50)"
+                hint="Past this, the rest of the day's matches wait for your approval."
               >
                 <Input
                   type="number"
                   min={1}
-                  max={100}
-                  value={draft.maxJobsPerSource}
+                  max={50}
+                  value={draft.autoApply.dailyCap}
                   onChange={(e) =>
                     update((s) => {
-                      s.maxJobsPerSource = num(e.target.value, 10);
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Only jobs posted in the last (days)">
-                <Input
-                  type="number"
-                  value={draft.recencyDays}
-                  onChange={(e) =>
-                    update((s) => {
-                      s.recencyDays = num(e.target.value, 7);
+                      s.autoApply.dailyCap = Math.min(50, Math.max(1, num(e.target.value, 25)));
                     })
                   }
                 />
               </Field>
             </div>
-          </Panel>
-        </TabsContent>
-
-        <TabsContent value="agent">
-          <Panel title="Agent behaviour">
-            <div className="grid grid-3 g4">
+          )}
+          {draft.approvalMode === 'AUTO_ABOVE_SCORE' && (
+            <InfoBanner>
+              Email applications still wait for you. An auto-application stops and asks you whenever
+              a form has a question with no saved answer, a test or assessment, an account to create
+              or a payment. It's marked as sent only with the site&apos;s confirmation.
+            </InfoBanner>
+          )}
+          <div className="mt6">
+            <Switch
+              checked={draft.mockMode}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.mockMode = on;
+                })
+              }
+            >
+              Mock mode (development only: simulate Claude and Chrome with fixture data, never
+              submit anything)
+            </Switch>
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: 'resume',
+      title: 'Resume',
+      description: 'Tailored resumes, cover letters and Gmail replies.',
+      keywords: 'cover letter pdf docx ats keywords gmail inbox',
+      content: (
+        <Panel>
+          <div className="col g4">
+            <Switch
+              checked={draft.resume.generateCoverLetter}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.resume.generateCoverLetter = on;
+                })
+              }
+            >
+              Generate a cover letter with each resume
+            </Switch>
+            <Switch
+              checked={draft.resume.generatePdf}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.resume.generatePdf = on;
+                })
+              }
+            >
+              Produce PDF
+            </Switch>
+            <Switch
+              checked={draft.resume.generateDocx}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.resume.generateDocx = on;
+                })
+              }
+            >
+              Produce DOCX
+            </Switch>
+            <Switch
+              checked={draft.resume.deleteFilesAfterApplied}
+              onCheckedChange={(on) =>
+                update((s) => {
+                  s.resume.deleteFilesAfterApplied = on;
+                })
+              }
+            >
+              Delete an application&apos;s files once it&apos;s sent (they can be re-created from
+              the application)
+            </Switch>
+            <div className="grid grid-halves g4">
               <Field
-                label="Max applications prepared per run"
-                hint="Of the jobs a hunt finds, the best matches above the minimum score get a tailored resume and an application for your review, up to this many. The rest stay in Jobs."
+                label="Check Gmail for replies every (hours, 0 = off)"
+                hint="Reads your inbox and spam for employers' replies to sent applications. It never replies or moves mail."
               >
                 <Input
                   type="number"
-                  min={1}
-                  max={100}
-                  value={draft.maxApplicationsPerRun}
+                  value={draft.inboxCheckHours}
                   onChange={(e) =>
                     update((s) => {
-                      s.maxApplicationsPerRun = num(e.target.value, 10);
-                    })
-                  }
-                />
-              </Field>
-              <Field label="Minimum match score to prepare (0-100)">
-                <Input
-                  type="number"
-                  value={draft.minimumMatchScore}
-                  onChange={(e) =>
-                    update((s) => {
-                      s.minimumMatchScore = Math.min(100, Math.max(0, num(e.target.value, 60)));
+                      s.inboxCheckHours = Math.min(48, Math.max(0, num(e.target.value, 3)));
                     })
                   }
                 />
               </Field>
             </div>
-            <div className="mt6">
-              <Switch
-                checked={draft.applyOnCompanySite}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.applyOnCompanySite = on;
-                  })
-                }
-              >
-                Apply on the company&apos;s own site when it lists the same job, and on the job site
-                only when it doesn&apos;t
-              </Switch>
+            <div className="grid grid-halves g4">
+              <Field label="ATS validation iterations (max 3)">
+                <Input
+                  type="number"
+                  value={draft.resume.atsMaxIterations}
+                  onChange={(e) =>
+                    update((s) => {
+                      s.resume.atsMaxIterations = Math.min(3, Math.max(1, num(e.target.value, 3)));
+                    })
+                  }
+                />
+              </Field>
+              <Field label="Target keyword coverage (%)">
+                <Input
+                  type="number"
+                  value={draft.resume.minimumKeywordCoverage}
+                  onChange={(e) =>
+                    update((s) => {
+                      s.resume.minimumKeywordCoverage = Math.min(
+                        100,
+                        Math.max(0, num(e.target.value, 70)),
+                      );
+                    })
+                  }
+                />
+              </Field>
             </div>
-            <div className="mt6">
-              <Switch
-                checked={draft.approvalMode === 'AUTO_ABOVE_SCORE'}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.approvalMode = on ? 'AUTO_ABOVE_SCORE' : 'REVIEW_REQUIRED';
-                  })
-                }
-              >
-                Auto-apply to strong matches (a hunt approves them for you and applies in Chrome)
-              </Switch>
-            </div>
-            {draft.approvalMode === 'AUTO_ABOVE_SCORE' && (
-              <div className="grid grid-3 g4 mt4">
-                <Field
-                  label="Auto-apply at or above this match score (60-100)"
-                  hint="Below it, applications wait for your approval as usual."
-                >
-                  <Input
-                    type="number"
-                    min={60}
-                    max={100}
-                    value={draft.autoApply.minScore}
-                    onChange={(e) =>
-                      update((s) => {
-                        s.autoApply.minScore = Math.min(100, Math.max(60, num(e.target.value, 75)));
-                      })
-                    }
-                  />
-                </Field>
-                <Field
-                  label="Most auto-applications a day (1-50)"
-                  hint="Past this, the rest of the day's matches wait for your approval."
-                >
-                  <Input
-                    type="number"
-                    min={1}
-                    max={50}
-                    value={draft.autoApply.dailyCap}
-                    onChange={(e) =>
-                      update((s) => {
-                        s.autoApply.dailyCap = Math.min(50, Math.max(1, num(e.target.value, 25)));
-                      })
-                    }
-                  />
-                </Field>
-              </div>
-            )}
-            {draft.approvalMode === 'AUTO_ABOVE_SCORE' && (
-              <InfoBanner>
-                Email applications still wait for you. An auto-application stops and asks you
-                whenever a form has a question with no saved answer, a test or assessment, an
-                account to create or a payment. It's marked as sent only with the site&apos;s
-                confirmation.
-              </InfoBanner>
-            )}
-            <div className="mt6">
-              <Switch
-                checked={draft.mockMode}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.mockMode = on;
-                  })
-                }
-              >
-                Mock mode (development only: simulate Claude and Chrome with fixture data, never
-                submit anything)
-              </Switch>
-            </div>
-          </Panel>
-        </TabsContent>
+          </div>
+        </Panel>
+      ),
+    },
+    {
+      id: 'integrations',
+      title: 'Claude and Chrome',
+      keywords: 'claude cli chrome extension browser model',
+      aliases: ['claude', 'chrome'],
+      content: <IntegrationSettings draft={draft} update={update} />,
+    },
+    {
+      id: 'mobile',
+      title: 'Phone app',
+      keywords: 'pair qr android mobile devices',
+      aliases: ['phone'],
+      content: <MobileAppSettings />,
+    },
+    {
+      id: 'logs',
+      title: 'Logs',
+      keywords: 'log export clear debug',
+      content: <LogViewer />,
+    },
+  ];
 
-        <TabsContent value="resume">
-          <Panel title="Resume generation">
-            <div className="col g4">
-              <Switch
-                checked={draft.resume.generateCoverLetter}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.resume.generateCoverLetter = on;
-                  })
-                }
-              >
-                Generate a cover letter with each resume
-              </Switch>
-              <Switch
-                checked={draft.resume.generatePdf}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.resume.generatePdf = on;
-                  })
-                }
-              >
-                Produce PDF
-              </Switch>
-              <Switch
-                checked={draft.resume.generateDocx}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.resume.generateDocx = on;
-                  })
-                }
-              >
-                Produce DOCX
-              </Switch>
-              <Switch
-                checked={draft.resume.deleteFilesAfterApplied}
-                onCheckedChange={(on) =>
-                  update((s) => {
-                    s.resume.deleteFilesAfterApplied = on;
-                  })
-                }
-              >
-                Delete an application&apos;s files once it&apos;s sent (they can be re-created from
-                the application)
-              </Switch>
-              <div className="grid grid-halves g4">
-                <Field
-                  label="Check Gmail for replies every (hours, 0 = off)"
-                  hint="Reads your inbox and spam for employers' replies to sent applications. It never replies or moves mail."
-                >
-                  <Input
-                    type="number"
-                    value={draft.inboxCheckHours}
-                    onChange={(e) =>
-                      update((s) => {
-                        s.inboxCheckHours = Math.min(48, Math.max(0, num(e.target.value, 3)));
-                      })
-                    }
-                  />
-                </Field>
-              </div>
-              <div className="grid grid-halves g4">
-                <Field label="ATS validation iterations (max 3)">
-                  <Input
-                    type="number"
-                    value={draft.resume.atsMaxIterations}
-                    onChange={(e) =>
-                      update((s) => {
-                        s.resume.atsMaxIterations = Math.min(
-                          3,
-                          Math.max(1, num(e.target.value, 3)),
-                        );
-                      })
-                    }
-                  />
-                </Field>
-                <Field label="Target keyword coverage (%)">
-                  <Input
-                    type="number"
-                    value={draft.resume.minimumKeywordCoverage}
-                    onChange={(e) =>
-                      update((s) => {
-                        s.resume.minimumKeywordCoverage = Math.min(
-                          100,
-                          Math.max(0, num(e.target.value, 70)),
-                        );
-                      })
-                    }
-                  />
-                </Field>
-              </div>
-            </div>
-          </Panel>
-        </TabsContent>
-
-        <TabsContent value="integrations">
-          <IntegrationSettings draft={draft} update={update} />
-        </TabsContent>
-
-        <TabsContent value="mobile">
-          <MobileAppSettings />
-        </TabsContent>
-
-        <TabsContent value="logs">
-          <LogViewer />
-        </TabsContent>
-      </Tabs>
-    </div>
+  return (
+    <SettingsLayout
+      sections={sections}
+      initialSection={initialTab}
+      actions={
+        <Button
+          variant="primary"
+          icon="save"
+          onClick={() => save.mutate(draft, { onSuccess: () => setDirty(false) })}
+          loading={save.isPending}
+          disabled={!dirty}
+        >
+          Save settings
+        </Button>
+      }
+      notice={<ErrorBanner error={save.error} />}
+    />
   );
 }
 

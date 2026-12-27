@@ -1,6 +1,6 @@
 import { ApplicationReviewPage, JobDetailPage, SettingsPage, SetupPage } from '@offerpath/hunt';
 import { AiFallbackSettings, GoalEditor, LearningSettings, PracticeHub } from '@offerpath/learn';
-import { Field, Panel, ThemeSelect } from '@offerpath/ui';
+import { AppearanceSettings } from '@offerpath/ui';
 import { useParams, useRouter, useSearch } from '@tanstack/react-router';
 
 import { RequireAccount } from './learn';
@@ -37,37 +37,32 @@ export function PracticeHubRoute() {
 }
 
 /**
- * Settings: the desktop's appearance, the goal, AI (the Claude models and the
- * OpenAI fallback for interview prep), then the hunt's settings.
- * `?tab=backend` opens Account; `?tab=ai` opens AI.
+ * Settings, one page of sections (the redesign): Appearance (theme and large
+ * text), Goal and learning, AI, then the hunt's own sections, with "Hunt and
+ * auto-apply" marked "Desktop only". `?tab=` (old links) or `?section=` opens
+ * scrolled to one: `backend`/`account`, `ai`, `goal`…
  */
 export function SettingsRoute() {
-  const { tab } = useSearch({ strict: false }) as { tab?: string };
+  const { tab, section } = useSearch({ strict: false }) as { tab?: string; section?: string };
+  const target = section ?? tab;
   return (
     <SettingsPage
-      // Keyed by the link's tab, so a link to another tab switches even from within Settings.
-      key={tab ?? ''}
-      initialTab={tab}
+      // Keyed by the link's section, so a link to another one scrolls there even from within Settings.
+      key={target ?? ''}
+      initialTab={target}
       extraTabs={[
         {
           value: 'appearance',
           label: 'Appearance',
-          content: (
-            <Panel title="Appearance">
-              <Field
-                label="Theme"
-                hint="System follows your computer's light or dark setting; a choice here overrides it."
-              >
-                <div>
-                  <ThemeSelect />
-                </div>
-              </Field>
-            </Panel>
-          ),
+          description: 'Dark by default. Large text makes every page easier to read.',
+          keywords: 'theme dark light system windows text size large font',
+          content: <AppearanceSettings systemLabel="Match Windows" />,
         },
         {
           value: 'goal',
-          label: 'Goal & learning',
+          label: 'Goal and learning',
+          keywords: 'target role date daily minutes learning plan',
+          aliases: ['learning'],
           content: (
             <RequireAccount>
               <GoalEditor />
@@ -77,6 +72,9 @@ export function SettingsRoute() {
         {
           value: 'ai',
           label: 'AI',
+          description: 'Claude on this desktop first; your OpenAI key only when it is away.',
+          keywords: 'claude model openai key fallback daily cap learn',
+          aliases: ['models'],
           content: (
             <RequireAccount>
               <div className="col g4">

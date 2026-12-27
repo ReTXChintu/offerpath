@@ -39,6 +39,7 @@ export {
 export { ActivityFeed } from './components/ActivityFeed';
 export { AdditionalDetails } from './components/AdditionalDetails';
 export { AgentStatusBar, syncLabel } from './components/AgentStatusBar';
+export { AgentPill, ClaudeStatusText } from './components/AgentPill';
 export { AutoUpdatePanel } from './components/AutoUpdatePanel';
 export { CompaniesEditor } from './components/CompaniesEditor';
 export { FileLinks, HtmlPreview } from './components/DocumentPreview';
