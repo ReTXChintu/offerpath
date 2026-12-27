@@ -32,7 +32,7 @@ export const learnPaths = {
   exercise: (exerciseId: string) => `/exercise/${encodeURIComponent(exerciseId)}`,
   project: (exerciseId: string) => `/project/${encodeURIComponent(exerciseId)}`,
   practice: '/practice',
-  // A short problem from one of the user's own apps; it runs on this computer.
+  // The old mission URL; missions are steps of the missions plugin now (MissionRedirect).
   mission: (missionId: string) => `/mission/${encodeURIComponent(missionId)}`,
   challenge: (exerciseId: string) => `/challenge/${encodeURIComponent(exerciseId)}`,
   recall: '/recall',

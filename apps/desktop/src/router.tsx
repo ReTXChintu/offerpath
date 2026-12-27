@@ -114,7 +114,7 @@ const routeTree = rootRoute.addChildren([
   learn('/exercise/$exerciseId', ExerciseRoute),
   learn('/project/$exerciseId', ProjectRoute),
   learn('/challenge/$exerciseId', ChallengeRoute),
-  // Missions run on this computer and need no account.
+  // The old mission URL opens the mission's step in the missions plugin.
   page('/mission/$missionId', MissionRoute),
   learn('/recall', RecallPage),
   learn('/interviews', InterviewGuide),

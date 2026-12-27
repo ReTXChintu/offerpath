@@ -384,6 +384,15 @@
   color: #f07178;
 }
 
+.lp-check.is-stretch .lp-check-mark,
+.lp-check-goal {
+  color: var(--warning);
+}
+
+.lp-check-goal {
+  font-weight: 600;
+}
+
 .lp-check-detail {
   color: var(--text-secondary);
   white-space: pre-wrap;

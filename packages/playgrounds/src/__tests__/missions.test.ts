@@ -118,11 +118,16 @@ describe('check: tests', () => {
 
   it('refuses a step without tests.json or with only stretch tests', () => {
     const files = readPlugin(root);
-    const key = Object.keys(files).find((k) => k.endsWith('01-spendlog-double-payment/steps/01-mission/tests.json'))!;
+    const key = Object.keys(files).find((k) =>
+      k.endsWith('01-spendlog-double-payment/steps/01-mission/tests.json'),
+    )!;
     const without = { ...files };
     delete without[key];
     expect(() => loadPlugin(without)).toThrow(/needs a tests.json/);
-    const onlyStretch = { ...files, [key]: JSON.stringify([{ name: 'x', code: 'equal(1, 1);', stretch: true }]) };
+    const onlyStretch = {
+      ...files,
+      [key]: JSON.stringify([{ name: 'x', code: 'equal(1, 1);', stretch: true }]),
+    };
     expect(() => loadPlugin(onlyStretch)).toThrow(PluginLoadError);
   });
 });

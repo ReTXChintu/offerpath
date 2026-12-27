@@ -1,6 +1,7 @@
 import {
   buildGoalPath,
   buildRoutine,
+  DAILY_PLUGIN_ID,
   type GoalPath,
   type LearnSummary,
   type RoutineCandidate,
@@ -10,7 +11,6 @@ import { useCallback, useMemo, useState } from 'react';
 
 import { learnPaths } from '../../context';
 import { useInterviewPreps, type PrepView } from '../../lib/interview-prep';
-import { useMissions } from '../mission/useMissions';
 
 import { installedIds, progressMap, useCatalogue, useLearnSummary } from './data';
 import { continueTarget, findRef, isPassed, stepMinutes } from './outline';
@@ -143,11 +143,12 @@ export function useLearnRoutine() {
   const summary = useLearnSummary();
   const all = useCatalogue();
   const goal = useLearnGoal();
-  const { today: mission } = useMissions();
   return useMemo(() => {
     const s = summary.data;
     const installed = installedIds(s);
     const plugins = all.filter((p) => installed.has(p.manifest.id));
+    // The daily mission is one a day (first in the routine), never a path of its own.
+    const lessonPlugins = plugins.filter((p) => p.manifest.id !== DAILY_PLUGIN_ID);
     const stepPath = (pluginId: string, lessonId: string, stepId: string) =>
       learnPaths.learnLesson(pluginId, lessonId, stepId);
 
@@ -198,7 +199,7 @@ export function useLearnRoutine() {
       })
       .filter((c): c is RoutineCandidate<RoutineTarget> => c !== null);
 
-    const path = goal.kind !== 'none' ? goalPathFor(goal, plugins, s) : null;
+    const path = goal.kind !== 'none' ? goalPathFor(goal, lessonPlugins, s) : null;
     const interview = (path?.stages ?? [])
       .filter((st) => st.id === 'core' || st.id === 'next')
       .flatMap((st) => st.items)
@@ -207,7 +208,7 @@ export function useLearnRoutine() {
       .filter((c): c is RoutineCandidate<RoutineTarget> => c !== null);
 
     const next: RoutineCandidate<RoutineTarget>[] = [];
-    for (const plugin of plugins) {
+    for (const plugin of lessonPlugins) {
       const map = progressMap(s, plugin.manifest.id);
       for (const lesson of plugin.lessons) {
         const step = lesson.steps.find((x) => !isPassed(map.get(x.key)));
@@ -219,15 +220,18 @@ export function useLearnRoutine() {
       }
     }
 
+    // Today's mission, picked by the API for the learning day (loop/daily.ts).
+    const missions = all.find((p) => p.manifest.id === DAILY_PLUGIN_ID);
+    const daily = missions && s?.mission ? findRef(missions, s.mission) : null;
     const routine = buildRoutine<RoutineTarget>({
       goalMinutes: s?.goalMinutes ?? 20,
       doneMinutes: s?.today.minutes ?? 0,
-      mission: mission
+      mission: daily
         ? {
-            key: `mission/${mission.id}`,
-            title: mission.title,
-            minutes: mission.minutes,
-            target: { path: learnPaths.mission(mission.id) },
+            key: `${DAILY_PLUGIN_ID}/${daily.step.key}`,
+            title: daily.lesson.title,
+            minutes: stepMinutes(daily.step),
+            target: { path: stepPath(DAILY_PLUGIN_ID, daily.lesson.id, daily.step.id) },
           }
         : null,
       unfinished,
@@ -237,5 +241,5 @@ export function useLearnRoutine() {
       next,
     });
     return { routine, summary: s, goal, loading: summary.isLoading };
-  }, [summary.data, summary.isLoading, all, goal, mission]);
+  }, [summary.data, summary.isLoading, all, goal]);
 }

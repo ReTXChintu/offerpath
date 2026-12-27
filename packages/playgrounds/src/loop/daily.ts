@@ -22,8 +22,7 @@ export const REQUIRED_PLUGIN_IDS: readonly string[] = [DAILY_PLUGIN_ID];
  */
 export function medalDays(records: Iterable<MedalRecord>): number {
   const days = new Set<string>();
-  for (const r of records)
-    for (const d of [r.bronzeOn, r.silverOn, r.goldOn]) if (d) days.add(d);
+  for (const r of records) for (const d of [r.bronzeOn, r.silverOn, r.goldOn]) if (d) days.add(d);
   return days.size;
 }
 

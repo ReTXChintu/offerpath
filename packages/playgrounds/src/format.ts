@@ -179,7 +179,7 @@ export const stepSchema = z.object({
    * silver again three or more days later, from the starter and without help
    * (`loop/medals.ts`). Kept on the server with the step's progress.
    */
-  medals: z.boolean().default(false),
+  medals: z.boolean().optional(),
   /** Earlier ids of this step, so renaming keeps progress. */
   formerIds: z.array(z.string()).default([]),
   /** Review variants (code steps only); none means review repeats the step. */

@@ -9,7 +9,7 @@ import {
   LearnPluginPage,
   LearnStepPage,
   LivePracticeSession,
-  MissionPage,
+  MissionRedirect,
   MockInterviewPage,
   PracticeCallPage,
   PracticeRoomPage,
@@ -263,7 +263,7 @@ export function ChallengeRoute() {
 }
 export function MissionRoute() {
   const { missionId } = useParams({ strict: false }) as { missionId?: string };
-  return <MissionPage key={missionId} missionId={missionId ?? ''} />;
+  return <MissionRedirect key={missionId} missionId={missionId ?? ''} />;
 }
 export function LearnPluginRoute() {
   const { pluginId } = useParams({ strict: false }) as { pluginId?: string };

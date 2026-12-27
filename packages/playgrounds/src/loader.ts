@@ -76,7 +76,8 @@ function testsProblems(text: string | undefined, where: string): string[] {
   }
   const r = stepTestsSchema.safeParse(json);
   if (!r.success) return zodProblems(r.error, `${where} tests.json`);
-  if (r.data.every((t) => t.stretch)) return [`${where}: tests.json needs a test that is not a stretch goal`];
+  if (r.data.every((t) => t.stretch))
+    return [`${where}: tests.json needs a test that is not a stretch goal`];
   return [];
 }
 

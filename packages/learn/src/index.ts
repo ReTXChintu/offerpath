@@ -148,7 +148,7 @@ export {
   type RoomExchange,
 } from './lib/practice-room/api';
 export { MissionCard } from './features/mission/MissionCard';
-export { MissionPage } from './features/mission/MissionPage';
+export { MissionRedirect } from './features/mission/MissionRedirect';
 export { TodayPage } from './features/today/TodayPage';
 export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
 // The new Learn: playground plugins (docs/learn.md).

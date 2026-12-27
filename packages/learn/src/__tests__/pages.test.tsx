@@ -140,6 +140,7 @@ describe('Today', () => {
           progress: [],
           installed: null,
           review: [],
+          mission: 'campfire-wrong-episode/mission',
         };
       }
       if (path === '/interview-preps') return { preps: [] };
@@ -171,6 +172,11 @@ describe('Today', () => {
     ).toBeInTheDocument();
     const learn = screen.getByRole('heading', { name: 'Learn' }).closest('section')!;
     expect(within(learn).getByText('Daily mission · always first')).toBeInTheDocument();
+    expect(within(learn).getByText('Every button plays the last episode')).toBeInTheDocument();
+    // The mission card on top: today's mission from the missions plugin.
+    expect(
+      await screen.findByRole('heading', { name: 'Every button plays the last episode' }),
+    ).toBeInTheDocument();
     expect(within(learn).getAllByText('Next on your path').length).toBeGreaterThan(0);
     // Hunt to-dos.
     expect(screen.getByText('Acme · Ready to approve')).toBeInTheDocument();

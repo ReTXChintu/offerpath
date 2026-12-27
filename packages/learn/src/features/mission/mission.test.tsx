@@ -1,123 +1,269 @@
+import { EditorView } from '@codemirror/view';
+import type { CheckRun, LearnSummary, StepProgressView } from '@offerpath/playgrounds';
+import { allPassed } from '@offerpath/playgrounds';
+import type { PluginRunner } from '@offerpath/playgrounds/browser';
 import { fireEvent, screen, waitFor } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
-import { renderLearn } from '../../__tests__/harness';
+import { fakeNavigator, renderLearn, type RequestMock } from '../../__tests__/harness';
+import { LearnDepsProvider } from '../learn/deps';
+import { readDraft } from '../learn/drafts';
+import { OLD_MISSIONS_KEY, oldMedalRecords } from '../learn/old-medals';
+import { LearnStepPage } from '../learn/StepPage';
+
 import { MissionCard } from './MissionCard';
-import { MissionPage } from './MissionPage';
-import { MISSIONS } from './missions';
-import { loadProgress } from './progress';
-import { createWorkerRunner } from './runner';
-import type { RunResult } from './types';
+import { MissionRedirect } from './MissionRedirect';
 
-vi.mock('@monaco-editor/react', () => ({
-  default: ({ value, onChange }: { value: string; onChange: (v: string) => void }) => (
-    <textarea aria-label="code" value={value} onChange={(e) => onChange(e.target.value)} />
-  ),
-}));
+const FIRST = 'spendlog-double-payment/mission';
+const SECOND = 'campfire-wrong-episode/mission';
 
-const mission = MISSIONS[0]!;
-
-/** Bronze when the code says "works", silver when it says "fast". */
-const fakeRun = async (_: unknown, code: string): Promise<RunResult> => {
-  const works = code.includes('works');
+function progress(stepId: string, extra: Partial<StepProgressView>): StepProgressView {
   return {
-    tests: mission.tests.map((t) => ({
-      name: t.name,
-      passed: works,
-      ms: 1,
-      ...(works ? {} : { error: 'expected ["e1"], got undefined' }),
-    })),
-    silver: works ? { name: 's', passed: code.includes('fast'), ms: 420 } : null,
-    logs: code.includes('log') ? ['hello'] : [],
+    pluginId: 'missions',
+    stepId,
+    status: 'PASSED',
+    contentHash: 'h',
+    attempts: 0,
+    hintsUsed: 0,
+    solutionSeen: false,
+    seconds: 0,
+    firstPassedAt: '2026-12-20T10:00:00.000Z',
+    lastAt: '2026-12-20T10:00:00.000Z',
+    ...extra,
   };
-};
+}
 
-const type = (code: string) =>
-  fireEvent.change(screen.getByLabelText('code'), { target: { value: code } });
+function summary(partial: Partial<LearnSummary> = {}): LearnSummary {
+  const day = { date: '2026-12-24', minutes: 0, steps: 0, goalMet: false };
+  return {
+    goalMinutes: 20,
+    today: day,
+    streak: { current: 0, freeDaysLeft: 1, metToday: false },
+    days: [day],
+    progress: [],
+    installed: null,
+    review: [],
+    mission: FIRST,
+    ...partial,
+  };
+}
 
-beforeEach(() => localStorage.clear());
+type Body = { type?: string; medal?: Record<string, unknown>; records?: unknown[] };
 
-describe('MissionPage', () => {
-  it('checks by itself while typing, and celebrates bronze, then silver', async () => {
-    renderLearn(<MissionPage missionId={mission.id} run={fakeRun} />);
-    expect((await screen.findAllByText(/got undefined/))[0]).toBeInTheDocument();
-    expect(screen.queryByText(mission.concept.name)).not.toBeInTheDocument();
+function routes(s: LearnSummary, won: (body: Body) => string | null = () => null): RequestMock {
+  const request: RequestMock = vi.fn();
+  request.mockImplementation(
+    async (path: string, options?: { method?: string; body?: unknown }) => {
+      const body = (options?.body ?? {}) as Body;
+      if (path.startsWith('/playgrounds/summary')) return s;
+      if (path === '/playgrounds/mission/swap') return { mission: SECOND };
+      if (path === '/playgrounds/missions/medals/import') return { imported: 1, progress: [] };
+      if (path.includes('/events'))
+        return {
+          progress: progress(FIRST, { status: body.type === 'PASS' ? 'PASSED' : 'STARTED' }),
+          today: s.today,
+          streak: s.streak,
+          ...(body.type === 'PASS' ? { won: won(body), newBest: false } : {}),
+        };
+      return null;
+    },
+  );
+  return request;
+}
 
-    type('works log');
-    expect(await screen.findByText('Bronze!')).toBeInTheDocument();
-    expect(screen.getByText('hello')).toBeInTheDocument();
+afterEach(() => window.localStorage.clear());
 
-    type('works fast');
-    expect(await screen.findByText('Silver!')).toBeInTheDocument();
-    // Only now is the idea named.
-    expect(screen.getByRole('heading', { name: mission.concept.name })).toBeInTheDocument();
-    expect(loadProgress().records[mission.id]).toMatchObject({
-      medal: 'SILVER',
-      draft: 'works fast',
-    });
-  });
+vi.mock('../learn/theme', () => ({ useLearnDark: () => undefined }));
 
-  it('gives hints one at a time, and the lesson when asked', async () => {
-    const user = userEvent.setup();
-    renderLearn(<MissionPage missionId={mission.id} run={fakeRun} />);
-    await user.click(screen.getByRole('button', { name: 'Give me a nudge' }));
-    expect(screen.getByText(/have I seen this before/)).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Teach me the idea' }));
-    expect(screen.getByRole('heading', { name: mission.concept.name })).toBeInTheDocument();
-  });
+// jsdom has no layout; CodeMirror measures text ranges after a change.
+const emptyRects = () => Object.assign([], { item: () => null }) as unknown as DOMRectList;
+Range.prototype.getClientRects ??= emptyRects;
+Range.prototype.getBoundingClientRect ??= () => new DOMRect();
 
-  it('keeps unfinished code for next time', async () => {
-    const first = renderLearn(<MissionPage missionId={mission.id} run={fakeRun} />);
-    type('half done');
-    await waitFor(() => expect(loadProgress().records[mission.id]?.draft).toBe('half done'));
-    first.unmount();
-    renderLearn(<MissionPage missionId={mission.id} run={fakeRun} />);
-    expect(screen.getByLabelText('code')).toHaveValue('half done');
-  });
-
-  it('says so when the code could not be checked', async () => {
-    renderLearn(
-      <MissionPage missionId={mission.id} run={() => Promise.reject(new Error('no engine'))} />,
-    );
-    expect(await screen.findByText('no engine')).toBeInTheDocument();
-  });
-});
+/** Types into the CodeMirror editor, as a learner would. */
+function typeCode(text: string) {
+  const content = document.querySelector('.cm-content') as HTMLElement;
+  const view = EditorView.findFromDOM(content)!;
+  view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
+}
 
 describe('MissionCard', () => {
-  it('shows one mission, and another one when asked', async () => {
-    const user = userEvent.setup();
-    const { navigator } = renderLearn(<MissionCard />);
-    const title = screen.getByRole('heading').textContent;
-    await user.click(screen.getByRole('button', { name: 'Give me another one' }));
-    expect(screen.getByRole('heading').textContent).not.toBe(title);
-    await user.click(screen.getByRole('button', { name: /Solve it|Find the bug/ }));
+  it("shows today's mission from the plugin, its medals, and swaps it on the account", async () => {
+    const s = summary({
+      progress: [progress(SECOND, { medal: 'SILVER', silverOn: '2026-12-20' })],
+    });
+    const navigator = fakeNavigator();
+    const { request } = renderLearn(<MissionCard />, { request: routes(s), navigator });
+    expect(
+      await screen.findByRole('heading', { name: 'The payment that came twice' }),
+    ).toBeInTheDocument();
+    expect(await screen.findByText(/SpendLog counted both/)).toBeInTheDocument();
+    expect(screen.getByText('SpendLog')).toBeInTheDocument();
+    expect(
+      screen.getByRole('button', { name: 'Every button plays the last episode: silver' }),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Solve it' }));
     expect(navigator.navigate).toHaveBeenCalledWith(
-      expect.stringMatching(/^\/mission\//),
+      '/learn/missions/spendlog-double-payment/mission',
       undefined,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Give me another one' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith('/playgrounds/mission/swap', {
+        method: 'POST',
+        body: expect.objectContaining({}),
+      }),
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Every button plays the last episode' }),
+    ).toBeInTheDocument();
+  });
+
+  it('offers a gold run three days after silver', async () => {
+    const s = summary({
+      progress: [progress(FIRST, { medal: 'SILVER', silverOn: '2026-12-20' })],
+    });
+    renderLearn(<MissionCard />, { request: routes(s) });
+    expect(await screen.findByText('Gold run')).toBeInTheDocument();
+  });
+});
+
+describe('a mission step', () => {
+  /** Bronze when the code has `return`, silver when it also uses a Set. */
+  function medalRunner(): PluginRunner {
+    return {
+      warm: () => undefined,
+      dispose: () => undefined,
+      async check(_step, code): Promise<CheckRun> {
+        const works = code.includes('return');
+        const checks = [
+          { id: 'test-1', label: 'Finds the dinner that came twice', ok: works },
+          {
+            id: 'test-2',
+            label: 'Two years of messages, in under 1.5 seconds.',
+            ok: works && code.includes('Set'),
+            stretch: true,
+            ...(works ? {} : { message: 'Runs once every other check passes.' }),
+          },
+        ];
+        return { passed: allPassed(checks), checks, output: [], ms: 5 };
+      },
+    };
+  }
+
+  it('is problem first, and sends each better pass with how it went; the API says the medal', async () => {
+    const request = routes(summary(), (body) => (body.medal?.stretch ? 'SILVER' : 'BRONZE'));
+    renderLearn(
+      <LearnDepsProvider deps={{ createRunner: () => medalRunner() }}>
+        <LearnStepPage pluginId="missions" lessonId="spendlog-double-payment" stepId="mission" />
+      </LearnDepsProvider>,
+      { request },
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'The payment that came twice' }),
+    ).toBeInTheDocument();
+    // The idea stays folded: problem first.
+    expect(screen.getByText('Problem first.')).toBeInTheDocument();
+    expect(screen.queryByText(/Hash maps and sets\./)).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'I know this, test me' })).not.toBeInTheDocument();
+
+    typeCode('function findRepeats() { return []; }');
+    expect(await screen.findByText('Bronze!')).toBeInTheDocument();
+    expect(screen.getByText('Stretch goal ·')).toBeInTheDocument();
+
+    typeCode('function findRepeats() { const s = new Set(); return []; }');
+    expect(await screen.findByText('Silver!')).toBeInTheDocument();
+    // Silver unfolds the idea.
+    expect(await screen.findByText(/Hash maps and sets\./)).toBeInTheDocument();
+
+    const passes = request.mock.calls
+      .filter(([p, o]) => p.includes('/events') && (o?.body as Body).type === 'PASS')
+      .map(([, o]) => (o?.body as Body).medal);
+    expect(passes).toEqual([
+      expect.objectContaining({ stretch: false, helped: false, fromScratch: true }),
+      expect.objectContaining({ stretch: true, helped: false, fromScratch: true }),
+    ]);
+  });
+
+  it('counts opening the idea as help', async () => {
+    const request = routes(summary(), () => null);
+    renderLearn(
+      <LearnDepsProvider deps={{ createRunner: () => medalRunner() }}>
+        <LearnStepPage pluginId="missions" lessonId="spendlog-double-payment" stepId="mission" />
+      </LearnDepsProvider>,
+      { request },
+    );
+    fireEvent.click(await screen.findByRole('button', { name: 'Teach me the idea' }));
+    expect(await screen.findByText(/Hash maps and sets\./)).toBeInTheDocument();
+    typeCode('function findRepeats() { return new Set(); }');
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(
+        expect.stringContaining('/events'),
+        expect.objectContaining({
+          body: expect.objectContaining({
+            type: 'PASS',
+            medal: expect.objectContaining({ stretch: true, helped: true }),
+          }),
+        }),
+      ),
     );
   });
 });
 
-describe('the worker runner', () => {
-  it('drops an older run for a newer one', async () => {
-    const workers: {
-      postMessage: ReturnType<typeof vi.fn>;
-      terminate: ReturnType<typeof vi.fn>;
-      onmessage?: (e: MessageEvent) => void;
-    }[] = [];
-    const runner = createWorkerRunner(() => {
-      const w = { postMessage: vi.fn(), terminate: vi.fn() };
-      workers.push(w);
-      return w as unknown as Worker;
+describe('the old localStorage medals', () => {
+  const old = {
+    records: {
+      'spendlog-double-payment': {
+        medal: 'SILVER',
+        solvedOn: '2026-12-01',
+        silverOn: '2026-12-02',
+        bestSeconds: 321,
+      },
+      'campfire-wrong-episode': { medal: null, draft: 'function makeButtons() {}' },
+    },
+    today: { day: '2026-12-02', missionId: 'spendlog-double-payment' },
+    days: ['2026-12-01', '2026-12-02'],
+  };
+
+  it('are read into import records and drafts', () => {
+    expect(oldMedalRecords(JSON.stringify(old))).toEqual({
+      records: [
+        {
+          stepId: FIRST,
+          medal: 'SILVER',
+          bronzeOn: '2026-12-01',
+          silverOn: '2026-12-02',
+          bestSeconds: 321,
+        },
+      ],
+      drafts: [{ stepKey: SECOND, code: 'function makeButtons() {}' }],
     });
-    const old = runner.run(mission, 'old');
-    const fresh = runner.run(mission, 'new');
-    expect(await old).toBeNull();
-    expect(workers[0]!.terminate).toHaveBeenCalled();
-    const result: RunResult = { tests: [], silver: null, logs: [] };
-    const { id } = workers[1]!.postMessage.mock.calls[0]![0] as { id: number };
-    workers[1]!.onmessage!({ data: { id, result } } as MessageEvent);
-    expect(await fresh).toBe(result);
+    expect(oldMedalRecords('{oops')).toEqual({ records: [], drafts: [] });
+  });
+
+  it('go to the account once, then the old key is gone', async () => {
+    window.localStorage.setItem(OLD_MISSIONS_KEY, JSON.stringify(old));
+    const request = routes(summary());
+    renderLearn(<MissionCard />, { request });
+    await screen.findByRole('heading', { name: 'The payment that came twice' });
+    expect(request).toHaveBeenCalledWith('/playgrounds/missions/medals/import', {
+      method: 'POST',
+      body: { records: [expect.objectContaining({ stepId: FIRST, medal: 'SILVER' })] },
+    });
+    expect(window.localStorage.getItem(OLD_MISSIONS_KEY)).toBeNull();
+    expect(readDraft('missions', SECOND)).toBe('function makeButtons() {}');
+  });
+});
+
+describe('the old mission URL', () => {
+  it("opens the mission's step in the plugin", async () => {
+    const navigator = fakeNavigator();
+    renderLearn(<MissionRedirect missionId="trippin-undo" />, { navigator });
+    await waitFor(() =>
+      expect(navigator.navigate).toHaveBeenCalledWith('/learn/missions/trippin-undo/mission', {
+        replace: true,
+      }),
+    );
   });
 });

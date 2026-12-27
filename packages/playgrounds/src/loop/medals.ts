@@ -41,13 +41,11 @@ export interface MedalAttempt {
 }
 
 export function daysBetween(from: string, to: string): number {
-  return Math.round(
-    (Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000,
-  );
+  return Math.round((Date.parse(`${to}T12:00:00Z`) - Date.parse(`${from}T12:00:00Z`)) / 86_400_000);
 }
 
 /** A gold run is open: silver was won long enough ago, and gold isn't won yet. */
-export function goldIsOpen(record: MedalRecord | null | undefined, day: string): boolean {
+export function goldIsOpen(record: Partial<MedalRecord> | null | undefined, day: string): boolean {
   return (
     record?.medal === 'SILVER' &&
     !!record.silverOn &&
@@ -85,7 +83,7 @@ export function awardMedal(
       won = 'GOLD';
     }
     if (attempt.fromScratch && attempt.seconds > 0) {
-      newBest = prev.bestSeconds != null && attempt.seconds < prev.bestSeconds;
+      newBest = typeof prev.bestSeconds === 'number' && attempt.seconds < prev.bestSeconds;
       after.bestSeconds = Math.min(prev.bestSeconds ?? Infinity, attempt.seconds);
     }
   }
