@@ -654,3 +654,44 @@ mod tests {
         assert_eq!(html_to_text("&lt;p&gt;Hello&lt;/p&gt;"), "Hello");
     }
 }
+
+#[cfg(test)]
+mod live {
+    //! A manual smoke test against Honeywell's public Oracle job search:
+    //! `cargo test -p offerpath-core careers::live -- --ignored --nocapture`.
+    //! A handful of requests, no cookies, nothing about the user.
+
+    use super::*;
+
+    #[tokio::test]
+    #[ignore = "live network: run by hand"]
+    async fn honeywell_lists_and_reads_a_job() {
+        let http = ReqwestHttp::new().unwrap();
+        let site = resolve(&http, "https://careers.honeywell.com/en/sites/Honeywell")
+            .await
+            .unwrap();
+        assert_eq!(site.system(), CareersSystem::Oracle);
+        let listing = list_jobs(
+            &http,
+            &site,
+            &ListQuery {
+                keywords: vec![".NET".into()],
+                max_jobs: 5,
+                delay: REQUEST_DELAY,
+            },
+        )
+        .await
+        .unwrap();
+        assert!(!listing.jobs.is_empty());
+        let text = job_details(&http, &site, &listing.jobs[0]).await.unwrap();
+        eprintln!(
+            "site {site:?}\ntotal {:?}, listed {}, first {:?} in {:?}, description {} chars",
+            listing.total,
+            listing.jobs.len(),
+            listing.jobs[0].title,
+            listing.jobs[0].location,
+            text.len()
+        );
+        assert!(text.len() > 200);
+    }
+}
