@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Most photos first",
+    "code": "equal(wallOfFame([['Asha', 'Ravi'], ['Asha'], ['Ravi', 'Asha', 'Meera']], 2), ['Asha', 'Ravi']);"
+  },
+  {
+    "name": "A tie goes by name",
+    "code": "equal(wallOfFame([['Zoya', 'Dev'], ['Dev', 'Zoya']], 2), ['Dev', 'Zoya']);"
+  },
+  {
+    "name": "Fewer people than places",
+    "code": "equal(wallOfFame([['Asha']], 5), ['Asha']);"
+  },
+  {
+    "name": "Found twice in one photo counts once",
+    "code": "equal(wallOfFame([['Ravi', 'Ravi', 'Ravi'], ['Asha'], ['Asha']], 1), ['Asha']);"
+  },
+  {
+    "name": "A big wedding: 12,000 photos and 6,000 guests, in under 2 seconds.",
+    "code": "const r = wallOfFame(__photos, 3); equal(r[0], 'Bride'); equal(r.length, 3);",
+    "setup": "var __photos = Array.from({ length: 12000 }, (_, i) => ['G' + (i % 6000), 'G' + ((i * 7) % 6000), 'Bride']);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

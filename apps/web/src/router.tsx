@@ -18,7 +18,7 @@ import {
   PRACTICE_REDIRECTS,
   PracticeCallPage,
   PracticeHub,
-  MissionPage,
+  MissionRedirect,
   MockInterviewPage,
   Onboarding,
   PracticePage,
@@ -138,7 +138,8 @@ const routeTree = rootRoute.addChildren([
   ),
   page(
     '/mission/$missionId',
-    withParam('missionId', (id) => <MissionPage key={id} missionId={id} />),
+    // The old mission URL opens the mission's step in the missions plugin.
+    withParam('missionId', (id) => <MissionRedirect key={id} missionId={id} />),
   ),
   page('/recall', RecallPage),
   page('/interviews', InterviewGuide),

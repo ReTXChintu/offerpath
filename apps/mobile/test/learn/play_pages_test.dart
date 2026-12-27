@@ -59,6 +59,9 @@ void main() {
       expect(find.text('Streak 9 days · 1 free day left this week'), findsOneWidget);
       expect(find.text('Goal: Gravity interview · 28 Dec'), findsOneWidget);
       expect(find.text('SQL · Joins, step 1 of 3'), findsOneWidget);
+      // The daily mission comes first, read and predicted here, passed on the desktop.
+      expect(find.text('Every button plays the last episode'), findsOneWidget);
+      expect(find.text('Daily mission'), findsOneWidget);
       expect(find.text('1 weak spot due today'), findsOneWidget);
       expect(find.text('1 to review today'), findsOneWidget);
       expect(find.text('SQL (PostgreSQL)'), findsOneWidget);

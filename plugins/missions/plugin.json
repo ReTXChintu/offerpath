@@ -1,0 +1,20 @@
+{
+  "id": "missions",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Daily missions",
+  "summary": "One 10-15 minute problem a day from your own apps, first on Today. Bronze when it works, silver for the harder goal, gold again days later from an empty editor.",
+  "topics": ["problem solving", "algorithms", "data structures"],
+  "runtime": {
+    "kind": "wasm-js",
+    "engine": "quickjs",
+    "timeoutMs": 20000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "dependsOn": [],
+  "recommends": ["javascript"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

@@ -122,7 +122,8 @@ class _LearnHomePageState extends State<LearnHomePage> {
   }
 
   Widget _continue(LearnToday today) {
-    final entry = today.routine.where((e) => e.kind != 'review').firstOrNull;
+    // Where you stopped: the daily mission and reviews have their own lines.
+    final entry = today.routine.where((e) => e.kind != 'review' && e.kind != 'mission').firstOrNull;
     final target = entry?.target ?? today.plugins.map((p) => p.next).whereType<StepTarget>().firstOrNull;
     if (target == null) return const SizedBox.shrink();
     return FilledButton.icon(
@@ -203,6 +204,7 @@ class _RoutineRow extends StatelessWidget {
   final VoidCallback onTap;
 
   static IconData _icon(String kind) => switch (kind) {
+    'mission' => Icons.flag_outlined,
     'continue' => Icons.play_arrow,
     'review' => Icons.replay,
     'interview' => Icons.star_outline,
@@ -210,6 +212,7 @@ class _RoutineRow extends StatelessWidget {
   };
 
   static String _label(String kind) => switch (kind) {
+    'mission' => 'Daily mission',
     'continue' => 'Continue',
     'review' => 'Review',
     'interview' => 'For your interview',

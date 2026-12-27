@@ -89,6 +89,8 @@ function fakePrisma(goal = 20, preps: Row[] = []) {
       },
       update: async ({ where, data }: { where: { userId_date: never }; data: Row }) =>
         apply(days.get(dayKey(where.userId_date))!, data),
+      findUnique: async ({ where }: { where: { userId_date: never } }) =>
+        days.get(dayKey(where.userId_date)) ?? null,
       findMany: async ({ where }: { where: { userId: string; goalMet?: boolean } }) =>
         [...days.values()].filter(
           (r) =>
@@ -284,15 +286,141 @@ describe('PlaygroundsService', () => {
     const svc = new PlaygroundsService(prisma, config);
     expect(await svc.installed('u1')).toBeNull();
     const after = await svc.uninstall('u1', 'graphql');
-    expect(after.map((p) => p.pluginId)).toEqual(['sql', 'javascript', 'typescript']);
+    expect(after.map((p) => p.pluginId)).toEqual(['missions', 'sql', 'javascript', 'typescript']);
     const back = await svc.install('u1', 'graphql');
     expect(back.map((p) => p.pluginId).sort()).toEqual([
       'graphql',
       'javascript',
+      'missions',
       'sql',
       'typescript',
     ]);
     await expect(svc.install('u1', 'nope')).rejects.toThrow();
+  });
+
+  it('keeps the missions plugin installed: it cannot be removed, and comes back for older accounts', async () => {
+    const { prisma, plugins } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    await expect(svc.uninstall('u1', 'missions')).rejects.toThrow();
+    // An account that chose its plugins before missions were a plugin.
+    plugins.set('u2|sql', {
+      userId: 'u2',
+      pluginId: 'sql',
+      version: '1.0.0',
+      removedAt: null,
+      installedAt: new Date(),
+    });
+    const mine = await svc.installed('u2');
+    expect(mine!.map((p) => p.pluginId).sort()).toEqual(['missions', 'sql']);
+  });
+
+  it('records medals on a mission step with the pass, and gold only days later', async () => {
+    const { prisma } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    const step = 'spendlog-double-payment/mission';
+    const pass = (medal: Record<string, unknown>, at: Date) =>
+      svc.recordEvent(
+        'u1',
+        'missions',
+        step,
+        {
+          ...base,
+          type: 'PASS',
+          medal: { stretch: true, helped: false, fromScratch: true, seconds: 300, ...medal },
+        },
+        at,
+      );
+    const bronze = await pass({ stretch: false }, NOW);
+    expect(bronze).toMatchObject({
+      won: 'BRONZE',
+      progress: { medal: 'BRONZE', bronzeOn: '2026-12-24' },
+    });
+    const silver = await pass({}, NOW);
+    expect(silver).toMatchObject({
+      won: 'SILVER',
+      progress: { medal: 'SILVER', silverOn: '2026-12-24', bestSeconds: 300 },
+    });
+    // A day later: no gold yet. Three days later, helped: no gold. Clean: gold, and a new best.
+    expect((await pass({}, new Date(NOW.getTime() + 86_400_000))).won).toBeNull();
+    const later = new Date(NOW.getTime() + 3 * 86_400_000);
+    expect((await pass({ helped: true }, later)).won).toBeNull();
+    const gold = await pass({ seconds: 200 }, later);
+    expect(gold).toMatchObject({
+      won: 'GOLD',
+      newBest: true,
+      progress: { medal: 'GOLD', goldOn: '2026-12-27', bestSeconds: 200 },
+    });
+    // The summary carries them, so every device shows the same medals.
+    const s = await svc.summary('u1', 'Asia/Kolkata');
+    expect(s.progress.find((p) => p.stepId === step)).toMatchObject({ medal: 'GOLD' });
+    // A plain step has no medal fields.
+    const plain = await svc.recordEvent('u1', 'sql', 'a/b', { ...base, type: 'PASS' }, NOW);
+    expect(plain.progress.medal).toBeUndefined();
+    expect(plain.won).toBeUndefined();
+  });
+
+  it('imports the old localStorage medals once, never lowering one', async () => {
+    const { prisma } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    await svc.recordEvent(
+      'u1',
+      'missions',
+      'campfire-wrong-episode/mission',
+      {
+        ...base,
+        type: 'PASS',
+        medal: { stretch: true, helped: false, fromScratch: true, seconds: 90 },
+      },
+      NOW,
+    );
+    const r = await svc.importMedals('u1', 'missions', [
+      {
+        stepId: 'spendlog-double-payment/mission',
+        medal: 'SILVER',
+        bronzeOn: '2026-12-20',
+        silverOn: '2026-12-21',
+        bestSeconds: 400,
+      },
+      { stepId: 'campfire-wrong-episode/mission', medal: 'BRONZE', bronzeOn: '2026-12-01' },
+      { stepId: 'gone/mission', medal: 'GOLD' },
+    ]);
+    expect(r.imported).toBe(2);
+    expect(r.progress.find((p) => p.stepId === 'spendlog-double-payment/mission')).toMatchObject({
+      status: 'PASSED',
+      medal: 'SILVER',
+      silverOn: '2026-12-21',
+      bestSeconds: 400,
+    });
+    expect(r.progress.find((p) => p.stepId === 'campfire-wrong-episode/mission')).toMatchObject({
+      medal: 'SILVER',
+      bronzeOn: '2026-12-01',
+      bestSeconds: 90,
+    });
+  });
+
+  it("keeps today's mission all day, on every device, and swaps it on request", async () => {
+    const { prisma, days } = fakePrisma();
+    const svc = new PlaygroundsService(prisma, config);
+    const first = (await svc.summary('u1', 'Asia/Kolkata')).mission;
+    expect(first).toBe('spendlog-double-payment/mission');
+    expect([...days.values()].some((d) => d.mission === first)).toBe(true);
+    // Solved: it stays today's mission until tomorrow.
+    await svc.recordEvent(
+      'u1',
+      'missions',
+      first!,
+      {
+        ...base,
+        type: 'PASS',
+        tz: undefined,
+        medal: { stretch: true, helped: false, fromScratch: true, seconds: 60 },
+      },
+      new Date(),
+    );
+    expect((await svc.summary('u1', 'Asia/Kolkata')).mission).toBe(first);
+    const swapped = await svc.swapMission('u1', 'Asia/Kolkata');
+    expect(swapped.mission).not.toBe(first);
+    expect((await svc.summary('u1', 'Asia/Kolkata')).mission).toBe(swapped.mission);
   });
 
   it('finds the plugin lesson that teaches a topic', () => {
@@ -328,6 +456,7 @@ describe('PlaygroundsService', () => {
     expect(after.map((p) => p.pluginId).sort()).toEqual([
       'graphql',
       'javascript',
+      'missions',
       'rest',
       'sql',
       'typescript',
@@ -416,11 +545,17 @@ describe('PlaygroundsService', () => {
       skills: ['PostgreSQL', 'Kafka', 'window functions'],
     });
     expect(t.goal.readiness.find((r) => r.skill === 'Kafka')).toMatchObject({ covered: false });
+    // The daily mission first, then the step in progress.
     expect(t.routine.items[0]).toMatchObject({
+      kind: 'mission',
+      target: { pluginId: 'missions', lessonId: 'spendlog-double-payment', stepId: 'mission' },
+    });
+    expect(t.routine.items[1]).toMatchObject({
       kind: 'continue',
       target: { pluginId: 'sql', lessonId: 'basics', stepId: 'select-basics' },
     });
     expect(t.plugins.map((p) => p.pluginId)).toEqual([
+      'missions',
       'sql',
       'graphql',
       'javascript',

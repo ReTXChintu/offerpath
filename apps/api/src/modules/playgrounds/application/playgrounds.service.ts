@@ -3,7 +3,13 @@ import { enforceNoCode } from '@offerpath/ai';
 import type { AppConfig } from '@offerpath/config';
 import {
   addDaysToKey,
+  awardMedal,
   buildLearnToday,
+  DAILY_PLUGIN_ID,
+  mergeMedals,
+  REQUIRED_PLUGIN_IDS,
+  swapDaily,
+  todaysDaily,
   computeStreak,
   matchSkill,
   firstReview,
@@ -14,12 +20,15 @@ import {
   minutesOf,
   type InstalledPluginView,
   type LearnSummary,
+  type Medal,
+  type MedalRecord,
   type LearnToday,
   type OutlineStep,
   type PhoneContent,
   type ReviewReason,
   type ReviewItemView,
   type StepEventInput,
+  type StepEventReply,
   type StepProgressView,
   type StudyDayView,
 } from '@offerpath/playgrounds';
@@ -48,6 +57,21 @@ interface StepProgressRow {
   seconds: number;
   firstPassedAt: Date | null;
   lastAt: Date;
+  medal?: string | null;
+  bronzeOn?: Date | null;
+  silverOn?: Date | null;
+  goldOn?: Date | null;
+  bestSeconds?: number | null;
+}
+
+/** One medal record as the old localStorage kept it, for the one-time import. */
+export interface MedalImport {
+  /** `lessonId/stepId`. */
+  stepId: string;
+  medal: Medal;
+  bronzeOn?: string | null;
+  silverOn?: string | null;
+  bestSeconds?: number | null;
 }
 
 interface StudyDayRow {
@@ -63,7 +87,31 @@ const NEXT_INTERVIEW_GRACE_MS = 3 * 3_600_000;
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 const dateOf = (key: string) => new Date(`${key}T00:00:00.000Z`);
 
+const MEDALS = new Set<string>(['BRONZE', 'SILVER', 'GOLD']);
+const keyOrNull = (date: Date | null | undefined) => (date ? keyOf(date) : null);
+const dateOrNull = (key: string | null | undefined) => (key ? dateOf(key) : null);
+
+/** A row's medals as the shared rules see them. */
+export function medalRecord(row: StepProgressRow | null | undefined): MedalRecord {
+  return {
+    medal: row?.medal && MEDALS.has(row.medal) ? (row.medal as Medal) : null,
+    bronzeOn: keyOrNull(row?.bronzeOn),
+    silverOn: keyOrNull(row?.silverOn),
+    goldOn: keyOrNull(row?.goldOn),
+    bestSeconds: row?.bestSeconds ?? null,
+  };
+}
+
+const medalColumns = (r: MedalRecord) => ({
+  medal: r.medal,
+  bronzeOn: dateOrNull(r.bronzeOn),
+  silverOn: dateOrNull(r.silverOn),
+  goldOn: dateOrNull(r.goldOn),
+  bestSeconds: r.bestSeconds ?? null,
+});
+
 export function stepView(row: StepProgressRow): StepProgressView {
+  const medals = row.medal ? medalRecord(row) : null;
   return {
     pluginId: row.pluginId,
     stepId: row.stepId,
@@ -75,6 +123,7 @@ export function stepView(row: StepProgressRow): StepProgressView {
     seconds: row.seconds,
     firstPassedAt: row.firstPassedAt?.toISOString() ?? null,
     lastAt: row.lastAt.toISOString(),
+    ...(medals ? medals : {}),
   };
 }
 
@@ -168,9 +217,26 @@ export class PlaygroundsService {
   }
 
   async installed(userId: string): Promise<InstalledPluginView[] | null> {
-    const rows = await this.prisma.userPlugin.findMany({ where: { userId } });
+    let rows = await this.prisma.userPlugin.findMany({ where: { userId } });
     // Until the user installs or removes one, the built-ins count as installed.
     if (!rows.length) return null;
+    // Required plugins (the daily missions) are always there, also for an
+    // account that chose its plugins before they existed.
+    const missing = REQUIRED_PLUGIN_IDS.filter(
+      (id) => !rows.some((r) => r.pluginId === id && !r.removedAt),
+    );
+    if (missing.length) {
+      for (const pluginId of missing) {
+        const plugin = catalogue.find((p) => p.manifest.id === pluginId);
+        if (!plugin) continue;
+        await this.prisma.userPlugin.upsert({
+          where: { userId_pluginId: { userId, pluginId } },
+          create: { userId, pluginId, version: plugin.manifest.version },
+          update: { removedAt: null },
+        });
+      }
+      rows = await this.prisma.userPlugin.findMany({ where: { userId } });
+    }
     return rows
       .filter((r) => !r.removedAt)
       .map((r) => ({
@@ -211,6 +277,7 @@ export class PlaygroundsService {
       this.review(userId),
       this.picks(userId, today),
     ]);
+    const mission = await this.dailyMission(userId, today, progress);
     return {
       goalMinutes,
       today: days[days.length - 1] ?? dayView(today),
@@ -220,7 +287,121 @@ export class PlaygroundsService {
       installed,
       review,
       picks,
+      mission,
     };
+  }
+
+  /** The missions plugin's step keys in order, and the user's medals on them. */
+  private dailySteps(progress: StepProgressView[]) {
+    const plugin = catalogue.find((p) => p.manifest.id === DAILY_PLUGIN_ID);
+    const keys = plugin ? plugin.lessons.flatMap((l) => l.steps.map((s) => s.key)) : [];
+    const records = new Map<string, MedalRecord>(
+      progress
+        .filter((p) => p.pluginId === DAILY_PLUGIN_ID)
+        .map((p) => [
+          p.stepId,
+          {
+            medal: p.medal ?? null,
+            bronzeOn: p.bronzeOn ?? null,
+            silverOn: p.silverOn ?? null,
+            goldOn: p.goldOn ?? null,
+            bestSeconds: p.bestSeconds ?? null,
+          },
+        ]),
+    );
+    return { keys, records };
+  }
+
+  /**
+   * Today's daily mission (`loop/daily.ts`): the one kept on today's study
+   * day, else a new pick, kept from now on so every device sees the same.
+   */
+  async dailyMission(
+    userId: string,
+    today: string,
+    progress?: StepProgressView[],
+  ): Promise<string | null> {
+    const date = dateOf(today);
+    const where = { userId_date: { userId, date } };
+    const day = await this.prisma.studyDay.findUnique({ where, select: { mission: true } });
+    const { keys, records } = this.dailySteps(
+      progress ?? (await this.progress(userId, DAILY_PLUGIN_ID)),
+    );
+    const pick = todaysDaily(keys, records, today, day?.mission);
+    if (pick && pick !== day?.mission) {
+      await this.prisma.studyDay.upsert({
+        where,
+        create: { userId, date, mission: pick },
+        update: { mission: pick },
+      });
+    }
+    return pick;
+  }
+
+  /** "Give me another one": another mission for today, no questions asked. */
+  async swapMission(userId: string, tz?: string | null): Promise<{ mission: string | null }> {
+    const today = this.todayKey(tz);
+    const current = await this.dailyMission(userId, today);
+    const { keys, records } = this.dailySteps(await this.progress(userId, DAILY_PLUGIN_ID));
+    const mission = swapDaily(keys, records, today, current);
+    const date = dateOf(today);
+    await this.prisma.studyDay.upsert({
+      where: { userId_date: { userId, date } },
+      create: { userId, date, mission },
+      update: { mission },
+    });
+    return { mission };
+  }
+
+  /**
+   * The old missions' medals from a browser's localStorage, once: each is
+   * merged into the step's progress (the better medal, the earliest days,
+   * the best time) and the step counts as passed. Unknown steps are skipped.
+   */
+  async importMedals(
+    userId: string,
+    pluginId: string,
+    records: MedalImport[],
+  ): Promise<{ imported: number; progress: StepProgressView[] }> {
+    const plugin = this.knownPlugin(pluginId);
+    const steps = new Map(plugin.lessons.flatMap((l) => l.steps.map((s) => [s.key, s])));
+    let imported = 0;
+    for (const r of records) {
+      const step = steps.get(r.stepId);
+      if (!step || !MEDALS.has(r.medal)) continue;
+      const where = { userId_pluginId_stepId: { userId, pluginId, stepId: r.stepId } };
+      const existing = await this.prisma.stepProgress.findUnique({ where });
+      const incoming: MedalRecord = {
+        medal: r.medal,
+        bronzeOn: r.bronzeOn ?? r.silverOn ?? null,
+        silverOn: r.medal === 'BRONZE' ? null : (r.silverOn ?? null),
+        goldOn: null,
+        bestSeconds: r.bestSeconds ?? null,
+      };
+      const merged = mergeMedals(existing ? medalRecord(existing) : null, incoming);
+      const passedAt = merged.bronzeOn ? dateOf(merged.bronzeOn) : new Date();
+      await this.prisma.stepProgress.upsert({
+        where,
+        create: {
+          userId,
+          pluginId,
+          stepId: r.stepId,
+          status: 'PASSED',
+          contentHash: step.contentHash,
+          pluginVersion: plugin.manifest.version,
+          firstPassedAt: passedAt,
+          lastAt: new Date(),
+          ...medalColumns(merged),
+        },
+        update: {
+          status: 'PASSED',
+          ...(existing?.firstPassedAt ? {} : { firstPassedAt: passedAt }),
+          ...medalColumns(merged),
+        },
+      });
+      imported++;
+    }
+    return { imported, progress: await this.progress(userId, pluginId) };
   }
 
   /** Lessons added to Learn in the last week, newest first, each once. */
@@ -336,12 +517,16 @@ export class PlaygroundsService {
     stepId: string,
     input: StepEventInput,
     now = new Date(),
-  ): Promise<{ progress: StepProgressView; today: StudyDayView; streak: LearnSummary['streak'] }> {
+  ): Promise<StepEventReply> {
     const seconds = Math.round(Math.min(Math.max(input.ms ?? 0, 0), MAX_EVENT_MS) / 1000);
     const passed = input.type === 'PASS';
     const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
     const existing = await this.prisma.stepProgress.findUnique({ where });
     const firstPass = passed && existing?.status !== 'PASSED';
+    const today = this.todayKey(input.tz, now);
+    // A step with medals: the pass is judged by the shared rules, on this learning day.
+    const medals =
+      passed && input.medal ? awardMedal(medalRecord(existing), input.medal, today) : null;
 
     const row = await this.prisma.stepProgress.upsert({
       where,
@@ -358,6 +543,7 @@ export class PlaygroundsService {
         seconds,
         firstPassedAt: passed ? now : null,
         lastAt: now,
+        ...(medals ? medalColumns(medals.record) : {}),
       },
       update: {
         ...(passed ? { status: 'PASSED', contentHash: input.contentHash } : {}),
@@ -368,12 +554,12 @@ export class PlaygroundsService {
         ...(input.type === 'SOLUTION' ? { solutionSeen: true } : {}),
         seconds: { increment: seconds },
         lastAt: now,
+        ...(medals ? medalColumns(medals.record) : {}),
       },
     });
 
     if (passed) await this.reviewAfterPass(userId, pluginId, stepId, input, now);
 
-    const today = this.todayKey(input.tz, now);
     const goal = await this.goalMinutes(userId);
     const date = dateOf(today);
     const day = await this.prisma.studyDay.upsert({
@@ -395,6 +581,7 @@ export class PlaygroundsService {
       progress: stepView(row),
       today: dayView(today, { ...day, goalMet }),
       streak: await this.streakFor(userId, today),
+      ...(medals ? { won: medals.won, newBest: medals.newBest } : {}),
     };
   }
 
@@ -492,6 +679,10 @@ export class PlaygroundsService {
 
   /** Removes a plugin; progress stays, so installing it again brings it back. */
   async uninstall(userId: string, pluginId: string): Promise<InstalledPluginView[]> {
+    if (REQUIRED_PLUGIN_IDS.includes(pluginId))
+      throw Problems.badRequest(
+        'This plugin is part of Today (the daily mission), so it stays installed.',
+      );
     await this.ensureInstalledRows(userId);
     await this.prisma.userPlugin.updateMany({
       where: { userId, pluginId, removedAt: null },

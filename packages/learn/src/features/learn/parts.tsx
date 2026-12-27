@@ -156,12 +156,21 @@ export function ChecksPanel({
         </span>
       </div>
       {run?.checks.map((c) => (
-        <div key={c.id} className={`lp-check ${c.ok ? 'is-ok' : 'is-bad'}`} data-ok={c.ok}>
+        <div
+          key={c.id}
+          className={`lp-check ${c.ok ? 'is-ok' : c.stretch ? 'is-stretch' : 'is-bad'}`}
+          data-ok={c.ok}
+        >
           <span className="lp-check-mark" aria-hidden>
-            {c.ok ? '✓' : '✗'}
+            {c.ok ? '✓' : c.stretch ? '○' : '✗'}
           </span>
           <span>
+            {/* A stretch check is the harder goal (silver on a step with medals); it doesn't block the pass. */}
+            {c.stretch && <span className="lp-check-goal">Stretch goal · </span>}
             <span>{c.label}</span>
+            {c.ok && c.ms !== undefined && (
+              <span className="lp-check-detail"> · {(c.ms / 1000).toFixed(2)} s</span>
+            )}
             {!c.ok && (c.expected !== undefined || c.got !== undefined) && (
               <span className="lp-check-detail">
                 {' · '}
@@ -185,7 +194,9 @@ export function ChecksPanel({
       ))}
       {run?.passed && (
         <div className="t-small text-success" style={{ fontWeight: 600 }}>
-          All checks pass.
+          {run.checks.some((c) => c.stretch && !c.ok)
+            ? 'It works. The stretch goal is still open.'
+            : 'All checks pass.'}
         </div>
       )}
     </div>

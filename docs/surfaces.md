@@ -34,7 +34,7 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Today page (daily plan: learning, hunt to-dos, interviews coming up) | ✅ | ✅ | ✅ | Account | Keep on all three as the home screen. |
 | Agent panel on Today (state, start / stop the hunt) | ✅ | ❌ (it is on "Needs you") | 🎛 | Desktop agent | Show the same small agent card on web Today too, as a remote control. |
 | Today's Learn card (minutes, streak, routine) | ✅ | ✅ | ✅ | Account | Keep. |
-| Daily mission (one 10–15 minute problem) | ✅ | ✅ | ❌ | Runs in the page (QuickJS) | Medals are kept in each browser's `localStorage`, so desktop and web count separately. Sync them to the account. |
+| Daily mission (one 10–15 minute problem) | ✅ | ✅ | 👀 (first in the routine, read and predicted) | Runs in the page (QuickJS); medals and today's pick on the account | Done (2026-12-28): a step of the `missions` plugin; medals sync to the account (`docs/daily-mission.md`). |
 | Coming up (interviews and preps in the next three days, reminders) | ✅ | ✅ | 👀 (interviews on Today) | Account | Add today's own events and reminders to the phone's Today. |
 | Desktop online / offline status | ✅ (top bar pill) | ✅ (strip at the top) | ✅ (banner) | Hub | Keep. |
 
@@ -136,7 +136,7 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Path by goal (next interview or chosen skills) | ✅ | ✅ | ❌ | Account | Add a read-only path to the phone. The chosen skills are kept per device today; move them to the account. |
 | Learn progress (readiness, weak spots, five weeks) | ✅ | ✅ | ✅ | Account | Keep. |
 | Daily goal minutes | ✅ | ✅ | 👀 | Account | Let the phone change it (`PUT /playgrounds/goal`). |
-| Missions | ✅ | ✅ | ❌ | Runs in the page | See Today. |
+| Missions | ✅ | ✅ | 👀 | Runs in the page | The `missions` plugin; see Today. |
 | Classic Learn: technologies, concepts, concept tutor | ✅ (palette only) | ✅ (palette only) | ✅ (Read tab, concept pages) | Claude CLI | Remove at plan phase 8 (see "Features and flows to rethink"). |
 | Classic Practice: exercises, projects, challenges (Monaco + sandbox) | ✅ | ✅ | ❌ | Sandbox worker on the server | Fold into Learn as plugins, or keep as one "Coding exercises" area. |
 | Classic Recall (flashcards) | ✅ | ✅ | ✅ | Account | Merge into Learn's Review. |
@@ -216,7 +216,7 @@ Most useful first:
 7. **Web: hide the hunt buttons it can't do** (save, analyse, delete a job; notes; editing resumes and cover letters; restoring files). Today they show and then fail.
 8. **Phone: plugin library and path.** Install / remove plugins and see the path for the next interview, so the phone plans the day too.
 9. **Record an interview while the desktop is off.** Queue it on the server so the prep starts at once.
-10. **Mission medals synced to the account,** so desktop and web count as one.
+10. ~~**Mission medals synced to the account,** so desktop and web count as one.~~ Done 2026-12-28: medals are kept with step progress on the server.
 11. **Assistant on every phone tab,** not only Learn.
 12. **Pairing a phone from the web,** without the desktop.
 
@@ -228,7 +228,7 @@ Most useful first:
 - **The web has no notifications at all.** No bell and no list, though the client reads the synced `notifications`.
 - **The web client allows requests no web page uses:** `list_queue`, `remove_queued_task`, `clear_queue`, `list_answers`, `save_answer`, `list_platform_profiles`, `sync_platform_profile`, `queue_profile_updates`, `answer_platform_questions`.
 - **Three nav entries for interviews** on desktop and web: Interviews (classic), Interview prep, Interview practice.
-- **Daily mission medals** live in each browser's `localStorage`, so the desktop and the web app keep separate counts (`docs/daily-mission.md` says the mission lives on the desktop, but the web routes it too).
+- ~~**Daily mission medals** live in each browser's `localStorage`, so the desktop and the web app keep separate counts.~~ Fixed 2026-12-28: missions are a Learn plugin and their medals are on the account (old localStorage medals are imported once).
 - **Two redirect-only routes** on both apps: `/live-practice` and `/practice-call`.
 - **The web's "Get the apps" item** links to `/settings?tab=downloads`, so it never shows as the active page.
 - **`docs/plan.md` section 5.1 is out of date**: for example, the web now has the AI settings tab, and the phone mock interview is typed or dictated, not only spoken.
@@ -293,5 +293,5 @@ The redesign may change flows and features. Each row: what overlaps or is clumsy
 | Assistant on the phone | **Move** to every tab. | It is only on the Learn tab. |
 | "Your voice" setup | **Move** into the live practice start flow, as its first step when no voiceprint exists. | It is a separate page users must find first. |
 | Saved answers | **Move** next to application questions ("save this answer"). | Users meet them while answering, not in a menu. |
-| Daily mission medals | **Keep**, but sync them (see Gaps). | Separate counts per device make the medals feel random. |
+| Daily mission medals | **Keep**, synced (done 2026-12-28). | Separate counts per device made the medals feel random. |
 | The web's "Get the apps" item | **Keep**, but highlight it correctly (it links to `/settings?tab=downloads` and never shows as active). | Small polish. |

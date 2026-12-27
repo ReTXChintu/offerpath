@@ -1,0 +1,3 @@
+function worstStretch(spent, days) {
+  
+}

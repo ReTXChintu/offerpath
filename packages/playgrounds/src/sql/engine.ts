@@ -1,6 +1,13 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 
-import { allPassed, type CheckResult, type CheckRun, type RunOutput, type Step } from '../format';
+import {
+  allPassed,
+  type CheckResult,
+  type CheckRun,
+  type CheckSpec,
+  type RunOutput,
+  type Step,
+} from '../format';
 import { runInQuickJS } from '../quickjs/host';
 import { asCheckResults, moduleToScript, TESTER_PRELUDE } from '../quickjs/check-script';
 
@@ -27,7 +34,7 @@ export interface SqlDatabase {
 export interface SqlStep {
   key: string;
   title: string;
-  check: { type: 'result'; ordered: boolean } | { type: 'script' } | { type: 'lib' };
+  check: CheckSpec;
   solution?: string;
   checks?: string;
 }

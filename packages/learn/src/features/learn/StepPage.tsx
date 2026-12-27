@@ -1,6 +1,8 @@
 import {
   allPassed,
+  goldIsOpen,
   reviewVariant,
+  stretchPassed,
   withVariant,
   type CheckRun,
   type Lesson,
@@ -8,7 +10,7 @@ import {
   type Step,
 } from '@offerpath/playgrounds';
 import type { PluginRunner, RunnerStatus } from '@offerpath/playgrounds/browser';
-import { Button, EmptyState, Spinner } from '@offerpath/ui';
+import { Badge, Button, EmptyState, Spinner } from '@offerpath/ui';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
 import { InlineMarkdown } from '../../components/Markdown';
@@ -20,6 +22,7 @@ import { useLearnSummary, usePlugin, useProgressMap, useStepEvents } from './dat
 import { readDraft, writeDraft } from './drafts';
 import { CHECK_AFTER_MS, useActiveTime, useRunner } from './hooks';
 import { AiSourceNote, AskLesson, CodeReview, ExplainBack, HelpLadder } from './LessonAi';
+import { MEDAL_NAME, MedalWin, type Win } from './medal-parts';
 import { isPassed, lessonState } from './outline';
 import { ChecksPanel, LessonMarkdown, NodeRunNote, OutputPanel } from './parts';
 import { useLearnDark } from './theme';
@@ -133,6 +136,8 @@ function StepView({
   const isCode = step.kind === 'code';
   // Node plugins run in the desktop's helper: a run takes seconds, so they check on Check only.
   const nodePlugin = plugin.manifest.runtime.kind === 'node';
+  // A step with medals (a daily mission): problem first, bronze, silver, gold (loop/medals.ts).
+  const medals = isCode && step.medals;
 
   // A step due for review starts again from the starter and counts as a new try.
   const [reviewItem] = useState(() =>
@@ -150,7 +155,23 @@ function StepView({
   );
   const shown = useMemo(() => withVariant(step, variant), [step, variant]);
 
-  const [code, setCode] = useState(() => readDraft(pluginId, step.key) ?? shown.starter ?? '');
+  // A gold run starts from an empty editor; otherwise carry on where you were.
+  const [goldRun] = useState(
+    () => medals && !reviewItem && goldIsOpen(mine, summary.data?.today.date ?? ''),
+  );
+  const [code, setCode] = useState(() =>
+    goldRun ? (shown.starter ?? '') : (readDraft(pluginId, step.key) ?? shown.starter ?? ''),
+  );
+  const [win, setWin] = useState<Win | null>(null);
+  // Medal steps keep the idea folded until silver, or until asked (which counts as help).
+  const [ideaOpen, setIdeaOpen] = useState(false);
+  const medalTry = useRef({
+    startedAt: null as number | null,
+    fromScratch: code === (shown.starter ?? ''),
+    idea: false,
+    /** What this visit has sent: 0 nothing, 1 a pass, 2 a pass with the stretch goal. */
+    sent: 0,
+  });
   const reviewStart = useRef(false);
   const [run, setRun] = useState<CheckRun | null>(null);
   const [running, setRunning] = useState(false);
@@ -184,7 +205,31 @@ function StepView({
         setRun(result);
         if (allPassed(result.checks)) {
           writeDraft(pluginId, step.key, null);
-          if (!passedNow) {
+          const level = stretchPassed(result.checks) ? 2 : 1;
+          if (medals && level > medalTry.current.sent) {
+            // Each better pass in this visit is sent, so a later silver counts too.
+            const t = medalTry.current;
+            t.sent = level;
+            setPassedNow(true);
+            send(
+              'PASS',
+              {
+                ms: clock.take(),
+                contentHash: step.contentHash,
+                attempt: { ...attempt.current },
+                medal: {
+                  stretch: level === 2,
+                  helped: attempt.current.hints > 0 || attempt.current.solution || t.idea,
+                  fromScratch: t.fromScratch,
+                  seconds: t.startedAt ? Math.round((Date.now() - t.startedAt) / 1000) : 0,
+                },
+              },
+              (reply) => {
+                if (reply.won) setWin({ medal: reply.won, newBest: !!reply.newBest });
+                else if (reply.newBest) setWin((w) => (w ? { ...w, newBest: true } : w));
+              },
+            );
+          } else if (!medals && !passedNow) {
             setPassedNow(true);
             send('PASS', {
               ms: clock.take(),
@@ -205,7 +250,7 @@ function StepView({
         setRunning(false);
       }
     },
-    [runner, isCode, step, pluginId, passedNow, send, clock],
+    [runner, isCode, step, pluginId, passedNow, send, clock, medals],
   );
 
   // A review starts from the starter, not the last code.
@@ -224,6 +269,7 @@ function StepView({
   }, [code, runner, isCode, nodePlugin, check]);
 
   const onChange = (next: string) => {
+    medalTry.current.startedAt ??= Date.now();
     setCode(next);
     writeDraft(pluginId, step.key, next === shown.starter ? null : next);
   };
@@ -269,6 +315,20 @@ function StepView({
 
   const lastOfLesson = lesson.steps.at(-1)?.key === step.key;
   const folded = testing && !passed;
+  const silverNow = medals && run !== null && stretchPassed(run.checks);
+  const ideaFolded = medals && !ideaOpen && !silverNow;
+  const medal = mine?.medal ?? null;
+  const openIdea = () => {
+    medalTry.current.idea = true;
+    setIdeaOpen(true);
+  };
+  // Reset: from the starter again, on a fresh clock (help already used still counts).
+  const reset = () => {
+    medalTry.current.fromScratch = true;
+    setWin(null);
+    onChange(shown.starter ?? '');
+    medalTry.current.startedAt = null;
+  };
 
   // Ctrl+J's assistant sees the lesson; it teaches and the API guards its answer.
   useAssistantScreen(
@@ -303,6 +363,16 @@ function StepView({
           <span>{lesson.title}</span>
         </nav>
         <div className="row items-center g4 t-small lp-muted wrap">
+          {goldRun && medal !== 'GOLD' && (
+            <Badge size="sm" variant="warning" icon="star">
+              Gold run
+            </Badge>
+          )}
+          {medal && (
+            <Badge size="sm" className={`medal-${medal.toLowerCase()}`}>
+              {MEDAL_NAME[medal]}
+            </Badge>
+          )}
           {today && (
             <span>
               {today.minutes} / {goal} min today
@@ -373,7 +443,7 @@ function StepView({
                 : 'You found this step hard before. Solve it again from the start; it comes back later, further apart, until it feels easy.'}
             </div>
           )}
-          {isCode && !passed && !reviewing && !testing && (
+          {isCode && !medals && !passed && !reviewing && !testing && (
             <div className="row g2 items-center wrap">
               <Button size="sm" variant="ghost" onClick={testMe}>
                 I know this, test me
@@ -383,7 +453,22 @@ function StepView({
               </span>
             </div>
           )}
-          {folded ? (
+          {ideaFolded && !folded ? (
+            <div className="lp-help" role="note">
+              <strong>Problem first.</strong> The checks run as you type: bronze when it works,
+              silver for the stretch goal
+              {goldRun ? ', gold for doing it again from an empty editor without help' : ''}.{' '}
+              <button type="button" className="lp-link" onClick={openIdea}>
+                Teach me the idea
+              </button>
+              {goldRun && medal !== 'GOLD' && (
+                <span className="t-caption lp-faint">
+                  {' '}
+                  (then this run won&apos;t count for gold)
+                </span>
+              )}
+            </div>
+          ) : folded ? (
             <div className="lp-help" role="note">
               <strong>Test.</strong> Write it from what you know; the checks run as you type. Pass
               and the step is done.{' '}
@@ -445,6 +530,7 @@ function StepView({
                   <LessonMarkdown content={shown.task} />
                 </div>
               )}
+              <div aria-live="polite">{win && <MedalWin win={win} />}</div>
               {!folded && (
                 <HelpLadder
                   plugin={plugin}
@@ -517,7 +603,7 @@ function StepView({
                     : 'runs on this computer'}
               </div>
               <div className="row g2">
-                <Button size="sm" variant="secondary" onClick={() => onChange(shown.starter ?? '')}>
+                <Button size="sm" variant="secondary" onClick={reset}>
                   Reset
                 </Button>
                 <Button size="sm" variant="primary" onClick={() => void check(code)}>

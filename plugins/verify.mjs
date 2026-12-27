@@ -6,7 +6,10 @@
 //   - every code step's solution passes all its checks;
 //   - every code step's starter fails at least one check (and does not crash the runner);
 //   - every code step has at least one hint;
-//   - every review variant's solution passes and its starter fails, like its step.
+//   - every review variant's solution passes and its starter fails, like its step;
+//   - a step with stretch checks (the missions' silver goal): the solution passes
+//     them too, and its `first-try.js`, when there is one, passes the step but
+//     misses a stretch check (bronze, not silver).
 // Node plugins (rest, testing, orm) run in Offerpath's Node helper
 // (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
 // dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
@@ -19,7 +22,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { withVariant } from '@offerpath/playgrounds';
+import { stretchPassed, withVariant } from '@offerpath/playgrounds';
 import { startHelper } from '@offerpath/playgrounds/node-helper/client';
 import { createNodeChecker } from '@offerpath/playgrounds/node';
 
@@ -156,6 +159,20 @@ for (const id of only) {
         mine.push(`only ${meta.mutants.length} mutant(s); want 2-4`);
       if (meta && mutants.length !== meta.mutants.length)
         mine.push(`${meta.mutants.length} mutants, ${mutants.length} checked`);
+    }
+    if (!sol.crash && sol.passed && !stretchPassed(sol.checks)) {
+      for (const c of sol.checks.filter((c) => c.stretch && !c.ok))
+        mine.push(`solution misses the stretch goal "${c.label}": ${c.message ?? ''}`);
+    }
+    const firstTry = step.extra['first-try.js'];
+    if (firstTry !== undefined) {
+      const ft = await checker.check(step, firstTry).catch((e) => ({ crash: e.message }));
+      if (ft.crash) mine.push(`first try crashed the runner: ${ft.crash}`);
+      else if (!ft.passed)
+        for (const c of ft.checks.filter((c) => !c.ok && !c.stretch))
+          mine.push(`first try fails "${c.label}" (it should pass): ${c.message ?? ''}`);
+      else if (stretchPassed(ft.checks))
+        mine.push('first try reaches the stretch goal too (it should miss it)');
     }
     if (sta.crash) mine.push(`starter crashed the runner: ${sta.crash}`);
     else if (sta.passed) mine.push('starter passes every check (it should fail)');

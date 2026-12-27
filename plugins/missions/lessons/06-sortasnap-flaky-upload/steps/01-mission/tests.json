@@ -1,0 +1,23 @@
+[
+  {
+    "name": "All goes well",
+    "code": "equal(await upload([1, 2, 3], async (p) => p * 10), [10, 20, 30]);"
+  },
+  {
+    "name": "A piece that fails twice still arrives",
+    "code": "let n = 0; equal(await upload(['a', 'b'], async (p) => { if (p === 'b' && ++n < 3) throw new Error('drop'); return p.toUpperCase(); }), ['A', 'B']);"
+  },
+  {
+    "name": "Three failures: gives up with the last error",
+    "code": "let n = 0, msg = 'nothing thrown'; try { await upload(['a'], async () => { n++; throw new Error('drop ' + n); }); } catch (e) { msg = e.message; } equal(msg, 'drop 3'); equal(n, 3);"
+  },
+  {
+    "name": "Nothing to send",
+    "code": "equal(await upload([], async (p) => p), []);"
+  },
+  {
+    "name": "Send the pieces at the same time, not one after another. The order of the results stays.",
+    "code": "const waiting = [];\n               const done = upload([1, 2, 3, 4], (p) => new Promise((r) => waiting.push(() => r(p))));\n               for (let i = 0; i < 200 && waiting.length < 4; i++) await null;\n               const started = waiting.length;\n               for (let i = 0; i < 200; i++) { while (waiting.length) waiting.pop()(); await null; }\n               if (started < 4) throw new Error('only ' + started + ' of 4 pieces started before the first one finished');\n               equal(await done, [1, 2, 3, 4]);",
+    "stretch": true
+  }
+]

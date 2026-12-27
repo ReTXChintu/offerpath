@@ -9,14 +9,15 @@ import {
   type LearnSummary,
   type Plugin,
   type StepEventInput,
+  type StepEventReply,
   type StepEventType,
   type StepProgressView,
-  type StudyDayView,
 } from '@offerpath/playgrounds';
 import {
   catalogue,
   defaultPluginIds,
   loadBuiltInFiles,
+  requiredPluginIds,
   type CataloguePlugin,
 } from '@offerpath/plugins';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
@@ -25,6 +26,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { useApi, useLearnClient } from '../../context';
 
 import { useLearnDeps } from './deps';
+import { importOldMissionMedals } from './old-medals';
 
 /** Learn's queries (docs/learn.md). Plugin files are local; progress lives on the server. */
 export const learnKeys = {
@@ -47,7 +49,9 @@ export function useLearnSummary(): UseQueryResult<LearnSummary> {
   const api = useApi();
   return useQuery({
     queryKey: learnKeys.summary,
-    queryFn: () => {
+    queryFn: async () => {
+      // Medals the old missions kept in this browser go to the account once.
+      await importOldMissionMedals(api);
       const tz = deviceZone();
       return api<LearnSummary>(`/playgrounds/summary${tz ? `?tz=${encodeURIComponent(tz)}` : ''}`);
     },
@@ -60,11 +64,18 @@ export function useCatalogue(): CataloguePlugin[] {
   return catalogue;
 }
 
-/** The ids of installed plugins: SQL and GraphQL until the user installs or removes one. */
+/**
+ * The ids of installed plugins: the defaults until the user installs or
+ * removes one. Required plugins (the daily missions) are always there.
+ */
 export function installedIds(summary: LearnSummary | undefined): Set<string> {
-  if (!summary || summary.installed === null) return new Set(defaultPluginIds);
-  return new Set(summary.installed.map((p) => p.pluginId));
+  if (!summary || summary.installed === null)
+    return new Set([...requiredPluginIds, ...defaultPluginIds]);
+  return new Set([...requiredPluginIds, ...summary.installed.map((p) => p.pluginId)]);
 }
+
+/** A plugin Today relies on (the daily missions): it can't be removed. */
+export const isRequiredPlugin = (pluginId: string) => requiredPluginIds.includes(pluginId);
 
 /** One plugin's files, loaded on demand and checked against the format. */
 export function usePlugin(pluginId: string): UseQueryResult<Plugin | null> {
@@ -101,11 +112,7 @@ export function useProgressMap(pluginId: string): Map<string, StepProgressView> 
   return useMemo(() => progressMap(summary.data, pluginId), [summary.data, pluginId]);
 }
 
-interface EventReply {
-  progress: StepProgressView;
-  today: StudyDayView;
-  streak: LearnSummary['streak'];
-}
+type EventReply = StepEventReply;
 
 /** Merges one event's reply into the cached summary, so every Learn page updates at once. */
 export function mergeEvent(summary: LearnSummary, reply: EventReply): LearnSummary {
@@ -122,7 +129,11 @@ export function mergeEvent(summary: LearnSummary, reply: EventReply): LearnSumma
   };
 }
 
-/** Sends START, CHECK, HINT, SOLUTION and PASS for one step. Failures are quiet: progress is best effort. */
+/**
+ * Sends START, CHECK, HINT, SOLUTION and PASS for one step. Failures are
+ * quiet: progress is best effort. `onReply` gets the API's answer (a PASS on
+ * a step with medals says which medal it won).
+ */
 export function useStepEvents(plugin: Plugin | null | undefined, stepKey: string) {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -152,18 +163,41 @@ export function useStepEvents(plugin: Plugin | null | undefined, stepKey: string
         failedChecks?: string[];
         contentHash: string;
         attempt?: StepEventInput['attempt'];
+        medal?: StepEventInput['medal'];
       },
+      onReply?: (reply: EventReply) => void,
     ) => {
       if (!plugin) return;
-      mutate({
-        type,
-        pluginVersion: plugin.manifest.version,
-        tz: deviceZone(),
-        ...extra,
-      });
+      mutate(
+        {
+          type,
+          pluginVersion: plugin.manifest.version,
+          tz: deviceZone(),
+          ...extra,
+        },
+        onReply ? { onSuccess: onReply } : undefined,
+      );
     },
     [mutate, plugin],
   );
+}
+
+/** "Give me another one": another daily mission for today, kept on the account. */
+export function useSwapMission() {
+  const api = useApi();
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api<{ mission: string | null }>('/playgrounds/mission/swap', {
+        method: 'POST',
+        body: { tz: deviceZone() },
+      }),
+    onSuccess: ({ mission }) => {
+      queryClient.setQueryData<LearnSummary>(learnKeys.summary, (old) =>
+        old ? { ...old, mission } : old,
+      );
+    },
+  });
 }
 
 export function useInstall() {

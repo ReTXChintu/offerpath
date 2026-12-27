@@ -1,3 +1,5 @@
+import type { Medal, MedalAttempt } from './medals';
+
 /** What the API keeps per step, as the pages see it. */
 export type StepStatus = 'STARTED' | 'PASSED';
 
@@ -13,6 +15,12 @@ export interface StepProgressView {
   seconds: number;
   firstPassedAt: string | null;
   lastAt: string;
+  /** A step with medals (`loop/medals.ts`): what it has won, and when (learning days). */
+  medal?: Medal | null;
+  bronzeOn?: string | null;
+  silverOn?: string | null;
+  goldOn?: string | null;
+  bestSeconds?: number | null;
 }
 
 export interface StudyDayView {
@@ -37,6 +45,19 @@ export interface StepEventInput {
   tz?: string;
   /** With PASS: how this try went, for spaced review. */
   attempt?: { failedRuns: number; hints: number; solution: boolean };
+  /** With PASS on a step with medals: how the pass went (stretch checks, help, from the starter). */
+  medal?: MedalAttempt;
+}
+
+/** The events endpoint's reply. */
+export interface StepEventReply {
+  progress: StepProgressView;
+  today: StudyDayView;
+  streak: { current: number; freeDaysLeft: number; metToday: boolean };
+  /** A medal this event won, if any (a step with medals). */
+  won?: Medal | null;
+  /** This pass is the step's fastest silver from the starter so far. */
+  newBest?: boolean;
 }
 
 export interface InstalledPluginView {
@@ -71,6 +92,11 @@ export interface LearnSummary {
    * newest first; Today shows the ones not done yet.
    */
   picks?: string[];
+  /**
+   * Today's daily mission: a step key (`lessonId/stepId`) of the missions
+   * plugin, kept for the learning day (`loop/daily.ts`).
+   */
+  mission?: string | null;
 }
 
 /** The most active time one event may add, so a tab left open does not count. */

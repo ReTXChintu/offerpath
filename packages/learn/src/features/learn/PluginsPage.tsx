@@ -8,6 +8,7 @@ import { LearnLink, learnPaths, useLearnNavigate, useSurface } from '../../conte
 
 import {
   installedIds,
+  isRequiredPlugin,
   needsUpdate,
   useCatalogue,
   useLearnSummary,
@@ -254,15 +255,19 @@ export function LearnPluginsPage() {
                       >
                         Open
                       </Button>
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        loading={busy(id) && !update}
-                        onClick={() => act(p, false)}
-                        aria-label={`Remove ${p.manifest.title}`}
-                      >
-                        Remove
-                      </Button>
+                      {isRequiredPlugin(id) ? (
+                        <span className="t-caption lp-faint">Part of Today</span>
+                      ) : (
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          loading={busy(id) && !update}
+                          onClick={() => act(p, false)}
+                          aria-label={`Remove ${p.manifest.title}`}
+                        >
+                          Remove
+                        </Button>
+                      )}
                     </>
                   ) : (
                     <Button

@@ -1,0 +1,33 @@
+[
+  {
+    "name": "A direct bus",
+    "code": "equal(fewestBuses([['Fort', 'Market']], 'Fort', 'Market'), 1);"
+  },
+  {
+    "name": "Takes the way with fewer buses",
+    "code": "equal(fewestBuses([['A', 'B'], ['B', 'C'], ['C', 'D'], ['A', 'D']], 'A', 'D'), 1);"
+  },
+  {
+    "name": "Buses run both ways",
+    "code": "equal(fewestBuses([['Temple', 'Lake'], ['Lake', 'Hotel']], 'Hotel', 'Temple'), 2);"
+  },
+  {
+    "name": "No way there",
+    "code": "equal(fewestBuses([['A', 'B'], ['C', 'D']], 'A', 'D'), -1);"
+  },
+  {
+    "name": "Already there",
+    "code": "equal(fewestBuses([['A', 'B']], 'A', 'A'), 0);"
+  },
+  {
+    "name": "Going round in circles",
+    "code": "equal(fewestBuses([['A', 'B'], ['B', 'C'], ['C', 'A']], 'A', 'Z'), -1);"
+  },
+  {
+    "name": "A whole country: 15,000 bus lines, in under 2 seconds.",
+    "code": "equal(fewestBuses(__buses, 'P0', 'P15000'), 15000);",
+    "setup": "var __buses = Array.from({ length: 15000 }, (_, i) => ['P' + i, 'P' + (i + 1)]);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

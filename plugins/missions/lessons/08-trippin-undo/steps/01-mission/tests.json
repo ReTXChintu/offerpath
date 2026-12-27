@@ -1,0 +1,23 @@
+[
+  {
+    "name": "Change, then undo",
+    "code": "const h = createHistory('Mon'); h.change('Tue'); equal(h.now(), 'Tue'); equal(h.undo(), 'Mon'); equal(h.now(), 'Mon');"
+  },
+  {
+    "name": "Redo brings it back",
+    "code": "const h = createHistory(1); h.change(2); h.change(3); h.undo(); h.undo(); equal(h.redo(), 2); equal(h.redo(), 3);"
+  },
+  {
+    "name": "Nothing to undo or redo",
+    "code": "const h = createHistory('a'); equal(h.undo(), 'a'); equal(h.redo(), 'a');"
+  },
+  {
+    "name": "A new change clears redo",
+    "code": "const h = createHistory('a'); h.change('b'); h.undo(); h.change('c'); equal(h.redo(), 'c'); equal(h.undo(), 'a');"
+  },
+  {
+    "name": "Remember only the last 100 steps, so a long day of planning doesn’t fill the memory.",
+    "code": "const h = createHistory(0); for (let i = 1; i <= 500; i++) h.change(i); for (let i = 0; i < 300; i++) h.undo(); equal(h.now(), 400); for (let i = 0; i < 300; i++) h.redo(); equal(h.now(), 500);",
+    "stretch": true
+  }
+]

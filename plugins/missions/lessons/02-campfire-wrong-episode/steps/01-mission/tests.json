@@ -1,0 +1,19 @@
+[
+  {
+    "name": "Button 1 plays episode 1",
+    "code": "equal(makeButtons(['Pilot', 'Storm', 'Finale'], (e) => e)[0].press(), 'Pilot');"
+  },
+  {
+    "name": "Every button plays its own",
+    "code": "equal(makeButtons(['a', 'b', 'c'], (e) => e).map((b) => b.press()), ['a', 'b', 'c']);"
+  },
+  {
+    "name": "Labels stay right",
+    "code": "equal(makeButtons(['a', 'b'], (e) => e).map((b) => b.label), ['Episode 1', 'Episode 2']);"
+  },
+  {
+    "name": "The number passed to `play` must be right too: episode 1 says 1.",
+    "code": "equal(makeButtons(['a', 'b', 'c'], (e, n) => e + n).map((b) => b.press()), ['a1', 'b2', 'c3']);",
+    "stretch": true
+  }
+]

@@ -1,3 +1,4 @@
+import { DAILY_PLUGIN_ID } from './daily';
 import { weekStart } from './days';
 import { buildGoalPath, skillReadiness, type PathPlugin } from './path';
 import type { LearnSummary, StepProgressView, StudyDayView } from './progress';
@@ -7,8 +8,9 @@ import { buildRoutine, type RoutineCandidate, type RoutineItem } from './routine
  * Learn's day for clients that don't carry the plugin catalogue (the phone):
  * the routine, the plugins with their counts, readiness for the goal and the
  * totals, worked out on the server from the same rules the desktop's Today
- * card uses (`routine.ts`, `path.ts`). The daily mission lives on the
- * desktop, so it is not in this routine.
+ * card uses (`routine.ts`, `path.ts`). The daily mission (a step of the
+ * missions plugin) comes first; on the phone it is read and predicted, and
+ * it is passed on the desktop or the web app.
  */
 export interface StepTarget {
   pluginId: string;
@@ -150,8 +152,10 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
   const isPassed = (pluginId: string, key: string) => passed(mine(pluginId).get(key));
   const isStarted = (pluginId: string, key: string) => mine(pluginId).has(key);
   const skills = input.goal?.skills ?? [];
+  // The daily mission is one a day, never a path of its own.
+  const lessonPlugins = plugins.filter((p) => p.manifest.id !== DAILY_PLUGIN_ID);
   const path = skills.length
-    ? buildGoalPath(skills, plugins, installedIds, isPassed, isStarted)
+    ? buildGoalPath(skills, lessonPlugins, installedIds, isPassed, isStarted)
     : null;
   const interview = (path?.stages ?? [])
     .filter((s) => s.id === 'core' || s.id === 'next')
@@ -162,14 +166,16 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
     .map(candidate);
 
   const next: RoutineCandidate<StepTarget>[] = [];
-  for (const plugin of plugins) {
+  for (const plugin of lessonPlugins) {
     const r = nextOf(plugin);
     if (r) next.push(candidate(r));
   }
 
+  const daily = summary.mission ? find(DAILY_PLUGIN_ID, summary.mission) : null;
   const routine = buildRoutine<StepTarget>({
     goalMinutes: summary.goalMinutes,
     doneMinutes: summary.today.minutes,
+    mission: daily ? { ...candidate(daily), title: daily.lesson.title } : null,
     unfinished,
     reviews: review.map((r) => ({
       key: `${r.pluginId}/${r.lessonId}/${r.stepId}`,
@@ -214,7 +220,7 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
       kind: input.goal && skills.length ? 'interview' : 'none',
       label: input.goal?.label ?? '',
       skills,
-      readiness: skills.map((s) => skillReadiness(s, plugins, isPassed)),
+      readiness: skills.map((s) => skillReadiness(s, lessonPlugins, isPassed)),
     },
     totals: {
       stepsDone: todayPlugins.reduce((n, p) => n + p.done, 0),

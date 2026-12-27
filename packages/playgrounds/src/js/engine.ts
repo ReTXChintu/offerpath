@@ -1,8 +1,15 @@
 import type { QuickJSWASMModule } from 'quickjs-emscripten-core';
 
-import { allPassed, type CheckResult, type CheckRun, type RunOutput } from '../format';
+import {
+  allPassed,
+  type CheckResult,
+  type CheckRun,
+  type CheckSpec,
+  type RunOutput,
+} from '../format';
 import { asCheckResults, moduleToScript, TESTER_PRELUDE } from '../quickjs/check-script';
 import { runInQuickJS } from '../quickjs/host';
+import { parseStepTests, runStepTests } from './tests';
 import {
   createTsCompiler,
   formatDiagnostics,
@@ -15,7 +22,7 @@ export interface JsStep {
   id: string;
   key: string;
   title: string;
-  check: { type: 'result'; ordered: boolean } | { type: 'script' } | { type: 'lib' };
+  check: CheckSpec;
   starter?: string;
   solution?: string;
   checks?: string;
@@ -100,6 +107,11 @@ export class JsEngine {
           text: `Type errors:\n${formatDiagnostics(compiled.diagnostics)}`,
         });
       }
+    }
+    if (step.check.type === 'tests') {
+      // Named tests, each on its own clock (the missions plugin): see tests.ts.
+      const result = runStepTests(quickjs, parseStepTests(step.checks), run);
+      return { ...result, output: [...result.output, ...typeOutput] };
     }
     const sources = [{ name: 'tester.js', code: TESTER_PRELUDE }];
     if (this.code.lib) sources.push({ name: 'plugin-lib.js', code: this.code.lib });

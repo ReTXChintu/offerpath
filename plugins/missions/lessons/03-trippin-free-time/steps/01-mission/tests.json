@@ -1,0 +1,33 @@
+[
+  {
+    "name": "One plan in the middle",
+    "code": "equal(freeTime([[600, 660]], 540, 720), [[540, 600], [660, 720]]);"
+  },
+  {
+    "name": "Plans that overlap count once",
+    "code": "equal(freeTime([[600, 700], [650, 720]], 540, 780), [[540, 600], [720, 780]]);"
+  },
+  {
+    "name": "Plans in any order",
+    "code": "equal(freeTime([[700, 720], [540, 600]], 540, 720), [[600, 700]]);"
+  },
+  {
+    "name": "No plans: the whole day",
+    "code": "equal(freeTime([], 0, 60), [[0, 60]]);"
+  },
+  {
+    "name": "Back to back leaves no gap",
+    "code": "equal(freeTime([[0, 30], [30, 60]], 0, 60), []);"
+  },
+  {
+    "name": "A short plan inside a long one",
+    "code": "equal(freeTime([[0, 50], [10, 20]], 0, 60), [[50, 60]]);"
+  },
+  {
+    "name": "40,000 plans, in under 2 seconds.",
+    "code": "const r = freeTime(__plans, 0, 400000); equal(r.length, 40000); equal(r[0], [5, 10]);",
+    "setup": "var __plans = Array.from({ length: 40000 }, (_, i) => { const k = (i * 7919) % 40000; return [k * 10, k * 10 + 5]; });",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]
