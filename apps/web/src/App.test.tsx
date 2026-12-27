@@ -1,4 +1,3 @@
-import { AI_OFFLINE_MESSAGE } from '@offerpath/learn';
 import { createMemoryHistory } from '@tanstack/react-router';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -160,53 +159,92 @@ describe('signing in', () => {
 });
 
 describe('the signed-in web app', () => {
-  it('has the sidebar of plan section 5.3', async () => {
+  it("has the top menu of the redesign, with each place's pages under it", async () => {
     signedIn();
-    renderApp('/');
+    renderApp('/learn');
     const nav = await screen.findByRole('navigation', { name: 'Main' });
-    for (const label of [
-      'Today',
-      'Roadmap',
-      'Learn',
-      'Practice',
-      'Recall',
-      'Interviews',
-      'Interview prep',
-      'Progress',
-    ]) {
-      expect(within(nav).getByRole('link', { name: label })).toBeInTheDocument();
-    }
-    for (const label of ['Needs you', 'Applications', 'Jobs']) {
+    for (const label of ['Today', 'Learn', 'Interviews', 'Hunt remote', 'Calendar', 'Portfolio']) {
       expect(within(nav).getByRole('link', { name: new RegExp(`^${label}`) })).toBeInTheDocument();
     }
-    expect(screen.getByRole('link', { name: 'Settings' })).toBeInTheDocument();
+    expect(within(nav).getByRole('link', { name: 'Learn' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    const learn = screen.getByRole('navigation', { name: 'Learn' });
+    for (const label of ['Learn', 'Review', 'Exercises', 'Roadmap', 'Progress']) {
+      expect(within(learn).getByRole('link', { name: label })).toBeInTheDocument();
+    }
+    expect(screen.queryByRole('link', { name: 'Recall' })).toBeNull();
+    expect(screen.getByRole('button', { name: /Ask/ })).toBeInTheDocument();
+    expect(await screen.findByText('Desktop offline')).toBeInTheDocument();
   });
 
-  it('has one Interview practice entry, and sends the old ones to it', async () => {
+  it('redirects the renamed pages, keeping the query', async () => {
+    signedIn();
+    const { history } = renderApp('/recall');
+    await waitFor(() => expect(history.location.pathname).toBe('/review'));
+    expect(await screen.findByRole('heading', { name: 'Review' })).toBeInTheDocument();
+    history.push('/practice');
+    await waitFor(() => expect(history.location.pathname).toBe('/exercises'));
+    history.push('/hunt');
+    await waitFor(() => expect(history.location.pathname).toBe('/review-queue'));
+    history.push('/interview-practice?prepId=p1');
+    await waitFor(() => expect(history.location.pathname).toBe('/interviews/practice'));
+    expect(history.location.search).toContain('prepId=p1');
+  });
+
+  it('has one Practice page under Interviews, and sends the old ones to it', async () => {
     signedIn();
     const { history } = renderApp('/practice-call?prepId=p1');
-    const nav = await screen.findByRole('navigation', { name: 'Main' });
-    expect(within(nav).getByRole('link', { name: 'Interview practice' })).toBeInTheDocument();
-    expect(within(nav).queryByRole('link', { name: 'Live practice' })).toBeNull();
-    expect(within(nav).queryByRole('link', { name: 'Practice call' })).toBeNull();
-    await waitFor(() => expect(history.location.pathname).toBe('/interview-practice'));
+    await waitFor(() => expect(history.location.pathname).toBe('/interviews/practice'));
     expect(history.location.search).toContain('with=call');
     expect(history.location.search).toContain('prepId=p1');
-    expect(await screen.findByRole('heading', { name: 'Interview practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Practice' })).toBeInTheDocument();
+    const interviews = screen.getByRole('navigation', { name: 'Interviews' });
+    expect(within(interviews).getByRole('link', { name: 'Practice' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.queryByRole('link', { name: 'Live practice' })).toBeNull();
     history.push('/live-practice');
     await waitFor(() => expect(history.location.search).toContain('with=room'));
   });
 
-  it('says the desktop is offline in a strip at the top', async () => {
+  it('says the desktop is offline in a strip under the menu: what works and what waits', async () => {
     signedIn();
     renderApp('/');
-    expect(await screen.findByText(AI_OFFLINE_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByText('Your desktop is offline.')).toBeInTheDocument();
+    expect(screen.getByText(/Learning, review and approvals work here/)).toBeInTheDocument();
+  });
+
+  it('says plainly when a page needs the desktop app', async () => {
+    signedIn();
+    renderApp('/job-sites');
+    expect(await screen.findByRole('heading', { name: 'Job sites' })).toBeInTheDocument();
+    expect(screen.getByText('Open in the desktop app')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Get the desktop app' })).toBeInTheDocument();
+  });
+
+  it('Settings: one page of sections; auto-apply is shown as Desktop only, not editable', async () => {
+    signedIn();
+    const user = userEvent.setup();
+    renderApp('/settings');
+    expect(await screen.findByRole('heading', { name: 'Settings', level: 1 })).toBeInTheDocument();
+    const hunt = screen.getByRole('region', { name: 'Hunt and auto-apply' });
+    expect(within(hunt).getByText('Desktop only')).toBeInTheDocument();
+    expect(within(hunt).getByText('Change this in the desktop app')).toBeInTheDocument();
+    expect(within(hunt).queryByRole('switch')).toBeNull();
+    expect(within(hunt).queryByRole('spinbutton')).toBeNull();
+    const appearance = screen.getByRole('region', { name: 'Appearance' });
+    await user.click(within(appearance).getByRole('radio', { name: 'Large text' }));
+    expect(document.documentElement).toHaveAttribute('data-text', 'large');
+    await user.click(within(appearance).getByRole('radio', { name: 'Normal text' }));
   });
 
   it('lists what needs you and approves through the desktop', async () => {
     signedIn();
     const user = userEvent.setup();
-    const { history } = renderApp('/hunt');
+    const { history } = renderApp('/review-queue');
     expect(await screen.findByText('Frontend engineer')).toBeInTheDocument();
     expect(screen.getByText('Ready to approve · 1')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Review' }));
@@ -216,7 +254,7 @@ describe('the signed-in web app', () => {
   it('starts a job hunt on the desktop and explains when it is offline', async () => {
     signedIn();
     const user = userEvent.setup();
-    const { fetchImpl } = renderApp('/hunt', (path, init) => {
+    const { fetchImpl } = renderApp('/review-queue', (path, init) => {
       if (path !== '/desktop/request') return undefined;
       const body = JSON.parse(String(init?.body)) as { type: string };
       if (body.type === 'get_agent_status') {
@@ -290,7 +328,7 @@ describe('the signed-in web app', () => {
           })
         : undefined,
     );
-    const link = await screen.findByRole('link', { name: /Download/ });
+    const link = await screen.findByRole('link', { name: 'Download' });
     expect(link.getAttribute('href')).toMatch(/\/api\/v1\/downloads\/windows$/);
     expect(screen.getByText('Not published yet')).toBeInTheDocument();
   });
@@ -300,7 +338,8 @@ describe('the signed-in web app', () => {
     const user = userEvent.setup();
     renderApp('/');
     await screen.findByRole('heading', { name: 'Today' });
-    await user.click(screen.getByRole('button', { name: 'Sign out' }));
+    await user.click(screen.getByRole('button', { name: 'Account and settings' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Sign out' }));
     expect(await screen.findByRole('heading', { name: 'Sign in' })).toBeInTheDocument();
   });
 });

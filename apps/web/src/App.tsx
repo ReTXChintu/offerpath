@@ -24,7 +24,7 @@ const VOICE_DEPS = { visionWasm: VISION_WASM };
 
 type FetchLike = (input: string, init?: RequestInit) => Promise<Response>;
 
-/** Hunt places the web app has; the rest are the desktop's (they open Needs you). */
+/** Hunt places the web app has; the rest are the desktop's (they open the Review queue). */
 function webHuntPath(target: Parameters<HuntNavigator['href']>[0]): string {
   switch (target.to) {
     case 'jobs':
@@ -35,7 +35,7 @@ function webHuntPath(target: Parameters<HuntNavigator['href']>[0]): string {
     case 'settings':
       return '/settings';
     default:
-      return '/hunt';
+      return '/review-queue';
   }
 }
 

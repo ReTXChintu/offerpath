@@ -8,20 +8,17 @@ import {
 } from '@offerpath/learn';
 import {
   Alert,
+  AppearanceSettings,
   Badge,
   Button,
   ConfirmDialog,
+  DesktopOnlySettingNotice,
   EmptyState,
-  Field,
   Icon,
-  PageHeader,
   Panel,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-  ThemeSelect,
+  SettingsLayout,
   type IconName,
+  type SettingsSectionDef,
 } from '@offerpath/ui';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
@@ -49,71 +46,94 @@ export interface DownloadInfo {
   url: string;
 }
 
-const TABS = ['account', 'goal', 'ai', 'devices', 'downloads'] as const;
-type Tab = (typeof TABS)[number];
-
 /**
- * Settings on the web (plan 5.3): account, the goal, AI (the Claude models and
- * the OpenAI fallback for interview prep), devices, downloads.
+ * Settings on the web, one page of sections with "Find a setting" (the
+ * redesign): account, appearance, the goal, AI (the Claude models and the
+ * OpenAI fallback), the hunt's settings (desktop only: shown, not editable
+ * here), devices, downloads. `?section=` (or the old `?tab=`) opens one.
  */
 export function SettingsPage() {
-  const { tab } = useSearch({ strict: false }) as { tab?: string };
-  const initial: Tab = TABS.includes(tab as Tab) ? (tab as Tab) : 'account';
-  return (
-    <div>
-      <PageHeader title="Settings" />
-      {/* Keyed by the link's tab, so "Get the apps" switches tabs even from within Settings. */}
-      <Tabs key={initial} defaultValue={initial}>
-        <TabsList label="Settings">
-          <TabsTrigger value="account">Account</TabsTrigger>
-          <TabsTrigger value="goal">Goal &amp; learning</TabsTrigger>
-          <TabsTrigger value="ai">AI</TabsTrigger>
-          <TabsTrigger value="devices">Devices</TabsTrigger>
-          <TabsTrigger value="downloads">Downloads</TabsTrigger>
-        </TabsList>
-        <TabsContent value="account">
-          <AccountPanel />
-        </TabsContent>
-        <TabsContent value="goal">
-          <GoalEditor />
-        </TabsContent>
-        <TabsContent value="ai">
-          <div className="col g4">
-            <LearningSettings />
-            <AiFallbackSettings />
-          </div>
-        </TabsContent>
-        <TabsContent value="devices">
-          <DevicesPanel />
-        </TabsContent>
-        <TabsContent value="downloads">
-          <DownloadsPanel />
-        </TabsContent>
-      </Tabs>
-    </div>
-  );
+  const { tab, section } = useSearch({ strict: false }) as { tab?: string; section?: string };
+  const target = section ?? tab;
+  const sections: SettingsSectionDef[] = [
+    {
+      id: 'account',
+      title: 'Account',
+      keywords: 'email sign out',
+      half: true,
+      content: <AccountPanel />,
+    },
+    {
+      id: 'appearance',
+      title: 'Appearance',
+      description: 'Dark by default. Large text makes every page easier to read.',
+      keywords: 'theme dark light system text size large font',
+      content: <AppearanceSettings />,
+    },
+    {
+      id: 'goal',
+      title: 'Goal and learning',
+      keywords: 'target role date daily minutes learning plan',
+      aliases: ['learning'],
+      content: <GoalEditor />,
+    },
+    {
+      id: 'ai',
+      title: 'AI',
+      description: 'Claude on your desktop first; your OpenAI key only when it is away.',
+      keywords: 'claude model openai key fallback daily cap learn',
+      aliases: ['models'],
+      content: (
+        <div className="col g4">
+          <LearningSettings />
+          <AiFallbackSettings />
+        </div>
+      ),
+    },
+    {
+      id: 'hunt',
+      title: 'Hunt and auto-apply',
+      keywords: 'auto-apply approval threshold match score daily cap sources where to work',
+      desktopOnly: true,
+      aliases: ['auto-apply'],
+      content: (
+        <DesktopOnlySettingNotice>
+          Auto-apply, job sources, where to work and the agent&apos;s limits change only in the
+          desktop app&apos;s Settings, because the desktop runs the hunt with your own Claude and
+          Chrome. Here you see what it did: auto-approved applications say so in Applications.
+        </DesktopOnlySettingNotice>
+      ),
+    },
+    {
+      id: 'devices',
+      title: 'Devices',
+      keywords: 'desktop phone sign out pair',
+      content: <DevicesPanel />,
+    },
+    {
+      id: 'downloads',
+      title: 'Downloads',
+      keywords: 'windows android apk install apps',
+      content: <DownloadsPanel />,
+    },
+  ];
+  // Keyed by the link's section, so "Get the apps" scrolls there even from within Settings.
+  return <SettingsLayout key={target ?? ''} sections={sections} initialSection={target} />;
 }
 
 function AccountPanel() {
   const { session, auth } = useAuth();
   return (
-    <div className="col g4">
-      <Panel title="Account">
-        <div className="t-small mb4">
-          Signed in as <strong>{session.email}</strong>. The desktop app and your phone sign in to
-          the same account.
-        </div>
+    <div className="col g3">
+      <div className="t-small">
+        Signed in as <strong>{session.email}</strong>. The desktop app and your phone sign in to the
+        same account.
+      </div>
+      <div>
         <Button icon="logout" onClick={() => void auth.logout()}>
           Sign out
         </Button>
-      </Panel>
-      <Panel title="Appearance">
-        <Field label="Theme" hint="System follows your device's light or dark setting.">
-          <div>
-            <ThemeSelect />
-          </div>
-        </Field>
-      </Panel>
+      </div>
     </div>
   );
 }
@@ -139,7 +159,7 @@ function DevicesPanel() {
   const [confirming, setConfirming] = useState<DeviceView | null>(null);
 
   return (
-    <Panel title="Devices">
+    <Panel>
       <div className="t-small mb4">
         The desktops and phones signed in to this account. Signing one out stops it syncing and
         reaching your account until it signs in again.
@@ -230,7 +250,7 @@ function DownloadsPanel() {
   ];
 
   return (
-    <Panel title="Downloads">
+    <Panel>
       {downloads.error ? (
         <Alert status="error">
           {describeError(downloads.error, 'The downloads did not load.')}

@@ -48,9 +48,11 @@ import {
 } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 
+import { DesktopOnlyPage } from './pages/DesktopOnly';
 import { NeedsYouPage } from './pages/NeedsYou';
 import { WebProgress } from './pages/Progress';
 import { SettingsPage } from './pages/Settings';
+import { DESKTOP_ONLY, RENAMED } from './shell/nav';
 import { Shell } from './shell/Shell';
 
 const rootRoute = createRootRoute({ component: Shell });
@@ -73,7 +75,7 @@ const toHub = (path: string) =>
     path,
     beforeLoad: ({ search }) => {
       throw redirect({
-        to: '/interview-practice',
+        to: '/interviews/practice',
         search: hubSearch(PRACTICE_REDIRECTS[path]!, search as Record<string, unknown>),
         replace: true,
       });
@@ -81,7 +83,25 @@ const toHub = (path: string) =>
   });
 
 /**
- * Learn → Practice: the Practice hub, with `?prepId=` and `?with=` from the
+ * A renamed page's old path (change 9: Practice → Exercises, Recall →
+ * Review, Interview practice → Interviews → Practice, Needs you → Review
+ * queue): it redirects, keeping the query, so old links still work.
+ */
+const renamed = (from: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: from,
+    beforeLoad: ({ search }) => {
+      throw redirect({ to: RENAMED[from]!, search: search as never, replace: true });
+    },
+  });
+
+/** A desktop-only page's address on the web: says so and where it runs. */
+const desktopOnly = (path: string) =>
+  page(path, () => <DesktopOnlyPage {...DESKTOP_ONLY[path]!} />);
+
+/**
+ * Interviews → Practice: the Practice hub, with `?prepId=` and `?with=` from the
  * address. "Send a call link" switches on by itself once this app has the
  * practice room's route (`/practice-room`).
  */
@@ -123,7 +143,8 @@ const routeTree = rootRoute.addChildren([
     '/concept/$conceptId',
     withParam('conceptId', (id) => <ConceptView key={id} conceptId={id} />),
   ),
-  page('/practice', PracticePage),
+  page('/exercises', PracticePage),
+  renamed('/practice'),
   page(
     '/exercise/$exerciseId',
     withParam('exerciseId', (id) => <ExerciseWorkspace key={id} exerciseId={id} />),
@@ -140,7 +161,8 @@ const routeTree = rootRoute.addChildren([
     '/mission/$missionId',
     withParam('missionId', (id) => <MissionPage key={id} missionId={id} />),
   ),
-  page('/recall', RecallPage),
+  page('/review', RecallPage),
+  renamed('/recall'),
   page('/interviews', InterviewGuide),
   page(
     '/interviews/$interviewId',
@@ -157,8 +179,9 @@ const routeTree = rootRoute.addChildren([
     '/mock-interview/$interviewId',
     withParam('interviewId', (id) => <MockInterviewPage key={id} interviewId={id} />),
   ),
-  // Learn → Practice: every way to practise an interview (docs/mock-interview.md).
-  page('/interview-practice', PracticeHubRoute),
+  // Interviews → Practice: every way to practise an interview (docs/mock-interview.md).
+  page('/interviews/practice', PracticeHubRoute),
+  renamed('/interview-practice'),
   // Live practice with a partner (docs/live-practice.md). Listening needs a
   // secure context: over plain http the pages explain that and still list,
   // restart and take typed questions. Its list is the hub's "In the same room".
@@ -185,8 +208,10 @@ const routeTree = rootRoute.addChildren([
   ),
   page('/progress', WebProgress),
   page('/onboarding', Onboarding),
-  // The hunt, as a remote control for the desktop.
-  page('/hunt', NeedsYouPage),
+  // The hunt, as a remote control for the desktop. Its first page is the
+  // Review queue (it was "Needs you" at /hunt).
+  page('/review-queue', NeedsYouPage),
+  renamed('/hunt'),
   page('/applications', ApplicationsPage),
   page(
     '/applications/$applicationId',
@@ -204,6 +229,8 @@ const routeTree = rootRoute.addChildren([
     withParam('tab', (tab) => <PortfolioPage tab={parsePortfolioTab(tab)} />),
   ),
   page('/settings', SettingsPage),
+  // The desktop's own pages: a clear "Open in the desktop app" here.
+  ...Object.keys(DESKTOP_ONLY).map(desktopOnly),
 ]);
 
 /** One Learn step; the page stays mounted between steps of a plugin (its runner stays warm). */

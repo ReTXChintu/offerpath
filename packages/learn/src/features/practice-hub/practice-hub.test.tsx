@@ -119,7 +119,7 @@ describe('Practice hub', () => {
     const user = userEvent.setup();
     const { request, navigator } = renderHub({ initialPrepId: 'p1' });
     await user.click(await screen.findByRole('button', { name: /With Offerpath AI/ }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/interview-practice?prepId=p1&with=ai', {
+    expect(navigator.navigate).toHaveBeenCalledWith('/interviews/practice?prepId=p1&with=ai', {
       replace: true,
     });
     expect(screen.getByText(/Your video never leaves this computer/)).toBeInTheDocument();

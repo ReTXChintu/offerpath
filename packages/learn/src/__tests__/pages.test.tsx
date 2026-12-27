@@ -265,7 +265,9 @@ describe('offline desktop', () => {
     renderLearn(<DesktopOfflineStrip />, {
       request: router(() => ({ online: false, desktop: null })),
     });
-    expect(await screen.findByText(AI_OFFLINE_MESSAGE)).toBeInTheDocument();
+    expect(await screen.findByRole('status')).toHaveTextContent(
+      'Your desktop is offline. Learning, review and approvals work here.',
+    );
   });
 
   it('says nothing when the desktop is online', async () => {
@@ -273,7 +275,7 @@ describe('offline desktop', () => {
       request: router(() => ({ online: true, desktop: { version: '0.1.0' } })),
     });
     await waitFor(() => expect(request).toHaveBeenCalled());
-    expect(screen.queryByText(AI_OFFLINE_MESSAGE)).toBeNull();
+    expect(screen.queryByText(/Your desktop is offline/)).toBeNull();
   });
 
   it('explains an explainer that waits for the desktop, and offers to try again', async () => {
