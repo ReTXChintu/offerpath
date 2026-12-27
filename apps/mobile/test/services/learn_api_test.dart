@@ -20,7 +20,10 @@ void main() {
     expect(today.value.goalMinutes, 20);
     expect(today.value.today.minutes, 12);
     expect(today.value.streak.current, 9);
-    expect(today.value.routine.first.target.key, 'joins/count');
+    // The daily mission comes first, then the step in progress.
+    expect(today.value.routine.first.kind, 'mission');
+    expect(today.value.routine.first.target.key, 'campfire-wrong-episode/mission');
+    expect(today.value.routine[1].target.key, 'joins/count');
     expect(today.value.review.single.why, 'You needed a hint');
     expect(today.value.readiness.last.covered, isFalse);
     final content = await api.content('sql');
