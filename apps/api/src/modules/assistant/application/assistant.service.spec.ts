@@ -271,3 +271,199 @@ describe('the assistant on a Learn lesson', () => {
     expect(plain!.content).toContain('rn = 1');
   });
 });
+
+describe('the confirm step', () => {
+  /** An assistant whose model asks for two actions; the messages live in memory. */
+  function confirmSetup() {
+    const rows: {
+      id: string;
+      userId: string;
+      role: string;
+      content: string;
+      actions: unknown;
+      createdAt: Date;
+    }[] = [];
+    const prisma = {
+      assistantMessage: {
+        findMany: async () => [],
+        create: async ({ data }: { data: Record<string, unknown> }) => {
+          const row = {
+            id: `m${rows.length + 1}`,
+            actions: null,
+            createdAt: new Date(),
+            ...data,
+          } as (typeof rows)[number];
+          rows.push(row);
+          return row;
+        },
+        findFirst: async ({ where }: { where: { id: string; userId: string; role: string } }) =>
+          rows.find(
+            (r) => r.id === where.id && r.userId === where.userId && r.role === where.role,
+          ) ?? null,
+        updateMany: async ({
+          where,
+          data,
+        }: {
+          where: { id: string; userId: string; actions: { equals: unknown } };
+          data: { actions: unknown };
+        }) => {
+          const row = rows.find(
+            (r) =>
+              r.id === where.id &&
+              r.userId === where.userId &&
+              JSON.stringify(r.actions) === JSON.stringify(where.actions.equals),
+          );
+          if (!row) return { count: 0 };
+          row.actions = data.actions;
+          return { count: 1 };
+        },
+        update: async ({ where, data }: { where: { id: string }; data: { actions: unknown } }) => {
+          const row = rows.find((r) => r.id === where.id)!;
+          row.actions = data.actions;
+          return row;
+        },
+      },
+      $transaction: async (ops: Promise<unknown>[]) => Promise.all(ops),
+      interviewPrep: { findMany: async () => [] },
+      goal: { findUnique: async () => null },
+    } as unknown as PrismaService;
+    const reply = {
+      reply: 'Here is what I can do.',
+      actions: [
+        { type: 'ADD_TO_TODAY', topic: 'Salary negotiation', minutes: 25 },
+        { type: 'ADD_EVENT', title: 'Revise GraphQL', startsAt: '2026-12-23T19:00:00+05:30' },
+      ],
+    };
+    const router = {
+      run: async (_u: string, call: (p: unknown) => Promise<unknown>) => ({
+        result: await call({
+          name: 'fake',
+          structured: async () => ({
+            data: reply,
+            usage: null,
+            model: 'm',
+            latencyMs: 1,
+            repairAttempts: 0,
+          }),
+        }),
+        source: 'desktop',
+      }),
+    } as unknown as UserAiRouter;
+    const added: unknown[] = [];
+    const events: unknown[] = [];
+    const routines = {
+      today: async () => null,
+      addTopic: async (_u: string, input: { topic: string; minutes?: number }) => {
+        added.push(input);
+        return { item: { title: input.topic, minutes: input.minutes ?? 20 }, added: true };
+      },
+    } as unknown as RoutinesService;
+    const calendar = {
+      createEvent: async (_u: string, input: Record<string, unknown>) => {
+        events.push(input);
+        return { title: input.title };
+      },
+    } as unknown as CalendarService;
+    const service = new AssistantService(
+      prisma,
+      { tutorModel: async () => null } as unknown as AISettingsService,
+      routines,
+      calendar,
+      {} as InterviewPrepService,
+      { interviewsBetween: async () => [] } as unknown as HuntViewsService,
+      router,
+      null,
+      { env: { APP_TIMEZONE: 'Asia/Kolkata' } } as unknown as AppConfig,
+    );
+    return { service, added, events };
+  }
+
+  it('proposes the actions and runs none of them', async () => {
+    const { service, added, events } = confirmSetup();
+    const [, answer] = await service.ask('u1', { message: 'do both', confirm: true });
+    expect(answer!.actions).toEqual([
+      {
+        type: 'ADD_TO_TODAY',
+        ok: false,
+        summary: 'Add "Salary negotiation" to today\'s learning (25 min).',
+        link: null,
+        navigate: false,
+        status: 'proposed',
+      },
+      {
+        type: 'ADD_EVENT',
+        ok: false,
+        summary: 'Add "Revise GraphQL" to your calendar, Wed 23 Dec, 7:00 pm.',
+        link: null,
+        navigate: false,
+        status: 'proposed',
+      },
+    ]);
+    expect(added).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it('runs actions at once without confirm (the phone)', async () => {
+    const { service, added, events } = confirmSetup();
+    const [, answer] = await service.ask('u1', { message: 'do both' });
+    expect(answer!.actions.map((a) => a.status)).toEqual(['done', 'done']);
+    expect(added).toHaveLength(1);
+    expect(events).toHaveLength(1);
+  });
+
+  it('confirm runs exactly that action, and only once', async () => {
+    const { service, added, events } = confirmSetup();
+    const [, answer] = await service.ask('u1', { message: 'do both', confirm: true });
+    const updated = await service.decide('u1', answer!.id, 1, 'confirm');
+    expect(updated.actions[1]).toMatchObject({
+      type: 'ADD_EVENT',
+      ok: true,
+      status: 'done',
+      summary: 'Added "Revise GraphQL" to your calendar, Wed 23 Dec, 7:00 pm.',
+      link: { page: 'calendar' },
+    });
+    expect(updated.actions[0]).toMatchObject({ status: 'proposed' });
+    expect(updated.actions[0]).not.toHaveProperty('action');
+    expect(events).toHaveLength(1);
+    expect(added).toEqual([]);
+
+    await expect(service.decide('u1', answer!.id, 1, 'confirm')).rejects.toMatchObject({
+      status: 409,
+    });
+    await expect(service.decide('u1', answer!.id, 1, 'cancel')).rejects.toMatchObject({
+      status: 409,
+    });
+    expect(events).toHaveLength(1);
+  });
+
+  it('cancel runs nothing', async () => {
+    const { service, added, events } = confirmSetup();
+    const [, answer] = await service.ask('u1', { message: 'do both', confirm: true });
+    const updated = await service.decide('u1', answer!.id, 0, 'cancel');
+    expect(updated.actions[0]).toEqual({
+      type: 'ADD_TO_TODAY',
+      ok: false,
+      summary: 'Cancelled: Add "Salary negotiation" to today\'s learning (25 min).',
+      link: null,
+      navigate: false,
+      status: 'cancelled',
+    });
+    expect(added).toEqual([]);
+    expect(events).toEqual([]);
+  });
+
+  it("refuses another user's message, a user message and a missing action", async () => {
+    const { service, added } = confirmSetup();
+    const [asked, answer] = await service.ask('u1', { message: 'do both', confirm: true });
+    await expect(service.decide('u2', answer!.id, 0, 'confirm')).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(service.decide('u1', asked!.id, 0, 'confirm')).rejects.toMatchObject({
+      status: 404,
+    });
+    await expect(service.decide('u1', answer!.id, 5, 'confirm')).rejects.toMatchObject({
+      status: 404,
+    });
+    expect(added).toEqual([]);
+  });
+});

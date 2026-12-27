@@ -65,6 +65,7 @@ import {
   SettingsRoute,
   SetupRoute,
 } from './routes';
+import { RENAMED } from './shell/nav';
 import { Shell } from './shell/Shell';
 
 const rootRoute = createRootRoute({ component: Shell });
@@ -79,10 +80,24 @@ const toHub = (path: string) =>
     path,
     beforeLoad: ({ search }) => {
       throw redirect({
-        to: '/interview-practice',
+        to: '/interviews/practice',
         search: hubSearch(PRACTICE_REDIRECTS[path]!, search as Record<string, unknown>),
         replace: true,
       });
+    },
+  });
+
+/**
+ * A renamed page's old path (change 9: Practice → Exercises, Recall →
+ * Review, Interview practice → Interviews → Practice): it redirects, keeping
+ * the query (a prep, a choice), so old links and bookmarks still work.
+ */
+const renamed = (from: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: from,
+    beforeLoad: ({ search }) => {
+      throw redirect({ to: RENAMED[from]!, search: search as never, replace: true });
     },
   });
 
@@ -110,21 +125,24 @@ const routeTree = rootRoute.addChildren([
   learn('/learn-classic', Technologies),
   learn('/learn-classic/$technologyId', TechnologyRoute),
   learn('/concept/$conceptId', ConceptRoute),
-  learn('/practice', PracticePage),
+  learn('/exercises', PracticePage),
+  renamed('/practice'),
   learn('/exercise/$exerciseId', ExerciseRoute),
   learn('/project/$exerciseId', ProjectRoute),
   learn('/challenge/$exerciseId', ChallengeRoute),
   // The old mission URL opens the mission's step in the missions plugin.
   page('/mission/$missionId', MissionRoute),
-  learn('/recall', RecallPage),
+  learn('/review', RecallPage),
+  renamed('/recall'),
   learn('/interviews', InterviewGuide),
   learn('/interviews/$interviewId', InterviewRoute),
   learn('/interview-prep', InterviewPrepList),
   learn('/interview-prep/new', PrepCreate),
   learn('/interview-prep/$prepId', InterviewPrepRoute),
   learn('/mock-interview/$interviewId', MockInterviewRoute),
-  // Learn → Practice: every way to practise an interview (docs/mock-interview.md).
-  page('/interview-practice', PracticeHubRoute),
+  // Interviews → Practice: every way to practise an interview (docs/mock-interview.md).
+  page('/interviews/practice', PracticeHubRoute),
+  renamed('/interview-practice'),
   // Live practice with a partner (docs/live-practice.md): the webview listens.
   // Its list is the hub's "In the same room" now.
   toHub('/live-practice'),
@@ -147,6 +165,8 @@ const routeTree = rootRoute.addChildren([
   page('/hunt', DashboardPage),
   page('/jobs', JobsPage),
   createRoute({ getParentRoute: () => rootRoute, path: '/jobs/$jobId', component: JobDetailRoute }),
+  // Hunt → Review queue: what waits for the user's approval, one at a time.
+  page('/review-queue', ApplicationsPage),
   page('/applications', ApplicationsPage),
   createRoute({
     getParentRoute: () => rootRoute,

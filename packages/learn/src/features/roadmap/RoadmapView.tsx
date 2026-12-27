@@ -30,7 +30,7 @@ import { exercisePath, learnPaths, useLearnNavigate } from '../../context';
 
 const KIND_LABEL: Record<string, string> = {
   LEARN: 'Read',
-  RECALL: 'Recall',
+  RECALL: 'Review',
   CODE: 'Write',
   BLIND_CODE: 'Blind',
   DEBUG: 'Debug',

@@ -32,17 +32,28 @@ export function CommandPalette({
   open,
   onOpenChange,
   commands,
-  placeholder = 'Search pages and actions…',
+  placeholder = 'Search or jump to…',
+  ask,
 }: {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   commands: Command[];
   placeholder?: string;
+  /**
+   * The last row while something is typed: "Ask Offerpath about …", in an
+   * "Ask" group. Gets the typed text.
+   */
+  ask?: (query: string) => Omit<Command, 'id' | 'group'> | null;
 }) {
   const [query, setQuery] = useState('');
   const [selected, setSelected] = useState(0);
   const listId = useId();
-  const results = useMemo(() => commands.filter((c) => matches(c, query)), [commands, query]);
+  const results = useMemo(() => {
+    const found = commands.filter((c) => matches(c, query));
+    const typed = query.trim();
+    const asking = typed && ask ? ask(typed) : null;
+    return asking ? [...found, { ...asking, id: 'ask', group: 'Ask' }] : found;
+  }, [commands, query, ask]);
 
   useEffect(() => {
     if (!open) setQuery('');

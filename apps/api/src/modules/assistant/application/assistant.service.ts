@@ -29,15 +29,32 @@ export interface ActionLink {
   id?: string;
 }
 
+/**
+ * Where an action stands. `proposed`: asked for with `confirm`, waiting for
+ * the user's Confirm or Cancel; `done` / `failed`: it ran; `cancelled`: the
+ * user said no. Messages stored before the confirm step have none (they ran).
+ */
+export type ActionStatus = 'proposed' | 'done' | 'failed' | 'cancelled';
+
 export interface ActionResult {
   type: AssistantAction['type'];
   ok: boolean;
-  /** What happened, in a sentence. */
+  /** What happened, or for a proposal what will happen, in a sentence. */
   summary: string;
   link: ActionLink | null;
   /** OPEN_PAGE: the app goes there at once. */
   navigate: boolean;
+  status?: ActionStatus;
 }
+
+/** A stored action: a proposal keeps the model's action until the user decides. */
+interface StoredAction extends Omit<ActionResult, 'status'> {
+  /** `deciding`: confirmed or cancelled, being done right now. */
+  status?: ActionStatus | 'deciding';
+  action?: AssistantAction;
+}
+
+export type ActionDecision = 'confirm' | 'cancel';
 
 export interface AssistantMessageView {
   id: string;
@@ -53,6 +70,12 @@ export interface AskInput {
   page?: string | null;
   /** What that page shows; context only. */
   screen?: string | null;
+  /**
+   * Propose the reply's actions instead of running them: each waits for the
+   * user's Confirm (`decide`). The desktop and web panels send it; the phone
+   * doesn't yet, so its actions still run at once.
+   */
+  confirm?: boolean;
 }
 
 /** The page name a Learn lesson registers with `useAssistantScreen`. */
@@ -160,8 +183,15 @@ export class AssistantService {
       reply = { ...reply, reply: enforceNoCodeInProse('HINT', reply.reply).text };
     }
 
-    const results: ActionResult[] = [];
-    for (const action of reply.actions) results.push(await this.run(userId, action));
+    const results: StoredAction[] = [];
+    for (const action of reply.actions) {
+      if (input.confirm) {
+        results.push(await this.propose(userId, action));
+      } else {
+        const ran = await this.run(userId, action);
+        results.push({ ...ran, status: ran.ok ? 'done' : 'failed' });
+      }
+    }
 
     const answeredAt = new Date();
     const [asked, answered] = await this.prisma.$transaction([
@@ -181,6 +211,122 @@ export class AssistantService {
       }),
     ]);
     return [toView(asked), toView(answered)];
+  }
+
+  /**
+   * Confirms or cancels one proposed action of the user's own assistant
+   * message. Confirm runs it, as `ask` without `confirm` would have; cancel
+   * runs nothing. A decision is made once.
+   */
+  async decide(
+    userId: string,
+    messageId: string,
+    index: number,
+    decision: ActionDecision,
+  ): Promise<AssistantMessageView> {
+    const row = await this.prisma.assistantMessage.findFirst({
+      where: { id: messageId, userId, role: 'assistant' },
+    });
+    if (!row) throw Problems.notFound('Assistant message');
+    const actions = Array.isArray(row.actions) ? (row.actions as unknown as StoredAction[]) : [];
+    const proposal = Number.isInteger(index) ? actions[index] : undefined;
+    if (!proposal) throw Problems.notFound('Action');
+    if (proposal.status !== 'proposed' || !proposal.action) {
+      throw Problems.conflict('That action was already decided.');
+    }
+
+    // Claimed first, guarded by the actions as read: two clicks (or two
+    // devices) can't both run it.
+    const claimed = actions.map((a, i) =>
+      i === index ? { ...a, status: 'deciding' as const } : a,
+    );
+    const claim = await this.prisma.assistantMessage.updateMany({
+      where: {
+        id: row.id,
+        userId,
+        actions: { equals: row.actions as Prisma.InputJsonValue },
+      },
+      data: { actions: claimed as unknown as Prisma.InputJsonArray },
+    });
+    if (claim.count === 0) throw Problems.conflict('That action was already decided.');
+
+    let outcome: StoredAction;
+    if (decision === 'confirm') {
+      const ran = await this.run(userId, proposal.action);
+      outcome = { ...ran, status: ran.ok ? 'done' : 'failed' };
+    } else {
+      outcome = {
+        type: proposal.type,
+        ok: false,
+        summary: `Cancelled: ${proposal.summary}`,
+        link: null,
+        navigate: false,
+        status: 'cancelled',
+      };
+    }
+    const next = actions.map((a, i) => (i === index ? outcome : a));
+    const saved = await this.prisma.assistantMessage.update({
+      where: { id: row.id },
+      data: { actions: next as unknown as Prisma.InputJsonArray },
+    });
+    return toView(saved);
+  }
+
+  /** What one action will do, in a sentence, without doing it. */
+  async propose(userId: string, action: AssistantAction): Promise<StoredAction> {
+    const proposal = (summary: string): StoredAction => ({
+      type: action.type,
+      ok: false,
+      summary,
+      link: null,
+      navigate: false,
+      status: 'proposed',
+      action,
+    });
+    switch (action.type) {
+      case 'ADD_TO_TODAY': {
+        const lesson = this.playgrounds
+          ? action.pluginId && action.lessonId
+            ? this.playgrounds.lessonById(action.pluginId, action.lessonId)
+            : action.topic
+              ? this.playgrounds.lessonFor(action.topic, action.pluginId)
+              : null
+          : null;
+        if (lesson?.lessonId) return proposal(`Add ${lesson.name} to today's Learn.`);
+        return proposal(
+          action.topic
+            ? `Add "${action.topic}" to today's learning (${action.minutes ?? 20} min).`
+            : "Add a topic to today's learning.",
+        );
+      }
+      case 'ADD_EVENT': {
+        const startsAt = action.startsAt ? new Date(action.startsAt) : null;
+        const when =
+          startsAt && !Number.isNaN(startsAt.getTime()) ? `, ${sayWhen(startsAt, this.zone)}` : '';
+        return proposal(`Add "${action.title ?? 'an event'}" to your calendar${when}.`);
+      }
+      case 'ADD_PREP_QUESTION': {
+        const prep = action.prepId
+          ? await this.preps.get(userId, action.prepId).catch(() => null)
+          : null;
+        return proposal(
+          `Add a practice question to your ${prep?.company ?? prep?.role ?? 'interview'} prep.`,
+        );
+      }
+      case 'START_LESSON': {
+        const topic = action.topic ?? action.lessonId ?? '';
+        const target =
+          this.playgrounds &&
+          (action.pluginId && action.lessonId
+            ? this.playgrounds.lessonById(action.pluginId, action.lessonId)
+            : this.playgrounds.lessonFor(topic, action.pluginId));
+        return proposal(
+          target ? `Open ${target.name} in Learn.` : `Open "${topic || 'that'}" in Learn.`,
+        );
+      }
+      case 'OPEN_PAGE':
+        return proposal(`Open ${PAGE_NAMES[action.page ?? ''] ?? 'that page'}.`);
+    }
   }
 
   /** Runs one action the model asked for; a bad one is reported, never thrown. */
@@ -362,6 +508,21 @@ export class AssistantService {
   }
 }
 
+/** The assistant's page names, as a proposal says them. */
+const PAGE_NAMES: Record<string, string> = {
+  today: 'Today',
+  calendar: 'the calendar',
+  'interview-preps': 'your interview preps',
+  'interview-prep': 'the interview prep',
+  applications: 'your applications',
+  jobs: 'Jobs',
+  roadmap: 'the roadmap',
+  learn: 'Learn',
+  practice: 'Exercises',
+  progress: 'Progress',
+  settings: 'Settings',
+};
+
 function toView(row: {
   id: string;
   role: string;
@@ -373,7 +534,12 @@ function toView(row: {
     id: row.id,
     role: row.role === 'assistant' ? 'assistant' : 'user',
     content: row.content,
-    actions: Array.isArray(row.actions) ? (row.actions as unknown as ActionResult[]) : [],
+    // The model's raw action stays on the server.
+    actions: Array.isArray(row.actions)
+      ? (row.actions as unknown as StoredAction[]).map(
+          ({ action: _raw, ...shown }) => shown as ActionResult,
+        )
+      : [],
     createdAt: row.createdAt.toISOString(),
   };
 }

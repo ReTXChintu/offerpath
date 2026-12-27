@@ -12,9 +12,11 @@ import {
 
 import { learnPaths, useLearnNavigate } from '../context';
 import {
+  isNavigationAction,
   useAskAssistant,
   useAssistantMessages,
   useClearAssistant,
+  useDecideAssistantAction,
   type AssistantActionResult,
   type AssistantMessage,
 } from '../lib/assistant';
@@ -27,10 +29,12 @@ import { Spinner } from './ui';
 /**
  * Offerpath's assistant, on every page (docs/assistant.md).
  *
- * A button in the top bar opens a panel beside your work. Ask anything in
+ * A button (or Ctrl+J) opens a panel beside your work. Ask anything in
  * plain language — "what is exponential backoff?", "add exponential backoff
  * to my learning today", "remind me tomorrow at 7 pm to revise GraphQL" —
- * and it answers, or does it and says what it did, with a link to it.
+ * and it answers, or proposes what it would do: each change waits on a
+ * "Confirm this change" card, and each page it would open on an Open
+ * button. Nothing runs or moves without the user's click.
  *
  * Pages describe what they show with `useAssistantScreen`, so "explain
  * what I missed here" is answerable. What it can do is a short, fixed list
@@ -147,6 +151,8 @@ const EXAMPLES = [
   'What should I focus on before my next interview?',
 ];
 
+type Link = NonNullable<AssistantActionResult['link']>;
+
 function AssistantPanel({
   onClose,
   screen,
@@ -162,6 +168,7 @@ function AssistantPanel({
   const [failure, setFailure] = useState<string | null>(null);
   const { data: messages, isLoading } = useAssistantMessages(true);
   const ask = useAskAssistant();
+  const decide = useDecideAssistantAction();
   const clear = useClearAssistant();
   const navigate = useLearnNavigate();
   const bottomRef = useRef<HTMLDivElement>(null);
@@ -201,19 +208,40 @@ function AssistantPanel({
     if (!message || ask.isPending) return;
     setFailure(null);
     const now = screen();
+    // `confirm`: what it would do comes back as proposals; nothing runs
+    // until the user presses Confirm (or Open) on each.
     ask.mutate(
-      { message, page: now?.page ?? null, screen: now?.text ?? null },
+      { message, page: now?.page ?? null, screen: now?.text ?? null, confirm: true },
       {
         // Cleared only once answered: a failure must not cost what was typed.
-        onSuccess: (added) => {
-          setDraft((d) => (d.trim() === message ? '' : d));
-          const go = added.flatMap((m) => m.actions).find((a) => a.ok && a.navigate && a.link);
-          if (go?.link) navigate(pathFor(go.link));
-        },
+        onSuccess: () => setDraft((d) => (d.trim() === message ? '' : d)),
         onError: (error) => {
           setDraft(message);
           setFailure(describeError(error));
         },
+      },
+    );
+  };
+
+  const onDecide = (messageId: string, index: number, decision: 'confirm' | 'cancel') => {
+    if (decide.isPending) return;
+    setFailure(null);
+    decide.mutate(
+      { messageId, index, decision },
+      {
+        onSuccess: (message) => {
+          const outcome = message.actions[index];
+          // A confirmed "open" goes there: the click was the confirmation.
+          if (
+            decision === 'confirm' &&
+            outcome?.ok &&
+            outcome.link &&
+            isNavigationAction(outcome.type)
+          ) {
+            navigate(pathFor(outcome.link));
+          }
+        },
+        onError: (error) => setFailure(describeError(error)),
       },
     );
   };
@@ -233,67 +261,62 @@ function AssistantPanel({
   }, [pending]);
 
   const thread = messages ?? [];
+  const deciding = decide.isPending ? decide.variables : undefined;
 
   return (
     <aside className="assistant-panel offerpath-assistant" aria-label="Ask Offerpath">
-      <div className="row items-center justify-between g2 p3" style={{ flexShrink: 0 }}>
-        <div className="col" style={{ minWidth: 0 }}>
-          <span className="t-h4 row items-center g2">
-            <Icon name="sparkles" size={15} /> Ask Offerpath
+      <header className="assistant-head">
+        <Icon name="sparkles" size={18} className="assistant-head-mark" />
+        <strong className="assistant-head-title">Ask Offerpath</strong>
+        {shown?.text ? (
+          <span className="assistant-sees" title="It reads what this page shows">
+            Sees: {shown.page}
           </span>
-          <span className="t-caption mt1">
-            {shown?.text ? `Sees this page: ${shown.page}` : 'Answers, and does things for you'}
-          </span>
-        </div>
-        <div className="row items-center g1">
-          {thread.length > 0 ? (
-            <Button
-              size="sm"
-              variant="ghost"
-              loading={clear.isPending}
-              onClick={() => clear.mutate()}
-            >
-              New chat
-            </Button>
-          ) : null}
-          <button type="button" className="icon-btn" onClick={onClose} aria-label="Close">
-            <Icon name="x" size={16} />
-          </button>
-        </div>
-      </div>
-      <div className="divider" />
+        ) : null}
+        {thread.length > 0 ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            loading={clear.isPending}
+            onClick={() => clear.mutate()}
+          >
+            New chat
+          </Button>
+        ) : null}
+        <button
+          type="button"
+          className="icon-btn"
+          onClick={onClose}
+          aria-label="Close Ask Offerpath"
+        >
+          <Icon name="x" size={16} />
+        </button>
+      </header>
 
-      <div className="col g4 flex-1 scroll-y p3" style={{ minHeight: 0 }}>
+      <div className="assistant-thread">
         {isLoading ? (
           <Spinner label="Loading" />
         ) : thread.length === 0 ? (
-          <div className="col g3">
-            <p className="t-small" style={{ margin: 0 }}>
-              Ask anything in plain language. It can explain an idea, add a topic to today&apos;s
-              learning, put something on your calendar, add a practice question to an interview
-              prep, or open a page. It can&apos;t apply to jobs, approve applications or change your
-              settings.
-            </p>
-            <div className="col g2">
-              {EXAMPLES.map((example) => (
-                <button
-                  key={example}
-                  type="button"
-                  className="assistant-example"
-                  onClick={() => send(example)}
-                >
-                  {example}
-                </button>
-              ))}
-            </div>
-          </div>
+          <p className="assistant-intro">
+            Ask anything in plain language. It can explain an idea, and it can offer to add a topic
+            to today&apos;s learning, put something on your calendar, add a practice question to an
+            interview prep, or open a page. Nothing changes until you press <strong>Confirm</strong>
+            . It can&apos;t apply to jobs, approve applications or change your settings.
+          </p>
         ) : (
           thread.map((message) => (
-            <Message key={message.id} message={message} onOpen={(l) => navigate(pathFor(l))} />
+            <Message
+              key={message.id}
+              message={message}
+              onOpen={(l) => navigate(pathFor(l))}
+              onDecide={(index, decision) => onDecide(message.id, index, decision)}
+              deciding={deciding && deciding.messageId === message.id ? deciding.index : undefined}
+              busy={decide.isPending}
+            />
           ))
         )}
         {ask.isPending ? (
-          <div className="col g1">
+          <div className="col g2">
             {ask.variables ? <div className="assistant-bubble">{ask.variables.message}</div> : null}
             <Spinner label="Thinking" />
           </div>
@@ -306,34 +329,52 @@ function AssistantPanel({
         <div ref={bottomRef} />
       </div>
 
-      <div className="divider" />
-      <div className="col g2 p3" style={{ flexShrink: 0 }}>
-        <textarea
-          ref={inputRef}
-          className="textarea"
-          rows={3}
-          value={draft}
-          aria-label="Message"
-          onChange={(event) => setDraft(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === 'Enter' && !event.shiftKey) {
-              event.preventDefault();
-              send(draft);
-            }
-          }}
-          placeholder="Ask, or tell it what to do…"
-        />
-        <div className="row g2 items-start">
+      <footer className="assistant-foot">
+        <div className="assistant-suggestions" aria-label="Suggestions">
+          {(thread.length === 0 ? EXAMPLES : EXAMPLES.slice(2)).map((example) => (
+            <button
+              key={example}
+              type="button"
+              className="assistant-example"
+              disabled={ask.isPending}
+              onClick={() => send(example)}
+            >
+              {example}
+            </button>
+          ))}
+        </div>
+        <div className="assistant-composer">
+          <textarea
+            ref={inputRef}
+            className="assistant-input"
+            rows={2}
+            value={draft}
+            aria-label="Message to Ask Offerpath"
+            onChange={(event) => setDraft(event.target.value)}
+            onKeyDown={(event) => {
+              if (event.key === 'Enter' && !event.shiftKey) {
+                event.preventDefault();
+                send(draft);
+              }
+            }}
+            placeholder="Ask, or tell me what to do…"
+          />
           <SpeakButton
             target={inputRef}
             disabled={ask.isPending}
             onText={(spoken) => setDraft((d) => appendSpoken(d, spoken))}
           />
-          <Button size="sm" icon="send" onClick={() => send(draft)} disabled={ask.isPending}>
-            Send
-          </Button>
+          <button
+            type="button"
+            className="assistant-send"
+            aria-label="Send"
+            onClick={() => send(draft)}
+            disabled={ask.isPending}
+          >
+            <Icon name="arrowRight" size={16} />
+          </button>
         </div>
-      </div>
+      </footer>
     </aside>
   );
 }
@@ -341,9 +382,16 @@ function AssistantPanel({
 function Message({
   message,
   onOpen,
+  onDecide,
+  deciding,
+  busy,
 }: {
   message: AssistantMessage;
-  onOpen: (link: NonNullable<AssistantActionResult['link']>) => void;
+  onOpen: (link: Link) => void;
+  onDecide: (index: number, decision: 'confirm' | 'cancel') => void;
+  /** The action whose decision is being sent. */
+  deciding?: number;
+  busy: boolean;
 }) {
   if (message.role === 'user') {
     return <div className="assistant-bubble">{message.content}</div>;
@@ -351,21 +399,67 @@ function Message({
   return (
     <div className="col g2">
       <Markdown content={message.content} />
-      {message.actions.map((action, index) => (
-        <div
-          key={index}
-          className={`assistant-action ${action.ok ? 'is-ok' : 'is-failed'}`}
-          role="status"
-        >
-          <Icon name={action.ok ? 'check' : 'x'} size={14} />
-          <span style={{ flex: 1, minWidth: 0 }}>{action.summary}</span>
-          {action.ok && action.link && !action.navigate ? (
-            <Button size="sm" variant="ghost" onClick={() => onOpen(action.link!)}>
-              Open
-            </Button>
-          ) : null}
-        </div>
-      ))}
+      {message.actions.map((action, index) => {
+        if (action.status === 'proposed') {
+          const open = isNavigationAction(action.type);
+          return (
+            <div
+              key={index}
+              className={`assistant-confirm${open ? ' is-open' : ''}`}
+              role="group"
+              aria-label={open ? 'Open a page' : 'Confirm this change'}
+            >
+              {open ? null : (
+                <strong className="assistant-confirm-title">Confirm this change</strong>
+              )}
+              <span className="assistant-confirm-text">{action.summary}</span>
+              <div className="row g2 wrap">
+                <button
+                  type="button"
+                  className={open ? 'btn btn-primary btn-sm' : 'btn btn-highlight btn-sm'}
+                  disabled={busy}
+                  aria-busy={deciding === index || undefined}
+                  onClick={() => onDecide(index, 'confirm')}
+                >
+                  {open ? 'Open' : 'Confirm'}
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-secondary btn-sm"
+                  disabled={busy}
+                  onClick={() => onDecide(index, 'cancel')}
+                >
+                  Cancel
+                </button>
+              </div>
+            </div>
+          );
+        }
+        if (action.status === 'deciding') {
+          return (
+            <div key={index} className="assistant-action" role="status">
+              <span className="spinner spinner-sm" aria-hidden="true" />
+              <span style={{ flex: 1, minWidth: 0 }}>Working on it: {action.summary}</span>
+            </div>
+          );
+        }
+        const cancelled = action.status === 'cancelled';
+        return (
+          <div
+            key={index}
+            className={`assistant-action ${cancelled ? 'is-cancelled' : action.ok ? 'is-ok' : 'is-failed'}`}
+            role="status"
+          >
+            <Icon name={cancelled ? 'circleSlash' : action.ok ? 'check' : 'x'} size={14} />
+            <span style={{ flex: 1, minWidth: 0 }}>{action.summary}</span>
+            {action.ok && action.link ? (
+              <Button size="sm" variant="ghost" onClick={() => onOpen(action.link!)}>
+                Open
+              </Button>
+            ) : null}
+          </div>
+        );
+      })}
     </div>
   );
 }

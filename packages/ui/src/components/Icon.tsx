@@ -170,6 +170,11 @@ const PATHS = {
   // A web page with a hero and cards: the portfolio site.
   layout:
     '<rect x="3" y="3.5" width="18" height="17" rx="2"/><path d="M3 8h18"/><rect x="6" y="11" width="12" height="3" rx="0.8"/><path d="M6 17h5M13 17h5"/>',
+  // ---- the redesign's side menu (canvas "Desktop side menu") ----
+  queue: '<path d="M4 5h16M4 12h16M4 19h10"/><polyline points="16.5 17.5 18.5 19.5 22 15.5"/>',
+  review: '<path d="M20 11a8 8 0 1 0-2.3 5.7"/><polyline points="20 5 20 11 14 11"/>',
+  flag: '<path d="M5 21V4"/><path d="M5 5h11l-2 3.5 2 3.5H5"/>',
+  steps: '<path d="M4 20h5v-5h5v-5h5V5"/>',
 } as const;
 
 export type IconName = keyof typeof PATHS;

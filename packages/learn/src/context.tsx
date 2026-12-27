@@ -31,11 +31,13 @@ export const learnPaths = {
   concept: (conceptId: string) => `/concept/${encodeURIComponent(conceptId)}`,
   exercise: (exerciseId: string) => `/exercise/${encodeURIComponent(exerciseId)}`,
   project: (exerciseId: string) => `/project/${encodeURIComponent(exerciseId)}`,
-  practice: '/practice',
+  // Coding exercises (was "Practice" at /practice; the old path redirects).
+  practice: '/exercises',
   // The old mission URL; missions are steps of the missions plugin now (MissionRedirect).
   mission: (missionId: string) => `/mission/${encodeURIComponent(missionId)}`,
   challenge: (exerciseId: string) => `/challenge/${encodeURIComponent(exerciseId)}`,
-  recall: '/recall',
+  // Spaced review of every mistake (was "Recall" at /recall; the old path redirects).
+  recall: '/review',
   interviews: '/interviews',
   interview: (interviewId: string) => `/interviews/${encodeURIComponent(interviewId)}`,
   // Interview prep: a real interview's plan and likely questions.
@@ -46,13 +48,14 @@ export const learnPaths = {
   mockInterview: (interviewId: string) => `/mock-interview/${encodeURIComponent(interviewId)}`,
   // Practice (docs/mock-interview.md, "The Practice hub"): one place for every
   // way to practise an interview: with Offerpath AI, or with a partner.
-  practiceHub: '/interview-practice',
+  // Interviews → Practice (was /interview-practice; the old path redirects).
+  practiceHub: '/interviews/practice',
   practiceHubFor: (options: { prepId?: string | null; with?: PracticeChoice | null }) => {
     const q = new URLSearchParams();
     if (options.prepId) q.set('prepId', options.prepId);
     if (options.with) q.set('with', options.with);
     const qs = q.toString();
-    return qs ? `/interview-practice?${qs}` : '/interview-practice';
+    return qs ? `/interviews/practice?${qs}` : '/interviews/practice';
   },
   // Live practice with a partner (docs/live-practice.md): sessions and "Your voice".
   livePractice: '/live-practice',

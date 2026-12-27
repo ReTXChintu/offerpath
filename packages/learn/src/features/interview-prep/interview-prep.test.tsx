@@ -1358,7 +1358,7 @@ describe('mock interviews on a prep', () => {
     const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
 
     await user.click(await screen.findByRole('button', { name: 'Practise' }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/interview-practice?prepId=p1', undefined);
+    expect(navigator.navigate).toHaveBeenCalledWith('/interviews/practice?prepId=p1', undefined);
     // The old separate entries are gone from the prep.
     expect(screen.queryByRole('button', { name: 'Start mock interview' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Practise live with a partner' })).toBeNull();

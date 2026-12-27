@@ -11,12 +11,15 @@ export interface ToastOptions {
   description?: string;
   /** Milliseconds before it hides itself (default 6s). */
   duration?: number;
+  /** One action at the right, e.g. Undo or Reopen. */
+  action?: { label: string; onClick: () => void };
 }
 
 interface ToastItem extends Required<Pick<ToastOptions, 'type' | 'title'>> {
   id: number;
   description?: string;
   duration: number;
+  action?: ToastOptions['action'];
 }
 
 let items: ToastItem[] = [];
@@ -42,6 +45,7 @@ export const toast = {
         title: options.title,
         description: options.description,
         duration: options.duration ?? 6000,
+        action: options.action,
       },
     ].slice(-5);
     emit();
@@ -94,7 +98,7 @@ export function Toaster() {
             if (!open) toast.dismiss(t.id);
           }}
         >
-          <span style={{ color: TOAST_COLOR[t.type], marginTop: 1 }}>
+          <span className="toast-icon" style={{ color: TOAST_COLOR[t.type] }}>
             <Icon name={TOAST_ICON[t.type]} size={16} />
           </span>
           <div className="flex-1">
@@ -105,6 +109,15 @@ export function Toaster() {
               </ToastPrimitive.Description>
             ) : null}
           </div>
+          {t.action ? (
+            <ToastPrimitive.Action
+              className="toast-action"
+              altText={t.action.label}
+              onClick={t.action.onClick}
+            >
+              {t.action.label}
+            </ToastPrimitive.Action>
+          ) : null}
           <ToastPrimitive.Close className="icon-btn icon-btn-sm" aria-label="Dismiss">
             <Icon name="x" size={13} />
           </ToastPrimitive.Close>

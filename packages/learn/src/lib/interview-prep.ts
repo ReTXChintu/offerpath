@@ -400,10 +400,37 @@ export const CV_MAX_BYTES = 4 * 1024 * 1024;
 const prepPath = (id: string) => `/interview-preps/${encodeURIComponent(id)}`;
 const mockPath = (id: string) => `/mock-interviews/${encodeURIComponent(id)}`;
 
+/**
+ * How ready the user is for a prep's interview, 0-100: the share of its
+ * questions answered, weighted by their average score (18 of 24 answered at
+ * 9.6/10 is 72). Null while it has no questions.
+ */
+export function prepReadiness(prep: Pick<PrepView, 'progress'>): number | null {
+  const { answered, total, averageScore } = prep.progress;
+  if (total <= 0) return null;
+  const share = Math.min(1, answered / total);
+  const quality = averageScore === null ? 1 : Math.max(0, Math.min(10, averageScore)) / 10;
+  return Math.round(share * quality * 100);
+}
+
+/** Preps whose interview is still ahead (or started within the last two hours), soonest first. */
+export function upcomingPreps<T extends Pick<PrepView, 'scheduledAt'>>(
+  preps: T[],
+  now: Date = new Date(),
+  limit = 3,
+): T[] {
+  const from = now.getTime() - 2 * 60 * 60 * 1000;
+  return preps
+    .filter((p) => new Date(p.scheduledAt).getTime() >= from)
+    .sort((a, b) => new Date(a.scheduledAt).getTime() - new Date(b.scheduledAt).getTime())
+    .slice(0, limit);
+}
+
 /** Every prep, soonest first. Polls while one is still being written. */
-export function useInterviewPreps(): UseQueryResult<PrepView[]> {
+export function useInterviewPreps(options: { enabled?: boolean } = {}): UseQueryResult<PrepView[]> {
   const api = useApi();
   return useQuery({
+    enabled: options.enabled ?? true,
     queryKey: prepKeys.list,
     queryFn: async () => (await api<{ preps: PrepView[] }>('/interview-preps')).preps,
     refetchInterval: (query) =>

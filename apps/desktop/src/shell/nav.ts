@@ -15,12 +15,17 @@ export interface NavSection {
   items: NavEntry[];
 }
 
-/** Plan section 5.2: Today; Grow; Hunt; Progress; then Agent and Settings at the bottom. */
+/*
+ * The side menu (the redesign, canvas "Desktop side menu"): Today and
+ * Calendar; then Hunt, Interviews, Learn and You; Agent and Settings at the
+ * bottom. Interviews also lists one row per upcoming interview (Shell.tsx).
+ */
+
 export const TODAY: NavEntry = {
   path: '/',
   label: 'Today',
   icon: 'home',
-  keywords: 'daily plan home',
+  keywords: 'daily plan home start my day',
 };
 
 /** Interviews, preps, own events and Google Calendar in one place (docs/calendar.md). */
@@ -31,71 +36,99 @@ export const CALENDAR: NavEntry = {
   keywords: 'google events interviews schedule reminders agenda',
 };
 
-export const GROW: NavSection = {
-  label: 'Grow',
-  items: [
-    { path: '/roadmap', label: 'Roadmap', icon: 'route', keywords: 'goal skill tree' },
-    {
-      path: '/learn',
-      label: 'Learn',
-      icon: 'learn',
-      keywords: 'playgrounds plugins lessons sql graphql streak review',
-    },
-    { path: '/practice', label: 'Practice', icon: 'practice', keywords: 'exercises coding' },
-    { path: '/recall', label: 'Recall', icon: 'brain', keywords: 'review flashcards' },
-    { path: '/interviews', label: 'Interviews', icon: 'interview', keywords: 'mock' },
-    {
-      path: '/interview-prep',
-      label: 'Interview prep',
-      icon: 'calendarPlus',
-      keywords: 'job description questions plan practise upcoming',
-    },
-    {
-      path: '/interview-practice',
-      label: 'Interview practice',
-      icon: 'mic',
-      keywords:
-        'practise mock interview voice camera ai partner friend whatsapp teams call link room live practice same room body language',
-    },
-  ],
-};
-
 export const HUNT: NavSection = {
   label: 'Hunt',
   path: '/hunt',
   items: [
-    { path: '/jobs', label: 'Jobs', icon: 'briefcase', keywords: 'search postings' },
+    {
+      path: '/review-queue',
+      label: 'Review queue',
+      icon: 'queue',
+      keywords: 'approve applications one at a time needs you waiting',
+    },
     {
       path: '/applications',
       label: 'Applications',
       icon: 'send',
-      keywords: 'approve review apply',
+      keywords: 'approve review apply sent replies',
     },
+    { path: '/jobs', label: 'Jobs', icon: 'briefcase', keywords: 'search postings' },
     { path: '/job-sites', label: 'Job sites', icon: 'globe', keywords: 'linkedin naukri profile' },
   ],
 };
 
-export const PROGRESS: NavEntry = {
-  path: '/progress',
-  label: 'Progress',
-  icon: 'progress',
-  keywords: 'skills funnel history',
+/** Interviews → Practice: every way to practise an interview (was "Interview practice"). */
+export const PRACTICE: NavEntry = {
+  path: '/interviews/practice',
+  label: 'Practice',
+  icon: 'mic',
+  keywords:
+    'interview practice practise mock interview voice camera ai partner friend whatsapp teams call link room live practice same room body language',
 };
 
-/** The portfolio site's content: settings, projects, skills, experience, tools, messages. */
-export const PORTFOLIO: NavEntry = {
-  path: '/portfolio',
-  label: 'Portfolio',
-  icon: 'layout',
-  keywords: 'site projects skills experience developer tools messages contact cloudinary mockup',
+export const INTERVIEWS: NavSection = {
+  label: 'Interviews',
+  // Every prep, upcoming and past.
+  path: '/interview-prep',
+  items: [PRACTICE],
 };
 
-export const BOTTOM: NavEntry[] = [
-  { path: '/agent', label: 'Agent', icon: 'bot', keywords: 'activity queue runs logs' },
-  { path: '/settings', label: 'Settings', icon: 'settings', keywords: 'account sources chrome' },
-];
+export const LEARN: NavSection = {
+  label: 'Learn',
+  items: [
+    {
+      path: '/learn',
+      label: 'Learn',
+      icon: 'learn',
+      keywords: 'playgrounds plugins lessons sql graphql streak tracks',
+    },
+    {
+      path: '/review',
+      label: 'Review',
+      icon: 'review',
+      keywords: 'recall flashcards mistakes spaced repetition due',
+    },
+    {
+      path: '/exercises',
+      label: 'Exercises',
+      icon: 'practice',
+      keywords: 'coding practice projects challenges missions',
+    },
+    { path: '/roadmap', label: 'Roadmap', icon: 'flag', keywords: 'goal skill tree path' },
+  ],
+};
 
-/** Pages reached from other pages (and the palette) rather than the sidebar. */
+export const YOU: NavSection = {
+  label: 'You',
+  items: [
+    { path: '/progress', label: 'Progress', icon: 'progress', keywords: 'skills funnel history' },
+    {
+      path: '/portfolio',
+      label: 'Portfolio',
+      icon: 'layout',
+      keywords:
+        'site projects skills experience developer tools messages contact cloudinary mockup',
+    },
+  ],
+};
+
+export const AGENT: NavEntry = {
+  path: '/agent',
+  label: 'Agent',
+  icon: 'bot',
+  keywords: 'activity queue runs logs',
+};
+
+export const SETTINGS: NavEntry = {
+  path: '/settings',
+  label: 'Settings',
+  icon: 'settings',
+  keywords: 'account sources chrome appearance theme large text auto-apply',
+};
+
+export const BOTTOM: NavEntry[] = [AGENT, SETTINGS];
+
+/** Pages reached from other pages (and the palette) rather than the side menu. */
 export const MORE: NavEntry[] = [
   {
     path: '/interview-prep/new',
@@ -103,7 +136,15 @@ export const MORE: NavEntry[] = [
     icon: 'plus',
     keywords: 'new interview prep job description',
   },
+  {
+    path: '/interview-prep',
+    label: 'All interview preps',
+    icon: 'calendarPlus',
+    keywords: 'interviews upcoming past questions plan',
+  },
+  { path: '/interviews', label: 'Mock interviews', icon: 'interview', keywords: 'mock classic' },
   { path: '/hunt', label: 'Hunt overview', icon: 'dashboard', keywords: 'dashboard' },
+  { path: '/learn/path', label: 'Learn path', icon: 'route', keywords: 'path next interview' },
   // The old Learn, until the new one replaces it (plan phase 8).
   {
     path: '/learn-classic',
@@ -117,20 +158,57 @@ export const MORE: NavEntry[] = [
   { path: '/about', label: 'About and updates', icon: 'info', keywords: 'version update' },
 ];
 
-/** Whether a sidebar entry is the current page (sub-pages count: /jobs/42 → Jobs). */
-/** Pages that belong to a sidebar entry without sharing its path. */
-const ALSO: Record<string, string[]> = {
-  '/learn-classic': ['/concept'],
-  '/practice': ['/exercise', '/project', '/challenge', '/mission'],
-  '/interview-prep': [],
-  '/interview-practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
+/** Old paths and where they live now (change 9: the renames). Both routers redirect them. */
+export const RENAMED: Record<string, string> = {
+  '/practice': '/exercises',
+  '/recall': '/review',
+  '/interview-practice': '/interviews/practice',
 };
 
+/** Pages that belong to a menu entry without sharing its path. */
+const ALSO: Record<string, string[]> = {
+  '/learn': ['/learn-classic', '/concept'],
+  '/exercises': ['/exercise', '/project', '/challenge', '/mission'],
+  '/interviews/practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
+  '/review-queue': [],
+};
+
+/** Paths that must not light up a parent entry (Practice lives under /interviews). */
+const NOT_UNDER: Record<string, string[]> = {
+  '/interview-prep': ['/interview-prep/new'],
+};
+
+/** Whether a menu entry is the current page (sub-pages count: /jobs/42 → Jobs). */
 export function isActive(entryPath: string, current: string): boolean {
   if (entryPath === '/') return current === '/';
+  if (NOT_UNDER[entryPath]?.includes(current)) return false;
   return [entryPath, ...(ALSO[entryPath] ?? [])].some(
     (p) => current === p || current.startsWith(`${p}/`),
   );
+}
+
+/** Every entry, for the palette and the top bar's crumb. */
+export const ALL_ENTRIES: NavEntry[] = [
+  TODAY,
+  CALENDAR,
+  ...HUNT.items,
+  ...INTERVIEWS.items,
+  ...LEARN.items,
+  ...YOU.items,
+  ...BOTTOM,
+  ...MORE,
+];
+
+/** The current page's name for the top bar ("Review queue", "Settings"). */
+export function crumbFor(path: string): string {
+  const exact = ALL_ENTRIES.find((e) => e.path === path);
+  if (exact) return exact.label;
+  const owner = ALL_ENTRIES.filter((e) => e.path !== '/' && isActive(e.path, path)).sort(
+    (a, b) => b.path.length - a.path.length,
+  )[0];
+  if (owner) return owner.label;
+  if (path.startsWith('/interview-prep/')) return 'Interview';
+  return '';
 }
 
 /** Pages that own the whole content area: editors, the terminal, a live interview, onboarding. */
@@ -139,7 +217,8 @@ export function isFullBleed(path: string): boolean {
     /^\/(exercise|project|challenge|mission)\/[^/]+$/.test(path) ||
     // A Learn step: /learn/:pluginId/:lessonId[/:stepId].
     /^\/learn\/(?!plugins$|path$|progress$)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
-    /^\/interviews\/[^/]+$/.test(path) ||
+    // A mock interview session; /interviews/practice is the Practice hub, a page.
+    /^\/interviews\/(?!practice$)[^/]+$/.test(path) ||
     path === '/onboarding'
   );
 }

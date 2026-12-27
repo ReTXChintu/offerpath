@@ -1,9 +1,12 @@
 import {
-  AgentStatusBar,
+  AgentPill,
+  ClaudeStatusText,
   NotificationBell,
   UpdateBanner,
+  isAgentRunning,
   syncLabel,
   useAboutInfo,
+  useAgentStatus,
   useDashboard,
   useRemoteStatus,
   useSetupStatus,
@@ -11,11 +14,20 @@ import {
   useSyncStatus,
   useUpdateCheck,
 } from '@offerpath/hunt';
-import { AssistantButton, AssistantProvider, ComingUp } from '@offerpath/learn';
+import {
+  AssistantProvider,
+  ComingUp,
+  prepReadiness,
+  upcomingPreps,
+  useAssistant,
+  useInterviewPreps,
+  type PrepView,
+} from '@offerpath/learn';
 import { usePortfolioUnread } from '@offerpath/portfolio';
 import {
   AppShell,
   CommandPalette,
+  Dot,
   Icon,
   Kbd,
   NavGroup,
@@ -23,37 +35,41 @@ import {
   Sidebar,
   SidebarBrand,
   StatusPill,
-  ThemeToggle,
   TopBar,
   useCommandPaletteShortcut,
   useTheme,
   type Command,
 } from '@offerpath/ui';
+import { invoke } from '@tauri-apps/api/core';
 import { Outlet, useRouter, useRouterState } from '@tanstack/react-router';
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+
+import { isTauri } from '../tauri';
 
 import {
-  BOTTOM,
+  AGENT,
   CALENDAR,
-  GROW,
   HUNT,
+  INTERVIEWS,
+  LEARN,
   MORE,
-  PORTFOLIO,
-  PROGRESS,
+  SETTINGS,
   TODAY,
+  YOU,
+  crumbFor,
   isActive,
   isFullBleed,
   type NavEntry,
 } from './nav';
-import { invoke } from '@tauri-apps/api/core';
-
-import { isTauri } from '../tauri';
-
 import { NavLink, toHref } from './NavLink';
 
 const isMac = typeof navigator !== 'undefined' && /mac/i.test(navigator.platform);
 
-/** The desktop's frame: sidebar, top bar, the page, the agent's status bar. */
+/**
+ * The desktop's frame (the redesign): the side menu in five groups, the top
+ * bar (where you are, Ctrl+K, the live agent pill, Claude, alerts), the page
+ * at full width, and Ask Offerpath (Ctrl+J) as a side panel at the right.
+ */
 export function Shell() {
   const router = useRouter();
   const path = useRouterState({ select: (s) => s.location.pathname });
@@ -74,10 +90,9 @@ export function Shell() {
   return (
     <AssistantProvider>
       <AppShell
-        sidebar={<AppSidebar path={path} />}
-        topbar={<AppTopBar onOpenPalette={() => setPaletteOpen(true)} />}
+        sidebar={<SideMenu path={path} />}
+        topbar={<AppTopBar path={path} onOpenPalette={() => setPaletteOpen(true)} />}
         banner={<UpdateBanner />}
-        statusbar={<AgentStatusBar />}
         flush={isFullBleed(path)}
       >
         <Outlet />
@@ -88,7 +103,19 @@ export function Shell() {
   );
 }
 
-function Item({ entry, path, badge }: { entry: NavEntry; path: string; badge?: number }) {
+function Item({
+  entry,
+  path,
+  badge,
+  badgeTone,
+  note,
+}: {
+  entry: NavEntry;
+  path: string;
+  badge?: number | string;
+  badgeTone?: 'gold' | 'neutral';
+  note?: ReactNode;
+}) {
   return (
     <NavItem
       href={toHref(entry.path)}
@@ -96,35 +123,96 @@ function Item({ entry, path, badge }: { entry: NavEntry; path: string; badge?: n
       label={entry.label}
       active={isActive(entry.path, path)}
       badge={badge}
+      badgeTone={badgeTone}
+      note={note}
       link={NavLink}
     />
   );
 }
 
-function AppSidebar({ path }: { path: string }) {
+/** "16:00" today, "Tomorrow", else "30 Dec". */
+function when(at: Date, now: Date): string {
+  const day = (d: Date) => new Date(d.getFullYear(), d.getMonth(), d.getDate()).getTime();
+  const diff = Math.round((day(at) - day(now)) / 86_400_000);
+  if (diff === 0)
+    return at.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit', hour12: false });
+  if (diff === 1) return 'Tomorrow';
+  return at.toLocaleDateString(undefined, { day: 'numeric', month: 'short' });
+}
+
+/** The upcoming interviews of a signed-in desktop, as menu rows. */
+export function useInterviewRows(enabled: boolean) {
+  const preps = useInterviewPreps({ enabled });
+  return useMemo(() => {
+    const now = new Date();
+    return upcomingPreps(preps.data ?? [], now).map((prep: PrepView) => {
+      const at = new Date(prep.scheduledAt);
+      const readiness = prepReadiness(prep);
+      const soon = at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
+      const name = prep.company ?? prep.role ?? 'Interview';
+      return {
+        id: prep.id,
+        path: `/interview-prep/${encodeURIComponent(prep.id)}`,
+        label: `${name} · ${when(at, now)}`,
+        readiness,
+        soon,
+        name,
+      };
+    });
+  }, [preps.data]);
+}
+
+function AskButton() {
+  const assistant = useAssistant();
+  if (!assistant) return null;
+  return (
+    <button
+      type="button"
+      className="nav-ask"
+      aria-pressed={assistant.open}
+      aria-keyshortcuts={isMac ? 'Meta+J' : 'Control+J'}
+      onClick={() => assistant.setOpen(!assistant.open)}
+    >
+      <Icon name="sparkles" />
+      <span>Ask Offerpath</span>
+      <span className="nav-ask-kbd">{isMac ? '⌘J' : 'Ctrl J'}</span>
+    </button>
+  );
+}
+
+function SideMenu({ path }: { path: string }) {
   const dashboard = useDashboard();
   const about = useAboutInfo();
   const update = useUpdateCheck();
   const sync = useSyncStatus();
+  const agent = useAgentStatus();
+  const signedIn = !!sync.data?.configured;
   // The portfolio lives in the account: ask only once this desktop is signed in.
-  const unread = usePortfolioUnread({ enabled: !!sync.data?.configured });
+  const unread = usePortfolioUnread({ enabled: signedIn });
+  const interviews = useInterviewRows(signedIn);
   const d = dashboard.data;
   // Applications waiting for the user: approvals plus questions / manual steps.
   const waiting = d ? d.total.awaitingApproval + d.total.manualAction + d.total.waitingForUser : 0;
+  const working = agent.data ? isAgentRunning(agent.data.state) : false;
 
   return (
     <Sidebar
+      label="Offerpath"
       footer={
         <>
-          {BOTTOM.map((entry) => (
-            <Item key={entry.path} entry={entry} path={path} />
-          ))}
-          <NavLink
-            href="/about"
-            className="row items-center g2 t-caption"
-            style={{ padding: '8px 10px 0', textDecoration: 'none' }}
-            title="About Offerpath"
-          >
+          <Item
+            entry={AGENT}
+            path={path}
+            note={
+              working ? (
+                <span className="nav-note is-ok">
+                  ● {agent.data?.paused ? 'paused' : 'working'}
+                </span>
+              ) : undefined
+            }
+          />
+          <Item entry={SETTINGS} path={path} />
+          <NavLink href="/about" className="nav-version" title="About Offerpath">
             <span>{about.data ? `v${about.data.version}` : 'About'}</span>
             {update.data?.available ? (
               <span className="dot dot-sm dot-primary" title="Update available" />
@@ -134,40 +222,70 @@ function AppSidebar({ path }: { path: string }) {
       }
     >
       <SidebarBrand href="#/" />
+      <AskButton />
       <Item entry={TODAY} path={path} />
       <Item entry={CALENDAR} path={path} />
-      <NavGroup label={GROW.label}>
-        {GROW.items.map((entry) => (
-          <Item key={entry.path} entry={entry} path={path} />
-        ))}
-      </NavGroup>
-      <NavGroup label={HUNT.label} href={HUNT.path ? toHref(HUNT.path) : undefined} link={NavLink}>
+      <NavGroup label={HUNT.label} href={toHref(HUNT.path!)} link={NavLink}>
         {HUNT.items.map((entry) => (
           <Item
             key={entry.path}
             entry={entry}
             path={path}
-            badge={entry.path === '/applications' ? waiting : undefined}
+            badge={entry.path === '/review-queue' ? waiting : undefined}
           />
         ))}
       </NavGroup>
-      <div className="app-nav-group">
-        <Item entry={PORTFOLIO} path={path} badge={unread} />
-        <Item entry={PROGRESS} path={path} />
-      </div>
+      <NavGroup label={INTERVIEWS.label} href={toHref(INTERVIEWS.path!)} link={NavLink}>
+        {interviews.map((row) => (
+          <NavItem
+            key={row.id}
+            href={toHref(row.path)}
+            icon="dot"
+            iconTone={row.soon ? 'gold' : 'muted'}
+            label={row.label}
+            title={
+              row.readiness === null
+                ? `${row.name}: no practice questions yet`
+                : `${row.name}: ${row.readiness}% ready`
+            }
+            active={path === row.path || path.startsWith(`${row.path}/`)}
+            badge={row.readiness === null ? undefined : `${row.readiness}%`}
+            badgeTone={row.soon ? 'gold' : 'neutral'}
+            link={NavLink}
+          />
+        ))}
+        {INTERVIEWS.items.map((entry) => (
+          <Item key={entry.path} entry={entry} path={path} />
+        ))}
+      </NavGroup>
+      <NavGroup label={LEARN.label}>
+        {LEARN.items.map((entry) => (
+          <Item key={entry.path} entry={entry} path={path} />
+        ))}
+      </NavGroup>
+      <NavGroup label={YOU.label}>
+        {YOU.items.map((entry) => (
+          <Item
+            key={entry.path}
+            entry={entry}
+            path={path}
+            badge={entry.path === '/portfolio' ? unread : undefined}
+            badgeTone="neutral"
+          />
+        ))}
+      </NavGroup>
     </Sidebar>
   );
 }
 
-function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
+function AppTopBar({ path, onOpenPalette }: { path: string; onOpenPalette: () => void }) {
   const sync = useSyncStatus();
   const remote = useRemoteStatus();
   const syncState = syncLabel(sync.data);
-  const tone =
-    syncState.tone === 'success' ? 'success' : syncState.tone === 'warning' ? 'warning' : 'neutral';
   const r = remote.data;
   return (
     <TopBar
+      crumb={crumbFor(path)}
       left={
         <button
           type="button"
@@ -176,7 +294,7 @@ function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
           aria-label="Search pages and actions"
           aria-keyshortcuts={isMac ? 'Meta+K' : 'Control+K'}
         >
-          <Icon name="search" size={15} />
+          <Icon name="search" size={16} />
           <span className="flex-1" style={{ textAlign: 'left' }}>
             Search or jump to…
           </span>
@@ -185,28 +303,27 @@ function AppTopBar({ onOpenPalette }: { onOpenPalette: () => void }) {
       }
       right={
         <>
-          <NavLink href="/settings" style={{ textDecoration: 'none' }}>
-            <StatusPill tone={tone} title="Sync with your account">
-              {syncState.text}
-            </StatusPill>
-          </NavLink>
-          {r?.configured ? (
+          <AgentPill />
+          <ClaudeStatusText />
+          {/* Sync and reachability show only when something is wrong. */}
+          {syncState.tone === 'warning' ? (
             <NavLink href="/settings" style={{ textDecoration: 'none' }}>
-              <StatusPill
-                tone={r.connected ? 'success' : 'warning'}
-                title={
-                  r.connected
-                    ? 'Your phone and the web can reach this desktop'
-                    : (r.lastError ?? 'Not connected to the server')
-                }
-              >
-                {r.connected ? 'Desktop online' : 'Desktop offline'}
+              <StatusPill tone="warning" title="Sync with your account">
+                {syncState.text}
               </StatusPill>
             </NavLink>
           ) : null}
-          <AssistantButton />
+          {r?.configured && !r.connected ? (
+            <NavLink
+              href="/settings"
+              className="status-text"
+              title={r.lastError ?? 'Your phone and the web cannot reach this desktop'}
+            >
+              <Dot tone="warning" size="sm" />
+              Phone and web can&apos;t reach this desktop
+            </NavLink>
+          ) : null}
           <NotificationBell />
-          <ThemeToggle />
         </>
       }
     />
@@ -221,8 +338,11 @@ function AppCommandPalette({
   onOpenChange: (open: boolean) => void;
 }) {
   const router = useRouter();
-  const { setPreference } = useTheme();
+  const assistant = useAssistant();
+  const { setPreference, textSize, setTextSize } = useTheme();
   const start = useStartJobHunt();
+  const sync = useSyncStatus();
+  const interviews = useInterviewRows(!!sync.data?.configured);
   const commands = useMemo<Command[]>(() => {
     const go = (entry: NavEntry, group: string): Command => ({
       id: `go:${entry.path}`,
@@ -235,44 +355,83 @@ function AppCommandPalette({
     return [
       go(TODAY, 'Go to'),
       go(CALENDAR, 'Go to'),
-      ...GROW.items.map((e) => go(e, 'Grow')),
       ...HUNT.items.map((e) => go(e, 'Hunt')),
-      go(PORTFOLIO, 'Go to'),
-      go(PROGRESS, 'Go to'),
-      ...BOTTOM.map((e) => go(e, 'Go to')),
+      ...interviews.map((row): Command => ({
+        id: `go:${row.path}`,
+        label: `${row.name} interview workspace`,
+        group: 'Interviews',
+        icon: 'interview',
+        keywords: 'interview prep workspace questions',
+        hint: row.readiness === null ? undefined : `${row.readiness}% ready`,
+        onSelect: () => router.history.push(row.path),
+      })),
+      ...INTERVIEWS.items.map((e) => go(e, 'Interviews')),
+      ...LEARN.items.map((e) => go(e, 'Learn')),
+      ...YOU.items.map((e) => go(e, 'You')),
+      go(AGENT, 'Go to'),
+      go(SETTINGS, 'Go to'),
       ...MORE.map((e) => go(e, 'More')),
       {
         id: 'action:start-hunt',
         label: 'Start a job hunt',
-        group: 'Actions',
+        group: 'Do',
         icon: 'play',
         keywords: 'run agent search apply',
         onSelect: () => start.mutate({}),
       },
       {
-        id: 'theme:light',
-        label: 'Theme: light',
-        group: 'Actions',
-        icon: 'sun',
-        onSelect: () => setPreference('light'),
+        id: 'action:ask',
+        label: 'Ask Offerpath',
+        group: 'Do',
+        icon: 'sparkles',
+        hint: isMac ? '⌘J' : 'Ctrl J',
+        keywords: 'assistant chat help',
+        onSelect: () => assistant?.setOpen(true),
       },
       {
         id: 'theme:dark',
         label: 'Theme: dark',
-        group: 'Actions',
+        group: 'Appearance',
         icon: 'moon',
         onSelect: () => setPreference('dark'),
       },
       {
+        id: 'theme:light',
+        label: 'Theme: light',
+        group: 'Appearance',
+        icon: 'sun',
+        onSelect: () => setPreference('light'),
+      },
+      {
         id: 'theme:system',
-        label: 'Theme: follow the system',
-        group: 'Actions',
+        label: 'Theme: match the system',
+        group: 'Appearance',
         icon: 'monitor',
         onSelect: () => setPreference('system'),
       },
+      {
+        id: 'text:size',
+        label: textSize === 'large' ? 'Text size: normal' : 'Text size: large',
+        group: 'Appearance',
+        icon: 'eye',
+        keywords: 'large text bigger font zoom',
+        onSelect: () => setTextSize(textSize === 'large' ? 'normal' : 'large'),
+      },
     ];
-  }, [router, setPreference, start]);
-  return <CommandPalette open={open} onOpenChange={onOpenChange} commands={commands} />;
+  }, [router, setPreference, start, assistant, interviews, textSize, setTextSize]);
+  const ask = useCallback(
+    (query: string) =>
+      assistant
+        ? {
+            label: `Ask Offerpath about “${query}”`,
+            icon: 'sparkles' as const,
+            hint: isMac ? '⌘J' : 'Ctrl J',
+            onSelect: () => assistant.ask(query),
+          }
+        : null,
+    [assistant],
+  );
+  return <CommandPalette open={open} onOpenChange={onOpenChange} commands={commands} ask={ask} />;
 }
 
 /** A system notification through the Rust side (tauri-plugin-notification). */

@@ -20,7 +20,7 @@ const KIND_COLOR = {
   continue: 'var(--primary-hover)',
   review: 'var(--warning)',
   added: 'var(--primary-hover)',
-  interview: 'var(--highlight)',
+  interview: 'var(--needs-you-text)',
   next: 'var(--text-secondary)',
 } as const;
 
