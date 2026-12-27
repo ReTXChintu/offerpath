@@ -31,13 +31,13 @@ const user = {
 const auth = () => ({ Authorization: `Bearer ${accessToken}` });
 
 const REPLY = {
-  reply: "Added exponential backoff to today's learning.",
+  reply: "Added salary negotiation to today's learning.",
   actions: [
     {
       type: 'ADD_TO_TODAY',
-      topic: 'Exponential backoff',
+      topic: 'Salary negotiation',
       minutes: 20,
-      note: 'Retries on 429 and 5xx with growing waits and jitter.',
+      note: 'Research the range, anchor high, and practise the conversation.',
     },
   ],
 };
@@ -135,7 +135,7 @@ describe('the assistant', () => {
         .post('/api/v1/assistant/messages')
         .set(auth())
         .send({
-          message: 'Add exponential backoff to my learning today',
+          message: 'Add salary negotiation to my learning today',
           page: 'Interview prep',
           screen: 'Q1: retries',
         })
@@ -148,7 +148,7 @@ describe('the assistant', () => {
           {
             type: 'ADD_TO_TODAY',
             ok: true,
-            summary: 'Added "Exponential backoff" to today\'s learning (20 min).',
+            summary: 'Added "Salary negotiation" to today\'s learning (20 min).',
             link: { page: 'today' },
           },
         ],
@@ -159,13 +159,13 @@ describe('the assistant', () => {
       expect(jobs[0]!.system).toContain('Q1: retries');
 
       const today = (await http.get('/api/v1/routines/today').set(auth()).expect(200)).body;
-      const added = today.items.find((i: { title: string }) => i.title === 'Exponential backoff');
+      const added = today.items.find((i: { title: string }) => i.title === 'Salary negotiation');
       expect(added).toMatchObject({ kind: 'LEARN', minutes: 20, addedBy: 'assistant' });
 
       const replanned = (await http.post('/api/v1/routines/regenerate').set(auth()).expect(200))
         .body;
       expect(replanned.items.map((i: { title: string }) => i.title)).toContain(
-        'Exponential backoff',
+        'Salary negotiation',
       );
 
       const thread = await http.get('/api/v1/assistant/messages').set(auth()).expect(200);
