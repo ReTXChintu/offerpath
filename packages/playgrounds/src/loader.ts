@@ -5,6 +5,7 @@ import {
   lessonSchema,
   manifestSchema,
   stepKindSchema,
+  stepTestsSchema,
   type CheckSpec,
   type Lesson,
   type Plugin,
@@ -60,6 +61,24 @@ export function parseCheckSpec(value: string | undefined): CheckSpec | undefined
 }
 
 const STEP_FILE = /^(starter|solution)\.[a-z0-9]+$/;
+/** The file with a step's checks, by its check type: not an extra file. */
+const checksFile = (check: CheckSpec | undefined) =>
+  check?.type === 'tests' ? 'tests.json' : 'checks.js';
+
+/** Problems with a `tests.json`, or none. */
+function testsProblems(text: string | undefined, where: string): string[] {
+  if (text === undefined) return [`${where}: "check: tests" needs a tests.json`];
+  let json: unknown;
+  try {
+    json = JSON.parse(text);
+  } catch (e) {
+    return [`${where}: tests.json is not valid JSON: ${(e as Error).message}`];
+  }
+  const r = stepTestsSchema.safeParse(json);
+  if (!r.success) return zodProblems(r.error, `${where} tests.json`);
+  if (r.data.every((t) => t.stretch)) return [`${where}: tests.json needs a test that is not a stretch goal`];
+  return [];
+}
 
 function zodProblems(error: ZodError, where: string): string[] {
   return error.issues.map((i) => `${where}: ${i.path.join('.') || '(root)'}: ${i.message}`);
@@ -137,17 +156,18 @@ export function loadPlugin(files: PluginFiles): Plugin {
         stepFiles.delete(block.id);
         const starter = Object.entries(bag).find(([n]) => n.startsWith('starter.'))?.[1];
         const solution = Object.entries(bag).find(([n]) => n.startsWith('solution.'))?.[1];
-        const checks = bag['checks.js'];
-        const extra: Record<string, string> = {};
-        for (const [name, text] of Object.entries(bag)) {
-          if (!STEP_FILE.test(name) && name !== 'checks.js') extra[name] = text;
-        }
         const kind = stepKindSchema.safeParse(asString(block.meta.kind) ?? 'read');
         let check: CheckSpec | undefined;
         try {
           check = parseCheckSpec(asString(block.meta.check));
         } catch {
           problems.push(`${where}: unknown check "${asString(block.meta.check)}"`);
+        }
+        const checksName = checksFile(check);
+        const checks = bag[checksName];
+        const extra: Record<string, string> = {};
+        for (const [name, text] of Object.entries(bag)) {
+          if (!STEP_FILE.test(name) && name !== checksName) extra[name] = text;
         }
         const s = block.sections;
         const variants = [
@@ -157,7 +177,7 @@ export function loadPlugin(files: PluginFiles): Plugin {
           .map(([vdir, vbag]) => {
             const vextra: Record<string, string> = {};
             for (const [name, text] of Object.entries(vbag)) {
-              if (!STEP_FILE.test(name) && name !== 'checks.js' && name !== 'variant.md')
+              if (!STEP_FILE.test(name) && name !== checksName && name !== 'variant.md')
                 vextra[name] = text;
             }
             return {
@@ -165,7 +185,7 @@ export function loadPlugin(files: PluginFiles): Plugin {
               task: vbag['variant.md']?.trim() || undefined,
               starter: Object.entries(vbag).find(([n]) => n.startsWith('starter.'))?.[1],
               solution: Object.entries(vbag).find(([n]) => n.startsWith('solution.'))?.[1],
-              checks: vbag['checks.js'],
+              checks: vbag[checksName],
               extra: vextra,
             };
           });
@@ -191,6 +211,7 @@ export function loadPlugin(files: PluginFiles): Plugin {
           solution,
           checks,
           extra,
+          medals: block.meta.medals === true,
           formerIds: asList(block.meta.formerIds),
           variants,
           contentHash: contentHash(s.task, starter, solution, checks, asString(block.meta.check)),
@@ -208,6 +229,12 @@ export function loadPlugin(files: PluginFiles): Plugin {
           if (step.check?.type === 'script' && !step.checks) {
             problems.push(`${where}: "check: script" needs a checks.js`);
           }
+          if (step.check?.type === 'tests') {
+            problems.push(...testsProblems(step.checks, where));
+            for (const v of step.variants)
+              if (v.checks !== undefined)
+                problems.push(...testsProblems(v.checks, `${where} variant ${v.id}`));
+          }
           if (!step.hints.length) problems.push(`${where}: needs at least one hint`);
         }
         if (step.variants.length && step.kind !== 'code') {
@@ -215,6 +242,9 @@ export function loadPlugin(files: PluginFiles): Plugin {
         }
         if (new Set(step.variants.map((v) => v.id)).size !== step.variants.length) {
           problems.push(`${where}: two review variants have the same id`);
+        }
+        if (step.medals && step.kind !== 'code') {
+          problems.push(`${where}: only code steps have medals`);
         }
         if (step.kind === 'predict' && (step.answer === undefined || !step.choices.length)) {
           problems.push(`${where}: a predict step needs choices and "answer:"`);

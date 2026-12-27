@@ -1,0 +1,25 @@
+[
+  {
+    "name": "Finds the dinner that came twice",
+    "code": "equal(findRepeats([{ id: 's1', ref: 'UPI88', amount: 450 }], [{ id: 'e1', ref: 'UPI88', amount: 450 }, { id: 'e2', ref: 'UPI91', amount: 120 }]), ['e1']);"
+  },
+  {
+    "name": "Same ref, other amount: not a repeat",
+    "code": "equal(findRepeats([{ id: 's1', ref: 'A', amount: 100 }], [{ id: 'e1', ref: 'A', amount: 101 }]), []);"
+  },
+  {
+    "name": "Keeps the order the emails arrived",
+    "code": "equal(findRepeats([{ id: 's1', ref: 'B', amount: 2 }, { id: 's2', ref: 'A', amount: 1 }], [{ id: 'e1', ref: 'A', amount: 1 }, { id: 'e2', ref: 'B', amount: 2 }]), ['e1', 'e2']);"
+  },
+  {
+    "name": "No messages at all",
+    "code": "equal(findRepeats([], []), []);"
+  },
+  {
+    "name": "Two years of messages: 30,000 SMS and 30,000 emails, in under 1.5 seconds.",
+    "code": "const r = findRepeats(__sms, __emails); equal(r.length, 10000); equal(r[0], 'e0');",
+    "setup": "var __sms = Array.from({ length: 30000 }, (_, i) => ({ id: 's' + i, ref: 'R' + i, amount: i % 900 }));\n                var __emails = Array.from({ length: 30000 }, (_, i) => ({ id: 'e' + i, ref: 'R' + (i + 20000), amount: (i + 20000) % 900 }));",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

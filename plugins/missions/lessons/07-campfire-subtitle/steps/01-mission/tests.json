@@ -1,0 +1,33 @@
+[
+  {
+    "name": "Inside a line",
+    "code": "equal(lineAt([{ start: 1, end: 3, text: 'Hi' }, { start: 5, end: 8, text: 'Run!' }], 6), 'Run!');"
+  },
+  {
+    "name": "In a silence",
+    "code": "equal(lineAt([{ start: 1, end: 3, text: 'Hi' }, { start: 5, end: 8, text: 'Run!' }], 4), null);"
+  },
+  {
+    "name": "The first moment counts",
+    "code": "equal(lineAt([{ start: 1, end: 3, text: 'Hi' }], 1), 'Hi');"
+  },
+  {
+    "name": "The last one doesn’t",
+    "code": "equal(lineAt([{ start: 1, end: 3, text: 'Hi' }], 3), null);"
+  },
+  {
+    "name": "No subtitles",
+    "code": "equal(lineAt([], 10), null);"
+  },
+  {
+    "name": "Before the first line",
+    "code": "equal(lineAt([{ start: 5, end: 8, text: 'Run!' }], 0), null);"
+  },
+  {
+    "name": "One long drag: 20,000 lookups in 20,000 lines, in under 1.5 seconds.",
+    "code": "for (let i = 0; i < 20000; i++) { if (lineAt(__lines, i * 2 + 0.5) !== 'L' + i) throw new Error('wrong line at ' + (i * 2 + 0.5)); }",
+    "setup": "var __lines = Array.from({ length: 20000 }, (_, i) => ({ start: i * 2, end: i * 2 + 1, text: 'L' + i }));",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

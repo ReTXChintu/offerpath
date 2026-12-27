@@ -1,0 +1,24 @@
+[
+  {
+    "name": "One dinner for two",
+    "code": "equal(settle([{ by: 'Asha', amount: 100, among: ['Asha', 'Ravi'] }]), [{ from: 'Ravi', to: 'Asha', amount: 50 }]);"
+  },
+  {
+    "name": "Nothing spent",
+    "code": "equal(settle([]), []);"
+  },
+  {
+    "name": "Already even: no payments",
+    "code": "equal(settle([{ by: 'A', amount: 20, among: ['A', 'B'] }, { by: 'B', amount: 20, among: ['A', 'B'] }]), []);"
+  },
+  {
+    "name": "Everyone ends up even",
+    "code": "const left = { A: 50, B: -10, C: -40 };\n               const pays = settle([{ by: 'A', amount: 90, among: ['A', 'B', 'C'] }, { by: 'B', amount: 60, among: ['B', 'C'] }, { by: 'C', amount: 30, among: ['A', 'B', 'C'] }]);\n               for (const p of pays) { if (!(p.amount > 0)) throw new Error('a payment must be more than 0'); left[p.from] += p.amount; left[p.to] -= p.amount; }\n               equal(left, { A: 0, B: 0, C: 0 });"
+  },
+  {
+    "name": "As few transfers as people minus one, however many expenses there were.",
+    "code": "const left = Object.fromEntries(__who.map((w) => [w, 0]));\n               for (const e of __trip) { left[e.by] += e.amount; for (const w of e.among) left[w] -= e.amount / 5; }\n               const pays = settle(__trip); for (const p of pays) { left[p.from] += p.amount; left[p.to] -= p.amount; }\n               equal(left, { A: 0, B: 0, C: 0, D: 0, E: 0 });\n               if (pays.length > 4) throw new Error(pays.length + ' transfers, 4 are enough');",
+    "setup": "var __who = ['A', 'B', 'C', 'D', 'E'];\n                var __trip = Array.from({ length: 200 }, (_, i) => ({ by: __who[(i * i) % 5], amount: 50 * ((i % 7) + 1), among: __who }));",
+    "stretch": true
+  }
+]

@@ -79,5 +79,7 @@ export function asCheckResults(value: unknown): CheckResult[] {
       ...(typeof r.got === 'string' ? { got: r.got } : {}),
       ...(typeof r.message === 'string' && r.message ? { message: r.message } : {}),
       ...(typeof r.info === 'string' ? { info: r.info } : {}),
+      ...(r.stretch === true ? { stretch: true } : {}),
+      ...(typeof r.ms === 'number' ? { ms: r.ms } : {}),
     }));
 }

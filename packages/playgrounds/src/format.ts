@@ -91,13 +91,37 @@ export type StepKind = z.infer<typeof stepKindSchema>;
  * - `result` / `result ordered`: compare the result rows with the solution's (wasm-sql).
  * - `script`: the step's `checks.js` runs in the sandbox with the learner's code.
  * - `lib`: the plugin library's own `check(stepId, code)` runs (wasm-js).
+ * - `tests`: the step's `tests.json`, a list of named tests, each with its own
+ *   time limit (wasm-js; the missions plugin). See `stepTestSchema`.
  */
 export const checkSpecSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('result'), ordered: z.boolean().default(false) }),
   z.object({ type: z.literal('script') }),
   z.object({ type: z.literal('lib') }),
+  z.object({ type: z.literal('tests') }),
 ]);
 export type CheckSpec = z.infer<typeof checkSpecSchema>;
+
+/**
+ * One test of a `check: tests` step (`tests.json` is an array of them). The
+ * learner's code runs first; then each test's `code` runs as statements (it
+ * may `await`) with `equal(actual, expected)` at hand, and throws to fail.
+ * - `setup` prepares data before the test's clock starts; what it declares with `var` is global.
+ * - `limitMs` is how long `code` may take (1 s by default): past it the test
+ *   is red ("Too slow"), and the tests after it are not run.
+ * - `stretch` marks a harder goal (speed, usually): it runs only once every
+ *   other test passes, and does not block the pass. Green, it earns a step
+ *   with medals its silver (`loop/medals.ts`).
+ */
+export const stepTestSchema = z.object({
+  name: z.string().min(1).max(200),
+  code: z.string().min(1),
+  setup: z.string().optional(),
+  limitMs: z.number().int().min(50).max(30_000).optional(),
+  stretch: z.boolean().optional(),
+});
+export type StepTest = z.infer<typeof stepTestSchema>;
+export const stepTestsSchema = z.array(stepTestSchema).min(1);
 
 /**
  * A small variant of a code step for spaced review (`steps/<NN-id>/variants/<NN-id>/`):
@@ -111,7 +135,7 @@ export const stepVariantSchema = z.object({
   task: z.string().optional(),
   starter: z.string(),
   solution: z.string(),
-  /** Its own checks.js; the step's when absent. */
+  /** Its own checks.js (or tests.json); the step's when absent. */
   checks: z.string().optional(),
   /** Extra files (e.g. variables.json), over the step's own. */
   extra: z.record(z.string()).default({}),
@@ -145,10 +169,17 @@ export const stepSchema = z.object({
   check: checkSpecSchema.optional(),
   starter: z.string().optional(),
   solution: z.string().optional(),
-  /** Script check source (`checks.js`), when `check.type` is `script`. */
+  /** Script check source (`checks.js`) for `check: script`; the tests (`tests.json`) for `check: tests`. */
   checks: z.string().optional(),
   /** Extra values the plugin's library reads, e.g. GraphQL variables as JSON. */
   extra: z.record(z.string()).default({}),
+  /**
+   * Medals (bronze, silver, gold) for this step, as daily missions have:
+   * bronze for a pass, silver with every stretch check green too, gold for
+   * silver again three or more days later, from the starter and without help
+   * (`loop/medals.ts`). Kept on the server with the step's progress.
+   */
+  medals: z.boolean().default(false),
   /** Earlier ids of this step, so renaming keeps progress. */
   formerIds: z.array(z.string()).default([]),
   /** Review variants (code steps only); none means review repeats the step. */
@@ -218,6 +249,10 @@ export const checkResultSchema = z.object({
   got: z.string().optional(),
   message: z.string().optional(),
   info: z.string().optional(),
+  /** A harder goal (silver): it does not block the pass. */
+  stretch: z.boolean().optional(),
+  /** How long the check took, when its time counts (a stretch goal on speed). */
+  ms: z.number().optional(),
 });
 export type CheckResult = z.infer<typeof checkResultSchema>;
 
@@ -238,7 +273,16 @@ export interface CheckRun {
   ms: number;
 }
 
-/** A step is passed when every check is green and there is at least one. */
+/**
+ * A step is passed when every check is green and there is at least one.
+ * Stretch checks (a harder goal) don't count: see `stretchPassed`.
+ */
 export function allPassed(checks: CheckResult[]): boolean {
-  return checks.length > 0 && checks.every((c) => c.ok);
+  const required = checks.filter((c) => !c.stretch);
+  return required.length > 0 && required.every((c) => c.ok);
+}
+
+/** Passed, and every stretch check is green too (there may be none). */
+export function stretchPassed(checks: CheckResult[]): boolean {
+  return allPassed(checks) && checks.filter((c) => c.stretch).every((c) => c.ok);
 }

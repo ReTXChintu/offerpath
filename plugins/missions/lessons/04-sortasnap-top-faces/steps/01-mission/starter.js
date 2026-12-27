@@ -1,0 +1,3 @@
+function wallOfFame(photos, count) {
+  
+}

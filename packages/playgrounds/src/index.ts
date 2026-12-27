@@ -13,6 +13,8 @@ export * from './loop/days';
 export * from './loop/streak';
 export * from './loop/progress';
 export * from './loop/review';
+export * from './loop/medals';
+export * from './loop/daily';
 export * from './loop/routine';
 export * from './loop/path';
 export * from './registry';

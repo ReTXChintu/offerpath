@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Two days in a row",
+    "code": "equal(worstStretch([100, 900, 800, 50], 2), 1700);"
+  },
+  {
+    "name": "The worst one is at the end",
+    "code": "equal(worstStretch([1, 1, 5, 9], 2), 14);"
+  },
+  {
+    "name": "Fewer days than asked",
+    "code": "equal(worstStretch([10, 20], 7), 30);"
+  },
+  {
+    "name": "Refunds are negative",
+    "code": "equal(worstStretch([-5, -2, -9], 2), -7);"
+  },
+  {
+    "name": "No days yet",
+    "code": "equal(worstStretch([], 7), 0);"
+  },
+  {
+    "name": "Every minute of two months: 80,000 values and a stretch of 20,000, in under 1.5 seconds.",
+    "code": "equal(worstStretch(__spent, 20000), 60000);",
+    "setup": "var __spent = Array.from({ length: 80000 }, (_, i) => (i >= 50000 && i < 70000 ? 3 : 1));",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

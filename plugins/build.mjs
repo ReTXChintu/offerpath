@@ -22,6 +22,7 @@ import { loadPlugin, phoneContent } from '@offerpath/playgrounds';
 const here = dirname(fileURLToPath(import.meta.url));
 const dist = join(here, 'dist');
 export const BUILT_IN = [
+  'missions',
   'sql',
   'graphql',
   'javascript',
@@ -34,7 +35,9 @@ export const BUILT_IN = [
   'react',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
-export const DEFAULT_INSTALLED = ['sql', 'graphql', 'javascript', 'typescript'];
+export const DEFAULT_INSTALLED = ['missions', 'sql', 'graphql', 'javascript', 'typescript'];
+/** Always installed and can't be removed: Today's daily mission relies on it. */
+export const REQUIRED = ['missions'];
 /** Folders in a plugin that are not plugin files: sources, the dependency pack, work folders. */
 const SKIP = new Set(['lib-src', 'node_modules', 'deps', 'pack-data', 'runs']);
 
@@ -142,6 +145,7 @@ const outline = (plugin, packs) => ({
     id: l.id,
     title: l.title,
     order: l.order,
+    ...(l.group ? { group: l.group } : {}),
     minutes: l.minutes,
     interviewWeight: l.interviewWeight,
     topics: l.topics,
@@ -153,6 +157,7 @@ const outline = (plugin, packs) => ({
       kind: s.kind,
       minutes: s.minutes,
       contentHash: s.contentHash,
+      ...(s.medals ? { medals: true } : {}),
       ...(s.formerIds.length ? { formerIds: s.formerIds } : {}),
     })),
   })),
@@ -179,6 +184,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       `export { catalogue } from './catalogue.js';`,
       `export const builtInPluginIds = ${JSON.stringify(BUILT_IN)};`,
       `export const defaultPluginIds = ${JSON.stringify(DEFAULT_INSTALLED)};`,
+      `export const requiredPluginIds = ${JSON.stringify(REQUIRED)};`,
       `const loaders = {`,
       ...BUILT_IN.map((id) => `  ${JSON.stringify(id)}: () => import('./${id}.js'),`),
       `};`,
@@ -200,6 +206,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       `exports.catalogue = ${json};`,
       `exports.builtInPluginIds = ${JSON.stringify(BUILT_IN)};`,
       `exports.defaultPluginIds = ${JSON.stringify(DEFAULT_INSTALLED)};`,
+      `exports.requiredPluginIds = ${JSON.stringify(REQUIRED)};`,
       `exports.loadBuiltInFiles = async () => null;`,
       `/** A built-in plugin as the phone reads it (dist/phone/<id>.json), or null. */`,
       `exports.loadPhoneContent = (id) => {`,
@@ -215,8 +222,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     join(dist, 'index.d.ts'),
     [
       `import type { Lesson, PhoneContent, PluginManifest, Step } from '@offerpath/playgrounds';`,
-      `export type CatalogueStep = Pick<Step, 'id' | 'key' | 'title' | 'kind' | 'minutes' | 'contentHash'> & { formerIds?: string[] };`,
-      `export type CatalogueLesson = Pick<Lesson, 'id' | 'title' | 'order' | 'minutes' | 'interviewWeight' | 'topics' | 'project'> & { steps: CatalogueStep[] };`,
+      `export type CatalogueStep = Pick<Step, 'id' | 'key' | 'title' | 'kind' | 'minutes' | 'contentHash'> & { medals?: boolean; formerIds?: string[] };`,
+      `export type CatalogueLesson = Pick<Lesson, 'id' | 'title' | 'order' | 'group' | 'minutes' | 'interviewWeight' | 'topics' | 'project'> & { steps: CatalogueStep[] };`,
       `/** One OS's dependency pack: the archive's name, sha256, download and unpacked sizes. */`,
       `export interface PackBuild { file: string; sha256: string; size: number; installedSize: number }`,
       `/** A Node plugin's dependency pack: its version, the Node major it is built for, and the builds per \`<os>-<arch>\`. */`,
@@ -227,6 +234,8 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
       `export declare const builtInPluginIds: string[];`,
       `/** The plugins a new user has installed (the rest are chosen in the library). */`,
       `export declare const defaultPluginIds: string[];`,
+      `/** Plugins that are always installed and can't be removed (Today's daily mission). */`,
+      `export declare const requiredPluginIds: string[];`,
       `/** A built-in plugin's files (path → text), or null for an unknown id. */`,
       `export declare function loadBuiltInFiles(id: string): Promise<Record<string, string> | null>;`,
       `/** A built-in plugin as the phone reads it, or null for an unknown id. CommonJS (the API) only. */`,
