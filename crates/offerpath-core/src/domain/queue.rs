@@ -67,6 +67,26 @@ pub enum AgentTask {
         draft_email: bool,
     },
     InboxCheck,
+    /// Company scan: list and score one company's jobs. Never applies.
+    #[serde(rename_all = "camelCase")]
+    CompanyScan {
+        url: String,
+        #[serde(default)]
+        company: String,
+        #[serde(default)]
+        locations: Vec<String>,
+        #[serde(default)]
+        keywords: Vec<String>,
+    },
+    /// Company scan's referral pack (note, gaps, resumes). Never applies.
+    #[serde(rename_all = "camelCase")]
+    ReferralPack {
+        scan_id: String,
+        #[serde(default)]
+        per_job: bool,
+        #[serde(default)]
+        friend_name: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

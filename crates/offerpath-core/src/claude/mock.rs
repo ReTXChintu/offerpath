@@ -398,6 +398,63 @@ impl MockClaudeRunner {
         })
     }
 
+    /// Company scan: a requirement per technology the description names.
+    /// It reads generously on purpose (a .NET job "met" by Node.js REST
+    /// APIs), so tests see the core's honesty checks correct it.
+    fn company_fit(ctx: &Value) -> Value {
+        let jobs = ctx
+            .get("jobs")
+            .and_then(|j| j.as_array())
+            .cloned()
+            .unwrap_or_default();
+        let out: Vec<Value> = jobs
+            .iter()
+            .map(|job| {
+                let text = job
+                    .get("description")
+                    .and_then(|d| d.as_str())
+                    .unwrap_or("")
+                    .to_lowercase();
+                let mut requirements = vec![json!({
+                    "text": "3+ years building web applications",
+                    "mustHave": true,
+                    "status": "MET",
+                    "evidence": "building web applications",
+                    "note": "Five years shown."
+                })];
+                let mut gaps = vec![];
+                if text.contains("node") {
+                    requirements.push(json!({
+                        "text": "REST APIs in Node.js",
+                        "mustHave": true,
+                        "status": "MET",
+                        "evidence": "Node.js",
+                        "note": "Node.js in both jobs."
+                    }));
+                }
+                if text.contains(".net") || text.contains("c#") {
+                    requirements.push(json!({
+                        "text": "Web APIs in C# and .NET",
+                        "mustHave": true,
+                        "status": "MET",
+                        "evidence": "REST",
+                        "note": "APIs are APIs (mock: too generous)."
+                    }));
+                    gaps.push(".NET Web API");
+                }
+                json!({
+                    "jobId": job.get("jobId").cloned().unwrap_or(json!("")),
+                    "requirements": requirements,
+                    "pullsUp": ["Five years of full stack work"],
+                    "pullsDown": if gaps.is_empty() { json!([]) } else { json!(["No .NET in the profile"]) },
+                    "gaps": gaps,
+                    "notAFit": ""
+                })
+            })
+            .collect();
+        json!({ "jobs": out })
+    }
+
     fn validate_resume(ctx: &Value) -> Value {
         let resume = ctx.get("resume").cloned().unwrap_or(json!({}));
         let candidate_skills: Vec<String> = ctx
@@ -765,6 +822,11 @@ impl ClaudeRunner for MockClaudeRunner {
                 self.step(&sink, &cancel, "Updating profile sections (mock)")
                     .await?;
                 Self::profile_sync(ctx)
+            }
+            "company_fit" => {
+                self.step(&sink, &cancel, "Checking jobs against the profile (mock)")
+                    .await?;
+                Self::company_fit(ctx)
             }
             "chrome_check" => json!({ "connected": true }),
             other => {

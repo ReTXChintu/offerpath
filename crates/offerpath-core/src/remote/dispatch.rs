@@ -9,10 +9,11 @@ use std::sync::Arc;
 use base64::Engine;
 use serde_json::{json, Value};
 
-use crate::agent::{orchestrator, profile_sync, queue};
+use crate::agent::{company_scan, orchestrator, profile_sync, queue};
 use crate::context::AppContext;
 use crate::domain::{
-    AgentTask, AnswerRecord, AnswerSource, ApplicationAnswer, ApplicationStatus, Submission,
+    AgentTask, AnswerRecord, AnswerSource, ApplicationAnswer, ApplicationStatus, CompanyScan,
+    Submission,
 };
 use crate::error::{CoreError, CoreResult};
 
@@ -77,6 +78,43 @@ struct SharedJobPayload {
     attachments: Vec<Attachment>,
     #[serde(default)]
     draft_email: Option<bool>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct CompanyScanPayload {
+    url: String,
+    #[serde(default)]
+    company: String,
+    #[serde(default)]
+    locations: Vec<String>,
+    #[serde(default)]
+    keywords: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ChooseJobsPayload {
+    id: String,
+    #[serde(default)]
+    job_ids: Vec<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct ReferralPackPayload {
+    id: String,
+    #[serde(default)]
+    per_job: bool,
+    #[serde(default)]
+    friend_name: Option<String>,
+}
+
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+struct NotePayload {
+    id: String,
+    note: String,
 }
 
 #[derive(serde::Deserialize)]
@@ -329,6 +367,63 @@ pub async fn dispatch(app: &Arc<AppContext>, kind: &str, payload: Value) -> Core
                 .await?,
             )
         }
+        // ---- company scan (never applies: a shortlist and a referral pack) ----
+        "list_company_scans" => {
+            let mut scans = app.store.list::<CompanyScan>()?;
+            scans.sort_by_key(|s| std::cmp::Reverse(s.created_at));
+            let mut v = serde_json::to_value(scans)?;
+            cap_strings(&mut v, 1_500);
+            Ok(v)
+        }
+        "get_company_scan" => {
+            let WithId { id } = parse(payload)?;
+            let mut v = serde_json::to_value(app.store.require::<CompanyScan>(&id)?)?;
+            cap_strings(&mut v, MAX_STRING_LEN);
+            Ok(v)
+        }
+        "start_company_scan" => {
+            // `{ scan: {...} }` as the desktop command takes it, or flat.
+            let payload = payload.get("scan").cloned().unwrap_or(payload);
+            let p: CompanyScanPayload = parse(payload)?;
+            submitted(
+                queue::submit(
+                    app.clone(),
+                    AgentTask::CompanyScan {
+                        url: p.url,
+                        company: p.company,
+                        locations: p.locations,
+                        keywords: p.keywords,
+                    },
+                )
+                .await?,
+            )
+        }
+        "choose_company_scan_jobs" => {
+            let p: ChooseJobsPayload = parse(payload)?;
+            Ok(serde_json::to_value(company_scan::choose_jobs(
+                app, &p.id, &p.job_ids,
+            )?)?)
+        }
+        "make_referral_pack" => {
+            let p: ReferralPackPayload = parse(payload)?;
+            submitted(
+                queue::submit(
+                    app.clone(),
+                    AgentTask::ReferralPack {
+                        scan_id: p.id,
+                        per_job: p.per_job,
+                        friend_name: p.friend_name,
+                    },
+                )
+                .await?,
+            )
+        }
+        "save_referral_note" => {
+            let p: NotePayload = parse(payload)?;
+            Ok(serde_json::to_value(company_scan::save_note(
+                app, &p.id, &p.note,
+            )?)?)
+        }
         // ---- the queue -----------------------------------------------------
         "list_queue" => Ok(serde_json::to_value(queue::list(app)?)?),
         "remove_queued_task" => {
@@ -458,6 +553,56 @@ mod tests {
         // Keep the tempdir alive for the process; fine for a short test.
         let path = dir.keep();
         AppContext::init_mock(path).await.unwrap()
+    }
+
+    #[tokio::test]
+    async fn company_scan_requests_choose_and_refuse_but_never_apply() {
+        let app = ctx().await;
+        let err = dispatch(&app, "start_company_scan", json!({ "scan": { "url": "" } }))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CoreError::Validation(_)));
+        let mut scan = crate::domain::CompanyScan::new(
+            LOCAL_USER_ID,
+            "https://careers.acme.test",
+            "Acme",
+            crate::careers::CareersSystem::Oracle,
+        );
+        scan.status = crate::domain::ScanStatus::Scored;
+        scan.jobs.push(crate::company_scan::scanned_from(
+            &crate::careers::ListedJob {
+                id: "101".into(),
+                title: "Engineer".into(),
+                url: "https://careers.acme.test/job/101".into(),
+                ..Default::default()
+            },
+        ));
+        app.store.put(&scan).unwrap();
+        let chosen = dispatch(
+            &app,
+            "choose_company_scan_jobs",
+            json!({ "id": scan.id, "jobIds": ["101"] }),
+        )
+        .await
+        .unwrap();
+        assert_eq!(chosen["chosenIds"], json!(["101"]));
+        let list = dispatch(&app, "list_company_scans", json!({}))
+            .await
+            .unwrap();
+        assert_eq!(list.as_array().unwrap().len(), 1);
+        // A note can only be saved once a pack exists.
+        assert!(dispatch(
+            &app,
+            "save_referral_note",
+            json!({ "id": scan.id, "note": "Hi" })
+        )
+        .await
+        .is_err());
+        assert!(app
+            .store
+            .list::<crate::domain::Application>()
+            .unwrap()
+            .is_empty());
     }
 
     #[tokio::test]

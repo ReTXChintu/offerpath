@@ -539,7 +539,9 @@ export type RunKind =
   | 'PROFILE_SYNC'
   | 'INBOX_CHECK'
   | 'SHARED_JOB'
-  | 'JOB_LINK';
+  | 'JOB_LINK'
+  | 'COMPANY_SCAN'
+  | 'REFERRAL_PACK';
 
 export interface AgentRun {
   id: string;
@@ -587,7 +589,9 @@ export type AgentTask =
   | { kind: 'PROFILE_SYNC'; platform: string; resume?: boolean; answers?: ApplicationAnswer[] }
   | { kind: 'JOB_LINK'; url: string; applyNow?: boolean }
   | { kind: 'SHARED_JOB'; text: string; files?: string[]; draftEmail?: boolean }
-  | { kind: 'INBOX_CHECK' };
+  | { kind: 'INBOX_CHECK' }
+  | { kind: 'COMPANY_SCAN'; url: string; company?: string; locations?: string[]; keywords?: string[] }
+  | { kind: 'REFERRAL_PACK'; scanId: string; perJob?: boolean; friendName?: string | null };
 
 /** Work waiting for the agent; runs by itself, in order, once the agent is free. */
 export interface QueuedTask {
@@ -961,4 +965,112 @@ export interface RemoteDevice {
 export interface PairingCode {
   code: string;
   expiresAt: string;
+}
+
+// ---- Company scan (docs/company-scan.md) -----------------------------------------------
+
+/** The applicant-tracking system behind a careers page. */
+export type CareersSystem =
+  | 'ORACLE'
+  | 'WORKDAY'
+  | 'GREENHOUSE'
+  | 'LEVER'
+  | 'SMART_RECRUITERS'
+  | 'SUCCESS_FACTORS'
+  | 'ICIMS'
+  | 'OTHER';
+
+export type ScanStatus = 'RUNNING' | 'SCORED' | 'PACKING' | 'READY' | 'FAILED';
+export type RequirementStatus = 'MET' | 'PARTLY' | 'NOT_MET';
+export type ScanVerdict = 'FIT' | 'NOT_A_FIT' | 'UNSCORED';
+
+export interface ScanFilters {
+  locations: string[];
+  keywords: string[];
+}
+
+export interface RequirementCheck {
+  text: string;
+  mustHave: boolean;
+  status: RequirementStatus;
+  /** Words from the user's own profile that show it; empty when not met. */
+  evidence: string;
+  note: string;
+}
+
+export interface ScannedJob {
+  /** The site's own job id. */
+  id: string;
+  title: string;
+  location: string;
+  country: string;
+  postedAt: string | null;
+  workplace: string | null;
+  department: string | null;
+  url: string;
+  description: string;
+  verdict: ScanVerdict;
+  /** 0-100, computed from the requirements by the core. */
+  score: number | null;
+  requirements: RequirementCheck[];
+  pullsUp: string[];
+  pullsDown: string[];
+  gaps: string[];
+  reason: string | null;
+  abroad: string | null;
+}
+
+export interface GapLink {
+  gap: string;
+  pluginId: string | null;
+  pluginTitle: string | null;
+  available: boolean;
+  jobs: number;
+  text: string;
+}
+
+export interface PackResume {
+  resumeId: string;
+  jobIds: string[];
+  label: string;
+  pdfPath: string | null;
+  docxPath: string | null;
+}
+
+export interface ReferralPack {
+  note: string;
+  friendName: string | null;
+  perJob: boolean;
+  resumes: PackResume[];
+  gaps: GapLink[];
+  problems: string[];
+  createdAt: string;
+}
+
+/** One company scan. It never applies: it is a shortlist and a referral pack. */
+export interface CompanyScan {
+  id: string;
+  userId: string;
+  company: string;
+  url: string;
+  system: CareersSystem;
+  filters: ScanFilters;
+  status: ScanStatus;
+  error: string | null;
+  jobsFound: number;
+  outsideLocations: number;
+  jobs: ScannedJob[];
+  chosenIds: string[];
+  pack: ReferralPack | null;
+  runId: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What the user asks to scan. */
+export interface CompanyScanInput {
+  url: string;
+  company?: string;
+  locations?: string[];
+  keywords?: string[];
 }

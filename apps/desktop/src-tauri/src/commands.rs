@@ -4,6 +4,7 @@
 use std::path::PathBuf;
 use std::sync::Arc;
 
+use offerpath_core::agent::company_scan;
 use offerpath_core::agent::orchestrator;
 use offerpath_core::agent::profile_sync::{self, PlatformProfileView};
 use offerpath_core::agent::queue;
@@ -412,6 +413,89 @@ pub async fn add_shared_job(
     )
     .await
     .map_err(Into::into)
+}
+
+// ---- company scan (docs/company-scan.md): a shortlist and a referral pack, never applies ----
+
+/// What the Company scan form sends.
+#[derive(serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CompanyScanInput {
+    url: String,
+    #[serde(default)]
+    company: String,
+    #[serde(default)]
+    locations: Vec<String>,
+    #[serde(default)]
+    keywords: Vec<String>,
+}
+
+#[tauri::command]
+pub async fn list_company_scans(ctx: Ctx<'_>) -> R<Vec<CompanyScan>> {
+    let mut scans = ctx
+        .store
+        .list::<CompanyScan>()
+        .map_err(UserFacingError::from)?;
+    scans.sort_by_key(|s| std::cmp::Reverse(s.created_at));
+    Ok(scans)
+}
+
+#[tauri::command]
+pub async fn get_company_scan(ctx: Ctx<'_>, id: String) -> R<CompanyScan> {
+    ctx.store.require(&id).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn start_company_scan(ctx: Ctx<'_>, scan: CompanyScanInput) -> R<Submission> {
+    queue::submit(
+        ctx.inner().clone(),
+        AgentTask::CompanyScan {
+            url: scan.url,
+            company: scan.company,
+            locations: scan.locations,
+            keywords: scan.keywords,
+        },
+    )
+    .await
+    .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn choose_company_scan_jobs(
+    ctx: Ctx<'_>,
+    id: String,
+    job_ids: Vec<String>,
+) -> R<CompanyScan> {
+    company_scan::choose_jobs(&ctx, &id, &job_ids).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn make_referral_pack(
+    ctx: Ctx<'_>,
+    id: String,
+    per_job: Option<bool>,
+    friend_name: Option<String>,
+) -> R<Submission> {
+    queue::submit(
+        ctx.inner().clone(),
+        AgentTask::ReferralPack {
+            scan_id: id,
+            per_job: per_job.unwrap_or(false),
+            friend_name,
+        },
+    )
+    .await
+    .map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn save_referral_note(ctx: Ctx<'_>, id: String, note: String) -> R<CompanyScan> {
+    company_scan::save_note(&ctx, &id, &note).map_err(Into::into)
+}
+
+#[tauri::command]
+pub async fn delete_company_scan(ctx: Ctx<'_>, id: String) -> R<bool> {
+    company_scan::delete_scan(&ctx, &id).map_err(Into::into)
 }
 
 /// Apply from a pasted job link: read it, prepare the resume and, with

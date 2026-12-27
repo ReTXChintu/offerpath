@@ -48,6 +48,7 @@ pub mod skills {
         include_str!("../../../agent/skills/shared-job-reading/SKILL.md");
     pub const EMAIL_DRAFT: &str = include_str!("../../../agent/skills/email-draft/SKILL.md");
     pub const INBOX_TRACKING: &str = include_str!("../../../agent/skills/inbox-tracking/SKILL.md");
+    pub const COMPANY_FIT: &str = include_str!("../../../agent/skills/company-fit/SKILL.md");
 }
 
 pub mod schemas {
@@ -145,6 +146,13 @@ pub mod schemas {
     });
     pub fn email_draft() -> Value {
         EMAIL_DRAFT.clone()
+    }
+    static COMPANY_FIT: Lazy<Value> = Lazy::new(|| {
+        serde_json::from_str(include_str!("../../../agent/schemas/company-fit.json"))
+            .expect("company-fit schema")
+    });
+    pub fn company_fit() -> Value {
+        COMPANY_FIT.clone()
     }
 }
 
@@ -326,6 +334,22 @@ pub fn analysis_prompt(truth: &CandidateTruth, jobs: &[Job], targeting: Option<&
     let jobs_v: Vec<Value> = jobs.iter().map(job_for_prompt).collect();
     s.push_str(&section("Jobs", &json_block(&Value::Array(jobs_v))));
     s.push_str("\n\nReturn one analysis per job (same order, same jobId values) using the structured output schema.");
+    s
+}
+
+/// Company scan: check each job's requirements against the candidate
+/// (`agent/skills/company-fit`). Read-only, no browser.
+pub fn company_fit_prompt(truth: &CandidateTruth, company: &str, jobs: &[Value]) -> String {
+    let mut s = format!("# Task: check {company} jobs against the candidate\n\nFollow the company-fit skill exactly. Use only the candidate data below; do not assume anything else about the candidate. This is a read-only task: do not open a browser, apply or contact anyone.");
+    s.push_str(&section("Skill", skills::COMPANY_FIT));
+    s.push_str(&section(
+        "Candidate (source of truth)",
+        &json_block(&candidate_for_prompt(truth, true)),
+    ));
+    s.push_str(&section("Jobs", &json_block(&Value::Array(jobs.to_vec()))));
+    s.push_str(
+        "\n\nReturn one entry per job (same jobId values) using the structured output schema.",
+    );
     s
 }
 
