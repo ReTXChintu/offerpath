@@ -245,30 +245,88 @@
 }
 .offerpath-assistant {
   z-index: 70;
+  background: var(--surface);
+}
+/* Header: mark, name, what page it sees, New chat, close. */
+.assistant-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 14px 16px;
+  border-bottom: 1px solid var(--border);
+  flex-shrink: 0;
+}
+.assistant-head-mark {
+  color: var(--primary);
+}
+.assistant-head-title {
+  flex: 1;
+  min-width: 0;
+  font-size: 15px;
+  font-weight: 600;
+}
+.assistant-sees {
+  max-width: 45%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 12px;
+  color: var(--text-secondary);
+  background: var(--surface-2);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+.assistant-thread {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 18px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  font-size: 14px;
+  line-height: 1.55;
+}
+.assistant-intro {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.55;
+  color: var(--text-secondary);
 }
 .assistant-bubble {
   align-self: flex-end;
-  max-width: 90%;
-  padding: 8px 12px;
-  border-radius: 12px 12px 4px 12px;
-  background: var(--surface-2);
-  font-size: 13.5px;
+  max-width: 85%;
+  padding: 10px 14px;
+  border-radius: 14px 14px 4px 14px;
+  background: var(--elevated);
+  border: 1px solid var(--border);
+  color: var(--text-primary);
+  font-size: 14px;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.assistant-example {
-  text-align: left;
-  padding: 8px 12px;
-  border-radius: 10px;
-  border: 1px solid var(--border);
-  background: transparent;
-  color: var(--text-primary);
-  font: inherit;
-  font-size: 13px;
-  cursor: pointer;
+/* A proposed change: waits for Confirm. Gold marks "needs you". */
+.assistant-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px 14px;
+  border-radius: 12px;
+  background: var(--surface-2);
+  border: 1px solid color-mix(in srgb, var(--highlight) 35%, transparent);
 }
-.assistant-example:hover {
-  border-color: var(--primary);
+.assistant-confirm.is-open {
+  border-color: var(--primary-border);
+}
+.assistant-confirm-title {
+  font-size: 13px;
+  font-weight: 600;
+  /* Gold text in dark; never gold text in light (the token is dark text there). */
+  color: var(--needs-you-text, var(--text-primary));
+}
+.assistant-confirm-text {
+  color: var(--text-primary);
+  font-size: 14px;
 }
 .assistant-action {
   display: flex;
@@ -276,7 +334,7 @@
   gap: 8px;
   padding: 6px 10px;
   border-radius: 10px;
-  font-size: 12.5px;
+  font-size: 13px;
   border: 1px solid var(--border);
 }
 .assistant-action.is-ok {
@@ -290,7 +348,101 @@
 .assistant-action.is-failed {
   color: var(--error);
 }
-
+.assistant-action.is-cancelled {
+  color: var(--text-muted);
+}
+.assistant-action.is-cancelled > span {
+  color: var(--text-secondary);
+}
+/* Footer: suggestion chips, then the composer. */
+.assistant-foot {
+  flex-shrink: 0;
+  border-top: 1px solid var(--border);
+  padding: 12px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.assistant-suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.assistant-example {
+  text-align: left;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border-strong);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.assistant-example:hover:not(:disabled) {
+  border-color: var(--primary);
+  color: var(--text-primary);
+}
+.assistant-example:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.assistant-composer {
+  display: flex;
+  gap: 8px;
+  align-items: flex-end;
+  background: var(--surface-2);
+  border: 1px solid var(--border-strong);
+  border-radius: 12px;
+  padding: 6px 6px 6px 12px;
+}
+.assistant-composer:focus-within {
+  border-color: var(--primary);
+}
+.assistant-composer .btn {
+  height: 36px;
+}
+.assistant-input {
+  flex: 1;
+  min-width: 0;
+  resize: none;
+  max-height: 160px;
+  background: transparent;
+  border: 0;
+  color: var(--text-primary);
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.5;
+  padding: 7px 0;
+}
+.assistant-input:focus {
+  outline: none;
+}
+.assistant-input::placeholder {
+  color: var(--text-muted);
+}
+.assistant-send {
+  flex-shrink: 0;
+  width: 36px;
+  height: 36px;
+  border: 0;
+  border-radius: 9px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--primary);
+  color: var(--on-primary);
+  cursor: pointer;
+}
+.assistant-send:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+.assistant-send:focus-visible {
+  outline: 2px solid var(--primary);
+  outline-offset: 2px;
+}
 button.chip {
   font-family: inherit;
 }

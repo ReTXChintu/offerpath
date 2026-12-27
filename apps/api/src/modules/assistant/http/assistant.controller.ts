@@ -5,6 +5,8 @@ import {
   Get,
   HttpCode,
   HttpStatus,
+  Param,
+  ParseIntPipe,
   Post,
   UseGuards,
 } from '@nestjs/common';
@@ -23,7 +25,11 @@ const askSchema = z.object({
   message: z.string().trim().min(1).max(4_000),
   page: z.string().trim().max(80).nullish(),
   screen: z.string().max(12_000).nullish(),
+  /** Propose the reply's actions; each waits for Confirm (the desktop and web panels). */
+  confirm: z.boolean().optional(),
 });
+
+const decideSchema = z.object({ decision: z.enum(['confirm', 'cancel']) });
 
 @ApiTags('assistant')
 @Controller('assistant')
@@ -49,6 +55,20 @@ export class AssistantController {
     @Body(new ZodValidationPipe(askSchema)) body: z.infer<typeof askSchema>,
   ): Promise<{ messages: AssistantMessageView[] }> {
     return { messages: await this.assistant.ask(user.userId, body) };
+  }
+
+  @Post('messages/:id/actions/:index')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Confirm (run) or cancel one action the assistant proposed; decided once',
+  })
+  async decide(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('id') id: string,
+    @Param('index', ParseIntPipe) index: number,
+    @Body(new ZodValidationPipe(decideSchema)) body: z.infer<typeof decideSchema>,
+  ): Promise<{ message: AssistantMessageView }> {
+    return { message: await this.assistant.decide(user.userId, id, index, body.decision) };
   }
 
   @Delete('messages')

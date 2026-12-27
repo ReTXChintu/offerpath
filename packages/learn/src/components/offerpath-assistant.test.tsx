@@ -11,7 +11,7 @@ import {
   useAssistantScreen,
 } from './OfferpathAssistant';
 
-/** Offerpath's assistant on every page: asking, acting, opening, and page context. */
+/** Offerpath's assistant on every page: asking, the confirm step, opening, and page context. */
 
 const ADDED = [
   {
@@ -58,39 +58,130 @@ function mount(request: RequestMock) {
   );
 }
 
+/** The same reply, with its action proposed instead of done. */
+const PROPOSED = [
+  ADDED[0],
+  {
+    ...ADDED[1],
+    content: 'I can add exponential backoff to today’s learning.',
+    actions: [
+      {
+        type: 'ADD_TO_TODAY',
+        ok: false,
+        summary: 'Add "Exponential backoff" to today\'s learning (20 min).',
+        link: null,
+        navigate: false,
+        status: 'proposed',
+      },
+    ],
+  },
+];
+
 describe("Offerpath's assistant", () => {
-  it('sends the page with the message, shows the reply and what it did, and opens it', async () => {
+  it('sends the page and asks for proposals; nothing runs until Confirm', async () => {
     const request = vi.fn(async (path: string, options?: { method?: string; body?: unknown }) => {
-      if (path === '/assistant/messages' && options?.method === 'POST') return { messages: ADDED };
+      if (path === '/assistant/messages' && options?.method === 'POST')
+        return { messages: PROPOSED };
+      if (path === '/assistant/messages/a1/actions/0') return { message: ADDED[1] };
       return { messages: [] };
     }) as RequestMock;
     const { navigator } = mount(request);
 
     fireEvent.click(screen.getByRole('button', { name: /ask offerpath/i }));
-    expect(await screen.findByText(/Sees this page: Interview prep/)).toBeInTheDocument();
+    expect(await screen.findByText('Sees: Interview prep')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByRole('textbox', { name: 'Message' }), {
+    fireEvent.change(screen.getByRole('textbox', { name: 'Message to Ask Offerpath' }), {
       target: { value: 'Add exponential backoff to my learning today' },
     });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
 
-    expect(await screen.findByText(/Added "Exponential backoff"/)).toBeInTheDocument();
+    const card = await screen.findByRole('group', { name: 'Confirm this change' });
+    expect(card).toHaveTextContent('Add "Exponential backoff" to today\'s learning (20 min).');
     expect(request).toHaveBeenCalledWith('/assistant/messages', {
       method: 'POST',
       body: {
         message: 'Add exponential backoff to my learning today',
         page: 'Interview prep',
         screen: 'Q1: How do you retry a failing call?',
+        confirm: true,
       },
     });
+    // Only the ask so far: no decision was sent.
+    expect(request.mock.calls.some(([p]) => String(p).includes('/actions/'))).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm' }));
+    expect(await screen.findByText(/Added "Exponential backoff"/)).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/assistant/messages/a1/actions/0', {
+      method: 'POST',
+      body: { decision: 'confirm' },
+    });
+    expect(screen.queryByRole('group', { name: 'Confirm this change' })).not.toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     expect(navigator.navigate).toHaveBeenCalledWith('/', undefined);
   });
 
-  it('opens a page itself when asked to, and sends a message asked for elsewhere once', async () => {
+  it('cancels a proposed change without running it', async () => {
+    const request = vi.fn(async (path: string, options?: { method?: string }) => {
+      if (path === '/assistant/messages' && options?.method === 'POST')
+        return { messages: PROPOSED };
+      if (path === '/assistant/messages/a1/actions/0')
+        return {
+          message: {
+            ...PROPOSED[1],
+            actions: [
+              {
+                ...PROPOSED[1]!.actions[0],
+                summary: 'Cancelled: Add "Exponential backoff" to today\'s learning (20 min).',
+                status: 'cancelled',
+              },
+            ],
+          },
+        };
+      return { messages: [] };
+    }) as RequestMock;
+    mount(request);
+    fireEvent.click(screen.getByRole('button', { name: /ask offerpath/i }));
+    fireEvent.change(await screen.findByRole('textbox', { name: 'Message to Ask Offerpath' }), {
+      target: { value: 'Add exponential backoff to my learning today' },
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Send' }));
+    await screen.findByRole('group', { name: 'Confirm this change' });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Cancel' }));
+    expect(await screen.findByText(/^Cancelled: Add/)).toBeInTheDocument();
+    expect(request).toHaveBeenCalledWith('/assistant/messages/a1/actions/0', {
+      method: 'POST',
+      body: { decision: 'cancel' },
+    });
+    expect(request).not.toHaveBeenCalledWith(
+      '/assistant/messages/a1/actions/0',
+      expect.objectContaining({ body: { decision: 'confirm' } }),
+    );
+  });
+
+  it('opens a page only after Open, and sends a message asked for elsewhere once', async () => {
     let posts = 0;
-    const request = vi.fn(async (_path: string, options?: { method?: string }) => {
+    const request = vi.fn(async (path: string, options?: { method?: string }) => {
+      if (path === '/assistant/messages/a/actions/0')
+        return {
+          message: {
+            id: 'a',
+            role: 'assistant',
+            content: 'Idempotency means doing it twice has the effect of doing it once.',
+            actions: [
+              {
+                type: 'OPEN_PAGE',
+                ok: true,
+                summary: 'Opened calendar.',
+                link: { page: 'calendar' },
+                navigate: true,
+                status: 'done',
+              },
+            ],
+            createdAt: 'y',
+          },
+        };
       if (options?.method === 'POST') {
         posts += 1;
         return {
@@ -103,10 +194,11 @@ describe("Offerpath's assistant", () => {
               actions: [
                 {
                   type: 'OPEN_PAGE',
-                  ok: true,
-                  summary: 'Opened calendar.',
-                  link: { page: 'calendar' },
-                  navigate: true,
+                  ok: false,
+                  summary: 'Open the calendar.',
+                  link: null,
+                  navigate: false,
+                  status: 'proposed',
                 },
               ],
               createdAt: 'y',
@@ -120,6 +212,11 @@ describe("Offerpath's assistant", () => {
 
     fireEvent.click(screen.getByRole('button', { name: 'Learn it' }));
     expect(await screen.findByText(/doing it twice/)).toBeInTheDocument();
+    const card = screen.getByRole('group', { name: 'Open a page' });
+    expect(card).toHaveTextContent('Open the calendar.');
+    expect(navigator.navigate).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Open' }));
     await waitFor(() => expect(navigator.navigate).toHaveBeenCalledWith('/calendar', undefined));
     expect(posts).toBe(1);
   });
@@ -131,11 +228,13 @@ describe("Offerpath's assistant", () => {
     }) as RequestMock;
     mount(request);
     fireEvent.click(screen.getByRole('button', { name: /ask offerpath/i }));
-    const box = await screen.findByRole('textbox', { name: 'Message' });
+    const box = await screen.findByRole('textbox', { name: 'Message to Ask Offerpath' });
     fireEvent.change(box, { target: { value: 'What is jitter?' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    expect(screen.getByRole('textbox', { name: 'Message' })).toHaveValue('What is jitter?');
+    expect(screen.getByRole('textbox', { name: 'Message to Ask Offerpath' })).toHaveValue(
+      'What is jitter?',
+    );
   });
 
   it('maps its page names to the app', () => {
