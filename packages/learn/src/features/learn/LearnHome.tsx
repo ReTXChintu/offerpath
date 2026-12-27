@@ -237,7 +237,7 @@ function InterviewCard() {
   if (goal.kind === 'none') {
     return (
       <article className="lp-card">
-        <div className="lp-eyebrow" style={{ color: 'var(--highlight)' }}>
+        <div className="lp-eyebrow" style={{ color: 'var(--needs-you-text)' }}>
           A path by goal
         </div>
         <p className="t-body lp-muted" style={{ margin: 0 }}>
@@ -257,7 +257,7 @@ function InterviewCard() {
     .slice(0, 3);
   return (
     <article className="lp-card">
-      <div className="lp-eyebrow" style={{ color: 'var(--highlight)' }}>
+      <div className="lp-eyebrow" style={{ color: 'var(--needs-you-text)' }}>
         {goal.kind === 'interview' ? `For your ${goal.label}` : 'For your skills'}
       </div>
       <p className="t-small lp-muted" style={{ margin: 0 }}>

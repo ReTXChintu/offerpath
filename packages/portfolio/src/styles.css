@@ -121,11 +121,11 @@
   border-radius: 2px;
 }
 .pf-preview-title {
-  font-size: 1.15rem;
+  font-size: calc(1.15rem * var(--text-scale));
   font-weight: 600;
 }
 .pf-preview-subtitle {
-  font-size: 0.85rem;
+  font-size: calc(0.85rem * var(--text-scale));
   opacity: 0.85;
 }
 

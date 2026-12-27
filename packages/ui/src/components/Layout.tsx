@@ -31,7 +31,12 @@ export function Table({ interactive, bare, className, children, ...rest }: Table
 
 // ---- App shell --------------------------------------------------------------------------
 
-/** Sidebar on the left; top bar, content and status bar on the right. */
+/**
+ * The app frame. Desktop: the side menu on the left; top bar, banner, content
+ * and status bar on the right. Web: no `sidebar`, a `topbar` (TopMenu) across
+ * the whole width. The Ask panel sits at the right edge (it is fixed and the
+ * shell gives up its width while it is open).
+ */
 export function AppShell({
   sidebar,
   topbar,
@@ -40,7 +45,7 @@ export function AppShell({
   flush = false,
   children,
 }: {
-  sidebar: ReactNode;
+  sidebar?: ReactNode;
   topbar?: ReactNode;
   statusbar?: ReactNode;
   /** A strip above the content (an update, an offline notice). */
@@ -50,7 +55,7 @@ export function AppShell({
   children: ReactNode;
 }) {
   return (
-    <div className="app-shell">
+    <div className={cx('app-shell', !sidebar && 'app-shell-top')}>
       {sidebar}
       <div className="app-main">
         {topbar}
@@ -136,29 +141,54 @@ export interface NavItemProps {
   icon: IconName;
   label: string;
   active?: boolean;
-  /** A count shown on the right (things waiting for the user). */
-  badge?: number;
+  /** A count or a short value on the right ("3", "72%"). */
+  badge?: number | string;
+  /** Gold means "needs you" (the default for counts); neutral is grey. */
+  badgeTone?: 'gold' | 'neutral';
+  /** Small text on the right instead of a badge ("● working"). */
+  note?: ReactNode;
+  /** Colours the icon (an upcoming interview's dot). */
+  iconTone?: 'gold' | 'muted';
+  title?: string;
   /** Render with a router's link component instead of a plain anchor. */
   link?: ComponentType<NavLinkProps>;
 }
 
 export const NavItem = forwardRef<HTMLAnchorElement, NavItemProps>(function NavItem(
-  { href, icon, label, active, badge, link: LinkComponent },
+  {
+    href,
+    icon,
+    label,
+    active,
+    badge,
+    badgeTone = 'gold',
+    note,
+    iconTone,
+    title,
+    link: LinkComponent,
+  },
   ref,
 ) {
   const props: NavLinkProps = {
     href,
-    className: cx('app-nav-item', active && 'active'),
+    className: cx('app-nav-item', active && 'active', iconTone && `icon-${iconTone}`),
     'aria-current': active ? 'page' : undefined,
+    title,
   };
+  const shown = typeof badge === 'number' && badge > 99 ? '99+' : badge;
   const children = (
     <>
       <Icon name={icon} />
       <span className="label">{label}</span>
       {badge ? (
-        <span className="nav-badge" aria-label={`${badge} waiting`}>
-          {badge > 99 ? '99+' : badge}
+        <span
+          className={cx('nav-badge', badgeTone === 'gold' && 'nav-badge-gold')}
+          aria-label={typeof badge === 'number' ? `${badge} waiting` : String(badge)}
+        >
+          {shown}
         </span>
+      ) : note ? (
+        <span className="nav-note">{note}</span>
       ) : null}
     </>
   );
@@ -171,14 +201,109 @@ export const NavItem = forwardRef<HTMLAnchorElement, NavItemProps>(function NavI
   );
 });
 
-export function TopBar({ left, right }: { left?: ReactNode; right?: ReactNode }) {
+/** The desktop's top bar: where you are on the left, then search, then status at the right. */
+export function TopBar({
+  left,
+  right,
+  crumb,
+}: {
+  left?: ReactNode;
+  right?: ReactNode;
+  /** The current page's name, at the far left. */
+  crumb?: ReactNode;
+}) {
   return (
     <header className="app-topbar">
-      <div className="row items-center g3" style={{ minWidth: 0 }}>
-        {left}
-      </div>
-      <div className="row items-center g2">{right}</div>
+      {crumb ? <div className="app-crumb">{crumb}</div> : null}
+      {left}
+      <div className="app-topbar-right">{right}</div>
     </header>
+  );
+}
+
+export interface TopMenuItem {
+  key: string;
+  href: string;
+  label: string;
+  active?: boolean;
+  badge?: number;
+}
+
+/**
+ * The web app's top menu (canvas "Web top menu"): the logo, the main places in
+ * one row, and status and Ask at the right. Wraps on narrow windows.
+ */
+export function TopMenu({
+  items,
+  brandHref = '/',
+  right,
+  link: LinkComponent,
+  label = 'Main',
+}: {
+  items: TopMenuItem[];
+  brandHref?: string;
+  right?: ReactNode;
+  link?: ComponentType<NavLinkProps>;
+  label?: string;
+}) {
+  const A = LinkComponent ?? 'a';
+  return (
+    <header className="top-menu">
+      <A className="app-brand top-menu-brand" href={brandHref}>
+        <Logo size={28} title={null} />
+        <span className="name">Offerpath</span>
+      </A>
+      <nav className="top-menu-nav" aria-label={label}>
+        {items.map((item) => (
+          <A
+            key={item.key}
+            href={item.href}
+            className={cx('top-menu-item', item.active && 'active')}
+            aria-current={item.active ? 'page' : undefined}
+          >
+            {item.label}
+            {item.badge ? (
+              <span className="nav-badge nav-badge-gold" aria-label={`${item.badge} waiting`}>
+                {item.badge > 99 ? '99+' : item.badge}
+              </span>
+            ) : null}
+          </A>
+        ))}
+      </nav>
+      <div className="top-menu-right">{right}</div>
+    </header>
+  );
+}
+
+/** The pages of the current place, under the top menu (Learn: Learn, Review, Exercises…). */
+export function SubNav({
+  items,
+  link: LinkComponent,
+  label,
+}: {
+  items: TopMenuItem[];
+  link?: ComponentType<NavLinkProps>;
+  label: string;
+}) {
+  const A = LinkComponent ?? 'a';
+  return (
+    <nav className="sub-nav" aria-label={label}>
+      {items.map((item) => (
+        <A
+          key={item.key}
+          href={item.href}
+          className={cx('sub-nav-item', item.active && 'active')}
+          aria-current={item.active ? 'page' : undefined}
+        >
+          {item.label}
+          {item.badge ? (
+            <span className="nav-badge nav-badge-gold" aria-label={`${item.badge} waiting`}>
+              {item.badge}
+            </span>
+          ) : null}
+        </A>
+      ))}
+    </nav>
   );
 }
 
@@ -195,13 +320,16 @@ export function StatusPill({
   tone = 'neutral',
   children,
   title,
+  live = false,
 }: {
   tone?: 'neutral' | 'success' | 'warning' | 'error';
   children: ReactNode;
   title?: string;
+  /** The dot pulses: something is running now. */
+  live?: boolean;
 }) {
   return (
-    <span className="status-pill" title={title}>
+    <span className={cx('status-pill', live && 'is-live')} title={title}>
       <span className={cx('dot dot-sm', tone !== 'neutral' && `dot-${tone}`)} aria-hidden />
       {children}
     </span>

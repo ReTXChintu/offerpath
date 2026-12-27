@@ -9,9 +9,15 @@ export { cx } from './cx';
 export {
   ThemeProvider,
   useTheme,
+  applyAppearance,
+  readThemePreference,
+  readTextSize,
   THEME_STORAGE_KEY,
+  TEXT_SIZE_STORAGE_KEY,
+  DEFAULT_THEME,
   type ThemePreference,
   type ResolvedTheme,
+  type TextSize,
 } from './theme';
 export { UiProvider } from './provider';
 
@@ -94,15 +100,52 @@ export {
   NavGroup,
   NavItem,
   TopBar,
+  TopMenu,
+  SubNav,
   StatusBar,
   StatusPill,
   type TableProps,
   type NavItemProps,
   type NavLinkProps,
+  type TopMenuItem,
 } from './components/Layout';
 export {
   CommandPalette,
   useCommandPaletteShortcut,
   type Command,
 } from './components/CommandPalette';
-export { ThemeToggle, ThemeSelect } from './components/ThemeToggle';
+export {
+  ThemeToggle,
+  ThemeSelect,
+  TextSizeSelect,
+  AppearanceSettings,
+} from './components/ThemeToggle';
+export {
+  ScoreChip,
+  MatchChip,
+  CountBadge,
+  StepProgress,
+  scoreLevel,
+  type ScoreLevel,
+} from './components/Score';
+export {
+  CorrectionRows,
+  CardList,
+  type CorrectionRow,
+  type CorrectionVerdict,
+  type CardListAction,
+} from './components/Review';
+export { StepPlayer, type PlayerStep } from './components/StepPlayer';
+export {
+  PageLayout,
+  SidePanel,
+  SurfaceNotice,
+  OfflineStrip,
+  type SurfaceNoticeKind,
+} from './components/Page';
+export {
+  SettingsLayout,
+  DesktopOnlyBadge,
+  DesktopOnlySettingNotice,
+  type SettingsSectionDef,
+} from './components/Settings';
