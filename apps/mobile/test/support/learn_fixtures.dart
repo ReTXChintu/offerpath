@@ -16,6 +16,13 @@ Map<String, Object?> learnTodayJson({int minutes = 12, List<Map<String, Object?>
         routine ??
         [
           {
+            'kind': 'mission',
+            'key': 'missions/campfire-wrong-episode/mission',
+            'title': 'Every button plays the last episode',
+            'minutes': 8,
+            'target': {'pluginId': 'missions', 'lessonId': 'campfire-wrong-episode', 'stepId': 'mission'},
+          },
+          {
             'kind': 'continue',
             'key': 'sql/joins/count',
             'title': 'SQL · Joins, step 1 of 3',
