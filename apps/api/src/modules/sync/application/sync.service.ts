@@ -28,6 +28,7 @@ export const SYNCED_COLLECTIONS = [
   'agent_events',
   'settings',
   'notifications',
+  'company_scans',
 ] as const;
 
 export type SyncedCollection = (typeof SYNCED_COLLECTIONS)[number];

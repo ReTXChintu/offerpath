@@ -257,6 +257,53 @@ describe('the hunt remote control', () => {
     ]);
   });
 
+  it('sends company scan actions to the desktop, and keeps deleting one there', () => {
+    expect(
+      toDesktopRequest('start_company_scan', {
+        scan: { url: 'https://careers.honeywell.com/en/sites/Honeywell', locations: ['Bengaluru'] },
+      }),
+    ).toEqual({
+      type: 'start_company_scan',
+      payload: {
+        scan: { url: 'https://careers.honeywell.com/en/sites/Honeywell', locations: ['Bengaluru'] },
+      },
+    });
+    expect(toDesktopRequest('choose_company_scan_jobs', { id: 's1', jobIds: ['101'] })).toEqual({
+      type: 'choose_company_scan_jobs',
+      payload: { id: 's1', jobIds: ['101'] },
+    });
+    expect(toDesktopRequest('make_referral_pack', { id: 's1', perJob: false })?.type).toBe(
+      'make_referral_pack',
+    );
+    expect(toDesktopRequest('save_referral_note', { id: 's1', note: 'Hi' })?.type).toBe(
+      'save_referral_note',
+    );
+    expect(toDesktopRequest('delete_company_scan', { id: 's1' })).toBeNull();
+  });
+
+  it('reads company scans from what the desktop synced, newest first', async () => {
+    const request = vi.fn(async (path: string) => {
+      if (path === '/data/company_scans')
+        return {
+          documents: [
+            { id: 'old', createdAt: '2026-12-01T10:00:00Z' },
+            { id: 'new', createdAt: '2026-12-28T10:00:00Z' },
+          ],
+        };
+      return null;
+    });
+    const client = httpHuntClient({ request: request as never });
+    const list = (await client.invoke('list_company_scans')) as { id: string }[];
+    expect(list.map((s) => s.id)).toEqual(['new', 'old']);
+    await expect(client.invoke('get_company_scan', { id: 'old' })).resolves.toMatchObject({
+      id: 'old',
+    });
+    await expect(client.invoke('get_company_scan', { id: 'gone' })).rejects.toMatchObject({
+      code: 'NOT_FOUND',
+    });
+    expect(request).not.toHaveBeenCalledWith('/desktop/request', expect.anything());
+  });
+
   it('refuses desktop-only commands with a sentence that says so', async () => {
     const client = httpHuntClient({ request: vi.fn() as never });
     await expect(
