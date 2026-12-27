@@ -1,0 +1,19 @@
+{
+  "total": 3,
+  "jobPostings": [
+    {
+      "title": "Senior .NET Developer",
+      "externalPath": "/job/Bangalore/Senior-NET-Developer_JR101",
+      "locationsText": "Bangalore, India",
+      "postedOn": "Posted Today",
+      "bulletFields": ["JR101"]
+    },
+    {
+      "title": "Full Stack Engineer (React, Node.js)",
+      "externalPath": "/job/Pune/Full-Stack-Engineer_JR102",
+      "locationsText": "2 Locations",
+      "postedOn": "Posted 3 Days Ago",
+      "bulletFields": ["JR102"]
+    }
+  ]
+}

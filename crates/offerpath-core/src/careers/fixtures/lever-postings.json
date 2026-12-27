@@ -1,0 +1,36 @@
+[
+  {
+    "id": "5f1c2d3e-0000-4000-8000-000000000001",
+    "text": "Software Engineer - Platform",
+    "hostedUrl": "https://jobs.lever.co/acme/5f1c2d3e-0000-4000-8000-000000000001",
+    "applyUrl": "https://jobs.lever.co/acme/5f1c2d3e-0000-4000-8000-000000000001/apply",
+    "createdAt": 1797984000000,
+    "country": "IN",
+    "workplaceType": "hybrid",
+    "categories": {
+      "commitment": "Full-time",
+      "department": "Engineering",
+      "location": "Bengaluru",
+      "team": "Platform",
+      "allLocations": ["Bengaluru", "Pune"]
+    },
+    "descriptionPlain": "Acme builds developer tools.\n",
+    "lists": [
+      { "text": "What you'll do", "content": "<li>Build APIs in TypeScript</li><li>Own services end to end</li>" },
+      { "text": "What we look for", "content": "<li>3+ years of backend work</li>" }
+    ],
+    "additionalPlain": "We offer health insurance."
+  },
+  {
+    "id": "5f1c2d3e-0000-4000-8000-000000000002",
+    "text": "Office Manager",
+    "hostedUrl": "https://jobs.lever.co/acme/5f1c2d3e-0000-4000-8000-000000000002",
+    "createdAt": 1797120000000,
+    "country": "DE",
+    "workplaceType": "onsite",
+    "categories": { "location": "Berlin", "team": "Operations" },
+    "descriptionPlain": "Run our Berlin office.",
+    "lists": [],
+    "additionalPlain": ""
+  }
+]

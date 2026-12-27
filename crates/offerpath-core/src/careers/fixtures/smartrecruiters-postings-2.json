@@ -1,0 +1,13 @@
+{
+  "offset": 2,
+  "limit": 100,
+  "totalFound": 3,
+  "content": [
+    {
+      "id": "744000012345680",
+      "name": "QA Analyst",
+      "releasedDate": "2026-12-01T09:15:00.000Z",
+      "location": { "city": "Dublin", "country": "ie", "remote": false, "fullLocation": "Dublin, Ireland" }
+    }
+  ]
+}
