@@ -32,7 +32,7 @@ RUN pnpm --filter '@offerpath/api...' --filter '@offerpath/sandbox-worker...' bu
 RUN rm -rf apps/web
 
 FROM base
-ENV NODE_ENV=production CHECKPOINT_DISABLE=1 DOWNLOADS_DIR=/data/downloads EXECUTION_WORK_DIR=/tmp/sandbox-runs
+ENV NODE_ENV=production CHECKPOINT_DISABLE=1 DOWNLOADS_DIR=/data/downloads PLAYGROUNDS_DIR=/data/downloads/playgrounds EXECUTION_WORK_DIR=/tmp/sandbox-runs
 COPY --from=server /app /app
 COPY --from=web /app/apps/web/dist ./apps/web/dist
 COPY scripts/start-api.sh scripts/serve-web.mjs ./scripts/

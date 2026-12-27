@@ -75,6 +75,8 @@ PM2 runs `offerpath-api`, `offerpath-web` (static files) and `offerpath-sandbox`
 
 `/data/downloads` holds the app builds, with the speaker model in `models/` and the vision models in `models/vision/`. Keep the files' dates when copying them: the API offers the newest.
 
+Learn's plugin registry lives in `/data/downloads/playgrounds` (`PLAYGROUNDS_DIR`, set in the image): build it on a desktop with `node scripts/playgrounds/build-packs.mjs` then `node scripts/playgrounds/build-registry.mjs`, and copy `.cache/playground-packs/registry/` to `/opt/var/offerpath-data/downloads/playgrounds` on the server (into a `.part` folder, then rename it into place). The server only stores and serves the files; nothing is built there.
+
 ### The practice room's HTTPS address (not set up yet)
 
 A friend's browser only allows the microphone on an HTTPS page, so practice
