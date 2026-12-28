@@ -16,6 +16,7 @@ import type {
   InstalledPluginView,
   LearnSummary,
   LearnToday,
+  LearnTrack,
   PhoneContent,
   RegistryView,
   StepEventReply,
@@ -161,6 +162,23 @@ export class PlaygroundsController {
     @Body(new ZodValidationPipe(tzSchema)) body: z.infer<typeof tzSchema>,
   ): Promise<{ mission: string | null }> {
     return this.playgrounds.swapMission(user.userId, body.tz);
+  }
+
+  @Get('tracks')
+  @ApiOperation({
+    summary: "Learn tracks of the upcoming interviews: each prep's Learn first as plugin lessons",
+  })
+  tracks(@CurrentUser() user: AuthenticatedUser): Promise<LearnTrack[]> {
+    return this.playgrounds.tracks(user.userId);
+  }
+
+  @Get('tracks/:prepId')
+  @ApiOperation({ summary: "One interview's Learn track, with its progress" })
+  track(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('prepId', new ZodValidationPipe(z.string().min(1).max(40))) prepId: string,
+  ): Promise<LearnTrack> {
+    return this.playgrounds.track(user.userId, prepId);
   }
 
   @Post(':pluginId/medals/import')

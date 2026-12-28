@@ -5,6 +5,8 @@ import {
   addDaysToKey,
   awardMedal,
   buildLearnToday,
+  buildTrack,
+  type LearnTrack,
   DAILY_PLUGIN_ID,
   mergeMedals,
   REQUIRED_PLUGIN_IDS,
@@ -25,6 +27,7 @@ import {
   type LearnToday,
   type OutlineStep,
   type PhoneContent,
+  type ReviewCardContent,
   type ReviewReason,
   type ReviewItemView,
   type StepEventInput,
@@ -83,6 +86,19 @@ interface StudyDayRow {
 
 /** An interview stays "next" until a few hours after it started (as on the desktop). */
 const NEXT_INTERVIEW_GRACE_MS = 3 * 3_600_000;
+
+/** What a Learn track needs of a prep. */
+const TRACK_PREP = {
+  id: true,
+  company: true,
+  role: true,
+  scheduledAt: true,
+  technologies: true,
+  lessons: {
+    select: { id: true, order: true, topic: true, area: true, status: true, learnedAt: true },
+    orderBy: { order: 'asc' as const },
+  },
+};
 
 const keyOf = (date: Date) => date.toISOString().slice(0, 10);
 const dateOf = (key: string) => new Date(`${key}T00:00:00.000Z`);
@@ -246,10 +262,14 @@ export class PlaygroundsService {
       }));
   }
 
-  /** Every step in review, soonest first; the pages show the due ones today. */
+  /**
+   * Every plugin step in review, soonest first; the pages show the due ones
+   * today. The Review queue's other cards (preps, mocks, Recall…) come from
+   * `GET /review/queue` (ReviewQueueService).
+   */
   async review(userId: string): Promise<ReviewItemView[]> {
     const rows = await this.prisma.reviewItem.findMany({
-      where: { userId },
+      where: { userId, source: 'plugin' },
       orderBy: { dueAt: 'asc' },
       take: 50,
     });
@@ -480,6 +500,79 @@ export class PlaygroundsService {
       timeZone: this.config.env.APP_TIMEZONE,
     });
     return { label: `${prep.company ?? prep.role ?? 'Next'} interview · ${when}`, skills };
+  }
+
+  /**
+   * The Learn tracks of the user's upcoming interviews (docs/learn.md
+   * "Learn tracks"), soonest first: each prep's "Learn first" as plugin
+   * lessons, with the prep's own lessons where no plugin teaches the topic.
+   */
+  async tracks(userId: string, now = new Date()): Promise<LearnTrack[]> {
+    const preps = await this.prisma.interviewPrep.findMany({
+      where: { userId, scheduledAt: { gt: new Date(now.getTime() - NEXT_INTERVIEW_GRACE_MS) } },
+      orderBy: { scheduledAt: 'asc' },
+      select: TRACK_PREP,
+    });
+    return this.tracksOf(userId, preps);
+  }
+
+  /** One interview's Learn track, also for a past interview. */
+  async track(userId: string, prepId: string): Promise<LearnTrack> {
+    const prep = await this.prisma.interviewPrep.findFirst({
+      where: { id: prepId, userId },
+      select: TRACK_PREP,
+    });
+    if (!prep) throw Problems.notFound('Interview prep');
+    return (await this.tracksOf(userId, [prep]))[0]!;
+  }
+
+  private async tracksOf(
+    userId: string,
+    preps: {
+      id: string;
+      company: string | null;
+      role: string | null;
+      scheduledAt: Date;
+      technologies: string[];
+      lessons: {
+        id: string;
+        order: number;
+        topic: string;
+        area: string | null;
+        status: string;
+        learnedAt: Date | null;
+      }[];
+    }[],
+  ): Promise<LearnTrack[]> {
+    if (!preps.length) return [];
+    const [progress, installedRows] = await Promise.all([
+      this.progress(userId),
+      this.installed(userId),
+    ]);
+    const installed = new Set(
+      installedRows === null ? defaultPluginIds : installedRows.map((p) => p.pluginId),
+    );
+    const passed = new Set(
+      progress.filter((p) => p.status === 'PASSED').map((p) => `${p.pluginId}|${p.stepId}`),
+    );
+    const started = new Set(progress.map((p) => `${p.pluginId}|${p.stepId}`));
+    const plugins = catalogue.filter((p) => p.manifest.id !== DAILY_PLUGIN_ID);
+    return preps.map((prep) =>
+      buildTrack({
+        prep: {
+          ...prep,
+          scheduledAt: prep.scheduledAt.toISOString(),
+          lessons: prep.lessons.map((l) => ({
+            ...l,
+            learnedAt: l.learnedAt?.toISOString() ?? null,
+          })),
+        },
+        plugins,
+        installed,
+        isPassed: (pluginId, key) => passed.has(`${pluginId}|${key}`),
+        isStarted: (pluginId, key) => started.has(`${pluginId}|${key}`),
+      }),
+    );
   }
 
   /**
@@ -755,9 +848,15 @@ export class PlaygroundsService {
     stepId: string,
     reason: ReviewReason,
     now = new Date(),
+    card?: ReviewCardContent,
   ): Promise<boolean> {
     const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
-    if (await this.prisma.reviewItem.findUnique({ where })) return false;
+    const existing = await this.prisma.reviewItem.findUnique({ where });
+    if (existing) {
+      // What was missed this time goes on the card the step has already.
+      if (card) await this.prisma.reviewItem.update({ where, data: { card: card as never } });
+      return false;
+    }
     const first = firstReview(now);
     await this.prisma.reviewItem.create({
       data: {
@@ -765,6 +864,7 @@ export class PlaygroundsService {
         pluginId,
         stepId,
         reason,
+        ...(card ? { card: card as never } : {}),
         easeFactor: first.easeFactor,
         intervalDays: first.intervalDays,
         repetitions: first.repetitions,

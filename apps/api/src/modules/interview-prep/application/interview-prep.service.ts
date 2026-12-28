@@ -30,6 +30,7 @@ import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import { SyncService } from '../../sync/application/sync.service.js';
 import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
+import { ReviewQueueService } from '../../playgrounds/application/review-queue.service.js';
 import { TechnologiesService } from '../../technologies/application/technologies.service.js';
 import { planLessonMerge } from '../domain/lesson-merge.js';
 import { matchTechnologies } from '../domain/lesson-technologies.js';
@@ -198,6 +199,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     private readonly technologies: TechnologiesService,
     // Learn's plugins: "Read in depth" opens a matching plugin lesson (docs/learn.md).
     @Optional() private readonly playgrounds?: PlaygroundsService,
+    // The Review queue: low practice answers become cards (docs/learn.md).
+    @Optional() private readonly reviews?: ReviewQueueService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -1195,6 +1198,12 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         answeredAt: new Date(),
       },
     });
+    // A low score comes back in the Review queue; a good retry reviews its card.
+    await this.reviews
+      ?.fromPrepAnswer(userId, prep, question, answer, grade)
+      .catch((error: unknown) =>
+        this.logger.warn(`Review card for question ${questionId} not saved: ${String(error)}`),
+      );
     return toQuestionView(saved);
   }
 }

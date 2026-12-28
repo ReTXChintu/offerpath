@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -22,6 +23,7 @@ import { Problems } from '../../../common/http/problem-details.js';
 import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import { HubService } from '../../hub/application/hub.service.js';
+import { ReviewQueueService } from '../../playgrounds/application/review-queue.service.js';
 import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import {
@@ -172,6 +174,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
     private readonly push: PushService,
     private readonly fallback: AiFallbackService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    @Optional() private readonly reviews?: ReviewQueueService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -592,6 +595,12 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       this.logger.log(
         `Mock interview ${id} report ready (${cleaned.overallScore}/10 via ${source})`,
       );
+      // Weak answers come back in the Review queue (docs/learn.md).
+      await this.reviews
+        ?.fromMockReport(userId, { id, prep: interview.prep }, cleaned.questions)
+        .catch((error: unknown) =>
+          this.logger.warn(`Mock interview ${id}: review cards not saved: ${String(error)}`),
+        );
       this.announce(userId, id, cleaned);
     } catch (error) {
       const message =
