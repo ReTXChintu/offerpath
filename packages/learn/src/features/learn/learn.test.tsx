@@ -450,7 +450,7 @@ describe('LearnPathPage', () => {
   it('builds the path from picked skills, and shows every plugin by plugin', async () => {
     window.localStorage.setItem(
       'offerpath.learn.goalSkills',
-      JSON.stringify(['window functions', 'Kubernetes']),
+      JSON.stringify(['window functions', 'Terraform']),
     );
     renderLearn(<LearnPathPage />, {
       request: routes(summary({ progress: [passedStep('windows/window-basics')] })),
@@ -458,7 +458,7 @@ describe('LearnPathPage', () => {
     const core = await screen.findByRole('region', { name: 'Core for this job' });
     await waitFor(() => expect(core).toHaveTextContent('step 2 of 6'));
     expect(within(core).getByText('SQL (PostgreSQL) · Window functions')).toBeInTheDocument();
-    expect(screen.getByText(/No plugin covers Kubernetes yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No plugin covers Terraform yet/)).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'By plugin' }));
     expect(screen.getByRole('region', { name: 'GraphQL' })).toBeInTheDocument();

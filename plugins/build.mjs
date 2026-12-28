@@ -44,7 +44,9 @@ export const DEFAULT_INSTALLED = ['missions', 'sql', 'graphql', 'javascript', 't
 /** Always installed and can't be removed: Today's daily mission relies on it. */
 export const REQUIRED = ['missions'];
 /** Folders in a plugin that are not plugin files: sources, the dependency pack, work folders. */
-const SKIP = new Set(['lib-src', 'node_modules', 'deps', 'pack-data', 'runs']);
+const SKIP = new Set(['lib-src', 'node_modules', 'deps', 'pack-data', 'runs', 'workspace']);
+/** Files at a plugin's top that stay on this computer (its settings, e.g. the AWS emulator endpoint). */
+const SKIP_TOP = new Set(['settings.json']);
 
 function walk(dir, base = dir, out = {}) {
   for (const name of readdirSync(dir)) {
@@ -52,7 +54,8 @@ function walk(dir, base = dir, out = {}) {
     if (statSync(full).isDirectory()) {
       if (SKIP.has(name)) continue;
       walk(full, base, out);
-    } else
+    } else if (dir === base && SKIP_TOP.has(name)) continue;
+    else
       out[relative(base, full).split('\\').join('/')] = readFileSync(full, 'utf8').replace(
         /\r\n/g,
         '\n',

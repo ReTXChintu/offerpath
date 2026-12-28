@@ -13,11 +13,15 @@
 // Node plugins (rest, testing, orm) run in Offerpath's Node helper
 // (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
 // dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
+// A plugin that needs a tool this computer lacks (manifest `requires`: the .NET 8
+// SDK, a reachable AWS emulator) is skipped with a clear note, not failed, so CI
+// runs where the tool is missing; `--strict` makes a skip a failure.
 // For them also:
 //   - the solution's demo output has no errors;
 //   - a step with mutants (Testing) has at least two, and the solution kills every one
 //     (a mutant whose search text is missing or found twice can't be planted, and fails).
 /* eslint-disable no-console -- a command-line script */
+import { spawnSync } from 'node:child_process';
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -35,6 +39,7 @@ const jobs = jobsAt >= 0 ? Number(args[jobsAt + 1]) : null;
 const ids = args.filter((a, i) => !a.startsWith('-') && (jobsAt < 0 || i !== jobsAt + 1));
 const only = ids.length ? ids : BUILT_IN;
 const verbose = args.includes('--verbose');
+const strict = args.includes('--strict');
 let failed = 0;
 
 /**
@@ -62,6 +67,43 @@ function helperNode() {
       `Node ${process.version} is not the pinned ${pin.version}: run build-packs.mjs first, or native modules may not load.`,
     );
   return process.execPath;
+}
+
+/** A plugin setting as this computer has it: `plugins/<id>/settings.json` (ignored by git), else its default. */
+export function settingOf(id, manifest, key) {
+  const file = join(here, id, 'settings.json');
+  if (existsSync(file)) {
+    try {
+      const v = JSON.parse(readFileSync(file, 'utf8'))[key];
+      if (typeof v === 'string' && v.trim()) return v.trim();
+    } catch {
+      /* the default below */
+    }
+  }
+  return (manifest.settings ?? []).find((s) => s.key === key)?.default;
+}
+
+/** Why this computer can't verify the plugin (a missing tool), or null. */
+async function missingRequirement(id, manifest) {
+  for (const need of manifest.requires ?? []) {
+    if (need === 'dotnet-sdk-8') {
+      const r = spawnSync('dotnet', ['--list-sdks'], {
+        encoding: 'utf8',
+        shell: false,
+        timeout: 20_000,
+      });
+      if (r.status !== 0 || !/^8\./m.test(r.stdout ?? ''))
+        return 'needs the .NET 8 SDK (dotnet --list-sdks shows no 8.x SDK here)';
+    } else if (need === 'aws-emulator') {
+      const endpoint = settingOf(id, manifest, 'endpoint');
+      try {
+        await fetch(endpoint, { signal: AbortSignal.timeout(4000) });
+      } catch {
+        return `needs the AWS emulator at ${endpoint}, which can't be reached from here (set another endpoint in plugins/${id}/settings.json, e.g. a local moto on http://127.0.0.1:4566)`;
+      }
+    }
+  }
+  return null;
 }
 
 /** The Node helper as a checker: one run per check, like the desktop. */
@@ -111,6 +153,12 @@ for (const id of only) {
   const started = Date.now();
   const { plugin } = await bundlePlugin(id);
   const node = plugin.manifest.runtime.kind === 'node';
+  const missing = await missingRequirement(id, plugin.manifest);
+  if (missing) {
+    console.log(`\n${id}: SKIPPED, ${missing}.`);
+    if (strict) failed++;
+    continue;
+  }
   let checker;
   try {
     checker = node ? await createHelperChecker(id, plugin) : await createNodeChecker(plugin);

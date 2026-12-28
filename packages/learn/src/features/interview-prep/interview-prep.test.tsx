@@ -487,7 +487,7 @@ describe('a prep', () => {
     const lesson = {
       id: 'l1',
       order: 0,
-      topic: 'Kubernetes and Helm',
+      topic: 'Terraform and Ansible',
       why: 'The stack.',
       covers: 'event loop',
       familiarity: 'REFRESH' as const,
@@ -495,11 +495,11 @@ describe('a prep', () => {
       error: null,
       content: null,
       learnedAt: null,
-      technologies: [{ id: 't-k8s', name: 'Kubernetes' }],
+      technologies: [{ id: 't-tf', name: 'Terraform' }],
     };
     const request = router((path) =>
       path === '/interview-preps/p1/lessons/l1/read-in-depth'
-        ? { technologyId: 't-k8s', name: 'Kubernetes' }
+        ? { technologyId: 't-tf', name: 'Terraform' }
         : prep({
             lessons: [
               lesson,
@@ -510,15 +510,15 @@ describe('a prep', () => {
     const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
 
     const list = await screen.findByRole('group', { name: 'Lessons' });
-    await user.click(within(list).getByRole('button', { name: /Kubernetes and Helm/ }));
-    const view = await screen.findByRole('region', { name: 'Lesson: Kubernetes and Helm' });
-    await user.click(within(view).getByRole('button', { name: 'Kubernetes' }));
+    await user.click(within(list).getByRole('button', { name: /Terraform and Ansible/ }));
+    const view = await screen.findByRole('region', { name: 'Lesson: Terraform and Ansible' });
+    await user.click(within(view).getByRole('button', { name: 'Terraform' }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/read-in-depth', {
       method: 'POST',
-      body: { technologyId: 't-k8s' },
+      body: { technologyId: 't-tf' },
     });
     await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/learn-classic/t-k8s', undefined),
+      expect(navigator.navigate).toHaveBeenCalledWith('/learn-classic/t-tf', undefined),
     );
 
     // No technology in Learn yet (and no plugin teaches it): one button that makes it.
