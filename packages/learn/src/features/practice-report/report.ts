@@ -1,6 +1,11 @@
 import type { CorrectionRow } from '@offerpath/ui';
 
-import type { MockInterviewView, PrepQuestionView } from '../../lib/interview-prep';
+import type {
+  MockInterviewView,
+  MockReport,
+  MockTurnView,
+  PrepQuestionView,
+} from '../../lib/interview-prep';
 import type { PracticeExchange } from '../../lib/practice-call';
 import type { RoomExchange } from '../../lib/practice-room/api';
 import type { AnswerDelivery } from '../../lib/voice-interview/types';
@@ -71,12 +76,24 @@ function formatSeconds(sec: number): string {
 
 /** A mock interview's report: each question the interviewer asked, with the answer that followed. */
 export function fromMockInterview(view: MockInterviewView): PracticeReportItem[] {
-  const report = view.report;
-  if (!report) return [];
+  return view.report ? fromMockReport(view.id, view.report, view.turns) : [];
+}
+
+/** A mock report's questions, each with the candidate turn that answered it. */
+export function fromMockReport(
+  id: string,
+  report: MockReport,
+  turns: readonly MockTurnView[],
+): PracticeReportItem[] {
+  const ordered = [...turns].sort((a, b) => a.order - b.order);
   return report.questions.map((q) => {
-    const answer = view.turns.find((t) => t.speaker === 'CANDIDATE' && t.order > q.turnOrder);
+    const answer = ordered.find((t) => t.speaker === 'CANDIDATE' && t.order > q.turnOrder);
+    // The interviewer's judgement of the answer, where it wrote one.
+    const judged = answer?.assessment?.note ?? '';
+    const held =
+      answer?.assessment?.verdict === 'STRONG' || answer?.assessment?.verdict === 'CORRECT';
     return {
-      id: `mock-${view.id}-${q.turnOrder}`,
+      id: `mock-${id}-${q.turnOrder}`,
       question: q.question,
       answer: answer?.text ?? (q.answerSummary || null),
       score: q.score,
@@ -86,9 +103,12 @@ export function fromMockInterview(view: MockInterviewView): PracticeReportItem[]
         better: c.corrected,
       })),
       notes: {
-        good: q.wentWell ? [q.wentWell] : [],
+        good: [...(q.wentWell ? [q.wentWell] : []), ...(judged && held ? [judged] : [])],
         missed: [],
-        better: q.couldBeBetter ? [q.couldBeBetter] : [],
+        better: [
+          ...(judged && !held ? [judged] : []),
+          ...(q.couldBeBetter ? [q.couldBeBetter] : []),
+        ],
       },
       strongerAnswer: q.strongerAnswer || null,
       delivery: deliveryNotes(answer?.delivery),

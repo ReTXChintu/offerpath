@@ -1353,17 +1353,18 @@ describe('a mock interview', () => {
     expect(screen.getByText('Practise indexing questions')).toBeInTheDocument();
     expect(screen.getByText('Subject-verb agreement')).toBeInTheDocument();
 
-    const q1 = screen.getByRole('group', { name: 'Question 1' });
-    expect(within(q1).getByText('Tell me about yourself.')).toBeInTheDocument();
+    // The same report shape as every way to practise.
+    const q1 = screen.getByRole('article', { name: 'Question 1' });
+    expect(within(q1).getByRole('heading', { name: 'Introduce yourself' })).toBeInTheDocument();
     expect(
       within(q1).getByText('I has worked on payment APIs for four years.'),
     ).toBeInTheDocument();
-    expect(within(q1).getByText('Partly right')).toBeInTheDocument();
     expect(within(q1).getByText('Too general.')).toBeInTheDocument();
-    expect(within(q1).getByText('Score 5/10')).toBeInTheDocument();
+    expect(within(q1).getByText('5/10')).toBeInTheDocument();
     expect(within(q1).getByText('Named your stack.')).toBeInTheDocument();
     expect(within(q1).getByText('Give one concrete project.')).toBeInTheDocument();
-    expect(within(q1).getByText('A stronger answer')).toBeInTheDocument();
+    expect(within(q1).getByText(/Review brings this topic back/)).toBeInTheDocument();
+    await user.click(within(q1).getByRole('button', { name: 'Show a stronger answer' }));
     expect(
       within(q1).getByText('I have spent four years building payment APIs at Initech.'),
     ).toBeInTheDocument();
@@ -1371,7 +1372,7 @@ describe('a mock interview', () => {
     // The full transcript is a tab away.
     await user.click(screen.getByRole('tab', { name: 'Transcript' }));
     expect(screen.getByRole('list', { name: 'Transcript' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Question 1' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Question 1' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Start a new mock interview' }));
     await waitFor(() =>

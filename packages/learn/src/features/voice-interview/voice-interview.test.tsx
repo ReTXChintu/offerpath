@@ -340,8 +340,8 @@ describe('voice mock interview', () => {
       within(section).getByRole('img', { name: /Posture and eye contact/ }),
     ).toBeInTheDocument();
     expect(within(section).getByText(/Your video never leaves this computer/)).toBeInTheDocument();
-    expect(screen.getByLabelText('How this answer came across')).toHaveTextContent(
-      'eye contact 50%',
+    expect(screen.getAllByRole('list', { name: 'How it came across' })[0]).toHaveTextContent(
+      'Eye contact 50%',
     );
   });
 });
