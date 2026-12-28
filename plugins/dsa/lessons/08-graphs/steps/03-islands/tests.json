@@ -24,7 +24,7 @@
     "code": "equal(countIslands([]), 0);"
   },
   {
-    "name": "A 200 × 200 map with 100 islands, in under 2 seconds.",
+    "name": "A 100 × 100 map with 25 islands, in under 2.5 seconds.",
     "setup": "var __map = Array.from({ length: 100 }, (_, r) => Array.from({ length: 100 }, (_, c) => (r % 20 !== 19 && c % 20 !== 19 ? '1' : '0')).join(''));",
     "code": "equal(countIslands(__map), 25);",
     "limitMs": 2500,

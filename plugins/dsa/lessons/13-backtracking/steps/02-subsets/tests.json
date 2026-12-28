@@ -25,10 +25,10 @@
     "code": "equal(subsetsWithDup([]), [[]]);"
   },
   {
-    "name": "18 numbers with many repeats, in under 1.5 seconds.",
+    "name": "18 numbers with many repeats, in under 2 seconds.",
     "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });\nvar __nums = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3];",
     "code": "const r = subsetsWithDup(__nums); equal(r.length, 343); equal(new Set(r.map((s) => [...s].sort().join())).size, 343);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

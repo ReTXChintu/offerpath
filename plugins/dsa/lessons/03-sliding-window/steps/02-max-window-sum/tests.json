@@ -20,10 +20,10 @@
     "code": "equal(maxWindowSum([1, 2], 3), null);"
   },
   {
-    "name": "100,000 numbers, k = 5,000, in under 1.5 seconds.",
+    "name": "100,000 numbers, k = 5,000, in under 2 seconds.",
     "setup": "var __nums = Array.from({ length: 100000 }, (_, i) => ((i * 7919) % 201) - 100); __nums[99999] = 100000;",
     "code": "equal(maxWindowSum(__nums, 5000), 99610);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

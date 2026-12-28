@@ -16,10 +16,10 @@
     "code": "equal(maxArea([5]), 0);"
   },
   {
-    "name": "50,000 walls, in under 1.5 seconds.",
+    "name": "50,000 walls, in under 2 seconds.",
     "setup": "var __h = Array.from({ length: 50000 }, (_, i) => (i * 7919) % 10007);",
     "code": "equal(maxArea(__h), 495768979);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

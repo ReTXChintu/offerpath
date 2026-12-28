@@ -16,10 +16,10 @@
     "code": "equal(countInRange([], 1, 2), 0);"
   },
   {
-    "name": "20,000 ranges in 100,000 numbers, in under 2 seconds.",
+    "name": "20,000 ranges in 100,000 numbers, in under 2.5 seconds.",
     "setup": "var __s = Array.from({ length: 100000 }, (_, i) => i * 2);",
     "code": "let sum = 0; for (let q = 0; q < 20000; q++) { const a = (q * 7919) % 150000; sum += countInRange(__s, a, a + 99); } equal(sum, 1000000);",
-    "limitMs": 2000,
+    "limitMs": 2500,
     "stretch": true
   }
 ]

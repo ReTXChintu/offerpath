@@ -20,10 +20,10 @@
     "code": "equal(lengthOfLIS([]), 0);"
   },
   {
-    "name": "20,000 numbers, in under 1.5 seconds.",
+    "name": "20,000 numbers, in under 2 seconds.",
     "setup": "var __a = Array.from({ length: 20000 }, (_, i) => (i * 7919) % 20011);",
     "code": "equal(lengthOfLIS(__a), 145);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

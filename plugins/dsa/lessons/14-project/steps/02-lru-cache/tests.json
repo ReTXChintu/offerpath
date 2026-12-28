@@ -1,0 +1,32 @@
+[
+  {
+    "name": "The classic: capacity 2",
+    "code": "const c = new LRUCache(2); c.put(1, 1); c.put(2, 2); equal(c.get(1), 1); c.put(3, 3); equal(c.get(2), -1); c.put(4, 4); equal(c.get(1), -1); equal(c.get(3), 3); equal(c.get(4), 4);"
+  },
+  {
+    "name": "get makes a key recently used",
+    "code": "const c = new LRUCache(2); c.put('a', 1); c.put('b', 2); c.get('a'); c.put('c', 3); equal(c.get('a'), 1); equal(c.get('b'), -1);"
+  },
+  {
+    "name": "put on an existing key updates it and makes it recent",
+    "code": "const c = new LRUCache(2); c.put('a', 1); c.put('b', 2); c.put('a', 10); c.put('c', 3); equal(c.get('a'), 10); equal(c.get('b'), -1);"
+  },
+  {
+    "name": "Capacity 1",
+    "code": "const c = new LRUCache(1); c.put(1, 1); c.put(2, 2); equal(c.get(1), -1); equal(c.get(2), 2);"
+  },
+  {
+    "name": "Missing key: -1",
+    "code": "const c = new LRUCache(3); equal(c.get('nope'), -1);"
+  },
+  {
+    "name": "Two caches don't share keys",
+    "code": "const a = new LRUCache(2); const b = new LRUCache(2); a.put(1, 1); equal(b.get(1), -1);"
+  },
+  {
+    "name": "100,000 operations on 20,000 keys, in under 2.5 seconds.",
+    "code": "const c = new LRUCache(20000); let hits = 0; for (let i = 0; i < 50000; i++) { c.put(i % 25000, i); if (c.get((i * 7919) % 25000) !== -1) hits++; } equal(hits, 27173);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]

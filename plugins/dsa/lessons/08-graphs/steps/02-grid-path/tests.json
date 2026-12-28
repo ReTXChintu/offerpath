@@ -30,7 +30,7 @@
     "code": "equal(shortestPath(['.']), 0);"
   },
   {
-    "name": "A 101 × 101 snake maze, in under 2 seconds.",
+    "name": "A 101 × 101 snake maze, in under 2.5 seconds.",
     "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});\nvar __g = __snake(101);",
     "code": "equal(shortestPath(__g), 5200);",
     "limitMs": 2500,

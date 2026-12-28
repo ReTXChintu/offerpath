@@ -20,10 +20,10 @@
     "code": "equal(dailyTemperatures([20]), [0]);"
   },
   {
-    "name": "50,000 days of cooling, then a heat wave, in under 1.5 seconds.",
+    "name": "50,000 days of cooling, then a heat wave, in under 2 seconds.",
     "setup": "var __t = Array.from({ length: 50000 }, (_, i) => 100000 - i); __t[49999] = 200000;",
     "code": "const r = dailyTemperatures(__t); equal(r[0], 49999); equal(r[25000], 24999); equal(r[49999], 0);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

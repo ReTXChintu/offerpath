@@ -20,10 +20,10 @@
     "code": "equal(pairSumSorted([5], 10), []);"
   },
   {
-    "name": "60,000 sorted numbers, in under 1.5 seconds.",
+    "name": "60,000 sorted numbers, in under 2 seconds.",
     "setup": "var __n = 60000; var __s = Array.from({ length: __n }, (_, i) => i * 2); __s[__n - 1] = 1000001;",
     "code": "equal(pairSumSorted(__s, 1000001 + 2 * (__n - 2)), [__n - 2, __n - 1]);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

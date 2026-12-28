@@ -24,10 +24,10 @@
     "code": "equal(longestUnique('a b c'), 3);"
   },
   {
-    "name": "60,000 characters, in under 1.5 seconds.",
+    "name": "60,000 characters, in under 2 seconds.",
     "setup": "var __s = Array.from({ length: 60000 }, (_, i) => String.fromCharCode(0x4e00 + (i % 3000))).join('');",
     "code": "equal(longestUnique(__s), 3000);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]

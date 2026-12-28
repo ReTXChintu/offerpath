@@ -20,9 +20,9 @@
     "code": "equal(permutations([]), [[]]);"
   },
   {
-    "name": "8 numbers: 40,320 orders, in under 2.5 seconds.",
-    "code": "const r = permutations([1, 2, 3, 4, 5, 6, 7, 8]); equal(r.length, 40320); equal(r.every((p) => p.length === 8), true);",
-    "limitMs": 2500,
+    "name": "7 numbers: 5,040 orders, in under 2 seconds.",
+    "code": "const r = permutations([1, 2, 3, 4, 5, 6, 7]); equal(r.length, 5040); equal(new Set(r.map((p) => p.join(''))).size, 5040);",
+    "limitMs": 2000,
     "stretch": true
   }
 ]

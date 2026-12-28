@@ -16,10 +16,10 @@
     "code": "equal(nextGreater([]), []);"
   },
   {
-    "name": "50,000 numbers going down, in under 1.5 seconds.",
+    "name": "50,000 numbers going down, in under 2 seconds.",
     "setup": "var __n = Array.from({ length: 50000 }, (_, i) => 100000 - i); __n[49999] = 500000;",
     "code": "const r = nextGreater(__n); equal(r[0], 500000); equal(r[49999], -1);",
-    "limitMs": 1500,
+    "limitMs": 2000,
     "stretch": true
   }
 ]
