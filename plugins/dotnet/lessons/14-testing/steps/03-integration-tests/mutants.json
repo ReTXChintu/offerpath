@@ -1,0 +1,38 @@
+[
+  {
+    "id": "post-200",
+    "find": "return Results.Created($\"/api/jobs/{job.Id}\", job);",
+    "replace": "return Results.Ok(job);",
+    "message": "POST returned 200 OK instead of 201 Created"
+  },
+  {
+    "id": "no-location",
+    "find": "return Results.Created($\"/api/jobs/{job.Id}\", job);",
+    "replace": "return Results.Created((string?)null, job);",
+    "message": "POST returned 201 but without a Location header"
+  },
+  {
+    "id": "empty-title",
+    "find": "if (string.IsNullOrWhiteSpace(input.Title))",
+    "replace": "if (input.Title is null)",
+    "message": "an empty title \"\" was accepted"
+  },
+  {
+    "id": "get-missing-200",
+    "find": ": Results.NotFound());",
+    "replace": ": Results.Ok());",
+    "message": "GET of a missing job returned 200 instead of 404"
+  },
+  {
+    "id": "delete-noop",
+    "find": "store.Remove(id)",
+    "replace": "store.Contains(id)",
+    "message": "DELETE said 204 but did not remove the job"
+  },
+  {
+    "id": "wrong-company",
+    "find": "new Job(store.NextId(), input.Title, input.Company)",
+    "replace": "new Job(store.NextId(), input.Title, input.Title)",
+    "message": "the saved job had the title in the company field"
+  }
+]
