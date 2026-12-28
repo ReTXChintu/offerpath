@@ -1,0 +1,35 @@
+{
+  "id": "docker",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Docker and CI/CD",
+  "summary": "Dockerfiles that cache well, multi-stage builds, small non-root images, .dockerignore, Compose with Postgres and healthchecks, secrets, GitHub Actions pipelines with deploy gates, and Kubernetes basics.",
+  "topics": [
+    "docker",
+    "dockerfile",
+    "docker compose",
+    "containers",
+    "ci/cd",
+    "github actions",
+    "devops",
+    "kubernetes",
+    "deployment"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 (parses and lints; no Docker needed)",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "ship a Node API: Dockerfile, Compose and a gated pipeline",
+  "dependsOn": [],
+  "recommends": ["node", "rest"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

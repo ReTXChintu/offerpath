@@ -1,0 +1,2 @@
+# Leave these out of the build context
+node_modules

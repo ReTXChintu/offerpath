@@ -1,0 +1,11 @@
+{
+  "name": "offerpath-plugin-docker-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Docker and CI/CD plugin's dependency pack (scripts/playgrounds/build-packs.mjs): yaml to read Compose files and workflows, ajv to check them against the official schemas, which deps/build-pack.mjs adds to pack-data/schemas.",
+  "type": "module",
+  "dependencies": {
+    "ajv": "^8.21.0",
+    "yaml": "^2.9.1"
+  }
+}
