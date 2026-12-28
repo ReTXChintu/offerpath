@@ -62,9 +62,9 @@ if (typeof globalThis.performance === 'undefined') globalThis.performance = { no
  * - `atMost`: the biggest time ratio t(m) / t(n) that passes.
  * - `grew` / `goal`: words for the line, e.g. '4× the items' and
  *   'linear code takes about 4×'.
- * - `minMs` (10): a quick run is repeated until the runs at n add up to
+ * - `minMs` (20): a quick run is repeated until the runs at n add up to
  *   this, so the times are long enough to compare.
- * - `runs` (3): each time is the best of several (up to that many rounds of
+ * - `runs` (8): each time is the best of several (up to that many rounds of
  *   a big and a small run, in turns), to cut noise; it stops early once the
  *   answer is clear.
  *
@@ -75,8 +75,10 @@ const GROWTH = String.raw`
 const __tick = __clock;
 globalThis.checkGrowth = (o) => {
   const [n, m] = o.sizes;
-  const runs = o.runs ?? 3;
-  const minMs = o.minMs ?? 10;
+  // Up to 8 turns: a pass or a clear miss stops early, and only a borderline
+  // result on a busy computer (a CI runner, a build alongside) needs them all.
+  const runs = o.runs ?? 8;
+  const minMs = o.minMs ?? 20;
   let reps = 1;
   // One size's time: the mean of reps runs.
   const measure = (size) => {
