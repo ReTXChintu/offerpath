@@ -187,6 +187,14 @@ export function googleCalendarUrl(item: CalendarItem): string {
   return `https://calendar.google.com/calendar/render?${params.toString()}`;
 }
 
+/**
+ * Whether a timed item has ended (no end: once it has started). An all-day
+ * item lasts its whole day, which the API decides.
+ */
+export function isOver(item: CalendarItem, now: number): boolean {
+  return !item.allDay && Date.parse(item.endsAt ?? item.startsAt) < now;
+}
+
 /** Interviews and preps first: what the reminders put on top. */
 export function isInterview(item: CalendarItem): boolean {
   return item.source === 'INTERVIEW' || item.source === 'PREP';

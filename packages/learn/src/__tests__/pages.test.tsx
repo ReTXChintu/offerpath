@@ -118,7 +118,14 @@ const PLAN: TodayPlanView = {
       technology: { id: 't-next', name: 'Next.js', slug: 'nextjs' },
       onRoadmap: false,
     },
-    { skill: 'GraphQL', jobs: 4, technology: null, onRoadmap: false },
+    {
+      skill: 'AWS',
+      jobs: 7,
+      technology: null,
+      onRoadmap: false,
+      plugin: { pluginId: 'aws', lessonId: null, name: 'AWS for Node developers' },
+    },
+    { skill: 'Kafka', jobs: 4, technology: null, onRoadmap: false, plugin: null },
   ],
   desktopOnline: true,
 };
@@ -211,7 +218,8 @@ describe('Today', () => {
   }
 
   it('says the most pressing fact, shows the plan, the goal and skill gaps', async () => {
-    renderLearn(<TodayPage />, { request: todayRoutes() });
+    const user = userEvent.setup();
+    const { navigator } = renderLearn(<TodayPage />, { request: todayRoutes() });
 
     expect(await screen.findByRole('heading', { name: '2 things need you' })).toBeInTheDocument();
     const day = screen.getByRole('list', { name: 'Your day' });
@@ -234,7 +242,11 @@ describe('Today', () => {
     ).toBeInTheDocument();
     // Skill gaps.
     expect(screen.getByText('12 jobs')).toBeInTheDocument();
-    expect(screen.getByText('4 jobs · not in the catalogue yet')).toBeInTheDocument();
+    expect(screen.getByText('4 jobs · no Learn plugin yet')).toBeInTheDocument();
+    // A gap a plugin teaches opens that plugin.
+    expect(screen.getByText('7 jobs · AWS for Node developers')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Learn AWS' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/learn/aws', undefined);
   });
 
   it('plays the day: start, open a step’s page, done, skip, stop for now', async () => {

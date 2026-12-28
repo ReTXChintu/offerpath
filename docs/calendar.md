@@ -52,7 +52,8 @@ everything else still shows, with a note saying why.
 
 When Offerpath opens, **Coming up** lists the interviews and preps in the next
 three days first, then today's events, and your own events whose reminder
-falls in the next day. Once dismissed, it shows again the next day, also if
+falls in the next day. What is over is never listed, whatever its source (an
+interview is often only a Google event). Once dismissed, it shows again the next day, also if
 Offerpath stays open.
 
 On the desktop, a system notification also goes out when an interview is less

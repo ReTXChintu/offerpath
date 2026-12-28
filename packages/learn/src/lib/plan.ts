@@ -134,6 +134,8 @@ export interface SkillGapView {
   jobs: number;
   technology: { id: string; name: string; slug: string } | null;
   onRoadmap: boolean;
+  /** The Learn plugin, or its one lesson, that teaches it (servers before 0.11.2 don't say). */
+  plugin?: { pluginId: string; lessonId: string | null; name: string } | null;
 }
 
 export interface TodayPlanView {

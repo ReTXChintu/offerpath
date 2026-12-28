@@ -301,4 +301,26 @@ describe('ComingUp', () => {
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(notify).toHaveBeenCalledTimes(1);
   });
+
+  it('never shows an interview that is over, even from an old list', async () => {
+    window.localStorage.clear();
+    const at = (hours: number) => new Date(Date.now() + hours * 3_600_000).toISOString();
+    const google = { ...interview, source: 'GOOGLE' as const };
+    const past = { ...google, id: 'past', title: 'Technical R2', startsAt: at(-7), endsAt: at(-6) };
+    const list = (items: unknown[]) =>
+      vi.fn(async () => ({ items, google: { linked: true, error: null } })) as RequestMock;
+
+    const only = list([past]);
+    const { unmount } = renderLearn(<ComingUp />, { request: only });
+    await waitFor(() => expect(only).toHaveBeenCalled());
+    await new Promise((r) => setTimeout(r, 50));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    unmount();
+
+    const later = { ...google, id: 'later', title: 'Dinner', startsAt: at(1), endsAt: at(2) };
+    renderLearn(<ComingUp />, { request: list([past, later]) });
+    const dialog = await screen.findByRole('dialog', { name: 'Coming up' });
+    expect(within(dialog).getByText('Dinner')).toBeInTheDocument();
+    expect(within(dialog).queryByText('Technical R2')).not.toBeInTheDocument();
+  });
 });

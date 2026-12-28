@@ -1,8 +1,14 @@
 import { Badge, Button, Dialog, Icon } from '@offerpath/ui';
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 
 import { learnPaths, useLearnNavigate } from '../../context';
-import { dayKey, isInterview, useCalendarReminders, type CalendarItem } from '../../lib/calendar';
+import {
+  dayKey,
+  isInterview,
+  isOver,
+  useCalendarReminders,
+  type CalendarItem,
+} from '../../lib/calendar';
 import { countdown } from '../../lib/when';
 
 const DISMISSED_KEY = 'offerpath.calendar.comingUp.dismissed';
@@ -82,7 +88,7 @@ function whenText(item: CalendarItem): string {
 /**
  * "Coming up": shown once a day when Offerpath opens (and again the next
  * day if it stays open) with interviews in the next three days first, then
- * today's events. On the desktop, `notify` also sends a system notification
+ * today's events; what is over is never shown. On the desktop, `notify` also sends a system notification
  * for an interview within a day, and again about an hour before it.
  */
 export function ComingUp({
@@ -94,13 +100,16 @@ export function ComingUp({
 }) {
   const navigate = useLearnNavigate();
   const reminders = useCalendarReminders(enabled);
-  const items = reminders.data?.items ?? [];
   const [open, setOpen] = useState(false);
-  const [today, setToday] = useState(() => dayKey(new Date()));
+  const [now, setNow] = useState(() => Date.now());
+  const today = dayKey(new Date(now));
+  // The list can be minutes old (or the app was asleep), so what ended since goes.
+  const all = reminders.data?.items;
+  const items = useMemo(() => (all ?? []).filter((i) => !isOver(i, now)), [all, now]);
 
   // A new day while the app stays open shows the reminder again.
   useEffect(() => {
-    const timer = window.setInterval(() => setToday(dayKey(new Date())), 60_000);
+    const timer = window.setInterval(() => setNow(Date.now()), 60_000);
     return () => window.clearInterval(timer);
   }, []);
 

@@ -280,6 +280,27 @@ describe('CalendarService', () => {
     ]);
   });
 
+  it('leaves out what is over today, also an interview that is only in Google', async () => {
+    // 22 Dec, 23:38 in India; the interview was at 16:30.
+    const night = new Date('2026-12-22T18:08:00Z');
+    const { service } = setup({
+      fetch: async () => ics('Technical R2 Interview', '20261222T110000Z'),
+    });
+    await service.linkGoogle('u1', URL_OK);
+    const add = (title: string, startsAt: string, more = {}) =>
+      service.createEvent('u1', { title, startsAt, ...more });
+    await add('Over', '2026-12-22T14:00:00Z', { endsAt: '2026-12-22T15:00:00Z' });
+    await add('Going on', '2026-12-22T17:30:00Z', { endsAt: '2026-12-22T18:20:00Z' });
+    await add('All day today', '2026-12-22T00:00:00Z', { allDay: true });
+    const titles = async (now: Date) =>
+      (await service.reminders('u1', -330, now)).items.map((i) => i.title);
+    expect(await titles(night)).toEqual(['All day today', 'Going on']);
+    // The next local day, before UTC midnight: yesterday's all-day item is gone.
+    expect(await titles(new Date('2026-12-22T19:30:00Z'))).toEqual([]);
+    // In the morning the interview is still ahead.
+    expect(await titles(NOW)).toContain('Technical R2 Interview');
+  });
+
   it('keeps each user to their own events', async () => {
     const { service } = setup();
     const mine = await service.createEvent('u1', {

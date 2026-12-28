@@ -57,6 +57,13 @@ export interface InterviewPrep extends UpcomingInterview {
   technologies: { id: string; name: string; onRoadmap: boolean }[];
 }
 
+/** A skill gap with where to close it. */
+export interface SkillGapView extends SkillGap {
+  onRoadmap: boolean;
+  /** The Learn plugin (or its one lesson, when `lessonId` is set) that teaches it. */
+  plugin: { pluginId: string; lessonId: string | null; name: string } | null;
+}
+
 export interface TodayView {
   date: string;
   startedAt: string | null;
@@ -65,7 +72,7 @@ export interface TodayView {
   learning: RoutineView;
   hunt: { todos: HuntTodo[]; approvals: number; questions: number };
   interviews: InterviewPrep[];
-  skillGaps: (SkillGap & { onRoadmap: boolean })[];
+  skillGaps: SkillGapView[];
   desktopOnline: boolean;
 }
 
@@ -407,7 +414,7 @@ export class TodayService {
 
   // -- Hunt → learn ---------------------------------------------------------
 
-  async skillGaps(userId: string, limit = 10): Promise<(SkillGap & { onRoadmap: boolean })[]> {
+  async skillGaps(userId: string, limit = 10): Promise<SkillGapView[]> {
     const [analyses, catalogue, mine] = await Promise.all([
       this.sync.fetchAll(userId, 'job_analyses'),
       this.prisma.technology.findMany({ select: { id: true, slug: true, name: true } }),
@@ -420,6 +427,7 @@ export class TodayService {
     return skillGaps(analyses, catalogue, limit).map((gap) => ({
       ...gap,
       onRoadmap: gap.technology ? onRoadmap.has(gap.technology.id) : false,
+      plugin: this.playgrounds.lessonFor(gap.skill),
     }));
   }
 

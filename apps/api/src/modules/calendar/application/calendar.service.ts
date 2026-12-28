@@ -287,7 +287,9 @@ export class CalendarService {
   /**
    * What to remind the user about when they open Offerpath: interviews and
    * preps in the next three days first, then today's events and those whose
-   * reminder falls in the next day. `tzOffsetMinutes` is the browser's
+   * reminder falls in the next day. What is over is left out, whatever its
+   * source: an interview often comes in as a plain Google event.
+   * `tzOffsetMinutes` is the browser's
    * `getTimezoneOffset()`, which decides where "today" starts.
    */
   async reminders(userId: string, tzOffsetMinutes = 0, now = new Date()): Promise<CalendarView> {
@@ -301,11 +303,17 @@ export class CalendarService {
     const view = await this.events(userId, from, to);
 
     const interview = (i: CalendarItem) => i.source === 'INTERVIEW' || i.source === 'PREP';
+    const localDay = new Date(local).toISOString().slice(0, 10);
     const items = view.items.filter((item) => {
       const start = Date.parse(item.startsAt);
       const end = item.endsAt ? Date.parse(item.endsAt) : start;
       if (interview(item)) return start >= now.getTime() && start < horizon.getTime();
-      const today = start < dayEnd.getTime() && Math.max(end, start) >= dayStart.getTime();
+      // All-day items are dates (UTC midnight, the end day not included).
+      const firstDay = item.startsAt.slice(0, 10);
+      const today = item.allDay
+        ? firstDay === localDay ||
+          (firstDay < localDay && item.endsAt !== null && localDay < item.endsAt.slice(0, 10))
+        : start < dayEnd.getTime() && Math.max(end, start) >= now.getTime();
       const remindAt =
         item.remindMinutesBefore !== null ? start - item.remindMinutesBefore * 60_000 : null;
       const remindSoon =

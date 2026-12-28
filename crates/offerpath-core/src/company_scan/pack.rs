@@ -195,10 +195,8 @@ pub const PLUGINS: &[PluginRef] = &[
         available: true,
         topics: &[
             "system design",
-            "microservices",
             "distributed systems",
             "scalability",
-            "design patterns",
             "architecture",
             "caching",
             "message queues",

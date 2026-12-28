@@ -365,6 +365,7 @@ export function MorningSetting() {
 
 function SkillGaps({ gaps }: { gaps: SkillGapView[] }) {
   const add = useAddSkillGap();
+  const navigate = useLearnNavigate();
   if (gaps.length === 0) {
     return (
       <SidePanel title="Skill gaps">
@@ -389,10 +390,29 @@ function SkillGaps({ gaps }: { gaps: SkillGapView[] }) {
               </div>
               <div className="t-caption">
                 {gap.jobs} {gap.jobs === 1 ? 'job' : 'jobs'}
-                {gap.technology ? '' : ' · not in the catalogue yet'}
+                {gap.plugin
+                  ? ` · ${gap.plugin.name}`
+                  : gap.technology
+                    ? ''
+                    : ' · no Learn plugin yet'}
               </div>
             </div>
-            {gap.onRoadmap ? (
+            {gap.plugin ? (
+              <Button
+                size="sm"
+                variant="secondary"
+                aria-label={`Learn ${gap.skill}`}
+                onClick={() =>
+                  navigate(
+                    gap.plugin!.lessonId
+                      ? learnPaths.learnLesson(gap.plugin!.pluginId, gap.plugin!.lessonId)
+                      : learnPaths.learnPlugin(gap.plugin!.pluginId),
+                  )
+                }
+              >
+                Learn
+              </Button>
+            ) : gap.onRoadmap ? (
               <Badge variant="success" size="sm">
                 On your roadmap
               </Badge>

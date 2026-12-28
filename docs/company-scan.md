@@ -41,7 +41,7 @@ The user ticks the roles to be referred for, saves the choice, gives the friend'
 
 - **The note** (`company_scan/pack.rs`): a plain template with each role's title, job ID, place and link, asking for a referral. It claims nothing about the user's skills. The user edits it and copies it.
 - **The resume(s)** through the usual resume generation and ATS validation (`steps::generate_resume`), from an in-memory job built from the chosen jobs' descriptions; it is never saved as a `Job`. Only requirements the checks found met or partly met are passed as keywords, so the resume can't be steered towards skills the user lacks, and the resume skill keeps every statement to the user's own facts. A shared resume is split by country: one for every job the user may work in without a visa, one per other country, because a resume for a job abroad says the user needs sponsorship there.
-- **Gaps mapped to Learn plugins**: each gap, most asked-for first, with the plugin that teaches it ("Brush up: .NET Web API → open the .NET plugin when available"). Available plugins open from the page; planned ones (.NET, Java, Python, cloud, DevOps, Angular, system design) say "when available". A test keeps the available list in step with `plugins/`.
+- **Gaps mapped to Learn plugins**: each gap, most asked-for first, with the plugin that teaches it ("Brush up: .NET Web API → open the .NET and C# plugin"). Available plugins open from the page; planned ones (Java, Django, Azure and Google Cloud, Terraform and Jenkins, Angular) say "when available". A plugin only lists what its lessons teach, so a gap like microservices has none. A test keeps the available list in step with `plugins/`.
 
 ## Data
 
