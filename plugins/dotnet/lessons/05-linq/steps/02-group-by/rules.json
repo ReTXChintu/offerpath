@@ -1,0 +1,1 @@
+[ { "pattern": "^(?![\\s\\S]*\\b(foreach|for|while)\\s*\\()", "flags": "", "label": "No loops: LINQ only", "message": "Write it with LINQ methods instead of a for, foreach or while loop." }, { "pattern": "\\.GroupBy\\s*\\(", "label": "Uses GroupBy", "message": "Group the jobs with GroupBy." } ]

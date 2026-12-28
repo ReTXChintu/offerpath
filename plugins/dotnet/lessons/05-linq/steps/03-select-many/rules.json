@@ -1,0 +1,1 @@
+[ { "pattern": "^(?![\\s\\S]*\\b(foreach|for|while)\\s*\\()", "flags": "", "label": "No loops: LINQ only", "message": "Write it with LINQ methods instead of a for, foreach or while loop." }, { "pattern": "\\.SelectMany\\s*\\(", "label": "Uses SelectMany", "message": "Flatten the skills with SelectMany (like flatMap)." } ]
