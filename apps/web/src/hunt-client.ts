@@ -184,6 +184,24 @@ export function asSubmission(data: unknown): unknown {
   return submission;
 }
 
+/** Whether the web's remote control can run a hunt command at all. */
+export function canRunOnWeb(
+  command: string,
+  reads: Record<string, unknown> = READ_COMMANDS,
+): boolean {
+  return command === 'open_url' || command in reads || toDesktopRequest(command) !== null;
+}
+
+/** The reads the web answers from synced data (kept in step with `reads` below). */
+const READ_COMMANDS: Record<string, true> = {
+  list_applications: true,
+  get_application: true,
+  list_jobs: true,
+  get_job: true,
+  list_notifications: true,
+  get_agent_status: true,
+};
+
 export function httpHuntClient(api: LearnClient): HuntClient {
   const get = <T>(path: string) => api.request<T>(path);
   const collection = async <T>(name: string) =>
@@ -312,6 +330,10 @@ export function httpHuntClient(api: LearnClient): HuntClient {
   };
 
   return {
+    // What the web can run: the synced reads, opening links, and the desktop
+    // requests. Everything else needs the desktop's own files or store, and
+    // the pages hide it or say "Desktop only" (docs/surfaces.md).
+    can: (command: string) => canRunOnWeb(command, reads),
     invoke: (async (command: string, args?: Record<string, unknown>) => {
       if (command === 'open_url') {
         const url = String(args?.url ?? '');

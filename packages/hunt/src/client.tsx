@@ -30,6 +30,14 @@ export interface HuntClient {
    * is missing, the pages hide the actions that need it.
    */
   pickFiles?: (options: { multiple: boolean; filters: FileFilter[] }) => Promise<string[]>;
+  /**
+   * Whether this client can run a command at all. The web app's remote
+   * control can't do what needs the desktop's own files or store (saving or
+   * analysing a job, editing a resume, restoring files): the pages hide
+   * those actions, or say "Desktop only", instead of failing. Missing means
+   * every command can run (the desktop).
+   */
+  can?: (command: CommandName) => boolean;
 }
 
 /** A command's failure, normalised from whatever the transport threw. */
@@ -156,6 +164,12 @@ export function useHuntNavigator(): HuntNavigator {
 
 export function useAppName(): string {
   return useHuntContext().appName;
+}
+
+/** Whether this surface can run `command` (false on the web for desktop-only actions). */
+export function useCan(command: CommandName): boolean {
+  const client = useHuntClient();
+  return client.can ? client.can(command) : true;
 }
 
 /** The client's invoke, with every failure normalised to a BackendError. */

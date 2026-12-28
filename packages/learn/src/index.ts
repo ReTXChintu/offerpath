@@ -154,6 +154,14 @@ export { TodayPage, MorningSetting } from './features/today/TodayPage';
 export { StartMyDay } from './features/today/StartMyDay';
 export { DayBar } from './features/today/DayBar';
 export {
+  DesktopWaitingPanel,
+  DesktopWaitingButton,
+  useDesktopWaiting,
+  useCancelWaiting,
+  type WaitingItem,
+  type WaitingView,
+} from './features/today/DesktopWaiting';
+export {
   useMorningReminder,
   morningDue,
   morningMessage,

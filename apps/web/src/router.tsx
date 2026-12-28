@@ -1,6 +1,7 @@
 import { ApplicationReviewPage, ApplicationsPage, JobDetailPage, JobsPage } from '@offerpath/hunt';
 import {
   CalendarPage,
+  DesktopWaitingPanel,
   ChallengeWorkspace,
   ConceptView,
   ExerciseWorkspace,
@@ -119,7 +120,8 @@ function PracticeHubRoute() {
 }
 
 const routeTree = rootRoute.addChildren([
-  page('/', () => <TodayPage />),
+  // Today with what waits for the desktop beside Start my day (change 8).
+  page('/', () => <TodayPage side={<DesktopWaitingPanel />} />),
   // The learning side: the same @offerpath/learn pages as the desktop.
   page('/calendar', CalendarPage),
   page('/roadmap', RoadmapPage),

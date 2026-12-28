@@ -461,6 +461,19 @@ button.chip {
   flex-wrap: wrap;
 }
 
+/* A page with a side column (the web's Review queue); new pages use PageLayout. */
+.today-grid {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(280px, 360px);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1000px) {
+  .today-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
 /* ---- Today and "Start my day" (the redesign, change 1) ---- */
 .today-cards {
   display: grid;
@@ -2119,4 +2132,32 @@ ul.room-flush {
   max-height: 480px;
   border-radius: var(--r-md);
   background: var(--bg);
+}
+
+/* ---- Waiting for your desktop (web, the redesign's change 8) ---- */
+.waiting-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.waiting-item {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+}
+.offline-strip-link {
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--needs-you-text);
+  cursor: pointer;
 }

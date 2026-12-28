@@ -17,6 +17,7 @@ export {
   useHuntClient,
   useHuntNavigator,
   useInvoke,
+  useCan,
   type FileFilter,
   type HuntClient,
   type HuntNavigator,
