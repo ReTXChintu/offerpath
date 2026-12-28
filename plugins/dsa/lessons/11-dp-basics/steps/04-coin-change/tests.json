@@ -20,9 +20,9 @@
     "code": "equal(coinChange([3, 7], 12), 4);"
   },
   {
-    "name": "Amount 2,500 with six coins, in under 1.5 seconds.",
-    "code": "equal(coinChange([3, 7, 11, 13, 19, 23], 2500), 110); equal(coinChange([7, 11], 2501), 231);",
-    "limitMs": 1500,
+    "name": "Linear in the amount, not exponential: 4× the amount, about 4× the time.",
+    "code": "return checkGrowth({ sizes: [625, 2500], atMost: 8, grew: '4× the amount', goal: 'a table of best counts takes about 4×; plain recursion would never finish', run: (_, a) => coinChange([3, 7, 11, 13, 19, 23], a), check: (r, n) => equal(r, { 625: 29, 2500: 110 }[n]) });",
+    "limitMs": 5000,
     "stretch": true
   }
 ]

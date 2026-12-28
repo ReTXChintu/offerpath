@@ -24,10 +24,9 @@
     "code": "equal(insertInterval([], [4, 8]), [[4, 8]]);"
   },
   {
-    "name": "Into 60,000 intervals, in under 2 seconds.",
-    "setup": "var __iv = Array.from({ length: 60000 }, (_, i) => [i * 10, i * 10 + 5]);",
-    "code": "const r = insertInterval(__iv, [300003, 300997]); equal(r.length, 59901); equal(r[30000], [300000, 300997]); equal(r[30001], [301000, 301005]);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the intervals, about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [400, 1600], atMost: 8, grew: '4× the intervals', goal: 'one pass (before, overlapping, after) takes about 4×, comparing pairs again after every merge about 16×', make: (n) => Array.from({ length: n }, (_, i) => [i * 10, i * 10 + 5]), run: (iv, n) => insertInterval(iv, [(n / 2) * 10 + 3, (n / 2) * 10 + 97]), check: (r, n) => { const m = n / 2; equal(r.length, n - 9); equal(r[m], [m * 10, m * 10 + 97]); equal(r[m + 1], [(m + 10) * 10, (m + 10) * 10 + 5]); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

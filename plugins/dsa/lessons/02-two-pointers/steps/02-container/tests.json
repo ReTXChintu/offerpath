@@ -16,10 +16,9 @@
     "code": "equal(maxArea([5]), 0);"
   },
   {
-    "name": "50,000 walls, in under 2 seconds.",
-    "setup": "var __h = Array.from({ length: 50000 }, (_, i) => (i * 7919) % 10007);",
-    "code": "equal(maxArea(__h), 495768979);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the walls, about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the walls', goal: 'two pointers take about 4×, trying every pair about 16×', make: (n) => { const h = Array.from({ length: n }, (_, i) => (i * 7919) % 1000); h[1] = 1e6; h[n - 2] = 1e6; return h; }, run: (h) => maxArea(h), check: (r, n) => equal(r, 1e6 * (n - 3)) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

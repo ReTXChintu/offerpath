@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "format": 1,
   "title": "DSA for interviews (JavaScript)",
-  "summary": "The coding round's patterns in JavaScript: hashing, two pointers, sliding window, stacks, binary search, lists, trees, graphs, heaps, intervals, DP and backtracking. Bronze when it works, silver when it is fast enough.",
+  "summary": "The coding round's patterns in JavaScript: hashing, two pointers, sliding window, stacks, binary search, lists, trees, graphs, heaps, intervals, DP and backtracking. Bronze when it works, silver when it grows the right way (its time at two sizes, so it is fair on any computer).",
   "topics": [
     "data structures",
     "algorithms",

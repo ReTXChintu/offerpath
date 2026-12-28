@@ -32,10 +32,9 @@
     "code": "equal(isValid(''), true);"
   },
   {
-    "name": "60,000 brackets nested deep, in under 2 seconds.",
-    "setup": "var __s = '({['.repeat(10000) + ']})'.repeat(10000);",
-    "code": "equal(isValid(__s), true); equal(isValid(__s + ')'), false);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 8× the brackets, about 8× the time (not 64×).",
+    "code": "return checkGrowth({ sizes: [1500, 12000], atMost: 20, grew: '8× the brackets', goal: 'one pass with a stack takes about 8×, removing pairs again and again about 64×', make: (n) => '({['.repeat(n / 6) + ']})'.repeat(n / 6), run: (s) => [isValid(s), isValid(s + ')')], check: (r) => equal(r, [true, false]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

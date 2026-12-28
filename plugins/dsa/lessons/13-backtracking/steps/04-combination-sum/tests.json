@@ -25,10 +25,9 @@
     "code": "equal(__norm(combinationSum([7, 3, 2], 7)), [[2, 2, 3], [7]]);"
   },
   {
-    "name": "[3, 4, 5, 7, 11], target 60, in under 2 seconds.",
-    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });",
-    "code": "const r = combinationSum([3, 4, 5, 7, 11], 60); equal(r.length, 280); equal(r.every((s) => s.reduce((a, b) => a + b, 0) === 60), true);",
-    "limitMs": 2000,
+    "name": "Time follows the answers: target 35 instead of 25 (54 combinations instead of 22), about 3× the time, not 25×.",
+    "code": "return checkGrowth({ sizes: [25, 35], atMost: 9, grew: 'target 35 instead of 25', goal: 'building only combinations in order takes about 3×, building every ordering and removing copies about 25×', run: (_, t) => combinationSum([3, 4, 5, 7, 11], t), check: (r, t) => { equal(r.length, { 25: 22, 35: 54 }[t]); equal(r.every((s) => s.reduce((a, b) => a + b, 0) === t), true); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

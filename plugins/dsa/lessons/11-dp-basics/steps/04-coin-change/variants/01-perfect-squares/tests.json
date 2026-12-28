@@ -16,9 +16,9 @@
     "code": "equal(numSquares(7), 4);"
   },
   {
-    "name": "n = 899, in under 1.5 seconds.",
-    "code": "equal(numSquares(899), 3); equal(numSquares(898), 2);",
-    "limitMs": 1500,
+    "name": "Grows like n·√n, not exponential: 4× n, about 8× the time.",
+    "code": "return checkGrowth({ sizes: [224, 899], atMost: 16, grew: '4× n', goal: 'a table of best counts takes about 8×; plain recursion would never finish', run: (_, n) => numSquares(n), check: (r, n) => equal(r, { 224: 3, 899: 3 }[n]) });",
+    "limitMs": 5000,
     "stretch": true
   }
 ]

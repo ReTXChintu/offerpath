@@ -30,10 +30,10 @@
     "code": "equal(isValidBST(bst(1, 100)), true);"
   },
   {
-    "name": "A tall tree of 38,400 nodes, in under 2 seconds.",
-    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };\n\nvar spine = (n) => {\n  let root = null;\n  for (let i = n - 1; i >= 0; i--) root = { val: i * 100 + 99, left: bst(i * 100 + 1, i * 100 + 63), right: root };\n  return root;\n};\nvar __ok = spine(600); var __bad = spine(600); let n = __bad; for (let i = 0; i < 599; i++) n = n.right; n.left.left.left.val = 5;",
-    "code": "equal(isValidBST(__ok), true); equal(isValidBST(__bad), false);",
-    "limitMs": 2000,
+    "name": "Grows linearly: a tree 6× as tall, about 6× the time (not 36×).",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };\nvar spine = (n) => {\n  let root = null;\n  for (let i = n - 1; i >= 0; i--) root = { val: i * 100 + 99, left: bst(i * 100 + 1, i * 100 + 63), right: root };\n  return root;\n};",
+    "code": "return checkGrowth({ sizes: [100, 600], atMost: 15, fresh: false, grew: 'a tree 6× as tall', goal: 'passing the allowed range down takes about 6×, checking every subtree again about 36×', make: (s) => { const ok = spine(s); const bad = spine(s); let n = bad; for (let i = 0; i < s - 1; i++) n = n.right; n.left.left.left.val = 5; return { ok, bad }; }, run: (x) => [isValidBST(x.ok), isValidBST(x.bad)], check: (r) => equal(r, [true, false]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

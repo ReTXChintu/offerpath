@@ -20,9 +20,9 @@
     "code": "const a = new Queue(); const b = new Queue(); a.enqueue(1); equal(b.size, 0); equal(b.dequeue(), undefined);"
   },
   {
-    "name": "120,000 in, 120,000 out, in under 2.5 seconds.",
-    "code": "const q = new Queue(); for (let i = 0; i < 120000; i++) q.enqueue(i); let sum = 0; while (q.size) sum += q.dequeue(); equal(sum, 7199940000);",
-    "limitMs": 2500,
+    "name": "Grows linearly: 16× the values, about 16× the time (not 256×).",
+    "code": "return checkGrowth({ sizes: [5000, 80000], atMost: 40, grew: '16× the values', goal: 'a queue whose dequeue is O(1) takes about 16×, one that moves every value on each dequeue much more', run: (_, n) => { const q = new Queue(); for (let i = 0; i < n; i++) q.enqueue(i); let sum = 0; while (q.size) sum += q.dequeue(); return sum; }, check: (sum, n) => equal(sum, (n * (n - 1)) / 2) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

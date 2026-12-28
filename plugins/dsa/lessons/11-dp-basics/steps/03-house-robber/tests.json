@@ -24,10 +24,9 @@
     "code": "equal(rob([0, 919, 838, 757, 676, 595, 514, 433, 352, 271, 190, 109, 28, 947, 866, 785, 704, 623, 542, 461]), 5900);"
   },
   {
-    "name": "800 houses, in under 1 second.",
-    "setup": "var __h = Array.from({ length: 800 }, (_, i) => (i * 7919) % 1000);",
-    "code": "equal(rob(__h), 215413);",
-    "limitMs": 1000,
+    "name": "Linear, not exponential: 4× the houses, about 4× the time.",
+    "code": "return checkGrowth({ sizes: [200, 800], atMost: 8, grew: '4× the houses', goal: 'remembering the best so far takes about 4×; plain recursion would never finish', make: (n) => Array.from({ length: n }, (_, i) => (i * 7919) % 1000), run: (h) => rob(h), check: (r, n) => equal(r, { 200: 53456, 800: 215413 }[n]) });",
+    "limitMs": 5000,
     "stretch": true
   }
 ]

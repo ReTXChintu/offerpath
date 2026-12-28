@@ -11,9 +11,9 @@ topics: [big-o, complexity, arrays, hashing, hash map, two sum]
 Every lesson in this plugin is a real interview problem. Each code step has two goals:
 
 - **Bronze**: your answer is correct (all normal checks green).
-- **Silver**: it is also **fast enough** on a big input. That check only passes with the right Big-O.
+- **Silver**: it also **grows** the right way. That check only passes with the right Big-O.
 
-The checks run in a small JavaScript engine inside the app. It is much slower than Chrome or Node, so a slow algorithm shows up at once.
+The silver check times your code on a big input and on one a few times bigger, and compares the two times. With 4× the input, `O(n)` code takes about 4× as long and `O(n²)` code about 16×. Because it compares two times instead of using a stopwatch, the check is the same on a fast or a slow computer. The line under it says how your code grew.
 
 ## step big-o
 title: Reading Big-O

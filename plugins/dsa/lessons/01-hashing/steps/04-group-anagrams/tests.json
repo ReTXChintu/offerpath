@@ -20,10 +20,10 @@
     "code": "equal(groupAnagrams([]), []);"
   },
   {
-    "name": "8,000 words, in under 2 seconds.",
-    "setup": "var __word = (i) => { let s = ''; for (let k = 0; k < 4; k++) { s += String.fromCharCode(97 + (i % 26)); i = Math.floor(i / 26); } return s; };\nvar __words = [];\nfor (let i = 0; i < 4000; i++) { const w = __word(i * 7); __words.push(w, [...w].reverse().join('')); }\nvar __expected = new Map();\nfor (const w of __words) { const k = [...w].sort().join(''); __expected.set(k, (__expected.get(k) ?? 0) + 1); }",
-    "code": "const r = groupAnagrams(__words);\nequal(r.length, __expected.size);\nequal(r[0], [__words[0], __words[1]]);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the words, about 4× the time (not 16×).",
+    "setup": "var __word = (i) => { let s = ''; for (let k = 0; k < 4; k++) { s += String.fromCharCode(97 + (i % 26)); i = Math.floor(i / 26); } return s; };",
+    "code": "return checkGrowth({ sizes: [400, 1600], atMost: 8, grew: '4× the words', goal: 'one Map from key to group takes about 4×, comparing each word with every group about 16×', make: (n) => { const words = []; for (let i = 0; i < n / 2; i++) { const w = __word(i * 7); words.push(w, [...w].reverse().join('')); } return words; }, run: (words) => groupAnagrams(words), check: (r, n, words) => { equal(r.length, new Set(words.map((w) => [...w].sort().join(''))).size); equal(r[0], [words[0], words[1]]); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

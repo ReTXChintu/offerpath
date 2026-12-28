@@ -20,10 +20,9 @@
     "code": "equal(shipWithinDays([7, 2, 9], 3), 9);"
   },
   {
-    "name": "5,000 packages in 4 days, in under 2 seconds.",
-    "setup": "var __w = Array.from({ length: 5000 }, (_, i) => 1 + ((i * 7919) % 500));",
-    "code": "equal(shipWithinDays(__w, 4), 313125);",
-    "limitMs": 2000,
+    "name": "Grows like n log n: 4× the packages, about 4 to 5× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [100, 400], atMost: 8, grew: '4× the packages', goal: 'a binary search on the capacity takes about 4 to 5×, trying every capacity in turn about 16×', make: (n) => Array.from({ length: n }, (_, i) => 1 + ((i * 7919) % 500)), run: (w) => shipWithinDays(w, 4), check: (r, n) => equal(r, { 100: 6350, 400: 25051 }[n]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

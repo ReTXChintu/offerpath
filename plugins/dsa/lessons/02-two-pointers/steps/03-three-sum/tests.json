@@ -25,10 +25,9 @@
     "code": "const a = [3, -1, -2]; threeSum(a); equal(a, [3, -1, -2]);"
   },
   {
-    "name": "600 numbers, in under 2.5 seconds.",
-    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);\nvar __nums = Array.from({ length: 600 }, (_, i) => ((i * 7919) % 601) - 300 + (i % 3 === 0 ? 1000 : 0));",
-    "code": "const r = threeSum(__nums); equal(r.length, 11167);",
-    "limitMs": 2500,
+    "name": "Grows like n²: 4× the numbers, about 16× the time (not 64×).",
+    "code": "return checkGrowth({ sizes: [100, 400], atMost: 32, grew: '4× the numbers', goal: 'sorting and then two pointers takes about 16×, three loops inside each other about 64×', make: (n) => Array.from({ length: n }, (_, i) => ((i * 7919) % (n + 1)) - (n >> 1) + (i % 3 === 0 ? 10 * n : 0)), run: (nums) => threeSum(nums), check: (r, n) => equal(r.length, { 100: 375, 400: 5479 }[n]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]
