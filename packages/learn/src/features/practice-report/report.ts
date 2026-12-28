@@ -127,7 +127,8 @@ export function fromCallExchanges(exchanges: readonly PracticeExchange[]): Pract
     corrections: e.corrections ?? [],
     notes: {
       good: e.feedback?.covered ?? [],
-      missed: e.feedback?.missed ?? [],
+      // Not answered: what a strong answer covers, after the call only.
+      missed: e.answer.trim() ? (e.feedback?.missed ?? []) : (e.feedback?.keyPoints ?? []),
       better: e.corrections?.length ? [] : (e.feedback?.mistakes ?? []),
     },
     strongerAnswer: e.improvedAnswer,
