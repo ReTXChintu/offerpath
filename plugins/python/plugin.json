@@ -1,0 +1,34 @@
+{
+  "id": "python",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Python for JavaScript developers",
+  "summary": "Python 3.14 side by side with JavaScript: data structures, comprehensions, functions and decorators, dataclasses, exceptions, generators, context managers, asyncio, type hints and pytest, with a FastAPI-shaped mini project.",
+  "topics": [
+    "python",
+    "python3",
+    "pytest",
+    "asyncio",
+    "dataclasses",
+    "fastapi",
+    "type hints",
+    "decorators"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+pyodide 314 (CPython 3.14)",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a FastAPI-shaped jobs API",
+  "dependsOn": [],
+  "recommends": ["javascript", "rest", "testing"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

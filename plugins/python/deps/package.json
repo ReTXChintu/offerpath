@@ -1,0 +1,10 @@
+{
+  "name": "offerpath-plugin-python-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Python plugin's dependency pack (scripts/playgrounds/build-packs.mjs): Pyodide (CPython 3.14 in WebAssembly); deps/build-pack.mjs adds pytest and a warm memory snapshot in pack-data/.",
+  "type": "module",
+  "dependencies": {
+    "pyodide": "314.0.8"
+  }
+}
