@@ -104,17 +104,104 @@ pub const PLUGINS: &[PluginRef] = &[
     },
     PluginRef {
         id: "dotnet",
-        title: ".NET",
-        available: false,
+        title: ".NET and C#",
+        available: true,
         topics: &[
             ".net",
             "dotnet",
             "asp.net",
+            "asp.net core",
             "c#",
             "csharp",
             ".net core",
             "web api",
             "entity framework",
+            "ef core",
+            "linq",
+        ],
+    },
+    PluginRef {
+        id: "python",
+        title: "Python",
+        available: true,
+        topics: &["python", "python3", "fastapi", "pytest", "asyncio"],
+    },
+    PluginRef {
+        id: "aws",
+        title: "AWS",
+        available: true,
+        topics: &[
+            "aws",
+            "amazon web services",
+            "s3",
+            "sqs",
+            "sns",
+            "dynamodb",
+            "lambda",
+            "serverless",
+            "cloudwatch",
+        ],
+    },
+    PluginRef {
+        id: "docker",
+        title: "Docker and CI/CD",
+        available: true,
+        topics: &[
+            "docker",
+            "dockerfile",
+            "docker compose",
+            "containers",
+            "kubernetes",
+            "k8s",
+            "ci/cd",
+            "cicd",
+            "github actions",
+            "devops",
+        ],
+    },
+    PluginRef {
+        id: "git",
+        title: "Git",
+        available: true,
+        topics: &["git", "github", "gitlab", "version control"],
+    },
+    PluginRef {
+        id: "nextjs",
+        title: "Next.js",
+        available: true,
+        topics: &[
+            "next.js",
+            "nextjs",
+            "app router",
+            "server components",
+            "ssr",
+        ],
+    },
+    PluginRef {
+        id: "dsa",
+        title: "DSA for interviews",
+        available: true,
+        topics: &[
+            "data structures",
+            "algorithms",
+            "dsa",
+            "problem solving",
+            "leetcode",
+        ],
+    },
+    PluginRef {
+        id: "system-design",
+        title: "System design",
+        available: true,
+        topics: &[
+            "system design",
+            "microservices",
+            "distributed systems",
+            "scalability",
+            "design patterns",
+            "architecture",
+            "caching",
+            "message queues",
         ],
     },
     PluginRef {
@@ -124,50 +211,28 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["java", "spring", "spring boot"],
     },
     PluginRef {
-        id: "python",
-        title: "Python",
+        id: "django",
+        title: "Django and Flask",
         available: false,
-        topics: &["python", "django", "flask", "fastapi"],
+        topics: &["django", "flask"],
     },
     PluginRef {
         id: "cloud",
-        title: "Cloud (AWS, Azure)",
+        title: "Azure and Google Cloud",
         available: false,
-        topics: &["aws", "azure", "gcp", "cloud", "serverless", "lambda"],
+        topics: &["azure", "gcp", "google cloud", "cloud"],
     },
     PluginRef {
-        id: "devops",
-        title: "Docker, Kubernetes and CI/CD",
+        id: "iac",
+        title: "Terraform and Jenkins",
         available: false,
-        topics: &[
-            "docker",
-            "kubernetes",
-            "k8s",
-            "ci/cd",
-            "cicd",
-            "devops",
-            "jenkins",
-            "terraform",
-        ],
+        topics: &["terraform", "jenkins", "ansible"],
     },
     PluginRef {
         id: "angular",
         title: "Angular",
         available: false,
         topics: &["angular", "angularjs", "rxjs"],
-    },
-    PluginRef {
-        id: "system-design",
-        title: "System design",
-        available: false,
-        topics: &[
-            "system design",
-            "microservices",
-            "distributed systems",
-            "scalability",
-            "design patterns",
-            "architecture",
-        ],
     },
 ];
 
@@ -361,16 +426,23 @@ mod tests {
         assert_eq!(links[0].gap, ".NET Web API");
         assert_eq!(links[0].jobs, 2);
         assert_eq!(links[0].plugin_id.as_deref(), Some("dotnet"));
-        assert!(!links[0].available);
+        assert!(links[0].available);
         assert_eq!(
             links[0].text,
-            "Brush up: .NET Web API → open the .NET plugin when available"
+            "Brush up: .NET Web API → open the .NET and C# plugin"
         );
         let sql = links.iter().find(|l| l.gap == "SQL Server").unwrap();
         assert_eq!(sql.plugin_id.as_deref(), Some("sql"));
         assert!(sql.available);
         let k8s = links.iter().find(|l| l.gap == "Kubernetes").unwrap();
-        assert_eq!(k8s.plugin_id.as_deref(), Some("devops"));
+        assert_eq!(k8s.plugin_id.as_deref(), Some("docker"));
+        let later = gap_links(&[&job("4", &["Terraform"], "India")]);
+        assert_eq!(later[0].plugin_id.as_deref(), Some("iac"));
+        assert!(!later[0].available);
+        assert_eq!(
+            later[0].text,
+            "Brush up: Terraform → open the Terraform and Jenkins plugin when available"
+        );
         let domain = links.iter().find(|l| l.gap.starts_with("Domain")).unwrap();
         assert!(domain.plugin_id.is_none());
     }

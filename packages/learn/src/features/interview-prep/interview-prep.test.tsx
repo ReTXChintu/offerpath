@@ -398,7 +398,7 @@ describe('a prep', () => {
       return prep({
         lessons: [
           lesson(state === 'READY' ? { status: 'READY', content, learnedAt: learned } : {}),
-          lesson({ id: 'l2', order: 1, topic: 'AWS', why: 'They deploy on AWS.' }),
+          lesson({ id: 'l2', order: 1, topic: 'Terraform', why: 'They provision with Terraform.' }),
         ],
       });
     });

@@ -148,7 +148,7 @@ pub struct GapLink {
     /// How many of the chosen jobs ask for it.
     #[serde(default)]
     pub jobs: u32,
-    /// The line shown, e.g. "Brush up: .NET Web API → open the .NET plugin when available".
+    /// The line shown, e.g. "Brush up: Terraform → open the Terraform and Jenkins plugin when available".
     pub text: String,
 }
 
