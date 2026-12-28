@@ -16,7 +16,7 @@ import {
 } from '@offerpath/ui';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { errorMessage, useAppName, useHuntNavigator } from '../client';
+import { useAppName, useHuntNavigator } from '../client';
 import { ErrorBanner, Loading } from '../components/common';
 import { QuestionField } from '../components/QuestionField';
 import { Receipt } from '../components/Receipt';
@@ -32,7 +32,9 @@ import {
   useUpdateCoverLetter,
 } from '../queries';
 import type {
+  Application,
   ApplicationDetail,
+  JobAnalysis,
   ApplicationEmail,
   ApplicationListItem,
   ApplicationStatus,
@@ -60,6 +62,42 @@ const DONE_LABEL: Partial<Record<ApplicationStatus, string>> = {
   OFFER: 'applied',
   REJECTED: 'rejected',
 };
+
+/**
+ * Synced records can miss empty lists (older desktops): fill them so the
+ * card never trips on one.
+ */
+export function complete<T extends { application: Application; analysis: JobAnalysis | null }>(
+  item: T,
+): T {
+  const a = item.application;
+  const an = item.analysis;
+  return {
+    ...item,
+    application: {
+      ...a,
+      answers: a.answers ?? [],
+      pendingQuestions: a.pendingQuestions ?? [],
+      statusHistory: a.statusHistory ?? [],
+      potentialIssues: a.potentialIssues ?? [],
+    },
+    analysis: an
+      ? {
+          ...an,
+          matchedSkills: an.matchedSkills ?? [],
+          missingSkills: an.missingSkills ?? [],
+          concerns: an.concerns ?? [],
+        }
+      : null,
+  };
+}
+
+/** One application's detail, its lists filled (see `complete`). */
+function useCompleteApplication(id: string) {
+  const query = useApplication(id);
+  const data = useMemo(() => (query.data ? complete(query.data) : undefined), [query.data]);
+  return { ...query, data } as typeof query;
+}
 
 /** The queue's order: new questions first (a run waits on them), then by match. */
 export function queueItems(items: ApplicationListItem[]): ApplicationListItem[] {
@@ -131,7 +169,7 @@ export function ReviewQueuePage({
   } | null>(null);
   const [blocked, setBlocked] = useState<Record<string, string | null>>({});
 
-  const all = useMemo(() => apps.data ?? [], [apps.data]);
+  const all = useMemo(() => (apps.data ?? []).map(complete), [apps.data]);
   const queue = useMemo(() => queueItems(all), [all]);
   const now = new Date();
   const done = all
@@ -220,12 +258,9 @@ export function ReviewQueuePage({
         // On to the next card; with none left, this one's receipt.
         if (next) setSelected(next);
         else setReceiptId(id);
-      } catch (e) {
-        toast.show({
-          type: 'error',
-          title: 'That did not go through',
-          description: errorMessage(e),
-        });
+      } catch {
+        // The page's error banner says what went wrong (an offline desktop…);
+        // the card stays for another try.
       } finally {
         pendingRef.current = false;
         setPending(null);
@@ -540,7 +575,7 @@ function QueueCard({
   onBlocked: (reason: string | null) => void;
 }) {
   const id = item.application.id;
-  const detail = useApplication(id);
+  const detail = useCompleteApplication(id);
   const nav = useHuntNavigator();
   const [answers, setAnswers] = useState<Record<string, string>>({});
   const [emailDraft, setEmailDraft] = useState<ApplicationEmail | null>(null);
@@ -1131,7 +1166,7 @@ function ReceiptView({
   surface: 'desktop' | 'web';
   onBack?: () => void;
 }) {
-  const detail = useApplication(id);
+  const detail = useCompleteApplication(id);
   const nav = useHuntNavigator();
   if (detail.isLoading) return <Loading label="Loading the receipt" />;
   if (detail.error || !detail.data)

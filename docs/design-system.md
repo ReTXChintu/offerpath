@@ -98,4 +98,8 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 
 ## Names and addresses
 
-The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
+The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`).
+
+## The review queue
+
+`ReviewQueuePage` (`@offerpath/hunt`): three columns, full width. Left: the `CardList` of what waits (new form questions first, then by match), "A step for you" and "Done today" (each opens its `Receipt`). Middle: the selected card: header with Reject · R, Edit · E, Approve · A; the match ring with ✓ / ~ lines; "CV that will be sent" and "Cover letter" side by side; an email application's exact email; the form answers table (on the form, needs you in gold, saved answers). Right: auto-apply rules (view only on the web), "After you approve", and the host's `aside` (the web's agent controls). A and R wait `undoMs` (4 s) with Undo in a toast, then run the core's command; one decision at a time. `surface="web"` swaps desktop-only actions for `SurfaceNotice`. `learnPaths` in `@offerpath/learn` has the new ones.
