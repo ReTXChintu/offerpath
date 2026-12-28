@@ -893,6 +893,10 @@ fn mock_target(ctx: &Value, job: &Value) -> Value {
     }
 }
 
+/// A 1×1 PNG, the mock's "screenshot" of a confirmation page.
+const MOCK_SCREENSHOT_PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -967,7 +971,3 @@ mod tests {
         );
     }
 }
-
-/// A 1×1 PNG, the mock's "screenshot" of a confirmation page.
-const MOCK_SCREENSHOT_PNG: &str =
-    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";
