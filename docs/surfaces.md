@@ -90,6 +90,9 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
 | Prep list, create a prep (job description, CV) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
+| Interview workspace (one per interview: Overview, Learn first, Questions, Practice, Cheat sheet; `/interview/:id/:tab`, old prep addresses redirect) | ✅ | ✅ | ❌ (prep screens) | Account | Done 2026-12-29 (redesign change 3). Give the phone the same tabs. |
+| Cheat sheet (key points, interview lines, best answers, questions to ask; printable) | ✅ | ✅ | ❌ | Account | Done 2026-12-29. Add it to the phone: it is what you read just before a call. |
+| Weak answers (under 6) to Review | ✅ | ✅ | ✅ (server-side) | Learn plugin that teaches the topic | Done 2026-12-29: prep questions, mock reports, practice calls and rooms send the topic's lesson step to Review (`WeakAnswersService`). |
 | Preps made by themselves for recorded interviews | ✅ | ✅ | ✅ | API (`AutoPrepService`) | Keep. |
 | How you fit the job (Compare again) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
 | Company brief and intro / HR questions (Write again) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
@@ -104,13 +107,14 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Practice hub (one place, prep picker, Past practice) | ✅ | ✅ | ❌ (prep page + Interviews + Live practice tabs) | Account | Give the phone one Practice page with the same choices and one Past practice list. |
-| Voice mock interview with camera coaching | ✅ | 🔒 | ❌ | Mic and camera; Claude CLI or OpenAI key; OpenAI key for transcription | HTTPS unlocks the web. Still "to confirm for real" in WebView2 (`docs/mock-interview.md`). |
+| Practice hub: two questions (who asks: AI, WhatsApp/Teams call, friend by link, same room; how long: 5, 15, 30 min), recent reports | ✅ | ✅ | ❌ (prep page + Interviews + Live practice tabs) | Account | Done on desktop and web 2026-12-29 (redesign change 5). Give the phone the same two questions. |
+| One report shape (answer, score, line-by-line corrections, stronger answer, delivery notes) | ✅ | ✅ | ❌ | – | Done 2026-12-29 for mock interviews, practice calls, practice rooms and prep questions. Live practice has no grades yet. |
+| Voice mock interview with camera coaching (length from the hub: 5, 15 or 30 min) | ✅ | 🔒 | ❌ | Mic and camera; Claude CLI or OpenAI key; OpenAI key for transcription | HTTPS unlocks the web. Still "to confirm for real" in WebView2 (`docs/mock-interview.md`). |
 | Natural voice for the interviewer | ✅ | 🔒 | ❌ | OpenAI key (Realtime) | Keep optional; the system voice is the default. |
 | Typed mock interview (prep's mock interview) | ✅ | ✅ | ✅ (typed or dictated, coding round too) | Claude CLI or OpenAI key | Keep. |
 | Classic Interviews (readiness guide, ForgeRoutine sessions) | ✅ | ✅ | ✅ (spoken, no coding modes) | Claude CLI | Merge into the Practice hub (see "Features and flows to rethink"). |
 | Practice call (friend on WhatsApp / Teams, feedback after your own answer) | ✅ (Windows) | 👀 (past calls and reviews) | ❌ | System audio, mic, OpenAI key | Capture must stay desktop-only (hard rule). Add the read-only review to the phone. |
-| Practice room (friend joins by link, live hints, feedback) | 🔒 | 🔒 | ❌ | HTTPS join page, mic, OpenAI key | Not usable anywhere today: the API can't make a room until `PRACTICE_ROOM_PUBLIC_URL` (an HTTPS address) is set. Set up the domain first. Then add past-room reviews to the phone. |
+| Practice room (friend joins by link, live hints, feedback) | 🔒 | 🔒 | ❌ | HTTPS join page, mic, OpenAI key | Not usable anywhere today: the API can't make a room until `PRACTICE_ROOM_PUBLIC_URL` (an HTTPS address) is set. The hub now shows "A friend, by link" disabled with "Needs the HTTPS address" until it is (fixed 2026-12-29). Set up the domain first. Then add past-room reviews to the phone. |
 | Live practice (phone on the table, answers as the question is spoken) | ✅ | 🔒 (list, restart, typed questions work) | ✅ | Mic, OpenAI key (Realtime only, never Claude) | Keep. HTTPS unlocks listening on the web. |
 | Voiceprint ("Your voice", threshold check) | ✅ | 🔒 | ✅ | Mic, speaker model download | Keep; one voiceprint per account. |
 | Past practice (all modes, newest first, scores) | ✅ | ✅ | 👀 (per prep and per tab) | Account | One list on the phone too. |
@@ -223,11 +227,11 @@ Most useful first:
 ## Surprises found while checking
 
 - **The web can't approve email applications.** The review page takes the email draft from `detail.email`. The desktop builds that, but the web client (`apps/web/src/hunt-client.ts`, `get_application`) doesn't, so the page says "The email is still being prepared." and "Approve & Send email" stays disabled. The phone is fine: it approves and the desktop builds the email.
-- **Practice rooms can't be made anywhere yet.** `PRACTICE_ROOM_PUBLIC_URL` (HTTPS) isn't set up (`docs/deploy.md`), so the create screen refuses, on the desktop too, though the Practice hub offers "Send a call link".
+- **Practice rooms can't be made anywhere yet.** `PRACTICE_ROOM_PUBLIC_URL` (HTTPS) isn't set up (`docs/deploy.md`), so the create screen refuses, on the desktop too. ~~The Practice hub offered "Send a call link" anyway.~~ Fixed 2026-12-29: "A friend, by link" says "Needs the HTTPS address" and stays disabled until the server's `/practice-rooms/ready` reports `publicUrl`.
 - **The web shows buttons it can't do.** It reuses the desktop's hunt pages, so save / analyse / delete a job, notes, editing resumes and cover letters and restoring files appear and then fail with "That can only be done in the desktop app". Its `get_settings` call fails quietly the same way (Applications, Application review).
 - **The web has no notifications at all.** No bell and no list, though the client reads the synced `notifications`.
 - **The web client allows requests no web page uses:** `list_queue`, `remove_queued_task`, `clear_queue`, `list_answers`, `save_answer`, `list_platform_profiles`, `sync_platform_profile`, `queue_profile_updates`, `answer_platform_questions`.
-- **Three nav entries for interviews** on desktop and web: Interviews (classic), Interview prep, Interview practice.
+- **Three nav entries for interviews** on desktop and web: Interviews (classic), Interview prep, Interview practice. The redesign made it one Interviews group: a workspace per interview and Practice (2026-12-29); classic mock interviews remain in the palette.
 - ~~**Daily mission medals** live in each browser's `localStorage`, so the desktop and the web app keep separate counts.~~ Fixed 2026-12-28: missions are a Learn plugin and their medals are on the account (old localStorage medals are imported once).
 - **Two redirect-only routes** on both apps: `/live-practice` and `/practice-call`.
 - **The web's "Get the apps" item** links to `/settings?tab=downloads`, so it never shows as the active page.
@@ -279,7 +283,7 @@ The redesign may change flows and features. Each row: what overlaps or is clumsy
 
 | Flow | Recommendation | Why |
 |---|---|---|
-| Practise for a prep: prep → Practise → hub → AI or partner → sub-mode → setup | **Simplify**: one "Practise now" button that starts the last mode used for that prep, with "Other ways" next to it. | Four or five clicks before the first question. |
+| Practise for a prep: prep → Practise → hub → AI or partner → sub-mode → setup | **Simplify**: one "Practise now" button that starts the last mode used for that prep, with "Other ways" next to it. Partly done 2026-12-29: the workspace's Practice tab asks who and how long in place, so it is two choices, then start. | Four or five clicks before the first question. |
 | Everything that needs the OpenAI key (live practice, room captions, call transcription, spoken answers, natural voice, fallback when the desktop is off) | **Simplify**: one "OpenAI key" card that lists what it unlocks and its status, shown where a feature needs it. | Today each feature fails in its own words when the key is missing. |
 | Acting from web or phone while the desktop is off | **Simplify**: grey out remote actions with "Your desktop is offline" before the tap, not after. | The user taps, waits, then sees an error. |
 | Installing Node plugins (Node download, packs) | **Simplify**: install by itself on the first open of a lesson, with progress. | A separate library step before the first lesson. |
