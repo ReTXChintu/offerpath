@@ -62,11 +62,8 @@ if (typeof globalThis.performance === 'undefined') globalThis.performance = { no
  * - `atMost`: the biggest time ratio t(m) / t(n) that passes.
  * - `grew` / `goal`: words for the line, e.g. '4× the items' and
  *   'linear code takes about 4×'.
- * - `minMs` (20): a quick run is repeated until the runs at n add up to
+ * - `minMs` (3): a quick run is repeated until the runs at n add up to
  *   this, so the times are long enough to compare.
- * - `runs` (8): each time is the best of several (up to that many rounds of
- *   a big and a small run, in turns), to cut noise; it stops early once the
- *   answer is clear.
  *
  * It throws (the test is red) when the ratio is above `atMost`, and returns
  * the line for the passed test ("4× the items took 4.1× the time (12 ms, then 49 ms).").
@@ -75,13 +72,10 @@ const GROWTH = String.raw`
 const __tick = __clock;
 globalThis.checkGrowth = (o) => {
   const [n, m] = o.sizes;
-  // Up to 8 turns: a pass or a clear miss stops early, and only a borderline
-  // result on a busy computer (a CI runner, a build alongside) needs them all.
-  const runs = o.runs ?? 8;
-  const minMs = o.minMs ?? 20;
-  let reps = 1;
+  const minMs = o.minMs ?? 3;
+  const start = __tick();
   // One size's time: the mean of reps runs.
-  const measure = (size) => {
+  const measure = (size, reps) => {
     let ms = 0;
     let input = o.make && o.fresh === false ? o.make(size) : undefined;
     for (let r = 0; r < reps; r++) {
@@ -93,22 +87,38 @@ globalThis.checkGrowth = (o) => {
     }
     return ms / reps;
   };
-  // The first run warms up and sets how many runs one time needs.
-  let small = measure(n);
-  while (small * reps < minMs && reps < 1024) {
+  // A busy computer runs the same work at changing speeds (this process gets
+  // the processor in slices), easily 8 times apart. So: many short times of
+  // about the same length, small and big in turns, and the best of each. A
+  // long time never fits in one slice, and would look slower than it is.
+  let reps = 1;
+  let first = measure(n, reps);
+  while (first * reps < minMs && reps < 1024) {
     reps *= 2;
-    small = measure(n);
+    first = measure(n, reps);
   }
-  // Then big and small in turns, so a busy moment of the computer slows both
-  // alike. Stop once it passes, or once it is so far past the limit, on runs
-  // long enough, that a pause can't explain it.
-  let big = Infinity;
-  for (let r = 0; r < runs; r++) {
-    big = Math.min(big, measure(m));
-    small = Math.min(small, measure(n));
-    if (big <= o.atMost * small) break;
-    if (big > 4 * o.atMost * small || (big > 1.5 * o.atMost * small && big * reps >= 200)) break;
+  const smalls = [first];
+  const bigs = [measure(m, 1)];
+  const bigReps = Math.max(1, Math.min(reps, Math.floor((first * reps) / Math.max(bigs[0], 1e-6))));
+  const best = (times) => Math.min(...times);
+  // The best time came up twice, so it is the real speed and not luck.
+  const steady = (times) => {
+    const [a, b] = times.slice().sort((x, y) => x - y);
+    return b <= 1.2 * a;
+  };
+  // A pass whose best times came up twice stops early. Anything else gets
+  // eight rounds, since two slow times can agree too, but at most about six
+  // seconds (slow code, whose every run is long).
+  for (;;) {
+    const spent = __tick() - start;
+    const passes = best(bigs) <= o.atMost * best(smalls) && steady(smalls) && steady(bigs);
+    if (passes && bigs.length >= 5 && spent >= 250) break;
+    if ((bigs.length >= 8 && spent >= 1500) || spent >= 6000) break;
+    smalls.push(measure(n, reps));
+    bigs.push(measure(m, bigReps));
   }
+  const small = best(smalls);
+  const big = best(bigs);
   const ratio = big / Math.max(small, 1e-6);
   const round = (x) => (x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10));
   const ms = (x) => (x >= 10 ? String(Math.round(x)) : x.toFixed(1)) + ' ms';

@@ -143,32 +143,65 @@ describe('check: tests', () => {
       {
         name: 'Grows linearly',
         code: `return checkGrowth({ sizes: [${sizes.join(', ')}], atMost: 8, grew: '4× n', goal: 'linear code takes about 4×', run: (_, n) => work(n), check: (r, n) => equal(typeof r, 'number') });`,
-        limitMs: 20_000,
+        limitMs: 1_000_000,
         stretch: true,
       },
     ];
 
+    /**
+     * A clock that counts work, not time: the engine asks it for the time
+     * every so many steps. The verdicts are then exact on any computer,
+     * however busy. `slow` is how much longer each step takes at that moment.
+     */
+    const workClock = (slow: (asked: number) => number = () => 1) => {
+      let at = 0;
+      let asked = 0;
+      return () => (at += slow(asked++));
+    };
+    const LINEAR: [number, number] = [25_000, 100_000];
+    const QUADRATIC: [number, number] = [150, 600];
+    const verdict = (code: string, sizes: [number, number], now: () => number) =>
+      runStepTests(js, growth(sizes), code, now).checks[1]!;
+
     it('passes linear work and fails quadratic work, by how the time grows', () => {
-      const lin = runStepTests(js, growth([20_000, 80_000]), linear);
-      expect(lin.checks[1]).toMatchObject({ ok: true, stretch: true });
-      expect(lin.checks[1]!.info).toMatch(
-        /^4× n took [\d.]+× the time \([\d.]+ ms, then [\d.]+ ms\)\.$/,
-      );
-      const quad = runStepTests(js, growth([300, 1200]), quadratic);
-      expect(quad.passed).toBe(true);
-      expect(quad.checks[1]).toMatchObject({ ok: false, stretch: true });
-      expect(quad.checks[1]!.message).toMatch(
-        /^4× n took \d+× the time .*; linear code takes about 4×\.$/,
-      );
+      const lin = verdict(linear, LINEAR, workClock());
+      expect(lin).toMatchObject({ ok: true, stretch: true });
+      expect(lin.info).toMatch(/^4× n took [34](\.\d)?× the time \([\d.]+ ms, then [\d.]+ ms\)\.$/);
+      const quad = verdict(quadratic, QUADRATIC, workClock());
+      expect(quad).toMatchObject({ ok: false, stretch: true });
+      expect(quad.message).toMatch(/^4× n took 1[4-8]× the time .*; linear code takes about 4×\.$/);
     }, 30_000);
 
-    it('gives the same verdicts on a computer three times as fast or as slow (its clock scaled)', () => {
-      for (const scale of [1 / 3, 3]) {
-        const now = () => performance.now() * scale;
-        expect(runStepTests(js, growth([20_000, 80_000]), linear, now).checks[1]!.ok).toBe(true);
-        expect(runStepTests(js, growth([300, 1200]), quadratic, now).checks[1]!.ok).toBe(false);
+    it('gives the same verdicts on a faster or slower computer', () => {
+      for (const speed of [1 / 3, 3]) {
+        const now = () => workClock(() => speed);
+        expect(verdict(linear, LINEAR, now()).ok).toBe(true);
+        expect(verdict(quadratic, QUADRATIC, now()).ok).toBe(false);
       }
-    }, 60_000);
+    }, 30_000);
+
+    it('gives the same verdicts on a busy computer that keeps changing speed', () => {
+      // Spells of irregular length, fast and eight times slower in turns.
+      const spells = [130, 210, 40, 90, 260, 170, 70, 230, 110, 150, 190, 60];
+      for (const from of [0, 1, 2, 3, 4, 5]) {
+        const now = () => {
+          let spell = from;
+          let left = spells[spell]!;
+          return workClock(() => {
+            if (left-- === 0) left = spells[++spell % spells.length]!;
+            return spell % 2 ? 8 : 1;
+          });
+        };
+        expect([from, verdict(linear, LINEAR, now()).ok]).toEqual([from, true]);
+        expect([from, verdict(quadratic, QUADRATIC, now()).ok]).toEqual([from, false]);
+      }
+    }, 30_000);
+
+    it('does not hold a pause of the computer against linear work', () => {
+      const paused = (every: number) => workClock((asked) => (asked % every === 60 ? 1500 : 1));
+      expect(verdict(linear, LINEAR, paused(1_000_000)).ok).toBe(true);
+      expect(verdict(linear, LINEAR, paused(400)).ok).toBe(true);
+    }, 30_000);
 
     it('runs check on the results, and a failing check fails the test', () => {
       const r = runStepTests(
