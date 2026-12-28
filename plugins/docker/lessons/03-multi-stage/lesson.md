@@ -17,7 +17,7 @@ FROM node:22-alpine               # stage 2: the image you ship
 COPY --from=build /app/dist ./dist
 ```
 
-So the build tools, TypeScript, test libraries and source code stay in the build stage, and the final image is small and has less to attack. A NestJS API often goes from about 1 GB to about 200 MB.
+So the build tools, TypeScript, test libraries and source code stay in the build stage, and the final image is small and has less to attack. A NestJS image often shrinks from over 1 GB to a few hundred MB.
 
 ## step nest-multi-stage
 title: A two-stage build for a NestJS API

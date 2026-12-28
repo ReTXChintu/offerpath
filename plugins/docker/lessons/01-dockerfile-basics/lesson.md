@@ -43,7 +43,7 @@ The basic instructions:
 
 `npm ci` installs exactly what `package-lock.json` says, and fails if the lock file and `package.json` disagree. That is what you want in a build. `--omit=dev` leaves out devDependencies.
 
-Tags: `alpine` images are small (about 50 MB for Node), `slim` images are Debian with less inside, and the plain tag is big (about 400 MB, with compilers and tools).
+Tags: `alpine` images are small (about a 50 MB download for Node), `slim` images are Debian with less inside, and the plain tag is big (several hundred MB, with compilers and tools).
 
 ### interview
 An image is a read-only template made of layers, and a container is a running instance of it with its own writable layer. My Dockerfile starts from a pinned, small base image like node:22-alpine, sets a WORKDIR, copies the app, installs with npm ci so the lock file is respected, and starts the app with CMD in exec form.
