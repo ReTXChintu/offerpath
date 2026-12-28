@@ -16,10 +16,9 @@
     "code": "equal(busyTime([]), 0);"
   },
   {
-    "name": "20,000 meetings, in under 2 seconds.",
-    "setup": "var __m = Array.from({ length: 20000 }, (_, i) => { const k = (i * 7919) % 20000; return [k * 10, k * 10 + (k % 3 === 0 ? 12 : 5)]; });",
-    "code": "equal(busyTime(__m), 133335);",
-    "limitMs": 2000,
+    "name": "Grows like n log n: 4× the meetings, about 4 to 5× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [300, 1200], atMost: 8, grew: '4× the meetings', goal: 'sorting once and then one pass takes about 4 to 5×, checking every minute against every meeting about 16×', make: (n) => Array.from({ length: n }, (_, i) => { const k = (i * 7919) % n; return [k * 10, k * 10 + (k % 3 === 0 ? 12 : 5)]; }), run: (m) => busyTime(m), check: (r, n) => equal(r, (20 * n) / 3) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

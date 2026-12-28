@@ -24,9 +24,9 @@
     "code": "const h = new MinHeap(); for (const x of [0, -5, 10, -20]) h.push(x); equal(h.pop(), -20); equal(h.pop(), -5);"
   },
   {
-    "name": "8,000 pushes and pops, in under 2 seconds.",
-    "code": "const h = new MinHeap(); for (let i = 0; i < 8000; i++) h.push((i * 7919) % 8009); let prev = -1, ok = true; while (h.size) { const x = h.pop(); if (x < prev) ok = false; prev = x; } equal(ok, true); equal(prev, 8008);",
-    "limitMs": 2000,
+    "name": "Grows like n log n: 4× the values, about 4 to 5× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the values', goal: 'a heap takes about 4 to 5×, searching for the smallest on every pop about 16×', make: (n) => Array.from({ length: n }, (_, i) => (i * 7919) % 10007), run: (values) => { const h = new MinHeap(); for (const v of values) h.push(v); let prev = -1, ok = true, count = 0; while (h.size) { const x = h.pop(); if (x < prev) ok = false; prev = x; count++; } return [ok, prev, count]; }, check: (r, n, values) => equal(r, [true, Math.max(...values), n]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

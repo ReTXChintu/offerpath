@@ -20,10 +20,9 @@
     "code": "equal(lcs('', 'abc'), 0);"
   },
   {
-    "name": "Two strings of 400 letters, in under 2.5 seconds.",
-    "setup": "var __a = Array.from({ length: 400 }, (_, i) => String.fromCharCode(97 + (i * 7) % 26)).join(''); var __b = Array.from({ length: 400 }, (_, i) => String.fromCharCode(97 + (i * 11 + 3) % 26)).join('');",
-    "code": "equal(lcs(__a, __b), 153);",
-    "limitMs": 2500,
+    "name": "Grows like n·m, not exponential: strings twice as long, about 4× the time.",
+    "code": "return checkGrowth({ sizes: [100, 200], atMost: 8, grew: 'strings twice as long', goal: 'a table takes about 4×; plain recursion would never finish', make: (n) => [Array.from({ length: n }, (_, i) => String.fromCharCode(97 + (i * 7) % 26)).join(''), Array.from({ length: n }, (_, i) => String.fromCharCode(97 + (i * 11 + 3) % 26)).join('')], run: (x) => lcs(x[0], x[1]), check: (r, n) => equal(r, { 100: 38, 200: 77 }[n]) });",
+    "limitMs": 5000,
     "stretch": true
   }
 ]

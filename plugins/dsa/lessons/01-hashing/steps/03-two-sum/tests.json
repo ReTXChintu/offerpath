@@ -20,10 +20,9 @@
     "code": "equal(twoSum([5, 1, 4], 10), []);"
   },
   {
-    "name": "40,000 numbers, pair at the very end, in under 2 seconds.",
-    "setup": "var __n = 40000; var __nums = Array.from({ length: __n }, (_, i) => i * 2); __nums[__n - 2] = 1000001; __nums[__n - 1] = 1000003;",
-    "code": "equal(twoSum(__nums, 2000004), [__n - 2, __n - 1]);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the numbers, about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the numbers', goal: 'one pass with a Map takes about 4×, trying every pair about 16×', make: (n) => { const a = Array.from({ length: n }, (_, i) => i * 2); a[n - 2] = 1e9 + 1; a[n - 1] = 1e9 + 3; return a; }, run: (a) => twoSum(a, 2e9 + 4), check: (r, n) => equal(r, [n - 2, n - 1]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

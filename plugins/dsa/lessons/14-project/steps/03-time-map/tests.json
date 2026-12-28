@@ -20,9 +20,9 @@
     "code": "const m = new TimeMap(); m.set('k', 'v10', 10); m.set('k', 'v20', 20); m.set('k', 'v30', 30); equal(m.get('k', 25), 'v20'); equal(m.get('k', 30), 'v30');"
   },
   {
-    "name": "20,000 prices and 20,000 lookups, in under 2 seconds.",
-    "code": "const m = new TimeMap(); for (let i = 0; i < 20000; i++) m.set('BTC', 'p' + i, i * 3); let sum = 0; for (let q = 0; q < 20000; q++) { const v = m.get('BTC', (q * 7919) % 60000); sum += Number(v.slice(1)); } equal(sum, 199950000);",
-    "limitMs": 2000,
+    "name": "Grows like n log n: 4× the prices and lookups, about 4 to 5× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the prices and lookups', goal: 'a binary search over the times takes about 4 to 5×, scanning every price for each lookup about 16×', run: (_, n) => { const m = new TimeMap(); for (let i = 0; i < n; i++) m.set('BTC', 'p' + i, i * 3); let sum = 0; for (let q = 0; q < n; q++) sum += Number(m.get('BTC', (q * 7919) % (3 * n)).slice(1)); return sum; }, check: (r, n) => { let want = 0; for (let q = 0; q < n; q++) want += Math.floor(((q * 7919) % (3 * n)) / 3); equal(r, want); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

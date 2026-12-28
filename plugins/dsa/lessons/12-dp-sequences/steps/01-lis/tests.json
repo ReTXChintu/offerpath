@@ -20,10 +20,9 @@
     "code": "equal(lengthOfLIS([]), 0);"
   },
   {
-    "name": "20,000 numbers, in under 2 seconds.",
-    "setup": "var __a = Array.from({ length: 20000 }, (_, i) => (i * 7919) % 20011);",
-    "code": "equal(lengthOfLIS(__a), 145);",
-    "limitMs": 2000,
+    "name": "Grows like n log n: 4× the numbers, about 4 to 5× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the numbers', goal: 'smallest tails with binary search take about 4 to 5×, comparing with every earlier number about 16×', make: (n) => Array.from({ length: n }, (_, i) => (i * 7919) % 20011), run: (a) => lengthOfLIS(a), check: (r, n) => equal(r, { 1000: 27, 4000: 68 }[n]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

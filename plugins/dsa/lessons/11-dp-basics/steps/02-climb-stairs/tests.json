@@ -20,9 +20,9 @@
     "code": "equal(climbStairs(20), 10946);"
   },
   {
-    "name": "900 steps, in under 1 second.",
-    "code": "equal(climbStairs(900), 50619274);",
-    "limitMs": 1000,
+    "name": "Linear, not exponential: 4× the steps, about 4× the time.",
+    "code": "return checkGrowth({ sizes: [225, 900], atMost: 8, grew: '4× the steps', goal: 'remembering each answer takes about 4×; plain recursion would never finish', run: (_, n) => climbStairs(n), check: (r, n) => equal(r, { 225: 350530293, 900: 50619274 }[n]) });",
+    "limitMs": 5000,
     "stretch": true
   }
 ]

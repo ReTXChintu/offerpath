@@ -30,10 +30,10 @@
     "code": "equal(hasCycle(null), false);"
   },
   {
-    "name": "60,000 nodes, in under 2 seconds.",
-    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };\nvar __a = Array.from({ length: 60000 }, (_, i) => i); var __c = cyclic(__a, 30000); var __l = list(__a);",
-    "code": "equal(hasCycle(__c), true); equal(hasCycle(__l), false);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 8× the nodes, about 8× the time (not 64×).",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "return checkGrowth({ sizes: [2000, 16000], atMost: 20, fresh: false, grew: '8× the nodes', goal: 'fast and slow pointers take about 8×, searching a list of seen nodes about 64×', make: (n) => { const a = Array.from({ length: n }, (_, i) => i); return { c: cyclic(a, n >> 1), l: list(a) }; }, run: (x) => [hasCycle(x.c), hasCycle(x.l)], check: (r) => equal(r, [true, false]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

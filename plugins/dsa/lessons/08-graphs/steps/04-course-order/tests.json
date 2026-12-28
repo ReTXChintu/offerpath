@@ -25,10 +25,10 @@
     "code": "equal(courseOrder(3, []).length, 3);"
   },
   {
-    "name": "8,000 courses in a long chain, in under 2 seconds.",
-    "setup": "var valid = (order, n, pre) => {\n  if (order.length !== n || new Set(order).size !== n) return false;\n  const at = new Map(order.map((c, i) => [c, i]));\n  return pre.every(([course, before]) => at.get(before) < at.get(course));\n};\nvar __n = 8000; var __pre = []; for (let i = 0; i < __n - 1; i++) __pre.push([i, i + 1]); for (let i = 0; i < __n - 2; i += 3) __pre.push([i, i + 2]);",
-    "code": "const r = courseOrder(__n, __pre); equal(valid(r, __n, __pre), true); equal(courseOrder(__n, [...__pre, [__n - 1, 0]]), []);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the courses, about 4× the time (not 16×).",
+    "setup": "var valid = (order, n, pre) => {\n  if (order.length !== n || new Set(order).size !== n) return false;\n  const at = new Map(order.map((c, i) => [c, i]));\n  return pre.every(([course, before]) => at.get(before) < at.get(course));\n};",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the courses', goal: 'Kahn\\'s queue of ready courses takes about 4×, searching all courses for a ready one each time about 16×', make: (n) => { const pre = []; for (let i = 0; i < n - 1; i++) pre.push([i, i + 1]); for (let i = 0; i < n - 2; i += 3) pre.push([i, i + 2]); return { pre, cyc: [...pre, [n - 1, 0]] }; }, run: (x, n) => [courseOrder(n, x.pre), courseOrder(n, x.cyc)], check: (r, n, x) => { equal(valid(r[0], n, x.pre), true); equal(r[1], []); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

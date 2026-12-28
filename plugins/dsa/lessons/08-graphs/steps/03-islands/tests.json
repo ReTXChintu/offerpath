@@ -24,10 +24,9 @@
     "code": "equal(countIslands([]), 0);"
   },
   {
-    "name": "A 100 × 100 map with 25 islands, in under 2.5 seconds.",
-    "setup": "var __map = Array.from({ length: 100 }, (_, r) => Array.from({ length: 100 }, (_, c) => (r % 20 !== 19 && c % 20 !== 19 ? '1' : '0')).join(''));",
-    "code": "equal(countIslands(__map), 25);",
-    "limitMs": 2500,
+    "name": "Grows linearly: 4× the cells, about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [40, 80], atMost: 10, grew: '4× the cells', goal: 'visiting each cell once takes about 4×, searching a whole island from each of its cells about 16×', make: (n) => { const b = n / 5; return Array.from({ length: n }, (_, r) => Array.from({ length: n }, (_, c) => (r % b !== b - 1 && c % b !== b - 1 ? '1' : '0')).join('')); }, run: (g) => countIslands(g), check: (r) => equal(r, 25) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

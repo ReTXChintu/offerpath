@@ -116,6 +116,77 @@ describe('check: tests', () => {
     expect(r.checks[0]!.ok).toBe(true);
   });
 
+  it('gives a test performance.now(), and shows a returned string on the passed line', () => {
+    const r = runStepTests(
+      js,
+      [
+        {
+          name: 'Clock',
+          code: 'const a = performance.now(); let s = 0; for (let i = 0; i < 1e5; i++) s += i; const b = performance.now(); equal(b >= a, true); return "took " + (b - a >= 0 ? "some" : "no") + " time";',
+        },
+        { name: 'Plain', code: 'equal(add(1, 2), 3); return 42;' },
+      ],
+      'function add(a, b) { return a + b; }',
+    );
+    expect(r.checks[0]).toMatchObject({ ok: true, info: 'took some time' });
+    expect(r.checks[1]!.ok).toBe(true);
+    expect(r.checks[1]!.info).toBeUndefined();
+  });
+
+  describe('checkGrowth', () => {
+    const linear =
+      'function work(n) { let s = 0; for (let i = 0; i < n; i++) s += i % 7; return s; }';
+    const quadratic =
+      'function work(n) { let s = 0; for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) s += j % 7; return s; }';
+    const growth = (sizes: [number, number]): StepTest[] => [
+      { name: 'Works', code: "equal(typeof work(3), 'number');" },
+      {
+        name: 'Grows linearly',
+        code: `return checkGrowth({ sizes: [${sizes.join(', ')}], atMost: 8, grew: '4× n', goal: 'linear code takes about 4×', run: (_, n) => work(n), check: (r, n) => equal(typeof r, 'number') });`,
+        limitMs: 20_000,
+        stretch: true,
+      },
+    ];
+
+    it('passes linear work and fails quadratic work, by how the time grows', () => {
+      const lin = runStepTests(js, growth([20_000, 80_000]), linear);
+      expect(lin.checks[1]).toMatchObject({ ok: true, stretch: true });
+      expect(lin.checks[1]!.info).toMatch(
+        /^4× n took [\d.]+× the time \([\d.]+ ms, then [\d.]+ ms\)\.$/,
+      );
+      const quad = runStepTests(js, growth([300, 1200]), quadratic);
+      expect(quad.passed).toBe(true);
+      expect(quad.checks[1]).toMatchObject({ ok: false, stretch: true });
+      expect(quad.checks[1]!.message).toMatch(
+        /^4× n took \d+× the time .*; linear code takes about 4×\.$/,
+      );
+    }, 30_000);
+
+    it('gives the same verdicts on a computer three times as fast or as slow (its clock scaled)', () => {
+      for (const scale of [1 / 3, 3]) {
+        const now = () => performance.now() * scale;
+        expect(runStepTests(js, growth([20_000, 80_000]), linear, now).checks[1]!.ok).toBe(true);
+        expect(runStepTests(js, growth([300, 1200]), quadratic, now).checks[1]!.ok).toBe(false);
+      }
+    }, 60_000);
+
+    it('runs check on the results, and a failing check fails the test', () => {
+      const r = runStepTests(
+        js,
+        [
+          { name: 'Works', code: "equal(typeof work(3), 'number');" },
+          {
+            name: 'Grows',
+            code: 'return checkGrowth({ sizes: [100, 400], atMost: 8, make: (n) => Array.from({ length: n }, (_, i) => i), run: (a) => a.length, check: (r, n, a) => equal(r, n + 1) });',
+            stretch: true,
+          },
+        ],
+        linear,
+      );
+      expect(r.checks[1]).toMatchObject({ ok: false, message: 'expected 101, got 100' });
+    });
+  });
+
   it('refuses a step without tests.json or with only stretch tests', () => {
     const files = readPlugin(root);
     const key = Object.keys(files).find((k) =>

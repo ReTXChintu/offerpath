@@ -25,10 +25,9 @@
     "code": "equal(subsetsWithDup([]), [[]]);"
   },
   {
-    "name": "18 numbers with many repeats, in under 2 seconds.",
-    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });\nvar __nums = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3];",
-    "code": "const r = subsetsWithDup(__nums); equal(r.length, 343); equal(new Set(r.map((s) => [...s].sort().join())).size, 343);",
-    "limitMs": 2000,
+    "name": "Time follows the answers: 15 numbers instead of 9 (216 subsets instead of 64), about 4× the time, not 100×.",
+    "code": "return checkGrowth({ sizes: [3, 5], atMost: 20, grew: '15 numbers instead of 9', goal: 'skipping repeats while you build takes about 4×, trying every subset and removing copies about 100×', make: (r) => { const nums = []; for (let i = 0; i < r; i++) nums.push(1, 2, 3); return nums; }, run: (nums) => subsetsWithDup(nums), check: (r, k) => { equal(r.length, (k + 1) ** 3); equal(new Set(r.map((s) => [...s].sort().join())).size, (k + 1) ** 3); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

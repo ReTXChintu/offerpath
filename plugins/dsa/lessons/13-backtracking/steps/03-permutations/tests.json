@@ -20,9 +20,9 @@
     "code": "equal(permutations([]), [[]]);"
   },
   {
-    "name": "7 numbers: 5,040 orders, in under 2 seconds.",
-    "code": "const r = permutations([1, 2, 3, 4, 5, 6, 7]); equal(r.length, 5040); equal(new Set(r.map((p) => p.join(''))).size, 5040);",
-    "limitMs": 2000,
+    "name": "Time follows the answers: 6 numbers instead of 4 (720 orders instead of 24), about 30× the time, not 200×.",
+    "code": "return checkGrowth({ sizes: [4, 6], atMost: 80, grew: '6 numbers instead of 4', goal: 'building only real orders takes about 30×, trying every sequence and keeping the orders about 200×', make: (n) => Array.from({ length: n }, (_, i) => i + 1), run: (nums) => permutations(nums), check: (r, n) => { const f = n === 4 ? 24 : 720; equal(r.length, f); equal(new Set(r.map((p) => p.join(''))).size, f); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

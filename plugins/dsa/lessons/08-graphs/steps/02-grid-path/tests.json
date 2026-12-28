@@ -30,10 +30,10 @@
     "code": "equal(shortestPath(['.']), 0);"
   },
   {
-    "name": "A 101 × 101 snake maze, in under 2.5 seconds.",
-    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});\nvar __g = __snake(101);",
-    "code": "equal(shortestPath(__g), 5200);",
-    "limitMs": 2500,
+    "name": "Grows linearly: 4× the cells, about 4× the time (not 16×).",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "return checkGrowth({ sizes: [25, 50], atMost: 8, grew: '4× the cells', goal: 'a breadth-first search takes about 4×, relaxing every cell until nothing changes about 16×', make: (n) => __snake(n), run: (g) => shortestPath(g), check: (r, n) => equal(r, { 25: 336, 50: 1274 }[n]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

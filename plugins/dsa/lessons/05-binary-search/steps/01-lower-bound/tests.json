@@ -24,10 +24,9 @@
     "code": "equal(lowerBound([], 3), 0);"
   },
   {
-    "name": "20,000 searches in 100,000 numbers, in under 2.5 seconds.",
-    "setup": "var __s = Array.from({ length: 100000 }, (_, i) => i * 3);",
-    "code": "let sum = 0; for (let q = 0; q < 20000; q++) sum += lowerBound(__s, ((q * 7919) % 100000) * 3 + 1); equal(sum, 999730000);",
-    "limitMs": 2500,
+    "name": "Logarithmic: 4× the numbers barely changes the time (not 4×).",
+    "code": "return checkGrowth({ sizes: [25000, 100000], atMost: 2, fresh: false, grew: '4× the numbers', goal: 'binary search barely slows down, a scan from the start takes about 4×', make: (n) => Array.from({ length: n }, (_, i) => i * 3), run: (s, n) => { let sum = 0; for (let q = 0; q < 200; q++) sum += lowerBound(s, ((q * 7919) % n) * 3 + 1); return sum; }, check: (r, n) => { let want = 0; for (let q = 0; q < 200; q++) want += ((q * 7919) % n) + 1; equal(r, want); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

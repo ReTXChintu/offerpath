@@ -24,10 +24,9 @@
     "code": "equal(longestUnique('a b c'), 3);"
   },
   {
-    "name": "60,000 characters, in under 2 seconds.",
-    "setup": "var __s = Array.from({ length: 60000 }, (_, i) => String.fromCharCode(0x4e00 + (i % 3000))).join('');",
-    "code": "equal(longestUnique(__s), 3000);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the characters (with 4× as many different ones), about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [2000, 8000], atMost: 8, grew: '4× the characters', goal: 'a sliding window takes about 4×, starting again from every character about 16×', make: (n) => Array.from({ length: n }, (_, i) => String.fromCharCode(0x4e00 + (i % (n / 20)))).join(''), run: (s) => longestUnique(s), check: (r, n) => equal(r, n / 20) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

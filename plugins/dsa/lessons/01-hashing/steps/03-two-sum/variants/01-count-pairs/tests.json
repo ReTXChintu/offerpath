@@ -16,10 +16,9 @@
     "code": "equal(countPairs([], 0), 0);"
   },
   {
-    "name": "40,000 numbers, in under 2 seconds.",
-    "setup": "var __nums = Array.from({ length: 40000 }, (_, i) => i % 100);",
-    "code": "equal(countPairs(__nums, 99), 8000000);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the numbers, about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the numbers', goal: 'one pass with a Map of counts takes about 4×, trying every pair about 16×', make: (n) => Array.from({ length: n }, (_, i) => i % 100), run: (a) => countPairs(a, 99), check: (r, n) => equal(r, 50 * (n / 100) ** 2) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

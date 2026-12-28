@@ -20,10 +20,9 @@
     "code": "equal(minRooms([]), 0);"
   },
   {
-    "name": "30,000 meetings, in under 2 seconds.",
-    "setup": "var __m = Array.from({ length: 30000 }, (_, i) => { const s = (i * 7919) % 100000; return [s, s + 1 + (i % 50)]; });",
-    "code": "equal(minRooms(__m), 12);",
-    "limitMs": 2000,
+    "name": "Grows like n log n: 4× the meetings, about 4 to 5× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [500, 2000], atMost: 8, grew: '4× the meetings', goal: 'sorting the starts and ends takes about 4 to 5×, counting the meetings running at every start about 16×', make: (n) => Array.from({ length: n }, (_, i) => { const s = (i * 7919) % (n * 3); return [s, s + 1 + (i % 50)]; }), run: (m) => minRooms(m), check: (r, n) => equal(r, { 500: 13, 2000: 12 }[n]) });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

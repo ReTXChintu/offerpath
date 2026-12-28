@@ -25,10 +25,10 @@
     "code": "equal(levelOrder(tree([1, 2, null, 3, null, 4])), [[1], [2], [3], [4]]);"
   },
   {
-    "name": "131,071 nodes, in under 2.5 seconds.",
-    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };\nvar __t = tree(Array.from({ length: 131071 }, (_, i) => i));",
-    "code": "const r = levelOrder(__t); equal(r.length, 17); equal(r[16].length, 65536); equal(r[16][0], 65535); equal(r[2], [3, 4, 5, 6]);",
-    "limitMs": 2500,
+    "name": "Grows linearly: 16× the nodes, about 16× the time (not 256×).",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "return checkGrowth({ sizes: [16383, 262143], atMost: 40, fresh: false, grew: '16× the nodes', goal: 'a queue that never moves its items takes about 16×, taking from the front of an array (shift) much more', make: (n) => tree(Array.from({ length: n }, (_, i) => i)), run: (t) => levelOrder(t), check: (r, n) => { const h = Math.log2(n + 1); equal(r.length, h); equal(r[h - 1].length, (n + 1) / 2); equal(r[h - 1][0], (n + 1) / 2 - 1); equal(r[2], [3, 4, 5, 6]); } });",
+    "limitMs": 6000,
     "stretch": true
   }
 ]

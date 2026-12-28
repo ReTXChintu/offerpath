@@ -16,10 +16,9 @@
     "code": "equal(countInRange([], 1, 2), 0);"
   },
   {
-    "name": "20,000 ranges in 100,000 numbers, in under 2.5 seconds.",
-    "setup": "var __s = Array.from({ length: 100000 }, (_, i) => i * 2);",
-    "code": "let sum = 0; for (let q = 0; q < 20000; q++) { const a = (q * 7919) % 150000; sum += countInRange(__s, a, a + 99); } equal(sum, 1000000);",
-    "limitMs": 2500,
+    "name": "Logarithmic: 4× the numbers barely changes the time (not 4×).",
+    "code": "return checkGrowth({ sizes: [25000, 100000], atMost: 2, fresh: false, grew: '4× the numbers', goal: 'two binary searches barely slow down, looking at every number takes about 4×', make: (n) => Array.from({ length: n }, (_, i) => i * 2), run: (s, n) => { let sum = 0; for (let q = 0; q < 200; q++) { const a = (q * 7919) % (n * 1.5); sum += countInRange(s, a, a + 99); } return sum; }, check: (r, n) => { let want = 0; for (let q = 0; q < 200; q++) { const a = (q * 7919) % (n * 1.5); want += Math.max(0, Math.min(n - 1, Math.floor((a + 99) / 2)) - Math.ceil(a / 2) + 1); } equal(r, want); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

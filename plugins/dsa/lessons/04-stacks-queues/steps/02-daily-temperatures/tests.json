@@ -20,10 +20,9 @@
     "code": "equal(dailyTemperatures([20]), [0]);"
   },
   {
-    "name": "50,000 days of cooling, then a heat wave, in under 2 seconds.",
-    "setup": "var __t = Array.from({ length: 50000 }, (_, i) => 100000 - i); __t[49999] = 200000;",
-    "code": "const r = dailyTemperatures(__t); equal(r[0], 49999); equal(r[25000], 24999); equal(r[49999], 0);",
-    "limitMs": 2000,
+    "name": "Grows linearly: 4× the days, about 4× the time (not 16×).",
+    "code": "return checkGrowth({ sizes: [1000, 4000], atMost: 8, grew: '4× the days', goal: 'a stack of waiting days takes about 4×, looking ahead from every day about 16×', make: (n) => { const t = Array.from({ length: n }, (_, i) => 10 * n - i); t[n - 1] = 20 * n; return t; }, run: (t) => dailyTemperatures(t), check: (r, n) => { equal(r[0], n - 1); equal(r[n >> 1], n - 1 - (n >> 1)); equal(r[n - 1], 0); } });",
+    "limitMs": 10000,
     "stretch": true
   }
 ]

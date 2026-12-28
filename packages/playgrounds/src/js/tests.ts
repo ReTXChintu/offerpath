@@ -12,6 +12,10 @@ import { allPassed, type CheckResult, type CheckRun, type StepTest } from '../fo
  * Unlike `runInQuickJS`, one context serves the whole run and each test gets
  * its own deadline, so a slow answer fails the speed goal without losing the
  * lines before it.
+ *
+ * Besides `equal`, a test has `performance.now()` (the host's clock) and
+ * `checkGrowth` (see GROWTH below), and when its code returns a string, a
+ * passing test shows it as its `info`.
  */
 export const TESTS_LOAD_LIMIT_MS = 1_000;
 export const TESTS_DEFAULT_LIMIT_MS = 1_000;
@@ -40,6 +44,77 @@ globalThis.equal = (actual, expected) => {
 };
 globalThis.console = { log: (...a) => __log(a.map((v) => (typeof v === 'string' ? v : __show(v))).join(' ')) };
 console.info = console.warn = console.error = console.log;
+if (typeof globalThis.performance === 'undefined') globalThis.performance = { now: () => __clock() };
+`;
+
+/**
+ * `checkGrowth(options)`, for a speed goal that holds on any computer: it
+ * times the same work at two sizes and judges the ratio of the two times, so
+ * the computer's speed cancels out. (A wall-clock `limitMs` alone gives a slow
+ * algorithm silver on a fast computer and can fail a good one on a slow one.)
+ *
+ * - `sizes: [n, m]`: the two sizes (`m` usually 4·n).
+ * - `make(size)`: builds the input (optional; not timed). Each run gets a
+ *   fresh one; with `fresh: false` one input serves a time's repeated runs
+ *   (for read-only work whose input is big to build, e.g. many searches in one array).
+ * - `run(input, size)`: the work that is judged (timed).
+ * - `check(result, size, input)`: optional, not timed (e.g. `equal(...)`).
+ * - `atMost`: the biggest time ratio t(m) / t(n) that passes.
+ * - `grew` / `goal`: words for the line, e.g. '4× the items' and
+ *   'linear code takes about 4×'.
+ * - `minMs` (10): a quick run is repeated until the runs at n add up to
+ *   this, so the times are long enough to compare.
+ * - `runs` (3): each time is the best of several (up to that many rounds of
+ *   a big and a small run, in turns), to cut noise; it stops early once the
+ *   answer is clear.
+ *
+ * It throws (the test is red) when the ratio is above `atMost`, and returns
+ * the line for the passed test ("4× the items took 4.1× the time (12 ms, then 49 ms).").
+ */
+const GROWTH = String.raw`
+const __tick = __clock;
+globalThis.checkGrowth = (o) => {
+  const [n, m] = o.sizes;
+  const runs = o.runs ?? 3;
+  const minMs = o.minMs ?? 10;
+  let reps = 1;
+  // One size's time: the mean of reps runs.
+  const measure = (size) => {
+    let ms = 0;
+    let input = o.make && o.fresh === false ? o.make(size) : undefined;
+    for (let r = 0; r < reps; r++) {
+      if (o.make && o.fresh !== false) input = o.make(size);
+      const t0 = __tick();
+      const result = o.run(input, size);
+      ms += __tick() - t0;
+      if (r === 0 && o.check) o.check(result, size, input);
+    }
+    return ms / reps;
+  };
+  // The first run warms up and sets how many runs one time needs.
+  let small = measure(n);
+  while (small * reps < minMs && reps < 1024) {
+    reps *= 2;
+    small = measure(n);
+  }
+  // Then big and small in turns, so a busy moment of the computer slows both
+  // alike. Stop once it passes, or once it is so far past the limit, on runs
+  // long enough, that a pause can't explain it.
+  let big = Infinity;
+  for (let r = 0; r < runs; r++) {
+    big = Math.min(big, measure(m));
+    small = Math.min(small, measure(n));
+    if (big <= o.atMost * small) break;
+    if (big > 4 * o.atMost * small || (big > 1.5 * o.atMost * small && big * reps >= 200)) break;
+  }
+  const ratio = big / Math.max(small, 1e-6);
+  const round = (x) => (x >= 10 ? String(Math.round(x)) : String(Math.round(x * 10) / 10));
+  const ms = (x) => (x >= 10 ? String(Math.round(x)) : x.toFixed(1)) + ' ms';
+  const grew = o.grew ?? (m % n === 0 ? m / n + '× the input' : m + ' instead of ' + n);
+  const line = grew + ' took ' + round(ratio) + '× the time (' + ms(small) + ', then ' + ms(big) + ')';
+  if (ratio > o.atMost) throw new Error(line + '; ' + (o.goal ?? 'at most ' + o.atMost + '× passes') + '.');
+  return line + '.';
+};
 `;
 
 function messageOf(dumped: unknown, timedOut: boolean): string {
@@ -98,11 +173,12 @@ export function runStepTests(
   };
 
   const runTest = (test: StepTest, id: string): CheckResult => {
-    const line = (ok: boolean, ms?: number, message?: string): CheckResult => ({
+    const line = (ok: boolean, ms?: number, message?: string, info?: string): CheckResult => ({
       id,
       label: test.name,
       ok,
       ...(message ? { message } : {}),
+      ...(info ? { info } : {}),
       ...(test.stretch ? { stretch: true } : {}),
       ...(ms !== undefined && test.limitMs !== undefined ? { ms } : {}),
     });
@@ -114,17 +190,17 @@ export function runStepTests(
     const error = run(
       `globalThis.__done = null;
        (async () => { ${test.code}\n })().then(
-         () => { __done = { ok: true }; },
+         (v) => { __done = { ok: true, ...(typeof v === 'string' ? { info: v.slice(0, 300) } : {}) }; },
          (e) => { __done = { ok: false, error: e instanceof Error ? (e.name === 'Error' ? '' : e.name + ': ') + e.message : String(e) }; });`,
       test.limitMs ?? TESTS_DEFAULT_LIMIT_MS,
     );
     const ms = Math.round(now() - t0);
     if (error) return line(false, ms, error);
     const handle = ctx.getProp(ctx.global, '__done');
-    const done = ctx.dump(handle) as { ok: boolean; error?: string } | null;
+    const done = ctx.dump(handle) as { ok: boolean; error?: string; info?: string } | null;
     handle.dispose();
     if (!done) return line(false, ms, 'A promise never finished.');
-    return line(done.ok, ms, done.ok ? undefined : done.error);
+    return line(done.ok, ms, done.ok ? undefined : done.error, done.ok ? done.info : undefined);
   };
 
   const finish = (checks: CheckResult[], stopped = false): CheckRun => ({
@@ -148,7 +224,11 @@ export function runStepTests(
     });
     ctx.setProp(ctx.global, '__log', log);
     log.dispose();
+    const clock = ctx.newFunction('__clock', () => ctx.newNumber(now()));
+    ctx.setProp(ctx.global, '__clock', clock);
+    clock.dispose();
     run(PRELUDE, TESTS_LOAD_LIMIT_MS);
+    run(GROWTH, TESTS_LOAD_LIMIT_MS);
 
     const loadError = run(code, TESTS_LOAD_LIMIT_MS);
     if (loadError) {
