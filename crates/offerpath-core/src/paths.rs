@@ -94,6 +94,10 @@ impl AppPaths {
     pub fn sponsors_dir(&self) -> PathBuf {
         self.root.join("sponsors")
     }
+    /// Receipts of sent applications: the screenshot of each confirmation.
+    pub fn receipts_dir(&self) -> PathBuf {
+        self.root.join("receipts")
+    }
     pub fn run_dir(&self, run_id: &str) -> PathBuf {
         self.runs_dir().join(run_id)
     }

@@ -855,6 +855,16 @@ impl ClaudeRunner for MockClaudeRunner {
                 .get("mockChromeDisconnected")
                 .and_then(|d| d.as_bool())
                 .unwrap_or(false),
+            // A simulated submission comes with a (1×1) picture of the page,
+            // as a real one does from Claude in Chrome's screenshot.
+            screenshot: ctx
+                .get("simulate")
+                .and_then(|s| s.as_str())
+                .filter(|s| s.starts_with("SUBMITTED"))
+                .map(|_| super::protocol::Screenshot {
+                    media_type: "image/png".into(),
+                    data: MOCK_SCREENSHOT_PNG.into(),
+                }),
         })
     }
 
@@ -957,3 +967,7 @@ mod tests {
         );
     }
 }
+
+/// A 1×1 PNG, the mock's "screenshot" of a confirmation page.
+const MOCK_SCREENSHOT_PNG: &str =
+    "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==";

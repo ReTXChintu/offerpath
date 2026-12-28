@@ -747,6 +747,14 @@ pub async fn read_text_file(ctx: Ctx<'_>, path: String) -> R<String> {
     })
 }
 
+/// An application's receipt screenshot, as a `data:` URL (only from the
+/// receipts folder).
+#[tauri::command]
+pub async fn read_receipt_image(ctx: Ctx<'_>, path: String) -> R<String> {
+    offerpath_core::agent::steps::receipt_data_url(&ctx.paths.receipts_dir(), &path)
+        .map_err(Into::into)
+}
+
 // ---- answers ------------------------------------------------------------------------
 
 #[tauri::command]
