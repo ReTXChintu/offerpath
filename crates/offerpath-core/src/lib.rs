@@ -10,8 +10,10 @@
 
 pub mod agent;
 pub mod backend_url;
+pub mod careers;
 pub mod chrome;
 pub mod claude;
+pub mod company_scan;
 pub mod context;
 pub mod dedup;
 pub mod documents;

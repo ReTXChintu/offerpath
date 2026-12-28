@@ -1,0 +1,35 @@
+{
+  "jobs": [
+    {
+      "id": 4012345,
+      "title": "Backend Engineer, Payments",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4012345",
+      "updated_at": "2026-12-18T10:22:31-05:00",
+      "location": { "name": "Bengaluru, India" },
+      "content": "&lt;p&gt;We build &lt;strong&gt;payment APIs&lt;/strong&gt; in Node.js.&lt;/p&gt;&lt;ul&gt;&lt;li&gt;4+ years with Node.js&lt;/li&gt;&lt;li&gt;PostgreSQL&lt;/li&gt;&lt;/ul&gt;",
+      "departments": [{ "id": 11, "name": "Engineering" }],
+      "offices": [{ "id": 21, "name": "Bengaluru", "location": "Bengaluru, Karnataka, India" }]
+    },
+    {
+      "id": 4012346,
+      "title": "Account Executive",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4012346",
+      "updated_at": "2026-12-10T08:00:00-05:00",
+      "location": { "name": "London, United Kingdom" },
+      "content": "&lt;p&gt;Sell to enterprise customers.&lt;/p&gt;",
+      "departments": [{ "id": 12, "name": "Sales" }],
+      "offices": []
+    },
+    {
+      "id": 4012347,
+      "title": "Frontend Engineer",
+      "absolute_url": "https://boards.greenhouse.io/acme/jobs/4012347",
+      "updated_at": "2026-12-01T08:00:00-05:00",
+      "location": { "name": "Remote - India" },
+      "content": "&lt;p&gt;React and TypeScript.&lt;/p&gt;",
+      "departments": [{ "id": 11, "name": "Engineering" }],
+      "offices": []
+    }
+  ],
+  "meta": { "total": 3 }
+}

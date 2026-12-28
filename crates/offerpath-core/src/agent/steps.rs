@@ -276,6 +276,27 @@ pub struct Preflight {
 }
 
 pub async fn preflight(step: &StepCtx, needs_browser: bool) -> CoreResult<Preflight> {
+    let (truth, mock) = preflight_candidate(step, needs_browser).await?;
+    let sources = step.app.settings().await.enabled_sources();
+    if sources.is_empty() {
+        return Err(CoreError::Validation(
+            "No job sources are enabled. Enable at least one in Settings.".into(),
+        ));
+    }
+    Ok(Preflight {
+        truth,
+        sources,
+        mock,
+    })
+}
+
+/// Claude (and Chrome, when needed) ready and a complete candidate profile:
+/// what every run needs, without the hunt's job sources. Returns the
+/// candidate and whether Claude is the mock.
+pub async fn preflight_candidate(
+    step: &StepCtx,
+    needs_browser: bool,
+) -> CoreResult<(CandidateTruth, bool)> {
     step.activity("Checking Claude CLI").await;
     let runner = step.app.runner().await?;
     let mock = runner.is_mock();
@@ -349,17 +370,7 @@ pub async fn preflight(step: &StepCtx, needs_browser: bool) -> CoreResult<Prefli
             truth.profile.personal.name
         ),
     );
-    let sources = step.app.settings().await.enabled_sources();
-    if sources.is_empty() {
-        return Err(CoreError::Validation(
-            "No job sources are enabled. Enable at least one in Settings.".into(),
-        ));
-    }
-    Ok(Preflight {
-        truth,
-        sources,
-        mock,
-    })
+    Ok((truth, mock))
 }
 
 // ---------------------------------------------------------------------------

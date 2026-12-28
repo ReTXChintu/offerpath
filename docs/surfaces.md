@@ -65,6 +65,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Job-site profile sync (LinkedIn, Naukri…) | ✅ | ❌ | 🎛 | Chrome, Claude CLI | The web client already allows the requests; add a Job sites page to the web. |
 | Work abroad (groups, verdicts, sponsor lists) | ✅ (Settings → Where to work) | ❌ | ❌ | Rust core `targeting.rs` | Settings stay desktop-only. Show each job's verdict (GO / REVIEW / HOLD / DROP) on web and phone job cards, read-only. |
 | Agent activity, runs, logs | ✅ | ❌ | ❌ | Desktop | Keep desktop-only. |
+| Company scan: paste a careers link, list every matching role, score each one requirement by requirement (`docs/company-scan.md`) | ✅ | 🎛 (start) + 👀 (results, from synced data) | ❌ (results are synced and `GET /company-scans` is ready; no screen yet) | Public careers APIs (Oracle, Workday, Greenhouse, Lever, SmartRecruiters), Claude CLI; Chrome for SuccessFactors, iCIMS and unknown sites | Never applies: it makes a shortlist, no application and no apply run. Add a read-only phone screen. |
+| Company scan: pick jobs, referral pack (note for the friend, shared or per-job resume, gaps → Learn plugins) | ✅ | 🎛 (pick, make the pack, edit the note) | ❌ | Claude CLI, local files (resumes) | Deleting a scan stays on the desktop. Resume files open on the desktop. |
 
 ## Applications
 

@@ -1,0 +1,26 @@
+{
+  "items": [
+    {
+      "Keyword": "\"software\"",
+      "Offset": 2,
+      "Limit": 25,
+      "TotalJobsCount": 3,
+      "SiteNumber": "CX_1",
+      "requisitionList": [
+        {
+          "Id": "164541",
+          "Title": "Software Engr I",
+          "PostedDate": "2026-12-20",
+          "PrimaryLocationCountry": "IN",
+          "PrimaryLocation": "Pune, Maharashtra, India",
+          "WorkplaceType": "On-site",
+          "secondaryLocations": []
+        }
+      ]
+    }
+  ],
+  "count": 1,
+  "hasMore": false,
+  "limit": 25,
+  "offset": 0
+}

@@ -47,6 +47,7 @@ model User {
   assistantMessages  AssistantMessage[]
   calendarLink       CalendarLink?
   calendarEvents     CalendarEvent[]
+  companyScans       CompanyScan[]
   mockInterviews     MockInterview[]
   livePractice       LivePracticeSession[]
   liveVoice          LivePracticeVoice?
@@ -2263,4 +2264,51 @@ model ExplainBack {
 
   @@index([userId, pluginId])
   @@map("explain_backs")
+}
+
+// ===========================================================================
+// Company scan (docs/company-scan.md)
+//
+// The desktop scans one company's careers site and scores every matching
+// role against the user's own profile. The scan is a synced document
+// (`company_scans`); this table is its projection, so the web and the phone
+// can read it. A scan never applies: nothing here creates an application.
+// ===========================================================================
+
+/// One company scan, written from the desktop's synced document.
+model CompanyScan {
+  /// The desktop's scan id.
+  id               String
+  userId           String
+  user             User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  company          String
+  /// The careers link the user pasted.
+  url              String
+  /// ORACLE, WORKDAY, GREENHOUSE, LEVER, SMART_RECRUITERS, SUCCESS_FACTORS, ICIMS or OTHER.
+  system           String
+  /// RUNNING, SCORED, PACKING, READY or FAILED.
+  status           String
+  /// `{ locations, keywords }`.
+  filters          Json
+  /// What the site listed for the search, before any filter.
+  jobsFound        Int      @default(0)
+  /// Listed but in none of the chosen places.
+  outsideLocations Int      @default(0)
+  /// Jobs scored as a fit.
+  fitCount         Int      @default(0)
+  /// The scored list, as the desktop sorted it.
+  jobs             Json
+  /// The job ids the user picked for the referral.
+  chosenIds        String[]
+  /// Resumes of the referral pack (the desktop's resume ids).
+  resumeIds        String[]
+  /// The referral pack: note, gaps mapped to Learn plugins, resumes.
+  pack             Json?
+  error            String?
+  createdAt        DateTime
+  updatedAt        DateTime
+
+  @@id([userId, id])
+  @@index([userId, createdAt])
+  @@map("company_scans")
 }

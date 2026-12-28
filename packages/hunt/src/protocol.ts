@@ -18,6 +18,8 @@ import type {
   ApplicationListItem,
   ApplicationStatus,
   CandidateProfile,
+  CompanyScan,
+  CompanyScanInput,
   CoverLetter,
   Dashboard,
   Experience,
@@ -216,6 +218,17 @@ export interface Commands {
   list_answers: { args: NoArgs; result: AnswerRecord[] };
   save_answer: { args: { record: AnswerRecord }; result: AnswerRecord };
   delete_answer: { args: { id: string }; result: null };
+
+  list_company_scans: { args: NoArgs; result: CompanyScan[] };
+  get_company_scan: { args: { id: string }; result: CompanyScan };
+  start_company_scan: { args: { scan: CompanyScanInput }; result: Submission };
+  choose_company_scan_jobs: { args: { id: string; jobIds: string[] }; result: CompanyScan };
+  make_referral_pack: {
+    args: { id: string; perJob?: boolean; friendName?: string | null };
+    result: Submission;
+  };
+  save_referral_note: { args: { id: string; note: string }; result: CompanyScan };
+  delete_company_scan: { args: { id: string }; result: boolean };
 
   get_agent_status: { args: NoArgs; result: AgentStatus };
   start_job_hunt: { args: { options?: JobHuntOptions }; result: Submission };

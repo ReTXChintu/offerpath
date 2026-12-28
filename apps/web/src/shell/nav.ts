@@ -93,6 +93,12 @@ export const HUNT_PAGES: NavEntry[] = [
   { path: '/applications', label: 'Applications', icon: 'send', keywords: 'approve review' },
   { path: '/jobs', label: 'Jobs', icon: 'briefcase', keywords: 'search postings' },
   {
+    path: '/company-scan',
+    label: 'Company scan',
+    icon: 'building',
+    keywords: 'careers referral refer friend company resume shortlist match',
+  },
+  {
     path: '/job-sites',
     label: 'Job sites',
     icon: 'globe',

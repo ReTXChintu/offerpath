@@ -1,0 +1,34 @@
+{
+  "type": "object",
+  "properties": {
+    "jobs": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "jobId": { "type": "string" },
+          "requirements": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "text": { "type": "string" },
+                "mustHave": { "type": "boolean" },
+                "status": { "type": "string", "enum": ["MET", "PARTLY", "NOT_MET"] },
+                "evidence": { "type": "string" },
+                "note": { "type": "string" }
+              },
+              "required": ["text", "mustHave", "status", "evidence"]
+            }
+          },
+          "pullsUp": { "type": "array", "items": { "type": "string" } },
+          "pullsDown": { "type": "array", "items": { "type": "string" } },
+          "gaps": { "type": "array", "items": { "type": "string" } },
+          "notAFit": { "type": "string" }
+        },
+        "required": ["jobId", "requirements", "pullsUp", "pullsDown", "gaps", "notAFit"]
+      }
+    }
+  },
+  "required": ["jobs"]
+}

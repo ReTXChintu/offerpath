@@ -31,6 +31,7 @@ function webHuntPath(target: Parameters<HuntNavigator['href']>[0]): string {
     case 'job':
     case 'applications':
     case 'application':
+    case 'company-scan':
       return defaultHuntPath(target);
     case 'settings':
       return '/settings';

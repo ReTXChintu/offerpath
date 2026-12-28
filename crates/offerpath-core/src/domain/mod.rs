@@ -6,6 +6,7 @@ pub mod agent;
 pub mod answers;
 pub mod application;
 pub mod candidate;
+pub mod company_scan;
 pub mod job;
 pub mod notification;
 pub mod platform;
@@ -16,6 +17,7 @@ pub use agent::*;
 pub use answers::*;
 pub use application::*;
 pub use candidate::*;
+pub use company_scan::*;
 pub use job::*;
 pub use notification::*;
 pub use platform::*;
@@ -58,6 +60,7 @@ pub const COLLECTIONS: &[&str] = &[
     "agent_events",
     "settings",
     "notifications",
+    "company_scans",
 ];
 
 /// The single local user. Schemas carry a `userId` so the data model can grow

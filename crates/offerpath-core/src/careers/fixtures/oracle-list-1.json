@@ -1,0 +1,41 @@
+{
+  "items": [
+    {
+      "SearchId": null,
+      "Keyword": "\"software\"",
+      "Offset": 0,
+      "Limit": 25,
+      "TotalJobsCount": 3,
+      "SiteNumber": "CX_1",
+      "requisitionList": [
+        {
+          "Id": "163530",
+          "Title": "Advanced Systems Engr",
+          "PostedDate": "2026-12-26",
+          "PrimaryLocationCountry": "IN",
+          "ShortDescriptionStr": "As an Advanced Systems Engineer here at Honeywell, you will design, implement, and manage complex systems.",
+          "PrimaryLocation": "Pune, Maharashtra, India",
+          "WorkplaceType": "",
+          "ExternalQualificationsStr": null,
+          "ExternalResponsibilitiesStr": null,
+          "secondaryLocations": []
+        },
+        {
+          "Id": "163605",
+          "Title": "Sr Advanced Cyb Sec Archt/Engr",
+          "PostedDate": "2026-12-24",
+          "PrimaryLocationCountry": "IN",
+          "PrimaryLocation": "Bengaluru, Karnataka, India",
+          "WorkplaceType": "Hybrid",
+          "secondaryLocations": [
+            { "Id": 300000012345, "Name": "Hyderabad, Telangana, India", "CountryCode": "IN" }
+          ]
+        }
+      ]
+    }
+  ],
+  "count": 1,
+  "hasMore": false,
+  "limit": 25,
+  "offset": 0
+}

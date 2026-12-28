@@ -3,6 +3,7 @@ import {
   type AgentRun,
   type AgentStatus,
   type Application,
+  type CompanyScan,
   type ApplicationDetail,
   type ApplicationListItem,
   type CoverLetter,
@@ -56,6 +57,11 @@ const DESKTOP_REQUESTS = new Set([
   'answer_platform_questions',
   'list_answers',
   'save_answer',
+  // Company scan (docs/company-scan.md): a shortlist and a referral pack, never an application.
+  'start_company_scan',
+  'choose_company_scan_jobs',
+  'make_referral_pack',
+  'save_referral_note',
 ]);
 
 /** What to say when the desktop can't do something. */
@@ -294,6 +300,23 @@ export function httpHuntClient(api: LearnClient): HuntClient {
         resumes,
       };
       return detail;
+    },
+    // Company scans are synced by the desktop, so they read with it offline.
+    list_company_scans: async () =>
+      (await collection<CompanyScan>('company_scans')).sort((a, b) =>
+        b.createdAt.localeCompare(a.createdAt),
+      ),
+    get_company_scan: async ({ id }) => {
+      const scan = (await collection<CompanyScan>('company_scans')).find((s) => s.id === id);
+      if (!scan) {
+        throw new BackendError({
+          code: 'NOT_FOUND',
+          message: 'This company scan is not in what your desktop has synced.',
+          details: null,
+          recoverable: false,
+        });
+      }
+      return scan;
     },
     list_notifications: async ({ limit }) =>
       (await collection<Notification>('notifications'))

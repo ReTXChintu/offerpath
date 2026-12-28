@@ -54,6 +54,12 @@ export const HUNT: NavSection = {
     },
     { path: '/jobs', label: 'Jobs', icon: 'briefcase', keywords: 'search postings' },
     { path: '/job-sites', label: 'Job sites', icon: 'globe', keywords: 'linkedin naukri profile' },
+    {
+      path: '/company-scan',
+      label: 'Company scan',
+      icon: 'building',
+      keywords: 'careers referral refer friend company resume shortlist match',
+    },
   ],
 };
 

@@ -1,7 +1,13 @@
-import { ApplicationReviewPage, JobDetailPage, SettingsPage, SetupPage } from '@offerpath/hunt';
+import {
+  ApplicationReviewPage,
+  CompanyScanPage,
+  JobDetailPage,
+  SettingsPage,
+  SetupPage,
+} from '@offerpath/hunt';
 import { AiFallbackSettings, GoalEditor, LearningSettings, PracticeHub } from '@offerpath/learn';
 import { AppearanceSettings } from '@offerpath/ui';
-import { useParams, useRouter, useSearch } from '@tanstack/react-router';
+import { useNavigate, useParams, useRouter, useSearch } from '@tanstack/react-router';
 
 import { RequireAccount } from './learn';
 
@@ -9,6 +15,19 @@ import { RequireAccount } from './learn';
 export function JobDetailRoute() {
   const { jobId } = useParams({ strict: false }) as { jobId?: string };
   return <JobDetailPage jobId={jobId ?? ''} />;
+}
+
+/** Hunt → Company scan (docs/company-scan.md); `/company-scan/<id>` opens one scan. */
+export function CompanyScanRoute() {
+  const { scanId } = useParams({ strict: false }) as { scanId?: string };
+  const navigate = useNavigate();
+  return (
+    <CompanyScanPage
+      key={scanId ?? 'new'}
+      scanId={scanId}
+      onOpenPlugin={(pluginId) => void navigate({ to: `/learn/${encodeURIComponent(pluginId)}` })}
+    />
+  );
 }
 
 export function ApplicationReviewRoute() {

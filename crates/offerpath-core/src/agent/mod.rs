@@ -1,6 +1,7 @@
 //! The agent: an explicit state machine, an event bus and an orchestrator that
 //! runs the job-hunt pipeline step by step, persisting after each step.
 
+pub mod company_scan;
 pub mod events;
 pub mod handle;
 pub mod inbox;

@@ -162,6 +162,10 @@ pub enum RunKind {
     InboxCheck,
     SharedJob,
     JobLink,
+    /// Company scan: list, read and score one company's jobs. Never applies.
+    CompanyScan,
+    /// Company scan's referral pack: resumes for the chosen jobs. Never applies.
+    ReferralPack,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]

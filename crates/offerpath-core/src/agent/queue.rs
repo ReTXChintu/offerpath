@@ -9,7 +9,7 @@ use std::sync::Arc;
 
 use tokio::sync::broadcast::error::RecvError;
 
-use super::{inbox, job_link, orchestrator, profile_sync, shared_job};
+use super::{company_scan, inbox, job_link, orchestrator, profile_sync, shared_job};
 use crate::context::AppContext;
 use crate::domain::*;
 use crate::error::{CoreError, CoreResult};
@@ -221,6 +221,38 @@ async fn start_inner(app: Arc<AppContext>, task: AgentTask) -> CoreResult<AgentR
             .await
         }
         AgentTask::InboxCheck => inbox::start_inbox_check(app).await,
+        AgentTask::CompanyScan {
+            url,
+            company,
+            locations,
+            keywords,
+        } => {
+            company_scan::start_company_scan(
+                app,
+                company_scan::ScanRequest {
+                    url,
+                    company,
+                    locations,
+                    keywords,
+                },
+            )
+            .await
+        }
+        AgentTask::ReferralPack {
+            scan_id,
+            per_job,
+            friend_name,
+        } => {
+            company_scan::start_referral_pack(
+                app,
+                company_scan::PackRequest {
+                    scan_id,
+                    per_job,
+                    friend_name,
+                },
+            )
+            .await
+        }
     }
 }
 
@@ -274,6 +306,23 @@ fn validate(app: &AppContext, task: &AgentTask) -> CoreResult<()> {
             }
             Ok(())
         }
+        AgentTask::CompanyScan { url, .. } => company_scan::validate(&company_scan::ScanRequest {
+            url: url.clone(),
+            ..Default::default()
+        })
+        .map(|_| ()),
+        AgentTask::ReferralPack {
+            scan_id,
+            per_job,
+            friend_name,
+        } => company_scan::validate_pack(
+            app,
+            &company_scan::PackRequest {
+                scan_id: scan_id.clone(),
+                per_job: *per_job,
+                friend_name: friend_name.clone(),
+            },
+        ),
     }
 }
 
@@ -343,5 +392,23 @@ async fn title(app: &AppContext, task: &AgentTask) -> String {
             }
         }
         AgentTask::InboxCheck => "Check Gmail for replies".into(),
+        AgentTask::CompanyScan { url, company, .. } => {
+            let name = if company.trim().is_empty() {
+                job_link::source_for(url)
+            } else {
+                company.trim().to_string()
+            };
+            format!("Company scan: {name}")
+        }
+        AgentTask::ReferralPack { scan_id, .. } => {
+            let company = app
+                .store
+                .get::<CompanyScan>(scan_id)
+                .ok()
+                .flatten()
+                .map(|s| s.company)
+                .unwrap_or_else(|| "a company".into());
+            format!("Referral pack: {company}")
+        }
     }
 }

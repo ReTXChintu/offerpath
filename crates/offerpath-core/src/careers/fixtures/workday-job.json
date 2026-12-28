@@ -1,0 +1,14 @@
+{
+  "jobPostingInfo": {
+    "id": "a1b2c3",
+    "title": "Senior .NET Developer",
+    "jobDescription": "<p><b>About the role</b></p><p>Build services with C# and ASP.NET Core.</p><ul><li>5+ years of .NET</li><li>SQL Server</li></ul>",
+    "location": "Bangalore, India",
+    "postedOn": "Posted Today",
+    "timeType": "Full time",
+    "jobReqId": "JR101",
+    "country": { "descriptor": "India", "id": "c4f78be1a8f14da0ab49ce1162348a5e" },
+    "externalUrl": "https://acme.wd5.myworkdayjobs.com/en-US/External/job/Bangalore/Senior-NET-Developer_JR101"
+  },
+  "hiringOrganization": { "name": "Acme Corp" }
+}
