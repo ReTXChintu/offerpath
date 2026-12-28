@@ -11,6 +11,7 @@
 //    imported too), and saves a memory snapshot: pack-data/python.snapshot.
 //    A check loads it in about a second instead of a 5-15 s cold start.
 // 3. Writes pack-data/python.json (versions and the snapshot's size).
+/* eslint-disable no-console -- a build script */
 import { createHash } from 'node:crypto';
 import { mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
