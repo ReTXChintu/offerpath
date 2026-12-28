@@ -144,7 +144,8 @@ async function createHelperChecker(id, plugin) {
 }
 
 // aws: one at a time, since every run resets its lesson's resources on the shared emulator.
-const DEFAULT_JOBS = { testing: 2, orm: 3, rest: 4, aws: 1 };
+// nextjs: one at a time, since every run writes into the one project its dev server serves.
+const DEFAULT_JOBS = { testing: 2, orm: 3, rest: 4, aws: 1, nextjs: 1 };
 
 for (const id of only) {
   if (!BUILT_IN.includes(id)) {

@@ -1,0 +1,39 @@
+{
+  "id": "nextjs",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Next.js App Router for interviews",
+  "summary": "Next.js 16 and React 19 in a real project: routing and layouts, Server and Client Components, data and dynamic routes, streaming and errors, route handlers, Server Actions, ISR and \"use cache\", proxy.ts and auth, metadata, env, hydration and modals, with a jobs section project.",
+  "topics": [
+    "next.js",
+    "nextjs",
+    "next",
+    "app router",
+    "react server components",
+    "server actions",
+    "ssr",
+    "isr",
+    "ssg",
+    "react"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + next dev 16.5 (Turbopack) in the plugin's project folder",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 90000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "workspace": "project",
+  "phone": "read-and-predict",
+  "project": "a jobs section (ISR list, detail, validated form, admin gate)",
+  "dependsOn": [],
+  "recommends": ["react", "typescript", "rest"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/nextjs"
+}

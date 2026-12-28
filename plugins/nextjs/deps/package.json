@@ -1,0 +1,17 @@
+{
+  "name": "offerpath-plugin-nextjs-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Next.js plugin's dependency pack (scripts/playgrounds/build-packs.mjs): Next.js 16.5 with React 19.3, TypeScript and the types, resolved by the learner's project in <plugin root>/workspace/ from the parent folder.",
+  "type": "module",
+  "dependencies": {
+    "@types/node": "22.20.8",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "next": "16.5.3",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "server-only": "0.0.1",
+    "typescript": "5.9.3"
+  }
+}

@@ -76,10 +76,13 @@ jobs:
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
+      - name: Learn's Next.js harness (next dev on a free port, stop, workspace, multi-file buffers)
+        if: matrix.node == 22
+        run: node --test plugins/nextjs/deps/harness.test.mjs
       # The AWS plugin needs an AWS emulator, which CI doesn't have: plugins:verify skips it
       # with a note; this tests its endpoint setting and the unreachable message.
       - name: Learn's AWS harness (endpoint setting, no emulator)
