@@ -197,7 +197,7 @@ describe('CalendarPage', () => {
       screen.getByRole('heading', { level: 2, name: 'Zeta · recruiter call' }).closest('section')!;
     expect(within(panel()).getByText(/Next interview/)).toBeInTheDocument();
     await user.click(within(panel()).getByRole('button', { name: 'Open the workspace' }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/interview-prep/p9', undefined);
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p9', undefined);
 
     // Picking an event shows it beside the grid, not in a dialog.
     await user.click(screen.getByRole('button', { name: /Technical R1 · Gravity/ }));

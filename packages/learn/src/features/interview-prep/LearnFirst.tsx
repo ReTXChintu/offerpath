@@ -23,9 +23,19 @@ import {
  * questions, in learning order. The list comes with the prep; a lesson is
  * written when it is opened, then marked learned.
  */
-export function LearnFirst({ prep }: { prep: PrepView }) {
+export function LearnFirst({
+  prep,
+  initialOpenId = null,
+  onPractise,
+}: {
+  prep: PrepView;
+  /** A lesson to open at once ("Read the lesson" from the Questions tab). */
+  initialOpenId?: string | null;
+  /** "Practise this topic": the workspace's Questions tab, on this lesson's section. */
+  onPractise?: (lessonId: string) => void;
+}) {
   const lessons = prep.lessons ?? [];
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const rewrite = useRewriteLessons(prep.id);
   const write = useWriteLesson(prep.id);
   const pending = lessonsPending(prep);
@@ -36,6 +46,13 @@ export function LearnFirst({ prep }: { prep: PrepView }) {
     setOpenId(lesson.id);
     if (lesson.status === 'PENDING') write.mutate(lesson.id);
   };
+
+  // A lesson opened from the Questions tab is written if it isn't yet.
+  const initial = lessons.find((l) => l.id === initialOpenId);
+  useEffect(() => {
+    if (initial?.status === 'PENDING') write.mutate(initial.id);
+    // Only when the workspace opens it.
+  }, [initialOpenId]);
 
   // "Read the lesson" from a practice section opens it here.
   useEffect(() => {
@@ -162,6 +179,7 @@ export function LearnFirst({ prep }: { prep: PrepView }) {
               writing={write.isPending}
               writeError={write.error}
               onWrite={() => write.mutate(open.id)}
+              onPractise={onPractise}
               onNext={() => {
                 const next = lessons[lessons.indexOf(open) + 1];
                 if (next) openLesson(next);
@@ -182,6 +200,7 @@ function LessonView({
   writeError,
   onWrite,
   onNext,
+  onPractise,
 }: {
   prep: PrepView;
   lesson: PrepLesson;
@@ -189,6 +208,7 @@ function LessonView({
   writeError: unknown;
   onWrite: () => void;
   onNext: () => void;
+  onPractise?: (lessonId: string) => void;
 }) {
   const mark = useMarkLesson(prep.id);
   const assistant = useAssistant();
@@ -250,9 +270,11 @@ function LessonView({
               size="sm"
               variant="ghost"
               onClick={() =>
-                document
-                  .getElementById(`practice-${lesson.id}`)
-                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+                onPractise
+                  ? onPractise(lesson.id)
+                  : document
+                      .getElementById(`practice-${lesson.id}`)
+                      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
               }
             >
               Practise this topic

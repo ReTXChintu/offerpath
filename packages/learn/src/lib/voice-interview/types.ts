@@ -82,6 +82,8 @@ export interface MockOptions {
   naturalVoice: boolean;
   camera: boolean;
   recording: boolean;
+  /** The Practice hub's "How long?": sets how many questions are asked. Null is the full interview. */
+  minutes?: 5 | 15 | 30 | null;
 }
 
 export const DEFAULT_MOCK_OPTIONS: MockOptions = {
@@ -90,6 +92,7 @@ export const DEFAULT_MOCK_OPTIONS: MockOptions = {
   naturalVoice: false,
   camera: true,
   recording: false,
+  minutes: null,
 };
 
 /** What the camera saw at one moment (a few times a second). */

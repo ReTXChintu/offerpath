@@ -4,7 +4,6 @@ import {
   Badge,
   BulletList,
   Button,
-  Card,
   ConfirmDialog,
   Icon,
   PageHeader,
@@ -13,7 +12,6 @@ import {
   SkillMeter,
   Spinner as UiSpinner,
   Textarea,
-  type BadgeVariant,
 } from '@offerpath/ui';
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
@@ -38,13 +36,14 @@ import {
   type CodingProblem,
   type MockInterviewView,
   type MockReport,
-  type MockReportQuestion,
   type MockTurnView,
   type PrepView,
 } from '../../lib/interview-prep';
 import type { DeliverySummary } from '../../lib/voice-interview/types';
 import { formatWhen } from '../../lib/when';
-import { AnswerDeliveryLine, HowYouCameAcross } from '../voice-interview/DeliveryReport';
+import { PracticeReport } from '../practice-report/PracticeReport';
+import { fromMockReport } from '../practice-report/report';
+import { HowYouCameAcross } from '../voice-interview/DeliveryReport';
 import { VoiceConversation } from '../voice-interview/VoiceConversation';
 
 import {
@@ -115,14 +114,6 @@ const KIND_NOTE: Record<string, string> = {
   CLOSING: 'Closing',
 };
 
-const ASSESSMENT: Record<string, { label: string; variant: BadgeVariant }> = {
-  STRONG: { label: 'Strong', variant: 'success' },
-  CORRECT: { label: 'Correct', variant: 'success' },
-  PARTIAL: { label: 'Partly right', variant: 'warning' },
-  WRONG: { label: 'Wrong', variant: 'error' },
-  NO_ANSWER: { label: 'No answer', variant: 'neutral' },
-};
-
 const DIMENSION_LABEL: Record<string, string> = {
   SELF_PRESENTATION: 'Self-presentation',
   TECHNICAL_DEPTH: 'Technical depth',
@@ -185,7 +176,7 @@ function Interview({ interview, prep }: { interview: MockInterviewView; prep: Pr
   const live = interview.status === 'IN_PROGRESS';
   const voice = interview.mode === 'VOICE';
   const by = interviewerByLabel(interview.aiSource);
-  const prepPath = learnPaths.interviewPrep(interview.prepId);
+  const prepPath = learnPaths.interviewPrep(interview.prepId, 'practice');
   const startNew = () =>
     restart.mutate(
       voice
@@ -213,7 +204,7 @@ function Interview({ interview, prep }: { interview: MockInterviewView; prep: Pr
         actions={
           <>
             <Button variant="ghost" icon="arrowLeft" onClick={() => navigate(prepPath)}>
-              Back to the prep
+              Back to the interview
             </Button>
             {live ? (
               <Button variant="danger" icon="stop" onClick={() => setConfirmEnd(true)}>
@@ -912,9 +903,10 @@ export function ReportView({
 
       <section aria-label="Question by question" className="col g3">
         <h2 className="t-h3">Question by question</h2>
-        {report.questions.map((q, i) => (
-          <QuestionReview key={`${q.turnOrder}-${i}`} question={q} number={i + 1} turns={ordered} />
-        ))}
+        <PracticeReport
+          items={fromMockReport(interviewId ?? 'report', report, ordered)}
+          label="Every question"
+        />
       </section>
     </div>
   );
@@ -922,96 +914,4 @@ export function ReportView({
 
 function scoreTone(score: number): 'success' | 'warning' | 'error' {
   return scoreVariant(score) as 'success' | 'warning' | 'error';
-}
-
-function QuestionReview({
-  question,
-  number,
-  turns,
-}: {
-  question: MockReportQuestion;
-  number: number;
-  /** In order. */
-  turns: MockTurnView[];
-}) {
-  const asked = turns.find((t) => t.speaker === 'INTERVIEWER' && t.order === question.turnOrder);
-  const answer = turns.find((t) => t.speaker === 'CANDIDATE' && t.order > question.turnOrder);
-  const assessment = answer?.assessment ?? null;
-  const verdict = assessment
-    ? (ASSESSMENT[assessment.verdict] ?? { label: assessment.verdict, variant: 'neutral' as const })
-    : null;
-
-  return (
-    <Card className="mock-review" role="group" aria-label={`Question ${number}`}>
-      <div className="row items-start justify-between g3">
-        <div className="row items-center g2 wrap">
-          <span className="t-caption">Q{number}</span>
-          {asked ? <Badge size="sm">{stageLabel(asked.stage)}</Badge> : null}
-          <span className="t-small" style={{ fontWeight: 600 }}>
-            {question.question}
-          </span>
-        </div>
-        <div className="row items-center g2">
-          {verdict ? (
-            <Badge variant={verdict.variant} size="sm" title="How the answer held up">
-              {verdict.label}
-            </Badge>
-          ) : null}
-          <Badge variant={scoreVariant(question.score)} title="Score out of 10">
-            Score {formatScore(question.score)}
-          </Badge>
-        </div>
-      </div>
-
-      <div className="mock-review-grid mt3">
-        <div style={{ minWidth: 0 }}>
-          <div className="kv-label mb1">The interviewer asked</div>
-          {asked ? (
-            <div className="t-small">
-              <Markdown content={asked.text} />
-              {asked.problem ? (
-                <div className="t-caption mt1">Coding problem: {asked.problem.title}</div>
-              ) : null}
-            </div>
-          ) : (
-            <div className="t-small">{question.question}</div>
-          )}
-        </div>
-        <div style={{ minWidth: 0 }}>
-          <div className="kv-label mb1">You said</div>
-          {answer ? (
-            <div className="col g2">
-              {answer.text.trim() ? <div className="t-small prep-answer">{answer.text}</div> : null}
-              {answer.code ? <CodeBlock code={answer.code} language={answer.codeLanguage} /> : null}
-            </div>
-          ) : (
-            <div className="t-caption">No answer.</div>
-          )}
-        </div>
-      </div>
-
-      {assessment?.note ? <div className="t-small mt3">{assessment.note}</div> : null}
-      {answer?.delivery ? <AnswerDeliveryLine delivery={answer.delivery} /> : null}
-
-      <div className="grid grid-halves g3 mt3">
-        <div>
-          <div className="kv-label mb1">What went well</div>
-          <div className="t-small">{question.wentWell || '—'}</div>
-        </div>
-        <div>
-          <div className="kv-label mb1">What could be better</div>
-          <div className="t-small">{question.couldBeBetter || '—'}</div>
-        </div>
-      </div>
-
-      {question.strongerAnswer ? (
-        <details className="mock-stronger mt3">
-          <summary>A stronger answer</summary>
-          <div className="t-small mt2">
-            <Markdown content={question.strongerAnswer} />
-          </div>
-        </details>
-      ) : null}
-    </Card>
-  );
 }

@@ -298,7 +298,7 @@ describe('desktop shell', () => {
     const group = await screen.findByRole('group', { name: 'Interviews' });
     await waitFor(() => {
       const row = within(group).getByRole('link', { name: /Gravity/ });
-      expect(row).toHaveAttribute('href', '#/interview-prep/p1');
+      expect(row).toHaveAttribute('href', '#/interview/p1');
       expect(row).toHaveTextContent('72%');
       expect(row).toHaveAttribute('title', 'Gravity: 72% ready');
     });
@@ -315,16 +315,29 @@ describe('desktop shell', () => {
     expect(app.history.location.search).toContain('prepId=p1');
   });
 
+  it("sends an old prep page to the interview's workspace, keeping the query", async () => {
+    const app = renderApp('/interview-prep/p1?from=calendar');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview/p1'));
+    expect(app.history.location.search).toContain('from=calendar');
+    // The prep list and the new-prep form keep their addresses.
+    app.history.push('/interview-prep/new');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview-prep/new'));
+    // A tab has its own address.
+    app.history.push('/interview/p1/questions');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview/p1/questions'));
+  });
+
   it('opens the Practice hub under Interviews, and sends the old entry points there', async () => {
     const hub = renderApp('/interviews/practice?prepId=p1');
-    expect(await screen.findByRole('heading', { name: 'Practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Practise speaking' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Practice' })).toHaveAttribute('aria-current', 'page');
     hub.history.push('/practice-call');
     await waitFor(() => expect(hub.history.location.pathname).toBe('/interviews/practice'));
     expect(hub.history.location.search).toContain('with=call');
-    expect(
-      await screen.findByRole('button', { name: /Monitor a WhatsApp or Teams call/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: /A WhatsApp or Teams call/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     hub.history.push('/live-practice');
     await waitFor(() => expect(hub.history.location.search).toContain('with=room'));
   });

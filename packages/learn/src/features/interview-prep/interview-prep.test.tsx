@@ -14,7 +14,7 @@ import { countdown, localDateTimeToIso } from '../../lib/when';
 import { UpcomingPreps } from './UpcomingPreps';
 import { PrepCreate, validatePrepDraft, type PrepDraft } from './PrepCreate';
 import { INTERVIEWER_UNAVAILABLE, MockInterviewPage } from './MockInterview';
-import { PrepDetail } from './PrepDetail';
+import { InterviewWorkspace, PrepDetail } from '../interview-workspace/InterviewWorkspace';
 import { InterviewPrepList } from './PrepList';
 import { GRADING_UNAVAILABLE } from './PrepQuestion';
 import { AI_SOURCE_MESSAGE } from './shared';
@@ -195,7 +195,7 @@ describe('the create form', () => {
     await user.click(screen.getByRole('button', { name: 'Prepare' }));
 
     await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/interview-prep/new1', { replace: true }),
+      expect(navigator.navigate).toHaveBeenCalledWith('/interview/new1', { replace: true }),
     );
     const post = request.mock.calls.find(([, o]) => o?.method === 'POST');
     const body = post?.[1]?.body as Record<string, unknown>;
@@ -248,7 +248,7 @@ describe('the prep list', () => {
     renderLearn(<InterviewPrepList />, { request });
 
     const card = (await screen.findByText('Acme · Backend engineer')).closest('a')!;
-    expect(card).toHaveAttribute('href', '#/interview-prep/p1');
+    expect(card).toHaveAttribute('href', '#/interview/p1');
     expect(within(card).getByText('1/2 answered')).toBeInTheDocument();
     expect(within(card).getByText('Average 7/10')).toBeInTheDocument();
     expect(within(card).getByText(/^in 2 days|^in 3 days/)).toBeInTheDocument();
@@ -267,19 +267,50 @@ describe('the prep list', () => {
 });
 
 describe('a prep', () => {
-  it('shows the plan beside the questions, grouped by kind, and who prepared it', async () => {
+  it('is a workspace: five tabs, the Overview with the plan, readiness and who prepared it', async () => {
     renderLearn(<PrepDetail prepId="p1" />, { request: router(() => prep()) });
 
     expect(await screen.findByText(/expect depth on both/)).toBeInTheDocument();
-    expect(screen.getByText("Prepared by your laptop's Claude")).toBeInTheDocument();
+    const tabs = screen.getByRole('navigation', { name: 'Workspace' });
+    expect(
+      within(tabs)
+        .getAllByRole('link')
+        .map((l) => l.textContent),
+    ).toEqual(['Overview', 'Learn first', 'Questions · 0/2', 'Practice', 'Cheat sheet']);
+    expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    expect(screen.getByText(/Prepared by your laptop's Claude/)).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Calendar' })).toHaveAttribute('href', '#/calendar');
     // Focus areas by priority: priority 1 first.
     const focus = screen.getAllByText(/Query planning|Event loop$/).map((n) => n.textContent);
     expect(focus).toEqual(['Query planning', 'Event loop']);
     expect(screen.getByText('Top priority')).toBeInTheDocument();
     expect(screen.getByText('Indexes and EXPLAIN')).toBeInTheDocument();
-    expect(screen.getByRole('group', { name: 'Question 1' })).toBeInTheDocument();
+  });
+
+  it('moves between tabs, keeping the tab in the address', async () => {
+    const user = userEvent.setup();
+    const { navigator } = renderLearn(<PrepDetail prepId="p1" />, {
+      request: router(() => prep()),
+    });
+    const tabs = await screen.findByRole('navigation', { name: 'Workspace' });
+    expect(within(tabs).getByRole('link', { name: 'Cheat sheet' })).toHaveAttribute(
+      'href',
+      '#/interview/p1/cheat-sheet',
+    );
+    await user.click(within(tabs).getByRole('link', { name: /Questions/ }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p1/questions', { replace: true });
+    expect(within(tabs).getByRole('link', { name: /Questions/ })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
     // Questions without a lesson are the mixed round.
-    expect(screen.getByRole('region', { name: 'Mixed round' })).toBeInTheDocument();
+    const nav = screen.getByRole('navigation', { name: 'Questions' });
+    expect(within(nav).getByText('Mixed round · 0/2')).toBeInTheDocument();
+    await user.click(within(tabs).getByRole('link', { name: 'Overview' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p1', { replace: true });
   });
 
   it('shows how you fit the job, where its description came from, and compares again', async () => {
@@ -315,7 +346,7 @@ describe('a prep', () => {
     expect(within(panel).getByText('Kafka is not shown.')).toBeInTheDocument();
     expect(within(panel).getByText('Strong overlap')).toBeInTheDocument();
     expect(within(panel).getByText('Not stated')).toBeInTheDocument();
-    expect(screen.getByText('Job description from the invite email')).toBeInTheDocument();
+    expect(screen.getByText('Job description from the invite email.')).toBeInTheDocument();
 
     await user.click(within(panel).getByRole('button', { name: 'Show the job description' }));
     expect(within(panel).getByText('Node.js and PostgreSQL.')).toBeInTheDocument();
@@ -364,7 +395,7 @@ describe('a prep', () => {
         ],
       });
     });
-    renderLearn(<PrepDetail prepId="p1" />, { request });
+    renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, { request });
 
     const list = await screen.findByRole('group', { name: 'Lessons' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
@@ -419,20 +450,25 @@ describe('a prep', () => {
         ],
       }),
     );
-    renderLearn(<PrepDetail prepId="p1" />, { request });
+    renderLearn(<InterviewWorkspace prepId="p1" tab="questions" />, { request });
 
-    const practice = await screen.findByRole('region', { name: 'Practise the questions' });
-    const names = within(practice)
-      .getAllByRole('region')
-      .map((r) => r.getAttribute('aria-label'));
-    expect(names).toEqual(['Introduction and HR', '1. GraphQL', '2. AWS', 'Mixed round']);
-    expect(
-      within(screen.getByRole('region', { name: '1. GraphQL' })).getByText('What is a resolver?'),
-    ).toBeInTheDocument();
+    const nav = await screen.findByRole('navigation', { name: 'Questions' });
+    const groups = [...nav.querySelectorAll('.workspace-qnav-group')].map((g) => g.textContent);
+    expect(groups).toEqual([
+      'Introduction and HR · 0/1',
+      '1. GraphQL · 0/1',
+      '2. AWS · 0/0',
+      'Mixed round · 0/1',
+    ]);
+    // The first unanswered question is open: the introduction.
+    expect(screen.getByRole('heading', { name: 'Tell me about yourself.' })).toBeInTheDocument();
+    await user.click(within(nav).getByRole('button', { name: /What is a resolver\?/ }));
+    expect(screen.getByRole('heading', { name: 'What is a resolver?' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Read the lesson' })).toBeInTheDocument();
 
     // A section without questions offers to write them.
-    const aws = screen.getByRole('region', { name: '2. AWS' });
-    await user.click(within(aws).getByRole('button', { name: 'Write questions' }));
+    await user.click(within(nav).getByRole('button', { name: 'Write questions for AWS' }));
+    await user.click(screen.getByRole('button', { name: 'Write questions' }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l2/questions', {
       method: 'POST',
       body: { count: 6 },
@@ -472,7 +508,7 @@ describe('a prep', () => {
         ],
       }),
     );
-    renderLearn(<PrepDetail prepId="p1" />, { request });
+    renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, { request });
     const lessons = await screen.findByRole('group', { name: 'Lessons' });
     const frontend = within(lessons).getByRole('region', { name: 'Frontend' });
     expect(within(frontend).getByText('1/2 learned')).toBeInTheDocument();
@@ -507,7 +543,9 @@ describe('a prep', () => {
             ],
           }),
     );
-    const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
+    const { navigator } = renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, {
+      request,
+    });
 
     const list = await screen.findByRole('group', { name: 'Lessons' });
     await user.click(within(list).getByRole('button', { name: /Kubernetes and Helm/ }));
@@ -547,7 +585,9 @@ describe('a prep', () => {
         ? { pluginId: 'sql', lessonId: 'windows', name: 'SQL (PostgreSQL) · Window functions' }
         : prep({ lessons: [lesson] }),
     );
-    const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
+    const { navigator } = renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, {
+      request,
+    });
 
     const list = await screen.findByRole('group', { name: 'Lessons' });
     await user.click(within(list).getByRole('button', { name: /Window functions/ }));
@@ -569,9 +609,9 @@ describe('a prep', () => {
     const request = router(() =>
       prep({ questions: [question({ keyPoints: ['Run EXPLAIN ANALYZE', 'Check the indexes'] })] }),
     );
-    renderLearn(<PrepDetail prepId="p1" />, { request });
+    renderLearn(<InterviewWorkspace prepId="p1" tab="questions" />, { request });
 
-    const card = await screen.findByRole('group', { name: 'Question 1' });
+    const card = await screen.findByRole('region', { name: 'Question' });
     expect(within(card).queryByRole('list', { name: 'Key points' })).not.toBeInTheDocument();
     await user.click(within(card).getByRole('button', { name: 'Show the answer' }));
     expect(within(card).getByRole('list', { name: 'Key points' })).toHaveTextContent(
@@ -613,13 +653,6 @@ describe('a prep', () => {
     );
     expect(within(panel).getByText('What does the first month look like?')).toBeInTheDocument();
 
-    // The basics come before the technical questions.
-    const groups = screen
-      .getAllByRole('region')
-      .map((r) => r.getAttribute('aria-label'))
-      .filter((l) => l === 'Introduction and HR' || l === 'Mixed round');
-    expect(groups).toEqual(['Introduction and HR', 'Mixed round']);
-
     await user.click(within(panel).getByRole('button', { name: 'Write again' }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/basics', { method: 'POST' });
   });
@@ -632,11 +665,11 @@ describe('a prep', () => {
     expect(screen.queryByRole('button', { name: 'Compare now' })).not.toBeInTheDocument();
   });
 
-  it('practises a question: answer, then score, covered, missed and key points', async () => {
+  it('practises a question: answer, then the score, line-by-line corrections and a stronger answer', async () => {
     const user = userEvent.setup();
     const graded = question({
       answer: 'EXPLAIN ANALYZE, then an index.',
-      score: 6,
+      score: 5,
       answeredAt: new Date().toISOString(),
       keyPoints: ['Run EXPLAIN ANALYZE', 'Check the indexes', 'Watch for N+1 queries'],
       feedback: {
@@ -658,51 +691,52 @@ describe('a prep', () => {
     const request = router((path, options) => {
       if (path === '/interview-preps/p1/questions/q1/answer') {
         answered = true;
-        return graded;
+        // Under 6: the API sent its topic's Learn lesson to Review.
+        return { ...graded, review: [{ pluginId: 'sql', stepId: 's1', name: 'SQL · Indexes' }] };
       }
       if (options?.method) return {};
       return answered
         ? prep({
             questions: [graded, prep().questions[1]!],
-            progress: { answered: 1, total: 2, averageScore: 6 },
+            progress: { answered: 1, total: 2, averageScore: 5 },
           })
         : prep();
     });
-    renderLearn(<PrepDetail prepId="p1" />, { request });
+    renderLearn(<InterviewWorkspace prepId="p1" tab="questions" />, { request });
 
-    const card = await screen.findByRole('group', { name: 'Question 1' });
+    const card = await screen.findByRole('region', { name: 'Question' });
     // The key points stay hidden until the question is answered.
     expect(within(card).queryByText('Watch for N+1 queries')).not.toBeInTheDocument();
-    await user.click(within(card).getByRole('button', { name: 'Answer' }));
-    const submit = within(card).getByRole('button', { name: 'Submit answer' });
+    const submit = within(card).getByRole('button', { name: 'Grade my answer' });
     expect(submit).toBeDisabled();
     await user.type(within(card).getByLabelText('Your answer'), 'EXPLAIN ANALYZE, then an index.');
     await user.click(submit);
 
-    expect(await within(card).findByText('Score 6/10')).toBeInTheDocument();
+    const report = await screen.findByRole('article');
+    expect(within(report).getByText('5/10')).toBeInTheDocument();
+    expect(within(report).getByText('Almost')).toBeInTheDocument();
     const call = request.mock.calls.find(([p]) => p.endsWith('/answer'));
     expect(call?.[1]).toMatchObject({
       method: 'POST',
       body: { answer: 'EXPLAIN ANALYZE, then an index.' },
     });
-    expect(within(card).getByText('Solid start; name the N+1 trap.')).toBeInTheDocument();
-    const covered = within(card).getByRole('list', { name: 'Covered' });
-    expect(within(covered).getAllByRole('listitem')).toHaveLength(2);
-    expect(within(card).getByRole('list', { name: 'Line by line' })).toHaveTextContent(
-      'Say instead: Read the plan',
-    );
-    expect(within(card).getByText(/I run EXPLAIN ANALYZE, read the plan/)).toBeInTheDocument();
-    const missed = within(card).getByRole('list', { name: 'Missed' });
-    expect(within(missed).getByText('Watch for N+1 queries')).toBeInTheDocument();
-    const keyPoints = within(card).getByRole('list', { name: 'Key points' });
-    expect(within(keyPoints).getAllByRole('listitem')).toHaveLength(3);
+    // Line by line: covered (✓), the wrong line struck with the better one (~), missed (✗).
+    const rows = within(report).getByRole('list', { name: 'Line-by-line correction' });
+    expect(within(rows).getAllByRole('listitem')).toHaveLength(4);
+    expect(rows).toHaveTextContent('Read the plan, then add an index only if it scans the table.');
+    expect(rows).toHaveTextContent('Watch for N+1 queries');
+    // The stronger answer is behind a button.
+    expect(within(report).queryByText(/I run EXPLAIN ANALYZE, read the plan/)).toBeNull();
+    await user.click(within(report).getByRole('button', { name: 'Show a stronger answer' }));
+    expect(within(report).getByText(/I run EXPLAIN ANALYZE, read the plan/)).toBeInTheDocument();
+    // Under 6 goes to Review.
+    expect(screen.getByRole('status')).toHaveTextContent('Sent to Review: SQL · Indexes');
+    expect(within(report).getByText(/Review brings this topic back/)).toBeInTheDocument();
 
     // And again: the previous answer is there to improve on.
-    await user.click(within(card).getByRole('button', { name: 'Answer again' }));
-    expect(within(card).getByLabelText('Your answer')).toHaveValue(
-      'EXPLAIN ANALYZE, then an index.',
-    );
-    expect((await screen.findAllByText('1/2')).length).toBeGreaterThan(0);
+    await user.click(screen.getByRole('button', { name: 'Answer again' }));
+    expect(screen.getByLabelText('Your answer')).toHaveValue('EXPLAIN ANALYZE, then an index.');
+    expect((await screen.findAllByText(/1\/2/)).length).toBeGreaterThan(0);
   });
 
   it('explains when no AI can grade the answer', async () => {
@@ -716,12 +750,11 @@ describe('a prep', () => {
           )
         : prep(),
     );
-    renderLearn(<PrepDetail prepId="p1" />, { request });
+    renderLearn(<InterviewWorkspace prepId="p1" tab="questions" />, { request });
 
-    const card = await screen.findByRole('group', { name: 'Question 1' });
-    await user.click(within(card).getByRole('button', { name: 'Answer' }));
+    const card = await screen.findByRole('region', { name: 'Question' });
     await user.type(within(card).getByLabelText('Your answer'), 'My answer');
-    await user.click(within(card).getByRole('button', { name: 'Submit answer' }));
+    await user.click(within(card).getByRole('button', { name: 'Grade my answer' }));
     expect(await within(card).findByText(GRADING_UNAVAILABLE)).toBeInTheDocument();
   });
 
@@ -806,7 +839,7 @@ describe('Today', () => {
 
     expect(await screen.findByRole('link', { name: 'Acme · Backend engineer' })).toHaveAttribute(
       'href',
-      '#/interview-prep/soon',
+      '#/interview/soon',
     );
     expect(screen.queryByText(/Initech/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Hooli/)).not.toBeInTheDocument();
@@ -839,7 +872,7 @@ describe('the CV and DSA on the create form', () => {
     await user.click(screen.getByRole('button', { name: 'Prepare' }));
 
     await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/interview-prep/new2', { replace: true }),
+      expect(navigator.navigate).toHaveBeenCalledWith('/interview/new2', { replace: true }),
     );
     const post = request.mock.calls.find(([p, o]) => p === '/interview-preps' && o?.method);
     expect(post?.[1]?.body).toMatchObject({
@@ -1320,17 +1353,18 @@ describe('a mock interview', () => {
     expect(screen.getByText('Practise indexing questions')).toBeInTheDocument();
     expect(screen.getByText('Subject-verb agreement')).toBeInTheDocument();
 
-    const q1 = screen.getByRole('group', { name: 'Question 1' });
-    expect(within(q1).getByText('Tell me about yourself.')).toBeInTheDocument();
+    // The same report shape as every way to practise.
+    const q1 = screen.getByRole('article', { name: 'Question 1' });
+    expect(within(q1).getByRole('heading', { name: 'Introduce yourself' })).toBeInTheDocument();
     expect(
       within(q1).getByText('I has worked on payment APIs for four years.'),
     ).toBeInTheDocument();
-    expect(within(q1).getByText('Partly right')).toBeInTheDocument();
     expect(within(q1).getByText('Too general.')).toBeInTheDocument();
-    expect(within(q1).getByText('Score 5/10')).toBeInTheDocument();
+    expect(within(q1).getByText('5/10')).toBeInTheDocument();
     expect(within(q1).getByText('Named your stack.')).toBeInTheDocument();
     expect(within(q1).getByText('Give one concrete project.')).toBeInTheDocument();
-    expect(within(q1).getByText('A stronger answer')).toBeInTheDocument();
+    expect(within(q1).getByText(/Review brings this topic back/)).toBeInTheDocument();
+    await user.click(within(q1).getByRole('button', { name: 'Show a stronger answer' }));
     expect(
       within(q1).getByText('I have spent four years building payment APIs at Initech.'),
     ).toBeInTheDocument();
@@ -1338,7 +1372,7 @@ describe('a mock interview', () => {
     // The full transcript is a tab away.
     await user.click(screen.getByRole('tab', { name: 'Transcript' }));
     expect(screen.getByRole('list', { name: 'Transcript' })).toBeInTheDocument();
-    expect(screen.queryByRole('group', { name: 'Question 1' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('article', { name: 'Question 1' })).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Start a new mock interview' }));
     await waitFor(() =>
@@ -1352,13 +1386,19 @@ describe('a mock interview', () => {
 });
 
 describe('mock interviews on a prep', () => {
-  it('"Practise" opens the Practice hub with this prep chosen', async () => {
+  it('"Practise aloud" opens the Practice tab: who asks and how long, for this interview', async () => {
     const user = userEvent.setup();
     const request = router(() => prep());
     const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
 
-    await user.click(await screen.findByRole('button', { name: 'Practise' }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/interviews/practice?prepId=p1', undefined);
+    await user.click(await screen.findByRole('button', { name: 'Practise aloud' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p1/practice', { replace: true });
+    expect(
+      await screen.findByRole('group', { name: 'Who asks the questions' }),
+    ).toBeInTheDocument();
+    expect(screen.getByRole('radiogroup', { name: 'How long' })).toBeInTheDocument();
+    // The interview is this one: no picker.
+    expect(screen.queryByLabelText('Interview prep')).toBeNull();
     // The old separate entries are gone from the prep.
     expect(screen.queryByRole('button', { name: 'Start mock interview' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Practise live with a partner' })).toBeNull();
@@ -1395,7 +1435,9 @@ describe('mock interviews on a prep', () => {
         ],
       }),
     );
-    const { navigator } = renderLearn(<PrepDetail prepId="p1" />, { request });
+    const { navigator } = renderLearn(<InterviewWorkspace prepId="p1" tab="practice" />, {
+      request,
+    });
 
     const list = await screen.findByRole('list', { name: 'Past mock interviews' });
     const links = within(list).getAllByRole('link');
@@ -1407,8 +1449,93 @@ describe('mock interviews on a prep', () => {
     expect(within(links[1]!).getByText('Hire')).toBeInTheDocument();
     expect(within(links[0]!).getByText('In progress')).toBeInTheDocument();
 
+    expect(
+      within(screen.getByRole('navigation', { name: 'Workspace' })).getByRole('link', {
+        name: 'Practice · 2 mocks',
+      }),
+    ).toHaveAttribute('aria-current', 'page');
     await user.click(screen.getByRole('button', { name: 'Continue the interview' }));
     expect(navigator.navigate).toHaveBeenCalledWith('/mock-interview/m3', undefined);
     expect(request.mock.calls.some(([, o]) => o?.method === 'POST')).toBe(false);
+  });
+});
+
+describe('the cheat sheet', () => {
+  it('has the key points, the interview lines, your best answers and what to ask, and prints', async () => {
+    const user = userEvent.setup();
+    const print = vi.spyOn(window, 'print').mockImplementation(() => undefined);
+    const best = question({
+      id: 'q9',
+      question: 'How do you index a slow query?',
+      answer: 'Read the plan first.',
+      score: 8,
+      answeredAt: new Date().toISOString(),
+      feedback: {
+        covered: [],
+        missed: [],
+        improvedAnswer: 'I read the plan, then index the column it scans.',
+        feedback: '',
+      },
+    });
+    const weak = question({
+      id: 'q8',
+      question: 'Explain MVCC.',
+      answer: 'Not sure.',
+      score: 3,
+      answeredAt: new Date().toISOString(),
+    });
+    const request = router(() =>
+      prep({
+        questions: [weak, best],
+        companyBrief: {
+          known: 'SOME',
+          overview: '',
+          productsAndClients: '',
+          sizeAndStage: '',
+          techAndWork: '',
+          whyJoin: 'They build logistics APIs, like you.',
+          checkBefore: 'Their careers page.',
+          questionsToAsk: ['How big is the team?'],
+        },
+        lessons: [
+          {
+            id: 'l1',
+            order: 0,
+            topic: 'Indexes',
+            why: '',
+            covers: '',
+            familiarity: 'REFRESH',
+            status: 'READY',
+            error: null,
+            learnedAt: null,
+            content: {
+              summary: '',
+              whyItMatters: '',
+              keyIdeas: [],
+              example: { title: '', explanation: '', code: '', language: '' },
+              inTheInterview: '',
+              yourAngle: 'You cut a report query from 9 s to 300 ms.',
+              pitfalls: [],
+              checkYourself: [],
+              learnMore: [],
+            },
+          },
+        ],
+      }),
+    );
+    renderLearn(<InterviewWorkspace prepId="p1" tab="cheat-sheet" />, { request });
+
+    const sheet = await screen.findByLabelText('Cheat sheet');
+    expect(within(sheet).getByText('Query planning')).toBeInTheDocument();
+    expect(within(sheet).getByText(/You cut a report query/)).toBeInTheDocument();
+    expect(
+      within(sheet).getByText('I read the plan, then index the column it scans.'),
+    ).toBeInTheDocument();
+    // Only answers scored 7 or more are "best".
+    expect(within(sheet).queryByText('Explain MVCC.')).toBeNull();
+    expect(within(sheet).getByText('How big is the team?')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Print' }));
+    expect(print).toHaveBeenCalled();
+    print.mockRestore();
   });
 });

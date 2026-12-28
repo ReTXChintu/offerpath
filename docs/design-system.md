@@ -117,7 +117,7 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 
 ## Names and addresses
 
-The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
+The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). A prep's page → the interview **workspace** (`/interview/:id/:tab`, was `/interview-prep/:id`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
 
 ## Phone
 

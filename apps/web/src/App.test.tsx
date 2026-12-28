@@ -193,13 +193,27 @@ describe('the signed-in web app', () => {
     expect(history.location.search).toContain('prepId=p1');
   });
 
+  it("sends an old prep page to the interview's workspace, under Interviews", async () => {
+    signedIn();
+    const { history } = renderApp('/interview-prep/p1?from=email');
+    await waitFor(() => expect(history.location.pathname).toBe('/interview/p1'));
+    expect(history.location.search).toContain('from=email');
+    const menu = await screen.findByRole('navigation', { name: 'Interviews' });
+    expect(within(menu).getByRole('link', { name: 'Interviews' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    history.push('/interview/p1/cheat-sheet');
+    await waitFor(() => expect(history.location.pathname).toBe('/interview/p1/cheat-sheet'));
+  });
+
   it('has one Practice page under Interviews, and sends the old ones to it', async () => {
     signedIn();
     const { history } = renderApp('/practice-call?prepId=p1');
     await waitFor(() => expect(history.location.pathname).toBe('/interviews/practice'));
     expect(history.location.search).toContain('with=call');
     expect(history.location.search).toContain('prepId=p1');
-    expect(await screen.findByRole('heading', { name: 'Practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Practise speaking' })).toBeInTheDocument();
     const interviews = screen.getByRole('navigation', { name: 'Interviews' });
     expect(within(interviews).getByRole('link', { name: 'Practice' })).toHaveAttribute(
       'aria-current',

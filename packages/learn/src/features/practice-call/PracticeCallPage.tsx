@@ -21,6 +21,8 @@ import { PracticeCallController, type FeedbackCard } from '../../lib/practice-ca
 import type { CallSide } from '../../lib/practice-call/turns';
 import { formatWhen } from '../../lib/when';
 import { formatScore } from '../interview-prep/shared';
+import { PracticeReport } from '../practice-report/PracticeReport';
+import { fromCallExchanges } from '../practice-report/report';
 
 import { usePracticeCallDeps } from './deps';
 import { CallStatusBadge, GradeDetail, LevelMeter, ScoreBadge, YourAnswer } from './shared';
@@ -326,8 +328,8 @@ function CallReview({ call }: { call: PracticeCallView }) {
           <div className="row g2">
             <Button onClick={() => navigate(learnPaths.practiceCalls)}>All calls</Button>
             {call.prepId ? (
-              <Button onClick={() => navigate(learnPaths.interviewPrep(call.prepId!))}>
-                Open the prep
+              <Button onClick={() => navigate(learnPaths.interviewPrep(call.prepId!, 'practice'))}>
+                Open the interview
               </Button>
             ) : null}
             <Button variant="danger" icon="trash" onClick={() => setConfirmDelete(true)}>
@@ -390,11 +392,16 @@ function CallReview({ call }: { call: PracticeCallView }) {
           {call.exchanges.length === 0 ? (
             <div className="t-small">No questions were heard on this call.</div>
           ) : (
-            <div className="col g3">
-              {call.exchanges.map((e) => (
-                <ReviewCard key={e.id} call={call} exchange={e} />
-              ))}
-            </div>
+            <PracticeReport
+              items={fromCallExchanges(call.exchanges)}
+              label="Questions"
+              actions={(item) => {
+                const exchange = call.exchanges.find((e) => `call-${e.id}` === item.id);
+                return exchange && call.prepId ? (
+                  <AddToPrep call={call} exchange={exchange} />
+                ) : null;
+              }}
+            />
           )}
         </Panel>
       </div>
@@ -413,80 +420,28 @@ function CallReview({ call }: { call: PracticeCallView }) {
   );
 }
 
-function ReviewCard({ call, exchange }: { call: PracticeCallView; exchange: PracticeExchange }) {
+/** "Add to the prep": the question joins the prep's practice questions. */
+function AddToPrep({ call, exchange }: { call: PracticeCallView; exchange: PracticeExchange }) {
   const add = useAddToPrep(call.id);
-  const unanswered = exchange.answer.trim().length === 0;
   return (
-    <Card>
-      <div className="col g3">
-        <div className="row items-center g2">
-          <span className="t-caption">Q{exchange.order + 1}</span>
-          <span className="t-h4" style={{ flex: 1, minWidth: 0 }}>
-            {exchange.question}
-          </span>
-          {exchange.topic ? (
-            <Badge variant="neutral" size="sm">
-              {exchange.topic}
-            </Badge>
-          ) : null}
-          <ScoreBadge score={exchange.score} />
-        </div>
-        {unanswered ? (
-          <>
-            <div className="t-small">You didn't answer this.</div>
-            {exchange.feedback?.keyPoints && exchange.feedback.keyPoints.length > 0 ? (
-              <div>
-                <div className="kv-label mb1">A strong answer covers</div>
-                <ul className="prep-points">
-                  {exchange.feedback.keyPoints.map((p) => (
-                    <li key={p} className="t-small">
-                      {p}
-                    </li>
-                  ))}
-                </ul>
-              </div>
-            ) : null}
-            {exchange.improvedAnswer ? (
-              <details className="prep-improved">
-                <summary className="kv-label">A stronger answer</summary>
-                <p className="t-small" style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>
-                  {exchange.improvedAnswer}
-                </p>
-              </details>
-            ) : null}
-          </>
-        ) : (
-          <>
-            <YourAnswer answer={exchange.answer} />
-            {exchange.score === null ? (
-              <div className="t-caption">Not graded yet.</div>
-            ) : (
-              <GradeDetail exchange={exchange} />
-            )}
-          </>
-        )}
-        {call.prepId ? (
-          <div className="row items-center g2">
-            {exchange.prepQuestionId ? (
-              <span className="t-caption">Added to the prep's practice questions.</span>
-            ) : (
-              <Button
-                size="sm"
-                icon="plus"
-                loading={add.isPending && add.variables === exchange.id}
-                onClick={() => add.mutate(exchange.id)}
-              >
-                Add to the prep
-              </Button>
-            )}
-            {add.error && add.variables === exchange.id ? (
-              <span className="t-caption text-error" role="alert">
-                {callErrorMessage(add.error)}
-              </span>
-            ) : null}
-          </div>
-        ) : null}
-      </div>
-    </Card>
+    <>
+      {exchange.prepQuestionId ? (
+        <span className="t-caption">Added to the prep's practice questions.</span>
+      ) : (
+        <Button
+          size="sm"
+          icon="plus"
+          loading={add.isPending && add.variables === exchange.id}
+          onClick={() => add.mutate(exchange.id)}
+        >
+          Add to the prep
+        </Button>
+      )}
+      {add.error && add.variables === exchange.id ? (
+        <span className="t-caption text-error" role="alert">
+          {callErrorMessage(add.error)}
+        </span>
+      ) : null}
+    </>
   );
 }

@@ -689,17 +689,28 @@ export function useDeletePrep() {
   });
 }
 
-/** Answer a practice question; AI grades it and the key points become visible. */
+/** A Learn lesson step a weak answer sent to Review (`WeakAnswersService`). */
+export interface SentToReview {
+  pluginId: string;
+  stepId: string;
+  name: string;
+}
+
+/**
+ * Answer a practice question; AI grades it and the key points become
+ * visible. An answer under 6 sends its topic's Learn lesson to Review
+ * (`review`, empty when none matched or the score was 6 or more).
+ */
 export function useAnswerPrepQuestion(prepId: string) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ questionId, answer }: { questionId: string; answer: string }) =>
-      api<PrepQuestionView>(
+      api<PrepQuestionView & { review?: SentToReview[] }>(
         `${prepPath(prepId)}/questions/${encodeURIComponent(questionId)}/answer`,
         { method: 'POST', body: { answer } },
       ),
-    onSuccess: (question) => {
+    onSuccess: ({ review: _review, ...question }) => {
       queryClient.setQueryData<PrepView>(prepKeys.detail(prepId), (prep) =>
         prep
           ? {

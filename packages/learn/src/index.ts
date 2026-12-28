@@ -11,6 +11,10 @@ export {
   LearnProvider,
   exercisePath,
   learnPaths,
+  workspaceTab,
+  WORKSPACE_TABS,
+  type PracticeMinutes,
+  type WorkspaceTab,
   useApi,
   useLearnNavigate,
   useLearnNavigator,
@@ -86,7 +90,12 @@ export {
   type CvDraft,
   type PrepDraft,
 } from './features/interview-prep/PrepCreate';
-export { PrepDetail } from './features/interview-prep/PrepDetail';
+// One real interview's workspace (docs/interview-prep.md); PrepDetail is its old name.
+export {
+  InterviewWorkspace,
+  PrepDetail,
+  bestAnswers,
+} from './features/interview-workspace/InterviewWorkspace';
 export {
   MockInterviewPage,
   INTERVIEWER_UNAVAILABLE,
@@ -117,11 +126,16 @@ export {
 export type { CallSide } from './lib/practice-call/turns';
 // Practice: every way to practise an interview (docs/mock-interview.md).
 export {
+  PastPracticeList,
   PracticeHub,
+  PracticeStart,
   PractiseButton,
   mergePastPractice,
   type PastPractice,
 } from './features/practice-hub/PracticeHub';
+// Every way to practise ends in the same report (docs/mock-interview.md).
+export { PracticeReport, ReportItem } from './features/practice-report/PracticeReport';
+export * from './features/practice-report/report';
 export { hubSearch, PRACTICE_REDIRECTS } from './features/practice-hub/routes';
 export { PracticeCallSetup } from './features/practice-call/PracticeCallList';
 export { LivePracticeSetup } from './features/live-practice/LivePracticeList';

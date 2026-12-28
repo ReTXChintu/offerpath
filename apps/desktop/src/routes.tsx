@@ -41,7 +41,11 @@ export function ApplicationReviewRoute() {
  * practice room's route (`/practice-room`).
  */
 export function PracticeHubRoute() {
-  const search = useSearch({ strict: false }) as { prepId?: unknown; with?: unknown };
+  const search = useSearch({ strict: false }) as {
+    prepId?: unknown;
+    with?: unknown;
+    minutes?: unknown;
+  };
   const router = useRouter();
   const practiceRoom = '/practice-room' in (router.routesByPath as Record<string, unknown>);
   return (
@@ -49,6 +53,11 @@ export function PracticeHubRoute() {
       <PracticeHub
         initialPrepId={typeof search.prepId === 'string' ? search.prepId : null}
         initialWith={typeof search.with === 'string' ? search.with : null}
+        initialMinutes={
+          typeof search.minutes === 'string' || typeof search.minutes === 'number'
+            ? search.minutes
+            : null
+        }
         practiceRoom={practiceRoom}
       />
     </RequireAccount>

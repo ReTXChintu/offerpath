@@ -261,7 +261,7 @@ describe('Today', () => {
     await user.click(screen.getByRole('button', { name: 'Skip' }));
     expect(await screen.findByText('Step 3 of 4')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Open the workspace' }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/interview-prep/p1', undefined);
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p1', undefined);
 
     await user.click(screen.getByRole('button', { name: 'Stop for now' }));
     await waitFor(() =>

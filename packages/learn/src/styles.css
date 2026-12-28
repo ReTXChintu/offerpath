@@ -1822,106 +1822,387 @@ ul.room-flush {
   transition: width 0.1s linear;
 }
 
-/* -- Practice hub (docs/mock-interview.md, "The Practice hub") ------------- */
-.practice-hub {
+/* -- Practice hub: two questions, then talk (docs/mock-interview.md) ------ */
+.practice-hub-bottom {
+  margin-top: 24px;
+}
+.practice-start {
   display: flex;
   flex-direction: column;
   gap: 20px;
 }
-.practice-hub-top {
-  display: grid;
-  grid-template-columns: minmax(260px, 480px);
-}
-.practice-choices {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 16px;
-}
-.practice-partner {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) minmax(0, 0.8fr);
+.practice-step {
+  display: flex;
+  flex-direction: column;
   gap: 12px;
 }
-@media (max-width: 900px) {
-  .practice-choices,
-  .practice-partner {
+.practice-step h2 {
+  margin: 0;
+}
+.practice-who {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+}
+@media (max-width: 1100px) {
+  .practice-who {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 640px) {
+  .practice-who {
     grid-template-columns: minmax(0, 1fr);
   }
 }
-.practice-choice {
+.practice-who-card {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
   gap: 8px;
+  min-height: 170px;
+  padding: 18px;
   text-align: left;
   font: inherit;
   color: inherit;
   cursor: pointer;
-  padding: 16px;
   border: 1px solid var(--border);
+  border-radius: var(--r-lg);
   background: var(--surface);
   transition:
     border-color 0.15s var(--ease),
     background 0.15s var(--ease);
 }
-.practice-choice:hover:not(:disabled) {
+.practice-who-card > svg {
+  color: var(--text-secondary);
+}
+.practice-who-card:hover:not(:disabled) {
   border-color: var(--border-strong);
 }
-.practice-choice.is-big {
-  padding: 22px;
-  min-height: 140px;
-}
-.practice-choice.is-small {
-  padding: 12px;
-}
-.practice-choice.is-selected {
-  border-color: var(--primary-border);
+.practice-who-card.is-selected {
+  border: 2px solid var(--primary);
+  padding: 17px;
   background: var(--primary-subtle);
 }
-.practice-choice:disabled {
+.practice-who-card.is-selected > svg {
+  color: var(--primary);
+}
+.practice-who-card .t-caption {
+  margin-top: auto;
+}
+.practice-who-card:disabled {
   cursor: not-allowed;
   opacity: 0.7;
 }
-.practice-choice:focus-visible {
+.practice-who-card:focus-visible {
   outline: 2px solid var(--primary);
   outline-offset: 2px;
 }
-.practice-choice-icon {
-  display: inline-flex;
+.practice-how-row {
+  display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  justify-content: center;
-  width: 36px;
-  height: 36px;
-  border-radius: var(--r-full);
-  background: var(--surface-2);
-  color: var(--primary);
+  gap: 16px 24px;
 }
-.practice-past {
+.practice-from {
+  flex: 1 1 280px;
+  max-width: 520px;
+  margin: 0;
+}
+.practice-reports {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  overflow: clip;
+  font-size: calc(14px * var(--text-scale));
+}
+.practice-reports th,
+.practice-reports td {
+  padding: 10px 14px;
+  text-align: left;
+  border-bottom: 1px solid var(--border);
+  vertical-align: middle;
+}
+.practice-reports th {
+  color: var(--text-muted);
+  font-weight: 600;
+  font-size: calc(12px * var(--text-scale));
+}
+.practice-reports tbody tr:last-child td {
+  border-bottom: 0;
+}
+.practice-reports td.truncate {
+  max-width: 320px;
+}
+
+/* -- One report shape (every way to practise) ------------------------------ */
+.practice-report {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.practice-report-summary {
+  margin: 0;
+}
+.practice-report-list {
   list-style: none;
   margin: 0;
   padding: 0;
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(420px, 1fr));
-  gap: 8px;
-}
-.practice-past-row {
-  display: grid;
-  grid-template-columns: 170px minmax(0, 1fr) auto 16px;
-  align-items: center;
-  gap: 12px;
-  padding: 10px 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--r-md);
-  color: inherit;
-  text-decoration: none;
-}
-.practice-past-row:hover {
-  border-color: var(--border-strong);
-  background: var(--surface-2);
-}
-.practice-past-main {
   display: flex;
   flex-direction: column;
+  gap: 12px;
+}
+.report-item {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.report-item-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+}
+.report-item-question {
+  margin: 2px 0 0;
+  font-family: var(--font-display);
+  font-size: calc(18px * var(--text-scale));
+  line-height: 1.35;
+  font-weight: 600;
+}
+h2.report-item-question {
+  font-size: calc(22px * var(--text-scale));
+}
+.report-item-answer p {
+  margin: 4px 0 0;
+  white-space: pre-wrap;
+  color: var(--text-body);
+}
+.report-item-delivery {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.report-item-stronger {
+  padding: 14px 16px;
+  border: 1px solid var(--primary-border);
+  border-radius: var(--r-lg);
+  background: var(--surface);
+}
+.report-item-stronger strong {
+  color: var(--link);
+}
+.report-item-stronger p {
+  margin: 6px 0 0;
+  white-space: pre-wrap;
+  color: var(--text-body);
+}
+.report-item-review {
+  margin: 0;
+}
+
+/* -- The interview workspace (docs/interview-prep.md) --------------------- */
+.btn-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--link);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+.btn-link:hover {
+  text-decoration: underline;
+}
+.workspace-head {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  padding-bottom: 0;
+  border-bottom: 1px solid var(--border);
+  margin-bottom: 20px;
+}
+.workspace-head-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 16px;
+}
+.workspace-when {
+  font-size: calc(13px * var(--text-scale));
+  font-weight: 600;
+  color: var(--text-secondary);
+}
+.workspace-when.is-soon {
+  color: var(--needs-you-text);
+}
+.workspace-title {
+  margin: 4px 0 0;
+}
+.workspace-readiness {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.workspace-readiness strong {
+  font-family: var(--font-display);
+  font-size: calc(22px * var(--text-scale));
+}
+.workspace-tabs {
+  display: flex;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.workspace-tab {
+  padding: 10px 12px;
+  color: var(--text-secondary);
+  text-decoration: none;
+  font-size: calc(14px * var(--text-scale));
+  font-weight: 600;
+  border-bottom: 2px solid transparent;
+}
+.workspace-tab:hover {
+  color: var(--text-primary);
+}
+.workspace-tab[aria-current='page'] {
+  color: var(--text-primary);
+  border-bottom-color: var(--primary);
+}
+.workspace-questions {
+  display: grid;
+  grid-template-columns: minmax(220px, 280px) minmax(0, 1fr) minmax(240px, 300px);
+  gap: 24px;
+  align-items: start;
+}
+@media (max-width: 1200px) {
+  .workspace-questions {
+    grid-template-columns: minmax(220px, 260px) minmax(0, 1fr);
+  }
+  .workspace-questions > aside {
+    grid-column: 1 / -1;
+  }
+}
+@media (max-width: 760px) {
+  .workspace-questions {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.workspace-qnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-size: calc(14px * var(--text-scale));
+}
+.workspace-qnav-group {
+  padding: 10px 10px 6px;
+}
+.workspace-qnav-item {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 8px 10px;
+  border: 0;
+  border-radius: var(--r-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.workspace-qnav-item:hover {
+  background: var(--surface-2);
+}
+.workspace-qnav-item[aria-current='true'] {
+  background: var(--primary-subtle);
+  color: var(--text-primary);
+  font-weight: 600;
+}
+.workspace-qnav-score {
+  flex: none;
+  font-family: var(--font-display);
+}
+.workspace-qnav-score.is-strong {
+  color: var(--success);
+}
+.workspace-qnav-score.is-almost {
+  color: var(--warning);
+}
+.workspace-qnav-score.is-missed {
+  color: var(--error);
+}
+.workspace-question {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
   min-width: 0;
+}
+.workspace-question-title {
+  margin: 0;
+}
+.workspace-overview {
+  display: grid;
+  grid-template-columns: minmax(0, 1.6fr) minmax(300px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+@media (max-width: 1100px) {
+  .workspace-overview {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.workspace-practice {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 24px;
+}
+.cheat-sheet {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(360px, 1fr));
+  gap: 16px;
+  align-items: start;
+}
+.cheat-sheet ul,
+.cheat-sheet ol {
+  margin: 0;
+  padding-left: 18px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.cheat-sheet-answer {
+  white-space: pre-wrap;
+  margin: 4px 0 0;
+  color: var(--text-body);
+}
+@media print {
+  .app-sidebar,
+  .app-topbar,
+  .top-menu,
+  .sub-nav,
+  .offline-strip,
+  .workspace-tabs,
+  .workspace-actions,
+  .no-print {
+    display: none !important;
+  }
+  .cheat-sheet {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    color: #000;
+  }
+  .cheat-sheet .side-panel {
+    break-inside: avoid;
+    border-color: #999;
+    background: #fff;
+  }
 }
 
 /* -- Voice mock interview ------------------------------------------------- */
@@ -1990,6 +2271,25 @@ ul.room-flush {
   .voice-orb {
     animation: none !important;
   }
+}
+.voice-caption.voice-question {
+  font-family: var(--font-display);
+  font-size: calc(24px * var(--text-scale));
+  line-height: 1.35;
+  font-weight: 600;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+}
+.voice-time-left {
+  font-family: var(--font-display);
+  font-size: calc(20px * var(--text-scale));
+  font-weight: 600;
+  padding: 0 8px;
+}
+.voice-rule {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
 }
 .voice-caption {
   font-size: calc(1.1rem * var(--text-scale));

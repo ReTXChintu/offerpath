@@ -102,6 +102,20 @@ const renamed = (from: string) =>
     },
   });
 
+/** The old prep page's address: the interview's workspace now (keeping the query). */
+const oldPrepPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/interview-prep/$prepId',
+  beforeLoad: ({ params, search }) => {
+    throw redirect({
+      to: '/interview/$prepId',
+      params: { prepId: (params as { prepId: string }).prepId },
+      search: search as never,
+      replace: true,
+    });
+  },
+});
+
 /** A learning page: it needs this desktop signed in to an account. */
 const learn = (path: string, Component: ComponentType) =>
   page(path, () => (
@@ -139,7 +153,10 @@ const routeTree = rootRoute.addChildren([
   learn('/interviews/$interviewId', InterviewRoute),
   learn('/interview-prep', InterviewPrepList),
   learn('/interview-prep/new', PrepCreate),
-  learn('/interview-prep/$prepId', InterviewPrepRoute),
+  oldPrepPage,
+  // One real interview's workspace (docs/interview-prep.md).
+  learn('/interview/$prepId', InterviewPrepRoute),
+  learn('/interview/$prepId/$tab', InterviewPrepRoute),
   learn('/mock-interview/$interviewId', MockInterviewRoute),
   // Interviews → Practice: every way to practise an interview (docs/mock-interview.md).
   page('/interviews/practice', PracticeHubRoute),
