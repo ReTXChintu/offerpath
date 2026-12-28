@@ -73,6 +73,8 @@ export interface ReviewCardView {
   /** Plugin cards: FAILED | HINT | SOLUTION | EXPLAIN_LOW | UPDATED. Others: LOW_SCORE, CORRECTION, GAP, RECALL. */
   reason: string;
   dueAt: string;
+  /** SM-2's state, so the buttons can say when each grade brings the card back. */
+  easeFactor: number;
   repetitions: number;
   intervalDays: number;
   lapses: number;

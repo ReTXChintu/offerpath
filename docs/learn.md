@@ -2,18 +2,20 @@
 
 Learn is hands-on: short lessons where you write real code and checks tell you at once whether it works. Each topic is a **plugin** you install if you want it. This page explains how the new Learn works, the plugin format, and how to add a plugin. The plan behind it, with what comes in later phases, is [`learning-playgrounds-plan.md`](learning-playgrounds-plan.md).
 
-The old Learn (technologies, AI-written concepts, routines, recall) is still there at `/learn-classic` until plan phase 8 removes it. Its data is wiped then, not migrated.
+The old Learn's pages are gone (2026-12-29, the redesign): `/learn-classic`, `/learn-classic/:technologyId` and `/concept/:conceptId` redirect to `/learn`, `/roadmap` to `/learn/path`, `/learn/progress` to the one `/progress`. Plugin lessons and the interviews' **Learn tracks** cover what classic Learn taught; the old **Recall** flashcards were moved into the one **Review queue** (below). The old tables and API modules stay until plan phase 8 deletes them.
 
 ## What you see
 
 | Page | Path | What it shows |
 |---|---|---|
-| Learn home | `/learn` | Today's minutes against the daily goal (20 by default), the streak and its free day, where to continue, what to review, and your plugins |
+| Learn home | `/learn` | Today's minutes against the daily goal (20 by default), the streak and its free day; three cards: where to continue, the next interview's **Learn track**, and the **Review** queue (what is due, and from where); your plugins; the last explain-it-back gap |
 | A plugin | `/learn/:pluginId` | Its lessons and steps, done or not, and Continue |
 | A step | `/learn/:pluginId/:lessonId/:stepId` | Full width: the lesson list, the step (idea, "Say this in the interview", task, help) and the editor with live checks |
 | Plugins | `/learn/plugins` | The library: install, update and remove, "Works offline" and "Desktop helper" badges, download sizes, a details panel |
-| Path | `/learn/path` | One path across your plugins, built from a goal (your next interview's skills, or skills you pick), or plugin by plugin |
-| Progress | `/learn/progress` | Totals, readiness by the job's skills, weak spots, the last 5 weeks, a table per plugin |
+| Path | `/learn/path` | One path across your plugins, built from a goal (your next interview's skills, or skills you pick), by interview (each upcoming interview's track), or plugin by plugin. The old Roadmap is merged here |
+| A Learn track | `/learn/track/:prepId` | An interview's "Learn first" as Learn lessons, with its progress and what it adds to the interview's readiness |
+| Review | `/review` | One queue for every mistake: lesson steps, prep answers, mock interviews, explain it back, practice and the old Recall cards |
+| Progress | `/progress` | One page (Learn's progress and the old Progress merged): totals, each interview's readiness, readiness by the goal's skills, weak spots, the last 5 weeks, a table per plugin, then the hunt's funnel |
 
 `/learn/:pluginId/:lessonId` without a step opens the lesson's first step not passed yet.
 
@@ -22,9 +24,69 @@ The old Learn (technologies, AI-written concepts, routines, recall) is still the
 - **Today's Learn card** (on Today, under the mission) shows the minutes against the daily goal (change it there), the streak with its free day, and a routine that fills the goal in this order: the daily mission (today's step of the `missions` plugin, picked by the API: [`daily-mission.md`](daily-mission.md)), the step you stopped in, the reviews due today (one item, about two minutes each), lessons for the next interview, then the next lessons of your plugins. The mission, the unfinished step and due reviews are always there; the rest only while minutes are left. Below it, this week's days. (`packages/playgrounds/src/loop/routine.ts`, `features/learn/TodayLearnCard.tsx`.)
 - **Spaced review.** A pass that was hard (more than two red runs reported, a hint or AI rung, or the solution) puts the step in review for tomorrow, and so does a low explain-back. Opening a due step starts it again from the starter, with a "Review" note; its pass is rescheduled with SM-2 from `packages/shared` (about 6, then 15 days), and three clean reviews take it out. A review that needs the solution starts the ladder again. When the plugin ships **review variants** for the step, a review asks the next variant in turn (the same idea on other data), then the step itself; progress stays on the step. `ReviewItem.variant` stays the seam for phase 6's AI variants. (`loop/review.ts`, `format.ts`: `reviewVariant`, `withVariant`.)
 - **The path by goal** (`/learn/path`). The goal is the next interview (the soonest prep: its job's technologies and its "Learn first" topics), or skills you pick (kept on this device for now). Each skill is matched to plugin lessons: a plugin's topic ("PostgreSQL") takes all its lessons; other words ("window functions", "GraphQL fragments") take the lessons whose titles or steps name them. Matched lessons come in each plugin's order, in four stages: *Foundations* (done), *Core for this job* (started, then up to three of the most asked about), *Next up*, and *Stretch* (projects and nice-to-know). Lessons of plugins you removed show **Install**; skills no plugin covers are named. "By plugin" lists every lesson. (`loop/path.ts`.)
-- **Progress** (`/learn/progress`): steps done, minutes this week, the streak, checks passed on the first try (no red run reported, no hint, no solution), readiness for each goal skill (the share of its steps passed), weak spots (the review list, with why and when), the last five weeks, and a table per plugin.
-- **Read in depth** on an interview prep lesson opens the plugin lesson that teaches the topic (installing the plugin if needed). Only when no plugin matches does it add the topic to the old Learn as before.
+- **Progress** (`/progress`, under You; `/learn/progress` redirects): steps done, cards due in Review, each upcoming interview's readiness with its track, minutes this week, the streak, checks passed on the first try (no red run reported, no hint, no solution), readiness for each goal skill (the share of its steps passed), weak spots (the review list, with why and when), the last five weeks, and a table per plugin.
+- **Read in depth** is now the Learn track itself: a topic a plugin teaches *is* that plugin's lesson in the track, and a topic no plugin teaches is the prep's own lesson, read in the track (with "Ask about it"). There is no classic Learn fallback any more on the desktop and the web. The API's `read-in-depth` endpoint stays for the phone.
 - **The assistant** can start a lesson: `START_LESSON` ("teach me GraphQL fragments"), and `ADD_TO_TODAY` ("put window functions on today") adds a plugin lesson to today's Learn card as "You added this for today", always listed after due review; it stays for a week until its steps are done (`StudyDay.picks`). A topic no plugin lesson teaches still goes to the old routine. See `docs/assistant.md`.
+
+### The Review queue
+
+**One queue for every mistake** (the redesign's change 4, canvas flow "Every mistake comes back"), at `/review` (desktop: Learn → Review; web: Learn → Review). Every card is a `ReviewItem` (`packages/database`), spaced with the same SM-2 code (`packages/shared`, through `loop/review.ts` and `loop/queue.ts`), and shows where it came from and a link to retry it in its place.
+
+| Source | Made when | The card | Retry |
+|---|---|---|---|
+| `plugin` | A pass that was hard (red runs, a hint or AI rung, the solution), an update, a low explain-back | The step; for a low explain-back also what was missed | Opens the step: passing it moves the card (no self-grade) |
+| `prep` | A prep practice answer scored under 6/10 (`InterviewPrepService.answer`) | The question, the stronger answer (or the key points), what you said, what you missed | The prep; a later good answer (6+) to a due card counts as reviewing it |
+| `mock` | A mock interview's report: each answer scored under 6/10 (`MockInterviewService.writeReport`) | The question, the stronger answer, a summary of your answer, "could be better" | The mock report |
+| `explain` | "Practise saying it" scored under 6/10 | The prompt, the stronger answer, your words, what to say too | The step |
+| `practice` | The Interviews side sends a weak practice answer (`POST /review/cards`, below) | What it sends | The `link` it sends |
+| `recall` | The old Recall flashcards, moved once per account | The concept, one multiple-choice question copied onto the card, its explanation | – (the choice grades it) |
+
+- **Grading.** After "Show the answer" (say it out loud or in your head first), the user picks **Missed** (tomorrow), **Almost** or **Got it**; each button says when the card comes back (`gradePreview`). SM-2 grades 1, 3 and 5; four clean reviews in a row take a card out (`GRADUATE_AFTER`). A recall card with choices grades itself (right is Got it). Space shows the answer; 1, 2 and 3 grade.
+- **Order.** Due cards first, an upcoming interview's cards first among them (`card.prepId`), then by due date (`orderQueue`). The page counts due cards by source and lists what comes back later; "Remove this card" takes one out.
+- **The tutor policy.** Every AI-written text on a card (the stronger answer, the note, the question) goes through `enforceNoCodeInProse` when the card is made, and again on the page (`prose()`), so no code reaches the queue. Your own words are shown as you said them. A recall card's choices are kept as they are (they are the question, not help).
+- **The old Recall.** The first time the queue (or the old `/recall/*`) is read, every `ReviewSchedule` row of the account becomes a `recall` card with its SM-2 state (`ReviewQueueService.moveRecall`, marked by `UserPreferences.recallMovedAt`); a frozen schedule comes back due now. Later, a concept the classic exercises schedule again is moved the same way. `/recall/due` and `/recall/answer` stay for the phone's Recall tab until phase 8, reading and grading the recall cards; Recall no longer writes the separate schedule.
+- **The data** (migration `20261229500000_review_queue`): `review_items.source`, `card` (`ReviewCardContent`: title, prompt, answer, said, note, options, sourceLabel, prepId, link) and `prepId`. A plugin card has its plugin and `lessonId/stepId`; any other card has `@<source>` and its own id (`@prep` + the question, `@mock` + `interviewId:turnOrder`, `@explain` + `pluginId/lessonId/stepId`, `@recall` + the concept), so the same mistake is always one card. `GET /playgrounds/summary`'s `review` still lists plugin cards only (the routine and the phone use it).
+
+**For the Interviews side (practice answers).** Send a weak answer with `POST /review/cards`:
+
+```json
+{
+  "source": "practice",
+  "refId": "room-1:3",
+  "prompt": "How do you get each customer's latest order?",
+  "answer": "Number the orders per customer, newest first, and keep number one.",
+  "said": "I'd use GROUP BY on the customer.",
+  "note": "Name the window function and why it can't go in WHERE.",
+  "sourceLabel": "From practice · Gravity · 4/10",
+  "prepId": "gravity",
+  "link": { "kind": "path", "path": "/interviews/practice?prepId=gravity", "label": "Practise again" }
+}
+```
+
+`source` is `practice`, `prep`, `mock` or `explain`; `refId` is your own id (the same `refId` refreshes the card instead of adding one); only `source`, `refId` and `prompt` are required. `link` is `{kind: 'step', pluginId, lessonId, stepId}`, `{kind: 'prep-question', prepId, questionId}`, `{kind: 'mock', interviewId}` or `{kind: 'path', path, label?}` (an app path). The texts are guarded on the server. Send an answer when it scored under 6/10 (`LOW_ANSWER_SCORE` from `@offerpath/playgrounds`). The API side can call `ReviewQueueService.add` (exported by `PlaygroundsModule`) directly.
+
+### Learn tracks
+
+**An interview's "Learn first" is a Learn track** (the redesign's change 6, canvas flow "Learn what the job asks for"), with the same progress in Learn and in the interview workspace (`loop/track.ts`, `buildTrack`):
+
+- Each "Learn first" topic, and each of the job's technologies, that a plugin teaches becomes that plugin's lessons: a lesson-level match ("Window functions") takes up to four lessons; a whole plugin ("PostgreSQL") its three most asked-about lessons, not the project. A lesson that serves several topics is listed once.
+- A topic no plugin teaches stays the prep's own AI-written lesson (`InterviewPrepLesson`), inside the track, written when opened and marked learned by hand. Technologies no plugin teaches and no prep lesson covers are named, with "Ask Offerpath to teach it".
+- **Progress**: each lesson counts the same, a plugin lesson by its share of steps passed (`track.percent`); a lesson is done when every step passes (or the prep lesson is marked learned).
+- **Readiness** (the % beside each interview in the side menu, and on Progress): the practice questions (answered, weighted by score: `prepReadiness`) and the track count half each; with only one of them, that one (`trackReadiness`). Passing a step updates Learn's summary, so the track and the readiness move at once.
+- **Every lesson shows which interview it helps**: "Helps: Gravity interview" (gold background) on the step page's top bar and on each lesson of a plugin page (`HelpsChip`, `trackIndex`).
+- Where it shows: Learn home's Track card (the next interview), Path → "By interview", `/learn/track/:prepId`, Progress, and the interview's "Learn first".
+
+**For the Interviews side (the workspace's "Learn first" tab).** The tab's content is `LearnTrackPanel` from `@offerpath/learn`:
+
+```tsx
+import { LearnTrackPanel, useLearnTrack, interviewReadiness } from '@offerpath/learn';
+
+<LearnTrackPanel prep={prep} title="Learn first" />   // prep: PrepView from useInterviewPrep
+const track = useLearnTrack(prep);                     // LearnTrack | null
+const readiness = interviewReadiness(prep, track);     // 0-100 | null
+```
+
+It lists the plugin lessons (Start, Continue or Open; "Add <plugin>" when not installed), the prep's own lessons grouped by area (opened in place; "Read the lesson" from a practice section opens one through the `offerpath:open-lesson` event, as before), the readiness and "List again". `useInterviewReadiness()` gives every upcoming interview's readiness by prep id; `LearnTrackPage` is the full page. The prep page's `LearnFirst` renders the panel today. For other clients (the phone): `GET /playgrounds/tracks` (every upcoming interview, soonest first) and `GET /playgrounds/tracks/:prepId` give the same `LearnTrack` from the server.
 
 ### On the phone
 
@@ -328,6 +390,12 @@ The server keeps what the user installed, progress per step, review items and st
 | POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/review-code` | `{ step, code, solution }` → `{ summary, lines: {quote, problem, better}[] }`; only once the step is passed (409 before) |
 | POST | `/playgrounds/:pluginId/steps/:lessonId/:stepId/explain` | `{ step, mode: explain-back\|say-it, question, keyPoints, answer, spoken }` → the grade; kept in `ExplainBack`; a low explain-back adds a review item |
 | GET / PUT | `/playgrounds/ai` | `{ cap, usedToday, source }`; PUT `{ cap }` sets the daily limit on the OpenAI key |
+| GET | `/review/queue` | Every review card (`ReviewQueueView`: cards due first, an upcoming interview's first; `due`; `bySource`); moves the old Recall schedules in first |
+| POST | `/review/cards` | `{ source, refId, prompt, title?, answer?, said?, note?, sourceLabel?, prepId?, link? }` → `{ card, added }`: a card from the Interviews side (or any source but plugin steps) |
+| POST | `/review/cards/:id/grade` | `{ grade: missed\|almost\|got-it }` or `{ choice }` (recall cards) → `{ card, graduated, nextDueAt, correct?, correctIndex? }`; 409 for a plugin step (pass it instead) |
+| DELETE | `/review/cards/:id` | Takes a card out of the queue |
+| GET | `/playgrounds/tracks` | The upcoming interviews' Learn tracks, soonest first |
+| GET | `/playgrounds/tracks/:prepId` | One interview's Learn track |
 | POST | `/interview-preps/:id/lessons/:lessonId/read-in-depth` | `{ pluginId? }` → `{ pluginId, lessonId, name }` when a plugin teaches it, else the old `{ technologyId, name }` |
 
 - The learning day has the same 06:00 boundary as the daily plan, in the device's zone (`tz`) or the server's.
@@ -339,6 +407,9 @@ The server keeps what the user installed, progress per step, review items and st
 - `packages/playgrounds` `missions.test.ts`: the missions plugin (ten code steps with medals; a first try gets bronze, the solution silver, through the wasm-js engine), `check: tests` (a typo, an endless loop stopped and the rest skipped, logs and expected/got, the stretch goal waiting for the rest, no way out of the sandbox, a missing tests.json refused), the medal rules (gold only days later, without help, from the starter; merging), the daily pick (kept all day, swaps through all, a gold run every third medal day) and the mission first in the phone's routine.
 - `packages/playgrounds`: the format and loader, compare messages, the QuickJS host (async host calls, virtual timers, a stopped loop, a promise that never resolves), both engines (PGlite for real), the worker runner (a killed worker, newest run wins), the streak; `typescript.test.ts`: the compiler (type errors with their line, emitted JavaScript, strict mode and the playground globals, an unused `@ts-expect-error`, syntax errors, later checks fast) and the engine with TypeScript (types and runtime results from one script, a loop in compiled code stopped, a runner without a compiler).
 - `apps/api`: `playgrounds.service.spec.ts` (events, time cap, goal and streak, the 06:00 boundary, install and remove; medals with the pass and gold days later; the old medals imported and never lowered; today's mission kept all day and swapped; the missions plugin can't be removed and comes back for older accounts).
+- The Review queue: `packages/playgrounds` `queue-track.test.ts` (SM-2 on Missed, Almost and Got it, the buttons' days, a recall card's choice, interview cards first, counts by source); `apps/api` `review-queue.service.spec.ts` (a card from a low prep answer, a good retry reviewing it, mock report cards, a weak "Practise saying it", a practice card guarded against code, grading and graduating, a plugin card refused, the Recall move kept to its schedule and done once, remove); `packages/learn` `review.test.tsx` (every source in one queue, the answer behind "Show the answer" and guarded again, the grade sent, a plugin card opening its step, a recall card grading itself, the filter).
+- Learn tracks: `queue-track.test.ts` (Learn first as plugin lessons and the prep's own, readiness going up when a lesson passes, which interview a lesson helps) and `packages/learn` `track.test.tsx` (the track page, passing a lesson raising the readiness, "Helps:" on a plugin's lessons, Learn home's track card, Path by interview, the one Progress page); `interview-prep.test.tsx` (Learn first as the track).
+- Redirects: `apps/desktop` and `apps/web` `App.test.tsx` (classic Learn, Roadmap and the old Progress addresses).
 - `packages/learn` `features/mission/mission.test.tsx`: the mission card (today's mission from the summary, the medal shelf, swap, a gold run), a mission step (problem first, each better pass sent with how it went, the banner from the API's medal, the idea counted as help), the old localStorage medals imported once, and the old URL redirect.
 - `packages/learn`: the step page (live checks, the gated solution, hints without code, the saved pass), home and plugin pages, and the tutor-policy check over every built-in hint; `lesson-ai.test.tsx` (Explain the red check, the bigger hint and the gate, the daily limit, Ask about this lesson, I know this, Review my code, Practise saying it, an explain step, a review with a variant), all with AI answers that try to hand over code.
 - `packages/ai`: `policy.test.ts` (the prose guard) and `learn.test.ts` (every Learn agent under a model that hands over the answer and adversarial questions).

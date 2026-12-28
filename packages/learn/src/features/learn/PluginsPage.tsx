@@ -18,6 +18,7 @@ import {
 } from './data';
 import { RunsBadge } from './parts';
 import { useLearnDark } from './theme';
+import { useHelps } from './tracks';
 
 type Filter = 'all' | 'installed' | 'offline';
 
@@ -107,6 +108,7 @@ export function LearnPluginsPage() {
   const installed = installedIds(summary.data);
   const actions = usePluginActions();
   const [filter, setFilter] = useState<Filter>('all');
+  const helps = useHelps();
   const all = registry.data.plugins;
   const [selected, setSelected] = useState(all[0]?.manifest.id ?? '');
   const platform = local?.platform ?? WEB_PLATFORM;
@@ -124,6 +126,15 @@ export function LearnPluginsPage() {
   const busy = (id: string) => actions.isPending && actions.variables?.plugin.manifest.id === id;
   const act = (plugin: RegistryPlugin, install: boolean) =>
     actions.mutate({ plugin, install, platform: local?.platform });
+
+  // The upcoming interviews whose Learn tracks use one of the plugin's lessons.
+  const forInterviews = (pluginId: string) => [
+    ...new Set(
+      [...helps.entries()]
+        .filter(([key]) => key.startsWith(`${pluginId}/`))
+        .flatMap(([, list]) => list.map((h) => h.label)),
+    ),
+  ];
 
   return (
     <div className="lp-page">
@@ -189,6 +200,11 @@ export function LearnPluginsPage() {
                 <p className="t-small lp-muted" style={{ margin: 0 }}>
                   {p.manifest.summary}
                 </p>
+                {forInterviews(id).length ? (
+                  <span className="lp-helps" style={{ marginLeft: 0 }}>
+                    Helps: {forInterviews(id).join(', ')}
+                  </span>
+                ) : null}
                 <div className="t-caption lp-faint">
                   {o
                     ? `${o.lessons.length} lessons · ${stepCount(o)} steps`

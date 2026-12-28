@@ -226,7 +226,7 @@ describe('desktop shell', () => {
     const groups: Record<string, string[]> = {
       Hunt: ['Review queue', 'Applications', 'Jobs', 'Job sites'],
       Interviews: ['Practice'],
-      Learn: ['Learn', 'Review', 'Exercises', 'Roadmap'],
+      Learn: ['Learn', 'Review', 'Exercises', 'Path'],
       You: ['Progress', 'Portfolio'],
     };
     for (const [group, items] of Object.entries(groups)) {
@@ -324,7 +324,7 @@ describe('desktop shell', () => {
     await user.click(await screen.findByRole('link', { name: 'Review' }));
     expect(await screen.findByRole('heading', { name: 'Review' })).toBeInTheDocument();
     expect(await screen.findByText('Nothing due for review')).toBeInTheDocument();
-    expect(learnRequest).toHaveBeenCalledWith('/recall/due', undefined);
+    expect(learnRequest).toHaveBeenCalledWith('/review/queue', undefined);
   });
 
   it('asks to sign in before the learning pages, and links to Settings → Account', async () => {

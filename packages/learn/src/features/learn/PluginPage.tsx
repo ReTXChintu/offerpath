@@ -6,6 +6,7 @@ import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } 
 import { isPassed, lessonState, nextStep, pluginCounts } from './outline';
 import { Bar, RunsBadge } from './parts';
 import { useLearnDark } from './theme';
+import { HelpsChip } from './tracks-parts';
 
 /** `/learn/:pluginId`: the plugin's lessons and steps, and where to continue. */
 export function LearnPluginPage({ pluginId }: { pluginId: string }) {
@@ -97,6 +98,7 @@ export function LearnPluginPage({ pluginId }: { pluginId: string }) {
                   {st.done}/{st.total}
                 </span>
               </div>
+              <HelpsChip pluginId={pluginId} lessonId={lesson.id} />
               <Bar percent={(st.done / Math.max(1, st.total)) * 100} done={st.state === 'done'} />
               <ol className="col g1" style={{ margin: 0, paddingLeft: 0, listStyle: 'none' }}>
                 {lesson.steps.map((s) => {

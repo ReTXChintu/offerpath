@@ -644,3 +644,14 @@ Built on 2026-12-28:
   - A step without stretch checks would get silver on its first pass; only the missions use medals for now.
   - The idea behind a mission stays folded until silver or "Teach me the idea" (help, so no gold that run); Reset starts the clock again from the starter, but help already used in the visit still counts.
   - The gold turn ("every third day with a medal") counts the days on which bronze, silver or gold was won; imported medals have no gold day, so they count a little less.
+
+Built on 2026-12-29 (the redesign's Learn: [`learn.md`](learn.md) "The Review queue" and "Learn tracks"):
+
+- **One Review queue for every mistake.** `ReviewItem` holds cards from lesson steps, prep answers under 6/10, mock interview answers under 6/10, explain-it-back gaps, practice answers sent by the Interviews side (`POST /review/cards`) and the old Recall flashcards, all on the same SM-2 code; `/review` replaces the Recall page. Migration `20261229500000_review_queue`.
+- **Learn tracks.** An interview's "Learn first" is a track of plugin lessons, with the prep's own lessons for topics no plugin teaches; finishing a lesson raises the interview's readiness (questions and track, half each). Every lesson shows which interview it helps.
+- **Phase 8, partly done.** The old Learn's *routes and pages* are gone from the desktop and the web: `/learn-classic`, `/learn-classic/:id` and `/concept/:id` redirect to `/learn`, `/roadmap` to `/learn/path`, `/learn/progress` to `/progress` (one page with Learning and the hunt), and the Recall page is the Review queue. The Recall data was **moved, not wiped** (a change to section 7's plan: the user asked for one queue for every mistake), card by card, into `review_items`. **Left for phase 8**: deleting the old models, API modules (`/recall/*` still serves the phone's Recall tab), pages still reachable from Today and Exercises (concept links, the routine), the phone's Routine, Recall and Read tabs, and the one migration that drops the tables.
+- Choices made while building:
+  - The queue reuses `review_items` (a `source` column, the card's content as JSON, `@<source>` in `pluginId` for cards that aren't plugin steps) instead of a new table, so the routine, the phone and Progress keep working, and the same mistake is always one card.
+  - Self-graded cards use SM-2 grades 1, 3 and 5 for Missed, Almost and Got it, and leave after four clean reviews, like plugin steps.
+  - Tracks are worked out on the page from the prep, the catalogue and Learn's summary (the same `buildTrack` as `GET /playgrounds/tracks`), so a pass moves the readiness at once without a new endpoint call.
+  - A whole-plugin match ("PostgreSQL") puts the plugin's three most asked-about lessons in the track, so one technology does not swamp it; Path still shows all of them.

@@ -21,7 +21,7 @@ export interface NavPlace {
  * The web app's top menu (the redesign, canvas "Web top menu"): Today,
  * Learn, Interviews, Hunt remote, Calendar, Portfolio. A place with several
  * pages shows them in a row under the menu (Learn: Learn, Review, Exercises,
- * Roadmap, Progress). The desktop's side menu has the same groups.
+ * Path, Progress). The desktop's side menu has the same groups.
  */
 
 export const TODAY: NavEntry = {
@@ -49,7 +49,7 @@ export const LEARN_PAGES: NavEntry[] = [
     path: '/review',
     label: 'Review',
     icon: 'review',
-    keywords: 'recall flashcards mistakes spaced repetition due',
+    keywords: 'recall flashcards mistakes spaced repetition due cards prep mock explain practice',
   },
   {
     path: '/exercises',
@@ -57,12 +57,18 @@ export const LEARN_PAGES: NavEntry[] = [
     icon: 'practice',
     keywords: 'coding practice projects challenges missions',
   },
-  { path: '/roadmap', label: 'Roadmap', icon: 'flag', keywords: 'goal skill tree path' },
+  // Roadmap merged into Path (docs/surfaces.md); /roadmap redirects here.
+  {
+    path: '/learn/path',
+    label: 'Path',
+    icon: 'route',
+    keywords: 'roadmap goal skill tree path next interview track',
+  },
   {
     path: '/progress',
     label: 'Progress',
     icon: 'progress',
-    keywords: 'skills funnel coding score',
+    keywords: 'skills funnel learning readiness streak weeks',
   },
 ];
 
@@ -145,13 +151,11 @@ export const MORE: NavEntry[] = [
     icon: 'plus',
     keywords: 'new interview prep job description',
   },
-  { path: '/learn/path', label: 'Learn path', icon: 'route', keywords: 'path next interview' },
-  // The old Learn, until the new one replaces it (plan phase 8).
   {
-    path: '/learn-classic',
-    label: 'Learn (classic)',
+    path: '/learn/plugins',
+    label: 'Learn plugins',
     icon: 'learn',
-    keywords: 'concepts tutor technologies old',
+    keywords: 'install plugins library sql graphql react node',
   },
 ];
 
@@ -162,6 +166,11 @@ export const RENAMED: Record<string, string> = {
   '/interview-practice': '/interviews/practice',
   // The web's "Needs you" is the Review queue now.
   '/hunt': '/review-queue',
+  // Merged (docs/surfaces.md "Features that overlap"): Roadmap into Path,
+  // Learn's progress into the one Progress page, classic Learn into Learn.
+  '/roadmap': '/learn/path',
+  '/learn/progress': '/progress',
+  '/learn-classic': '/learn',
 };
 
 /**
@@ -194,7 +203,7 @@ export const DESKTOP_ONLY: Record<string, { title: string; why: string }> = {
 
 /** Pages that belong to a menu entry without sharing its path. */
 const ALSO: Record<string, string[]> = {
-  '/learn': ['/learn-classic', '/concept'],
+  '/learn': [],
   '/exercises': ['/exercise', '/project', '/challenge', '/mission'],
   '/interviews/practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
 };
@@ -204,6 +213,8 @@ export function isActive(entryPath: string, current: string): boolean {
   if (entryPath === '/') return current === '/';
   // /interviews/practice is its own entry, not a mock interview.
   if (entryPath === '/interviews' && current.startsWith('/interviews/practice')) return false;
+  // Path has its own entry under Learn.
+  if (entryPath === '/learn' && current === '/learn/path') return false;
   return [entryPath, ...(ALSO[entryPath] ?? [])].some(
     (p) => current === p || current.startsWith(`${p}/`),
   );
@@ -224,7 +235,7 @@ export function isFullBleed(path: string): boolean {
   return (
     /^\/(exercise|project|challenge|mission)\/[^/]+$/.test(path) ||
     // A Learn step: /learn/:pluginId/:lessonId[/:stepId].
-    /^\/learn\/(?!plugins$|path$|progress$)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
+    /^\/learn\/(?!plugins$|path$|progress$|track\/)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
     // A mock interview session; /interviews/practice is the Practice hub, a page.
     /^\/interviews\/(?!practice$)[^/]+$/.test(path) ||
     path === '/onboarding'

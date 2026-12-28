@@ -5,19 +5,19 @@ import { describeError } from '../../components/AiOffline';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
 import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } from './data';
-import { dueReview, goalPathFor, useLearnGoal } from './goal';
+import { goalPathFor, useLearnGoal } from './goal';
 import { continueTarget, pluginCounts, stepMinutes } from './outline';
 import { Bar, GoalRing, RunsBadge } from './parts';
 import { useLearnDark } from './theme';
-
-const dayTime = (now: Date) =>
-  now.toLocaleDateString('en-GB', { weekday: 'long' }) +
-  ' ' +
-  now.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+import { interviewDay, useLearnTracks } from './tracks';
+import { showCard, useReviewQueue } from '../review/data';
+import { prose } from './LessonAi';
 
 /**
- * `/learn`: today's goal and streak, where to pick up, what to review, and
- * the installed plugins. Learn is dark unless the user chose Light.
+ * `/learn` (canvas "Learn home"): today's goal and streak, then three cards:
+ * where to pick up, the next interview's Learn track, and the Review queue
+ * (every mistake, with where it came from); then the installed plugins and
+ * the last explain-it-back gap. Learn is dark unless the user chose Light.
  */
 export function LearnHome() {
   useLearnDark();
@@ -28,14 +28,15 @@ export function LearnHome() {
   const plugins = all.filter((p) => installed.has(p.manifest.id));
   const target = continueTarget(summary.data, plugins);
   const s = summary.data;
-  const review = dueReview(s, plugins);
 
   return (
     <div className="lp-page">
       <header className="lp-header">
-        <div>
-          <div className="t-small lp-faint">{dayTime(new Date())}</div>
+        <div className="col g1">
           <h1>Learn</h1>
+          <p className="t-body lp-muted" style={{ margin: 0 }}>
+            Small steps, real code, checks as you type. Every lesson shows which interview it helps.
+          </p>
         </div>
         {s && (
           <div className="lp-stats">
@@ -56,12 +57,6 @@ export function LearnHome() {
                     ? '1 free day left this week'
                     : `${s.streak.freeDaysLeft} free days left this week`}
                 </span>
-              </div>
-            </div>
-            <div className="lp-stat">
-              <div>
-                <strong>{review.length} to review</strong>
-                <span>{review.length ? `about ${review.length * 2} min` : 'nothing due'}</span>
               </div>
             </div>
           </div>
@@ -130,49 +125,8 @@ export function LearnHome() {
           )}
         </article>
 
-        <article className="lp-card">
-          <div className="lp-eyebrow" style={{ color: 'var(--warning)' }}>
-            Review your weak spots
-          </div>
-          {review.length ? (
-            <>
-              {review.slice(0, 3).map(({ item, ref }) => (
-                <div key={`${item.pluginId}/${item.stepId}`} className="lp-row">
-                  <span>
-                    {ref.plugin.manifest.title} · {ref.step.title}
-                  </span>
-                  <span className="lp-faint">
-                    {item.hasVariant ? 'new variant' : `day ${Math.max(1, item.intervalDays)}`}
-                  </span>
-                </div>
-              ))}
-              <div>
-                <Button
-                  variant="secondary"
-                  onClick={() => {
-                    const first = review[0]!.ref;
-                    navigate(
-                      learnPaths.learnLesson(
-                        first.plugin.manifest.id,
-                        first.lesson.id,
-                        first.step.id,
-                      ),
-                    );
-                  }}
-                >
-                  Start review
-                </Button>
-              </div>
-            </>
-          ) : (
-            <p className="t-body lp-muted" style={{ margin: 0 }}>
-              Nothing to review. Steps you found hard (failed checks, a hint, the solution) come
-              back here after 1, 3 and 7 days.
-            </p>
-          )}
-        </article>
-
-        <InterviewCard />
+        <TrackCard />
+        <ReviewCard />
       </section>
 
       <section aria-labelledby="lp-plugins-h" className="col g4">
@@ -181,7 +135,7 @@ export function LearnHome() {
             Your plugins
           </h2>
           <div className="row g4">
-            <LearnLink to={learnPaths.learnPath}>Path by goal</LearnLink>
+            <LearnLink to={learnPaths.learnPath}>Your path</LearnLink>
             <LearnLink to={learnPaths.learnProgress}>Progress</LearnLink>
             <LearnLink to={learnPaths.learnPlugins}>Browse all plugins</LearnLink>
           </div>
@@ -197,7 +151,152 @@ export function LearnHome() {
           ))}
         </div>
       </section>
+
+      <ExplainGap />
     </div>
+  );
+}
+
+/**
+ * The next interview's Learn track: its next lessons, with Add for a
+ * plugin not installed. Without an interview, the path by chosen skills.
+ */
+function TrackCard() {
+  const { tracks } = useLearnTracks();
+  const install = useInstall();
+  const track = tracks[0];
+  if (!track || track.total === 0) return <InterviewCard />;
+  const items = [
+    ...track.items.filter((i) => i.state === 'started'),
+    ...track.items.filter((i) => i.state === 'todo'),
+    ...track.items.filter((i) => i.state === 'done'),
+  ].slice(0, 3);
+  return (
+    <article className="lp-card" aria-label={`Track: ${track.label}`}>
+      <div className="lp-eyebrow" style={{ color: 'var(--needs-you-text)' }}>
+        Track · {track.label} · {interviewDay(track.scheduledAt)}
+      </div>
+      <p className="t-small lp-muted" style={{ margin: 0 }}>
+        From the job description. Same lessons as the interview&apos;s Learn first · {track.done} of{' '}
+        {track.total} done.
+      </p>
+      {items.map((i) => (
+        <div key={i.key} className="lp-row">
+          {i.kind === 'plugin' ? (
+            i.installed ? (
+              <LearnLink
+                to={learnPaths.learnLesson(i.pluginId, i.lessonId, i.nextStepKey?.split('/')[1])}
+              >
+                {i.pluginTitle} · {i.title}
+              </LearnLink>
+            ) : (
+              <span>
+                {i.pluginTitle} · {i.title}
+              </span>
+            )
+          ) : (
+            <LearnLink to={learnPaths.learnTrack(track.prepId)}>{i.title}</LearnLink>
+          )}
+          {i.state === 'done' ? (
+            <span style={{ color: 'var(--success)' }}>done</span>
+          ) : i.kind === 'plugin' && !i.installed ? (
+            <Button
+              size="xs"
+              variant="ghost"
+              onClick={() => install.mutate({ pluginId: i.pluginId, install: true })}
+            >
+              Add {i.pluginTitle}
+            </Button>
+          ) : (
+            <span className="lp-faint">
+              {i.kind === 'prep'
+                ? 'written lesson'
+                : i.state === 'started'
+                  ? `step ${i.done + 1} of ${i.total}`
+                  : 'not started'}
+            </span>
+          )}
+        </div>
+      ))}
+      <div>
+        <LearnLink to={learnPaths.learnTrack(track.prepId)}>See the whole track</LearnLink>
+      </div>
+    </article>
+  );
+}
+
+/** The Review queue: what is due, from where, and Start review. */
+function ReviewCard() {
+  const navigate = useLearnNavigate();
+  const queue = useReviewQueue();
+  const all = useCatalogue();
+  const now = Date.now();
+  const due = (queue.data?.cards ?? [])
+    .filter((c) => new Date(c.dueAt).getTime() <= now)
+    .map((c) => showCard(c, all))
+    .filter((c) => c !== null);
+  return (
+    <article className="lp-card" aria-label="Review">
+      <div className="lp-eyebrow" style={{ color: 'var(--warning)' }}>
+        Review · {due.length} due{due.length ? ` · ${due.length * 2} min` : ''}
+      </div>
+      {due.length ? (
+        <>
+          {due.slice(0, 3).map((c) => (
+            <div key={c.view.id} className="lp-row">
+              <span style={{ minWidth: 0 }}>{prose(c.title)}</span>
+              <span className="lp-faint">{FROM[c.view.source]}</span>
+            </div>
+          ))}
+          <div>
+            <Button variant="secondary" onClick={() => navigate(learnPaths.review)}>
+              Start review
+            </Button>
+          </div>
+        </>
+      ) : (
+        <p className="t-body lp-muted" style={{ margin: 0 }}>
+          Nothing due. Every mistake comes back here: a red check, a weak prep answer, a mock
+          correction, a gap in explain it back.
+        </p>
+      )}
+    </article>
+  );
+}
+
+const FROM: Record<string, string> = {
+  plugin: 'from a lesson',
+  prep: 'from prep',
+  mock: 'from mock',
+  explain: 'from explain it back',
+  practice: 'from practice',
+  recall: 'from Recall',
+};
+
+/** The latest explain-it-back gap waiting in Review, to answer again. */
+function ExplainGap() {
+  const navigate = useLearnNavigate();
+  const queue = useReviewQueue();
+  const card = (queue.data?.cards ?? []).find(
+    (c) => (c.source === 'explain' || c.reason === 'EXPLAIN_LOW') && c.card,
+  );
+  if (!card?.card) return null;
+  return (
+    <section aria-labelledby="lp-ex-h" className="lp-card lp-explain">
+      <div className="col g1" style={{ flex: '1 1 420px', minWidth: 0 }}>
+        <h2 id="lp-ex-h" style={{ fontSize: 17 }}>
+          Explain it back
+        </h2>
+        <p className="t-small lp-muted" style={{ margin: 0 }}>
+          Last one: “{prose(card.card.prompt)}”{' '}
+          {card.card.sourceLabel.replace(/^From explain it back · /, 'You scored ')}
+          {card.card.note ? `. ${prose(card.card.note)}` : '.'}
+        </p>
+      </div>
+      <Button variant="secondary" icon="mic" onClick={() => navigate(learnPaths.review)}>
+        Answer it again
+      </Button>
+    </section>
   );
 }
 

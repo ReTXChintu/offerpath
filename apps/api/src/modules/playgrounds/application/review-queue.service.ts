@@ -100,6 +100,7 @@ export function cardView(r: Row): ReviewCardView {
     stepId: r.stepId,
     reason: r.reason,
     dueAt: r.dueAt.toISOString(),
+    easeFactor: r.easeFactor,
     repetitions: r.repetitions,
     intervalDays: r.intervalDays,
     lapses: r.lapses,

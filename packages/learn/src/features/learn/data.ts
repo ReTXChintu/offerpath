@@ -45,9 +45,10 @@ export function deviceZone(): string | undefined {
   }
 }
 
-export function useLearnSummary(): UseQueryResult<LearnSummary> {
+export function useLearnSummary(options: { enabled?: boolean } = {}): UseQueryResult<LearnSummary> {
   const api = useApi();
   return useQuery({
+    enabled: options.enabled ?? true,
     queryKey: learnKeys.summary,
     queryFn: async () => {
       // Medals the old missions kept in this browser go to the account once.
@@ -149,9 +150,11 @@ export function useStepEvents(plugin: Plugin | null | undefined, stepKey: string
       queryClient.setQueryData<LearnSummary>(learnKeys.summary, (old) =>
         old ? mergeEvent(old, reply) : old,
       );
-      // A pass can add or move a review item.
-      if (input.type === 'PASS')
+      // A pass can add or move a review item, in Learn and in the Review queue.
+      if (input.type === 'PASS') {
         void queryClient.invalidateQueries({ queryKey: learnKeys.summary });
+        void queryClient.invalidateQueries({ queryKey: ['review', 'queue'] });
+      }
     },
   });
   const { mutate } = mutation;

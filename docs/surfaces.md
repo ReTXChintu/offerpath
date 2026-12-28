@@ -99,8 +99,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Practice questions in sections, More questions | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
 | Grading line by line, stronger answer (typed) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
 | Spoken answers | ✅ (OpenAI key, or Win+H) | 🔒 (typing works) | ✅ (OpenAI key, or the phone's dictation) | Mic, OpenAI key | HTTPS unlocks it on the web. |
-| Learn first lessons (by area, new / refresh) | ✅ | ✅ | ✅ (opened lessons read offline) | Claude CLI or OpenAI key | See "Features and flows to rethink": link each to a plugin lesson. |
-| Read in depth (opens the plugin lesson, else classic Learn) | ✅ | ✅ | ✅ (plugin lesson to read) | Account | Drop the classic Learn fallback when classic Learn goes. |
+| Learn first = the interview's **Learn track** (plugin lessons for what a plugin teaches, the prep's own AI-written lessons for the rest; `LearnTrackPanel`) | ✅ | ✅ | 👀 (`GET /playgrounds/tracks`; the phone still shows its own lesson list) | Account; Claude CLI or OpenAI key for the written lessons | Done 2026-12-29 (`docs/learn.md` "Learn tracks"). The interview workspace embeds `LearnTrackPanel` in its tab. Give the phone the track from the API. |
+| Read in depth | ✅ (the track itself) | ✅ (the track itself) | ✅ (plugin lesson to read) | Account | Done on desktop and web: no classic Learn fallback. The phone's endpoint stays. |
 
 ## Interview practice
 
@@ -121,7 +121,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Learn home (goal, streak, continue, review, plugins) | ✅ | ✅ | ✅ | Account | Keep. |
+| Learn home (goal, streak, continue, the next interview's track, the Review queue, plugins) | ✅ | ✅ | ✅ (without the track card) | Account | Restyled 2026-12-29 to the canvas. |
+| Learn tracks (each interview's lessons, progress, readiness; "Helps: <interview>" on every lesson) | ✅ | ✅ | ❌ (API ready: `GET /playgrounds/tracks`) | Account | New 2026-12-29. Readiness = practice questions and the track, half each, in the side menu. |
 | SQL plugin (real PostgreSQL in a worker) | ✅ | ✅ | 👀 (read and predict) | Runs in the page (PGlite) | Keep. |
 | GraphQL plugin (QuickJS in a worker) | ✅ | ✅ | 👀 (read and predict) | Runs in the page (QuickJS) | Keep. |
 | REST, Testing and ORM (Prisma) plugins | ⏳ | ⏳ 👀 (read, "Open in the desktop app to run code") | ⏳ | Node helper (branch `worktree-agent-ab7c4054b2564d73a`) | Merge the branch. |
@@ -134,17 +135,16 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Ask about this lesson | ✅ | ✅ | ✅ (through the assistant, code removed) | Claude CLI or OpenAI key | Keep. |
 | Review my code | ✅ | ✅ | ❌ | Claude CLI or OpenAI key | Desktop and web only (needs passing code). |
 | Explain it back / Practise saying it | ✅ | ✅ (speaking 🔒) | ✅ (spoken or typed) | Claude CLI or OpenAI key; OpenAI key for speech | Keep. |
-| Spaced review (SM-2, review variants) | ✅ | ✅ | ✅ (review cards) | Account | Keep. |
-| Path by goal (next interview or chosen skills) | ✅ | ✅ | ❌ | Account | Add a read-only path to the phone. The chosen skills are kept per device today; move them to the account. |
-| Learn progress (readiness, weak spots, five weeks) | ✅ | ✅ | ✅ | Account | Keep. |
+| **One Review queue** for every mistake: lesson steps, prep answers under 6/10, mock answers under 6/10, explain-it-back gaps, practice answers sent by the Interviews side, the old Recall cards (SM-2, review variants) | ✅ | ✅ | 👀 (plugin review cards and the Recall tab's recall cards; not the other sources yet) | Account | Done 2026-12-29 (`/review`, `GET /review/queue`). Next: the phone's Review reads `/review/queue` and grades with `/review/cards/:id/grade`. |
+| Path (by goal, by interview, by plugin; the old Roadmap merged in) | ✅ | ✅ | ❌ | Account | Add a read-only path to the phone. The chosen skills are kept per device today; move them to the account. |
+| Progress: one page (Learning: totals, interviews' readiness, skills, weak spots, five weeks, plugins; then the hunt's funnel) | ✅ | ✅ | ✅ (summary) | Account | Merged 2026-12-29: `/learn/progress` redirects to `/progress`. |
 | Daily goal minutes | ✅ | ✅ | 👀 | Account | Let the phone change it (`PUT /playgrounds/goal`). |
 | Missions | ✅ | ✅ | 👀 | Runs in the page | The `missions` plugin; see Today. |
-| Classic Learn: technologies, concepts, concept tutor | ✅ (palette only) | ✅ (palette only) | ✅ (Read tab, concept pages) | Claude CLI | Remove at plan phase 8 (see "Features and flows to rethink"). |
+| Classic Learn: technologies, concepts, concept tutor | ❌ (redirects to Learn) | ❌ (redirects to Learn) | ✅ (Read tab, concept pages) | Claude CLI | Pages removed 2026-12-29; tables and modules go at plan phase 8. |
 | Classic Practice: exercises, projects, challenges (Monaco + sandbox) | ✅ | ✅ | ❌ | Sandbox worker on the server | Fold into Learn as plugins, or keep as one "Coding exercises" area. |
-| Classic Recall (flashcards) | ✅ | ✅ | ✅ | Account | Merge into Learn's Review. |
+| Classic Recall (flashcards) | ✅ (cards in Review) | ✅ (cards in Review) | ✅ (Recall tab, reading the queue's recall cards) | Account | Merged 2026-12-29: schedules moved into the Review queue once per account; `/recall/*` read and grade those cards until phase 8. |
 | Classic Routine | ✅ (inside Today) | ✅ (inside Today) | ✅ (Routine tab) | Account | Remove; Today's Learn card replaces it. |
-| Roadmap and onboarding | ✅ | ✅ | 👀 (reading list) | Claude CLI | Merge the roadmap into Learn's Path. |
-| Progress page (coding score, skills, funnel) | ✅ | ✅ | ✅ (summary) | Account | Merge with Learn progress (see below). |
+| Roadmap and onboarding | ✅ (onboarding; `/roadmap` redirects to Path) | ✅ (same) | 👀 (reading list) | Claude CLI | Roadmap merged into Path 2026-12-29. |
 
 ## Assistant
 
@@ -262,13 +262,13 @@ The redesign may change flows and features. Each row: what overlaps or is clumsy
 
 | What | Recommendation | Why |
 |---|---|---|
-| Classic Learn (technologies, AI-written concepts) vs the new plugin Learn | **Remove** classic Learn at plan phase 8, as planned. Topics no plugin covers go to "Ask Offerpath to teach it" instead of a classic technology. | Two Learns confuse the user; classic Learn is already hidden in the palette, and its data is wiped at phase 8. |
-| Classic Recall vs Learn's spaced review | **Merge** into one Review (Learn's SM-2 queue). | Both are spaced review of the same skills; two queues split the habit. |
+| Classic Learn (technologies, AI-written concepts) vs the new plugin Learn | **Done (2026-12-29)** on desktop and web: classic Learn's pages redirect to Learn; topics no plugin covers stay the prep's own lesson in the Learn track, or "Ask Offerpath to teach it". Tables and modules go at plan phase 8. | Two Learns confuse the user; classic Learn is already hidden in the palette, and its data is wiped at phase 8. |
+| Classic Recall vs Learn's spaced review | **Done (2026-12-29)**: one Review queue for every mistake (lessons, prep, mocks, explain it back, practice, Recall), Learn's SM-2. | Both are spaced review of the same skills; two queues split the habit. |
 | Classic Routine vs Today's Learn card | **Remove** the Routine. | Today's Learn card already builds the day (mission, unfinished step, reviews, interview lessons). |
-| Roadmap vs Learn's Path by goal | **Merge** into Path. | Both answer "what should I learn next for my goal"; Path is based on real plugin lessons. |
-| Progress page vs Learn progress | **Merge**: one Progress with two parts, Learning and Hunt funnel. | Today the user has two progress pages with different numbers. |
+| Roadmap vs Learn's Path by goal | **Done (2026-12-29)**: `/roadmap` redirects to Path, which gained "By interview". | Both answer "what should I learn next for my goal"; Path is based on real plugin lessons. |
+| Progress page vs Learn progress | **Done (2026-12-29)**: one Progress (`/progress`) with Learning, then the Hunt funnel. | Today the user has two progress pages with different numbers. |
 | Classic Practice (exercises, projects, challenges) vs plugin code steps | **Move** good exercises into plugins (for example a "Coding exercises" plugin on the server sandbox). | One way to write and check code. |
-| Prep's "Learn first" lessons (AI-written) vs Learn plugin lessons | **Merge the flow**: keep Learn first as the prep's checklist, but each item opens the plugin lesson when one teaches it; an AI-written lesson only when none does. Mark "learned" from plugin progress. | The same topic is taught twice in two styles, and progress isn't shared. Plugin lessons have real checks. |
+| Prep's "Learn first" lessons (AI-written) vs Learn plugin lessons | **Done (2026-12-29)**: Learn first is the interview's Learn track: plugin lessons where a plugin teaches the topic, the prep's own lesson only where none does; done from plugin progress; it adds to the interview's readiness. | The same topic is taught twice in two styles, and progress isn't shared. Plugin lessons have real checks. |
 | Prep practice questions vs plugin `questions.md` | **Merge** in the prep: show the plugin's questions in that topic's section. | One question bank per topic. |
 | Four practice modes + classic Interviews + prep questions | **Simplify** to two doors in the Practice hub: **With Offerpath AI** (voice or typed mock, one setup) and **With a friend**. Remove classic Interviews; move its readiness guide into the hub. | Six ways to practise, in three nav entries (Interviews, Interview prep, Interview practice), is too many. |
 | With a friend: practice room vs practice call vs live practice | **Simplify**: once HTTPS exists, make the practice room the default friend mode; keep practice call under "Friend on WhatsApp or Teams (desktop)", and live practice under "Phone on the table". Keep each mode's own rules unchanged. | The room is the only mode allowed live hints (with a joined, informed guest); practice call must stay feedback-after-answer only; live practice runs on the OpenAI key only. Merging them into one mode would break these rules, so only the menu changes. |

@@ -1,6 +1,11 @@
-import type { LearnSummary, PathItem } from '@offerpath/playgrounds';
+import {
+  nextTrackItem,
+  type LearnSummary,
+  type LearnTrack,
+  type PathItem,
+} from '@offerpath/playgrounds';
 import type { CataloguePlugin } from '@offerpath/plugins';
-import { Button, TagInput } from '@offerpath/ui';
+import { Button, PageLayout, TagInput } from '@offerpath/ui';
 import { useState } from 'react';
 
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
@@ -9,7 +14,9 @@ import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } 
 import { goalPathFor, useLearnGoal, usePickedSkills, type LearnGoal } from './goal';
 import { lessonState } from './outline';
 import { Bar, RunsBadge } from './parts';
+import { trackLine } from './LearnTrack';
 import { useLearnDark } from './theme';
+import { interviewDay, useLearnTracks } from './tracks';
 
 const STAGE_STATUS: Record<string, string> = {
   foundations: 'Done',
@@ -20,11 +27,14 @@ const STAGE_STATUS: Record<string, string> = {
 
 /**
  * `/learn/path`: one path across the plugins, by goal (the next interview's
- * skills, or skills you pick), or plugin by plugin.
+ * skills, or skills you pick), by interview (each upcoming interview's Learn
+ * track), or plugin by plugin. The old Roadmap is merged in here
+ * (docs/surfaces.md): `/roadmap` redirects to this page.
  */
 export function LearnPathPage() {
   useLearnDark();
-  const [view, setView] = useState<'goal' | 'plugin'>('goal');
+  const [view, setView] = useState<'goal' | 'interviews' | 'plugin'>('goal');
+  const { tracks } = useLearnTracks();
   const [picked, setPicked] = usePickedSkills();
   const goal = useLearnGoal(picked);
   const summary = useLearnSummary();
@@ -32,12 +42,12 @@ export function LearnPathPage() {
   const installed = installedIds(summary.data);
 
   return (
-    <div className="lp-page">
-      <header className="lp-header">
-        <div className="col g2">
-          <LearnLink to={learnPaths.learn}>← Learn</LearnLink>
-          <h1>Your path</h1>
-        </div>
+    <PageLayout
+      className="lp-page"
+      eyebrow="Learn"
+      title="Your path"
+      subtitle="What to learn next for your goal: the skills of your next interview, or skills you pick, as plugin lessons in a sensible order."
+      actions={
         <div className="row g2 wrap" role="group" aria-label="Path view">
           <button
             type="button"
@@ -50,14 +60,22 @@ export function LearnPathPage() {
           <button
             type="button"
             className="lp-filter"
+            aria-pressed={view === 'interviews'}
+            onClick={() => setView('interviews')}
+          >
+            By interview{tracks.length ? ` · ${tracks.length}` : ''}
+          </button>
+          <button
+            type="button"
+            className="lp-filter"
             aria-pressed={view === 'plugin'}
             onClick={() => setView('plugin')}
           >
             By plugin
           </button>
         </div>
-      </header>
-
+      }
+    >
       {view === 'goal' ? (
         <div className="row g5 wrap items-start">
           <div className="col g4" style={{ flex: '3 1 560px', minWidth: 0 }}>
@@ -118,6 +136,8 @@ export function LearnPathPage() {
             </p>
           </aside>
         </div>
+      ) : view === 'interviews' ? (
+        <InterviewTracks tracks={tracks} />
       ) : (
         <div className="col g4">
           {all.map((p) => {
@@ -170,6 +190,48 @@ export function LearnPathPage() {
           })}
         </div>
       )}
+    </PageLayout>
+  );
+}
+
+/** Each upcoming interview's Learn track, with what comes next on it. */
+function InterviewTracks({ tracks }: { tracks: LearnTrack[] }) {
+  if (!tracks.length) {
+    return (
+      <div className="lp-card">
+        <p className="t-body lp-muted" style={{ margin: 0 }}>
+          No interview coming. When you record one, its &quot;Learn first&quot; becomes a Learn
+          track here, with the lessons the job asks for.
+        </p>
+      </div>
+    );
+  }
+  return (
+    <div className="lp-grid">
+      {tracks.map((t) => {
+        const next = nextTrackItem(t);
+        return (
+          <section key={t.prepId} className="lp-card" aria-label={`Track: ${t.label}`}>
+            <div className="lp-eyebrow" style={{ color: 'var(--needs-you-text)' }}>
+              Track · {t.label} · {interviewDay(t.scheduledAt)}
+            </div>
+            <strong>{trackLine(t)}</strong>
+            <Bar percent={t.percent} done={t.total > 0 && t.done === t.total} />
+            {next ? (
+              <span className="t-small lp-muted">
+                Next: {next.kind === 'plugin' ? `${next.pluginTitle} · ${next.title}` : next.title}
+              </span>
+            ) : (
+              <span className="t-small lp-muted">Every lesson on this track is done.</span>
+            )}
+            <div>
+              <LearnLink to={learnPaths.learnTrack(t.prepId)} className="btn btn-secondary">
+                Open the track
+              </LearnLink>
+            </div>
+          </section>
+        );
+      })}
     </div>
   );
 }
@@ -270,8 +332,8 @@ function GoalStages({
         ))}
       {path.uncovered.length > 0 && (
         <p className="t-small lp-muted" style={{ margin: 0 }}>
-          No plugin covers {path.uncovered.join(', ')} yet. Interview prep&apos;s &quot;Learn
-          first&quot; lessons cover them.
+          No plugin covers {path.uncovered.join(', ')} yet. The interview&apos;s Learn track keeps
+          its own lessons for them.
         </p>
       )}
     </>

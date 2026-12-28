@@ -4,7 +4,7 @@ import {
   type ApplicationListItem,
   type JobListItem,
 } from '@offerpath/hunt';
-import { FunnelPanel, ProgressPage, type FunnelCounts } from '@offerpath/learn';
+import { FunnelPanel, LearnProgressPage, type FunnelCounts } from '@offerpath/learn';
 
 /** The hunt's funnel from what the desktop synced. */
 export function funnelFromSynced(
@@ -24,11 +24,12 @@ export function funnelFromSynced(
   };
 }
 
+/** The one Progress page: Learning, then the hunt's funnel from what the desktop synced. */
 export function WebProgress() {
   const jobs = useJobs();
   const applications = useApplications();
   return (
-    <ProgressPage
+    <LearnProgressPage
       hunt={
         <FunnelPanel
           counts={funnelFromSynced(jobs.data, applications.data)}

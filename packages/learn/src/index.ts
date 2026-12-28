@@ -70,7 +70,6 @@ export { Technologies } from './features/technologies/Technologies';
 export { TechnologyView } from './features/technologies/TechnologyView';
 export { RoutineSection } from './features/routine/RoutineSection';
 export { PracticePage } from './features/practice/PracticePage';
-export { RecallPage } from './features/recall/RecallPage';
 export { ProgressPage } from './features/progress/ProgressPage';
 export { FunnelPanel, type FunnelCounts } from './features/progress/FunnelPanel';
 export { LearningSettings, GoalEditor } from './features/settings/Settings';
@@ -160,6 +159,20 @@ export { LearnProgressPage } from './features/learn/ProgressPage';
 export { TodayLearnCard } from './features/learn/TodayLearnCard';
 export { LearnStepPage } from './features/learn/StepPage';
 export { LearnDepsProvider, type LearnDeps } from './features/learn/deps';
+// Learn tracks: an interview's "Learn first" as Learn lessons (docs/learn.md).
+// The interview workspace embeds LearnTrackPanel in its "Learn first" tab.
+export { LearnTrackPanel, LearnTrackPage, trackLine } from './features/learn/LearnTrack';
+export {
+  interviewReadiness,
+  trackOf,
+  useHelps,
+  useInterviewReadiness,
+  useLearnTrack,
+  useLearnTracks,
+} from './features/learn/tracks';
+// One Review queue for every mistake (docs/learn.md "The Review queue").
+export { ReviewPage, ReviewCardPlayer } from './features/review/ReviewPage';
+export { reviewKeys, useReviewQueue } from './features/review/data';
 // Learn's Node helper, for the desktop's client (docs/learn.md).
 export type {
   InstallProgress,

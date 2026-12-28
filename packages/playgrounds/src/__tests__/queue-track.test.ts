@@ -35,6 +35,7 @@ const card = (
   stepId: id,
   reason: 'LOW_SCORE',
   dueAt: new Date(NOW.getTime() + dueInDays * DAY).toISOString(),
+  easeFactor: 2.5,
   repetitions: 1,
   intervalDays: 1,
   lapses: 0,

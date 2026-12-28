@@ -171,7 +171,7 @@ describe('the signed-in web app', () => {
       'page',
     );
     const learn = screen.getByRole('navigation', { name: 'Learn' });
-    for (const label of ['Learn', 'Review', 'Exercises', 'Roadmap', 'Progress']) {
+    for (const label of ['Learn', 'Review', 'Exercises', 'Path', 'Progress']) {
       expect(within(learn).getByRole('link', { name: label })).toBeInTheDocument();
     }
     expect(screen.queryByRole('link', { name: 'Recall' })).toBeNull();
