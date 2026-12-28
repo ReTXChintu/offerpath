@@ -1,0 +1,32 @@
+[
+  {
+    "name": "Pops in increasing order",
+    "code": "const h = new MinHeap(); for (const x of [5, 3, 8, 1, 9, 2]) h.push(x); const out = []; while (h.size) out.push(h.pop()); equal(out, [1, 2, 3, 5, 8, 9]);"
+  },
+  {
+    "name": "peek shows the smallest without removing it",
+    "code": "const h = new MinHeap(); h.push(4); h.push(2); h.push(7); equal(h.peek(), 2); equal(h.size, 3);"
+  },
+  {
+    "name": "Repeated values",
+    "code": "const h = new MinHeap(); for (const x of [2, 1, 2, 1]) h.push(x); equal([h.pop(), h.pop(), h.pop(), h.pop()], [1, 1, 2, 2]);"
+  },
+  {
+    "name": "pop on an empty heap gives undefined",
+    "code": "const h = new MinHeap(); equal(h.pop(), undefined); h.push(1); h.pop(); equal(h.pop(), undefined); equal(h.size, 0);"
+  },
+  {
+    "name": "Push and pop mixed",
+    "code": "const h = new MinHeap(); h.push(5); h.push(1); equal(h.pop(), 1); h.push(0); h.push(3); equal(h.pop(), 0); equal(h.pop(), 3); equal(h.pop(), 5);"
+  },
+  {
+    "name": "Negative numbers",
+    "code": "const h = new MinHeap(); for (const x of [0, -5, 10, -20]) h.push(x); equal(h.pop(), -20); equal(h.pop(), -5);"
+  },
+  {
+    "name": "8,000 pushes and pops, in under 2 seconds.",
+    "code": "const h = new MinHeap(); for (let i = 0; i < 8000; i++) h.push((i * 7919) % 8009); let prev = -1, ok = true; while (h.size) { const x = h.pop(); if (x < prev) ok = false; prev = x; } equal(ok, true); equal(prev, 8008);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

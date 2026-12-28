@@ -1,0 +1,39 @@
+[
+  {
+    "name": "Tail links back to node 1: true",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "equal(hasCycle(cyclic([3, 2, 0, -4], 1)), true);"
+  },
+  {
+    "name": "Tail links to the head: true",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "equal(hasCycle(cyclic([1, 2], 0)), true);"
+  },
+  {
+    "name": "One node pointing to itself: true",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "equal(hasCycle(cyclic([1], 0)), true);"
+  },
+  {
+    "name": "No loop: false",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "equal(hasCycle(list([1, 2, 3])), false);"
+  },
+  {
+    "name": "Equal values are not a loop",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "equal(hasCycle(list([5, 5, 5])), false);"
+  },
+  {
+    "name": "Empty list: false",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };",
+    "code": "equal(hasCycle(null), false);"
+  },
+  {
+    "name": "60,000 nodes, in under 2 seconds.",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\n\nvar cyclic = (a, pos) => { const h = list(a); let tail = h, at = null, i = 0; for (let n = h; n; n = n.next, i++) { if (i === pos) at = n; tail = n; } tail.next = at; return h; };\nvar __a = Array.from({ length: 60000 }, (_, i) => i); var __c = cyclic(__a, 30000); var __l = list(__a);",
+    "code": "equal(hasCycle(__c), true); equal(hasCycle(__l), false);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

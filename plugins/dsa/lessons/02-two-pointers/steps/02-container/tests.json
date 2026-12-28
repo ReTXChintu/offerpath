@@ -1,0 +1,25 @@
+[
+  {
+    "name": "[1, 8, 6, 2, 5, 4, 8, 3, 7] holds 49",
+    "code": "equal(maxArea([1, 8, 6, 2, 5, 4, 8, 3, 7]), 49);"
+  },
+  {
+    "name": "Two walls: [1, 1] holds 1",
+    "code": "equal(maxArea([1, 1]), 1);"
+  },
+  {
+    "name": "The far walls are not always best",
+    "code": "equal(maxArea([1, 2, 9, 9, 2, 1]), 9);"
+  },
+  {
+    "name": "Fewer than two walls hold nothing",
+    "code": "equal(maxArea([5]), 0);"
+  },
+  {
+    "name": "50,000 walls, in under 2 seconds.",
+    "setup": "var __h = Array.from({ length: 50000 }, (_, i) => (i * 7919) % 10007);",
+    "code": "equal(maxArea(__h), 495768979);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

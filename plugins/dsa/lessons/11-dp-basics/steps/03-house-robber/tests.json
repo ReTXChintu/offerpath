@@ -1,0 +1,33 @@
+[
+  {
+    "name": "[1, 2, 3, 1]: 4",
+    "code": "equal(rob([1, 2, 3, 1]), 4);"
+  },
+  {
+    "name": "[2, 7, 9, 3, 1]: 12",
+    "code": "equal(rob([2, 7, 9, 3, 1]), 12);"
+  },
+  {
+    "name": "Skipping two in a row can be best: [2, 1, 1, 2]",
+    "code": "equal(rob([2, 1, 1, 2]), 4);"
+  },
+  {
+    "name": "One house",
+    "code": "equal(rob([5]), 5);"
+  },
+  {
+    "name": "No houses: 0",
+    "code": "equal(rob([]), 0);"
+  },
+  {
+    "name": "20 houses",
+    "code": "equal(rob([0, 919, 838, 757, 676, 595, 514, 433, 352, 271, 190, 109, 28, 947, 866, 785, 704, 623, 542, 461]), 5900);"
+  },
+  {
+    "name": "800 houses, in under 1 second.",
+    "setup": "var __h = Array.from({ length: 800 }, (_, i) => (i * 7919) % 1000);",
+    "code": "equal(rob(__h), 215413);",
+    "limitMs": 1000,
+    "stretch": true
+  }
+]

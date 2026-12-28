@@ -1,0 +1,24 @@
+[
+  {
+    "name": "[1, 2, 3, null, 5, null, 4]",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(rightSideView(tree([1, 2, 3, null, 5, null, 4])), [1, 3, 4]);"
+  },
+  {
+    "name": "A left node can be visible",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(rightSideView(tree([1, 2, 3, 4])), [1, 3, 4]);"
+  },
+  {
+    "name": "Empty tree",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(rightSideView(null), []);"
+  },
+  {
+    "name": "131,071 nodes, in under 2.5 seconds.",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };\nvar __t = tree(Array.from({ length: 131071 }, (_, i) => i));",
+    "code": "const r = rightSideView(__t); equal(r.length, 17); equal(r[16], 131070); equal(r[1], 2);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]

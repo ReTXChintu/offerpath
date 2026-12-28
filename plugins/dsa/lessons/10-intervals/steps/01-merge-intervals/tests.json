@@ -1,0 +1,33 @@
+[
+  {
+    "name": "[[1, 3], [2, 6], [8, 10], [15, 18]]",
+    "code": "equal(mergeIntervals([[1, 3], [2, 6], [8, 10], [15, 18]]), [[1, 6], [8, 10], [15, 18]]);"
+  },
+  {
+    "name": "Touching counts as overlapping: [1, 4] and [4, 5]",
+    "code": "equal(mergeIntervals([[1, 4], [4, 5]]), [[1, 5]]);"
+  },
+  {
+    "name": "Unsorted input",
+    "code": "equal(mergeIntervals([[8, 9], [1, 2], [2, 3]]), [[1, 3], [8, 9]]);"
+  },
+  {
+    "name": "One inside another: keep the bigger end",
+    "code": "equal(mergeIntervals([[1, 10], [2, 3], [4, 5]]), [[1, 10]]);"
+  },
+  {
+    "name": "Empty list",
+    "code": "equal(mergeIntervals([]), []);"
+  },
+  {
+    "name": "Does not change the input",
+    "code": "const a = [[2, 6], [1, 3]]; mergeIntervals(a); equal(a, [[2, 6], [1, 3]]);"
+  },
+  {
+    "name": "20,000 intervals, in under 2 seconds.",
+    "setup": "var __iv = Array.from({ length: 20000 }, (_, i) => { const k = (i * 7919) % 20000; return [k * 10, k * 10 + (k % 3 === 0 ? 12 : 5)]; });",
+    "code": "const r = mergeIntervals(__iv); equal(r.length, 13333); equal(r[0], [0, 15]);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

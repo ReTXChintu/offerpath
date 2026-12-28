@@ -1,0 +1,25 @@
+[
+  {
+    "name": "[[1, 3], [2, 6], [8, 10]]: 7",
+    "code": "equal(busyTime([[1, 3], [2, 6], [8, 10]]), 7);"
+  },
+  {
+    "name": "One inside another",
+    "code": "equal(busyTime([[0, 10], [2, 4]]), 10);"
+  },
+  {
+    "name": "Back to back",
+    "code": "equal(busyTime([[5, 6], [1, 5]]), 5);"
+  },
+  {
+    "name": "No meetings: 0",
+    "code": "equal(busyTime([]), 0);"
+  },
+  {
+    "name": "20,000 meetings, in under 2 seconds.",
+    "setup": "var __m = Array.from({ length: 20000 }, (_, i) => { const k = (i * 7919) % 20000; return [k * 10, k * 10 + (k % 3 === 0 ? 12 : 5)]; });",
+    "code": "equal(busyTime(__m), 133335);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

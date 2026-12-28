@@ -1,0 +1,29 @@
+[
+  {
+    "name": "[10, 9, 2, 5, 3, 7, 101, 18]: 4 (2, 3, 7, 18)",
+    "code": "equal(lengthOfLIS([10, 9, 2, 5, 3, 7, 101, 18]), 4);"
+  },
+  {
+    "name": "[0, 1, 0, 3, 2, 3]: 4",
+    "code": "equal(lengthOfLIS([0, 1, 0, 3, 2, 3]), 4);"
+  },
+  {
+    "name": "Equal values don't count: [7, 7, 7]",
+    "code": "equal(lengthOfLIS([7, 7, 7]), 1);"
+  },
+  {
+    "name": "Going down: 1",
+    "code": "equal(lengthOfLIS([5, 4, 3, 2]), 1);"
+  },
+  {
+    "name": "Empty: 0",
+    "code": "equal(lengthOfLIS([]), 0);"
+  },
+  {
+    "name": "20,000 numbers, in under 2 seconds.",
+    "setup": "var __a = Array.from({ length: 20000 }, (_, i) => (i * 7919) % 20011);",
+    "code": "equal(lengthOfLIS(__a), 145);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

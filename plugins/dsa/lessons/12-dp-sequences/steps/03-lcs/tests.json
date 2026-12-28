@@ -1,0 +1,29 @@
+[
+  {
+    "name": "'abcde' and 'ace': 3",
+    "code": "equal(lcs('abcde', 'ace'), 3);"
+  },
+  {
+    "name": "'abc' and 'abc': 3",
+    "code": "equal(lcs('abc', 'abc'), 3);"
+  },
+  {
+    "name": "Nothing in common: 0",
+    "code": "equal(lcs('abc', 'def'), 0);"
+  },
+  {
+    "name": "'ABCBDAB' and 'BDCABA': 4",
+    "code": "equal(lcs('ABCBDAB', 'BDCABA'), 4);"
+  },
+  {
+    "name": "An empty string: 0",
+    "code": "equal(lcs('', 'abc'), 0);"
+  },
+  {
+    "name": "Two strings of 400 letters, in under 2.5 seconds.",
+    "setup": "var __a = Array.from({ length: 400 }, (_, i) => String.fromCharCode(97 + (i * 7) % 26)).join(''); var __b = Array.from({ length: 400 }, (_, i) => String.fromCharCode(97 + (i * 11 + 3) % 26)).join('');",
+    "code": "equal(lcs(__a, __b), 153);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]

@@ -1,0 +1,29 @@
+[
+  {
+    "name": "[[0, 30], [5, 10], [15, 20]]: 2 rooms",
+    "code": "equal(minRooms([[0, 30], [5, 10], [15, 20]]), 2);"
+  },
+  {
+    "name": "No overlap: 1 room",
+    "code": "equal(minRooms([[7, 10], [2, 4]]), 1);"
+  },
+  {
+    "name": "Back to back shares a room",
+    "code": "equal(minRooms([[1, 5], [5, 10], [10, 15]]), 1);"
+  },
+  {
+    "name": "All at once",
+    "code": "equal(minRooms([[1, 4], [2, 5], [3, 6]]), 3);"
+  },
+  {
+    "name": "No meetings: 0 rooms",
+    "code": "equal(minRooms([]), 0);"
+  },
+  {
+    "name": "30,000 meetings, in under 2 seconds.",
+    "setup": "var __m = Array.from({ length: 30000 }, (_, i) => { const s = (i * 7919) % 100000; return [s, s + 1 + (i % 50)]; });",
+    "code": "equal(minRooms(__m), 12);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

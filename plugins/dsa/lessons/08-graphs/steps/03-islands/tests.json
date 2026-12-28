@@ -1,0 +1,33 @@
+[
+  {
+    "name": "One island",
+    "code": "equal(countIslands(['11110', '11010', '11000', '00000']), 1);"
+  },
+  {
+    "name": "Three islands",
+    "code": "equal(countIslands(['11000', '11000', '00100', '00011']), 3);"
+  },
+  {
+    "name": "Diagonal does not connect",
+    "code": "equal(countIslands(['10', '01']), 2);"
+  },
+  {
+    "name": "A U shape is one island",
+    "code": "equal(countIslands(['101', '101', '111']), 1);"
+  },
+  {
+    "name": "No land",
+    "code": "equal(countIslands(['000']), 0);"
+  },
+  {
+    "name": "Empty grid",
+    "code": "equal(countIslands([]), 0);"
+  },
+  {
+    "name": "A 100 × 100 map with 25 islands, in under 2.5 seconds.",
+    "setup": "var __map = Array.from({ length: 100 }, (_, r) => Array.from({ length: 100 }, (_, c) => (r % 20 !== 19 && c % 20 !== 19 ? '1' : '0')).join(''));",
+    "code": "equal(countIslands(__map), 25);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]
