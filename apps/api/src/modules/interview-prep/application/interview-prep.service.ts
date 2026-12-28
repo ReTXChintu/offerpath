@@ -35,6 +35,7 @@ import { planLessonMerge } from '../domain/lesson-merge.js';
 import { matchTechnologies } from '../domain/lesson-technologies.js';
 
 import { MockInterviewService, type MockInterviewSummary } from './mock-interview.service.js';
+import { WeakAnswersService, type SentToReview } from './weak-answers.service.js';
 import {
   NoUserAiError,
   UserAiRouter,
@@ -198,6 +199,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     private readonly technologies: TechnologiesService,
     // Learn's plugins: "Read in depth" opens a matching plugin lesson (docs/learn.md).
     @Optional() private readonly playgrounds?: PlaygroundsService,
+    // Weak answers go to Learn's Review (docs/interview-prep.md).
+    @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -1151,7 +1154,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     prepId: string,
     questionId: string,
     answer: string,
-  ): Promise<PrepQuestionView> {
+  ): Promise<PrepQuestionView & { review: SentToReview[] }> {
     const prep = await this.prisma.interviewPrep.findFirst({ where: { id: prepId, userId } });
     if (!prep) throw Problems.notFound('Interview prep');
     const question = await this.prisma.interviewPrepQuestion.findFirst({
@@ -1195,7 +1198,12 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         answeredAt: new Date(),
       },
     });
-    return toQuestionView(saved);
+    // Under 6: the topic's plugin lesson comes back in Review.
+    const review =
+      (await this.weak?.send(userId, [
+        { topic: question.topic, question: question.question, score: grade.score },
+      ])) ?? [];
+    return { ...toQuestionView(saved), review };
   }
 }
 

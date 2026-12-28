@@ -31,7 +31,40 @@ interface Budget {
 /** After this many answers the interview closes, whatever the stage. */
 export const MAX_ANSWERS = 30;
 
-export function budgets(includeDsa: boolean): Record<Stage, Budget> {
+/**
+ * How long the user asked to practise (the Practice hub's "How long?"), in
+ * minutes. Null is the full interview (about 30 minutes).
+ */
+export type PracticeMinutes = 5 | 15 | 30;
+
+/** Answers after which a shorter interview closes, whatever the stage. */
+export function maxAnswers(minutes?: PracticeMinutes | null): number {
+  if (minutes === 5) return 6;
+  if (minutes === 15) return 15;
+  return MAX_ANSWERS;
+}
+
+export function budgets(
+  includeDsa: boolean,
+  minutes?: PracticeMinutes | null,
+): Record<Stage, Budget> {
+  if (minutes === 5) {
+    // An introduction, two technical questions, no coding, one wrap-up question.
+    return {
+      INTRO: { main: 1, followUps: 0 },
+      TECHNICAL: { main: 2, followUps: 1 },
+      CODING: { main: 0, followUps: 0 },
+      WRAP_UP: { main: 1, followUps: 0 },
+    };
+  }
+  if (minutes === 15) {
+    return {
+      INTRO: { main: 1, followUps: 1 },
+      TECHNICAL: { main: 3, followUps: 1 },
+      CODING: { main: 1, followUps: 2 },
+      WRAP_UP: { main: 1, followUps: 1 },
+    };
+  }
   return {
     INTRO: { main: 1, followUps: 2 },
     TECHNICAL: { main: 4, followUps: 2 },
@@ -41,11 +74,18 @@ export function budgets(includeDsa: boolean): Record<Stage, Budget> {
   };
 }
 
+/** The stages an interview of this length runs through (a 5-minute one has no coding). */
+export function stagesFor(minutes?: PracticeMinutes | null): Stage[] {
+  const budget = budgets(false, minutes);
+  return STAGES.filter((s) => budget[s].main > 0);
+}
+
 const MAIN_KINDS = new Set(['OPENING', 'NEW_QUESTION', 'CODING']);
 const FOLLOW_UP_KINDS = new Set(['FOLLOW_UP', 'CROSS_QUESTION']);
 
-export function nextStage(stage: Stage): Stage | null {
-  return STAGES[STAGES.indexOf(stage) + 1] ?? null;
+export function nextStage(stage: Stage, minutes?: PracticeMinutes | null): Stage | null {
+  const stages = stagesFor(minutes);
+  return stages.find((s) => STAGES.indexOf(s) > STAGES.indexOf(stage)) ?? null;
 }
 
 const STAGE_ENTRY: Record<Stage, string> = {
@@ -69,14 +109,21 @@ export interface Pacing {
   canAdvance: boolean;
   /** Nothing left in this stage: move on now. */
   mustAdvance: boolean;
+  /** The stage after this one at this length (a short interview skips coding). */
+  next: Stage | null;
   /** Out of time: the next turn closes the interview. */
   mustClose: boolean;
   /** Told to the interviewer AI, word for word. */
   directive: string;
 }
 
-export function pace(turns: readonly PacingTurn[], stage: Stage, includeDsa: boolean): Pacing {
-  const budget = budgets(includeDsa)[stage];
+export function pace(
+  turns: readonly PacingTurn[],
+  stage: Stage,
+  includeDsa: boolean,
+  minutes?: PracticeMinutes | null,
+): Pacing {
+  const budget = budgets(includeDsa, minutes)[stage];
   const answered = turns.filter((t) => t.speaker === 'CANDIDATE').length;
   const asked = turns.filter((t) => t.speaker === 'INTERVIEWER' && t.stage === stage);
   const mainAsked = asked.filter((t) => MAIN_KINDS.has(t.kind)).length;
@@ -89,7 +136,8 @@ export function pace(turns: readonly PacingTurn[], stage: Stage, includeDsa: boo
   const canAskNew = mainAsked < budget.main;
   const canAdvance = !canAskNew;
   const mustAdvance = !canFollowUp && !canAskNew;
-  const mustClose = answered >= MAX_ANSWERS || (stage === 'WRAP_UP' && mustAdvance);
+  const limit = maxAnswers(minutes);
+  const mustClose = answered >= limit || (stage === 'WRAP_UP' && mustAdvance);
 
   const head =
     `Current stage: ${stage}. Main questions asked in this stage: ${mainAsked} of ${budget.main}; ` +
@@ -99,7 +147,7 @@ export function pace(turns: readonly PacingTurn[], stage: Stage, includeDsa: boo
   let directive: string;
   if (mustClose) {
     directive =
-      answered >= MAX_ANSWERS
+      answered >= limit
         ? `${head} Time is up: close the interview now (kind CLOSING, stage ${stage}) with a short, warm goodbye that says the feedback is coming.`
         : `${head} Close the interview now (kind CLOSING, stage WRAP_UP): briefly answer anything they just asked, then say goodbye and that the feedback is coming.`;
   } else if (stage === 'WRAP_UP') {
@@ -120,7 +168,7 @@ export function pace(turns: readonly PacingTurn[], stage: Stage, includeDsa: boo
           : `the next main question (kind NEW_QUESTION, stage ${stage})`,
       );
     }
-    const after = nextStage(stage);
+    const after = nextStage(stage, minutes);
     if (canAdvance && after) options.push(`moving on to ${STAGE_ENTRY[after]}`);
     directive = mustAdvance
       ? `${head} This stage is done: move on now to ${after ? STAGE_ENTRY[after] : 'the close'}.`
@@ -138,6 +186,7 @@ export function pace(turns: readonly PacingTurn[], stage: Stage, includeDsa: boo
     canAskNew,
     canAdvance,
     mustAdvance,
+    next: nextStage(stage, minutes),
     mustClose,
     directive,
   };
@@ -175,10 +224,12 @@ export function settle(pacing: Pacing, proposed: ProposedTurn): SettledTurn {
   }
 
   const index = (s: Stage) => STAGES.indexOf(s);
-  const ceiling = nextStage(current) ?? current;
+  const ceiling = pacing.next ?? current;
   let stage = proposed.stage;
   if (index(stage) < index(current)) stage = current;
   if (index(stage) > index(ceiling)) stage = ceiling;
+  // A stage this length skips (a 5-minute interview's coding) is the next one it runs.
+  if (stage !== current && stage !== ceiling) stage = ceiling;
 
   // Ending is the wrap-up's to do; earlier, the coding round may end it too.
   if (proposed.kind === 'CLOSING' && (current === 'WRAP_UP' || current === 'CODING')) {

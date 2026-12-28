@@ -2,6 +2,7 @@ import {
   Inject,
   Injectable,
   Logger,
+  Optional,
   type OnApplicationBootstrap,
   type OnModuleDestroy,
 } from '@nestjs/common';
@@ -32,7 +33,9 @@ import {
   type DeliverySummary,
   type MockOptions,
 } from '../domain/delivery.js';
-import { STAGES, pace, settle, type Stage } from '../domain/mock-pacing.js';
+import { pace, settle, stagesFor, type Stage } from '../domain/mock-pacing.js';
+
+import { WeakAnswersService } from './weak-answers.service.js';
 
 import {
   NoUserAiError,
@@ -172,6 +175,8 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
     private readonly push: PushService,
     private readonly fallback: AiFallbackService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    // A report's answers under 6 go to Learn's Review (docs/mock-interview.md).
+    @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -436,6 +441,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         })),
         stage,
         prep.includeDsa,
+        interview.mode === 'VOICE' ? optionsOf(interview.options).minutes : null,
       );
 
       let output;
@@ -593,6 +599,10 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         `Mock interview ${id} report ready (${cleaned.overallScore}/10 via ${source})`,
       );
       this.announce(userId, id, cleaned);
+      await this.weak?.send(
+        userId,
+        cleaned.questions.map((q) => ({ topic: null, question: q.question, score: q.score })),
+      );
     } catch (error) {
       const message =
         error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 500);
@@ -674,7 +684,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       options,
       status: interview.status,
       stage: interview.stage as Stage,
-      stages: [...STAGES],
+      stages: stagesFor(options?.minutes ?? null),
       awaitingReply: interview.status === 'IN_PROGRESS' && last?.speaker === 'CANDIDATE',
       replying: this.replying.has(interview.id),
       aiSource: (interview.aiSource as UserAiSource | null) ?? null,

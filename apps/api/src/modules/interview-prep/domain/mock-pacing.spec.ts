@@ -1,4 +1,12 @@
-import { MAX_ANSWERS, pace, settle, type PacingTurn, type Stage } from './mock-pacing.js';
+import {
+  MAX_ANSWERS,
+  maxAnswers,
+  pace,
+  settle,
+  stagesFor,
+  type PacingTurn,
+  type Stage,
+} from './mock-pacing.js';
 
 const asked = (stage: Stage, kind: string): PacingTurn => ({ speaker: 'INTERVIEWER', stage, kind });
 const answer = (stage: Stage): PacingTurn => ({ speaker: 'CANDIDATE', stage, kind: 'ANSWER' });
@@ -98,6 +106,54 @@ describe('mock interview pacing', () => {
         closing: true,
         forcedClose: false,
       });
+    });
+  });
+
+  describe("the Practice hub's length", () => {
+    it('a 5-minute interview has no coding, fewer questions and closes after 6 answers', () => {
+      expect(stagesFor(5)).toEqual(['INTRO', 'TECHNICAL', 'WRAP_UP']);
+      expect(stagesFor(15)).toEqual(['INTRO', 'TECHNICAL', 'CODING', 'WRAP_UP']);
+      expect(stagesFor(null)).toEqual(['INTRO', 'TECHNICAL', 'CODING', 'WRAP_UP']);
+      expect(maxAnswers(5)).toBe(6);
+      expect(maxAnswers(15)).toBe(15);
+      expect(maxAnswers(30)).toBe(MAX_ANSWERS);
+
+      // The intro has no follow-ups: move on at once.
+      const intro = pace([asked('INTRO', 'OPENING'), answer('INTRO')], 'INTRO', false, 5);
+      expect(intro.mustAdvance).toBe(true);
+
+      // After two technical questions, the next stage is the wrap-up, not coding.
+      const tech = pace(
+        [
+          asked('INTRO', 'OPENING'),
+          answer('INTRO'),
+          asked('TECHNICAL', 'NEW_QUESTION'),
+          answer('TECHNICAL'),
+          asked('TECHNICAL', 'NEW_QUESTION'),
+          answer('TECHNICAL'),
+          asked('TECHNICAL', 'FOLLOW_UP'),
+          answer('TECHNICAL'),
+        ],
+        'TECHNICAL',
+        false,
+        5,
+      );
+      expect(tech.mustAdvance).toBe(true);
+      expect(tech.next).toBe('WRAP_UP');
+      expect(tech.directive).toMatch(/wrap-up/);
+      expect(settle(tech, { kind: 'CODING', stage: 'CODING', hasProblem: true })).toEqual({
+        kind: 'NEW_QUESTION',
+        stage: 'WRAP_UP',
+        closing: false,
+        forcedClose: false,
+      });
+    });
+
+    it('a 15-minute interview asks three technical questions with one follow-up each', () => {
+      const turns = [asked('TECHNICAL', 'NEW_QUESTION'), answer('TECHNICAL')];
+      const p = pace(turns, 'TECHNICAL', false, 15);
+      expect(p.mainBudget).toBe(3);
+      expect(p.followUpBudget).toBe(1);
     });
   });
 });

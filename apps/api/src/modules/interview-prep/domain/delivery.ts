@@ -96,6 +96,14 @@ export const mockOptionsSchema = z
     camera: z.boolean().default(true),
     /** A recording kept on this computer only. */
     recording: z.boolean().default(false),
+    /**
+     * The Practice hub's "How long?": 5, 15 or 30 minutes sets how many
+     * questions the interviewer asks (`mock-pacing.ts`). Null is the full interview.
+     */
+    minutes: z
+      .union([z.literal(5), z.literal(15), z.literal(30)])
+      .nullable()
+      .default(null),
   })
   .strict();
 
