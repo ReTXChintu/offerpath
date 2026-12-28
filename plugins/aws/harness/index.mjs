@@ -199,6 +199,7 @@ export async function check({ step, code, workDir, root, content }) {
 
   const fmt = (args) => args.map((a) => (typeof a === 'string' ? a : show(a))).join(' ');
   for (const level of ['log', 'info', 'warn', 'error', 'debug']) {
+    // eslint-disable-next-line no-console -- the learner's console output is captured for the output panel
     console[level] = (...args) => {
       logs.push((level === 'log' || level === 'info' ? '' : `[${level}] `) + hidePaths(fmt(args), workDir));
       if (logs.length > 500) logs.shift();

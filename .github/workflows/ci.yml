@@ -67,14 +67,19 @@ jobs:
       - run: pnpm lint
       - run: pnpm test
       - run: pnpm build
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python) run in the Node helper
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS) run in the Node helper
       # against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
+      # The AWS plugin needs an AWS emulator, which CI doesn't have: plugins:verify skips it
+      # with a note; this tests its endpoint setting and the unreachable message.
+      - name: Learn's AWS harness (endpoint setting, no emulator)
+        if: matrix.node == 22
+        run: node --test plugins/aws/deps/harness.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs
