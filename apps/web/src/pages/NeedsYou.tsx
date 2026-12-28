@@ -2,124 +2,23 @@ import {
   AGENT_STATE_LABELS,
   ErrorBanner,
   isAgentRunning,
+  ReviewQueuePage,
   useAgentStatus,
-  useApplications,
-  useHuntNavigator,
   useStartJobHunt,
   useStopJobHunt,
-  type ApplicationListItem,
-  type ApplicationStatus,
 } from '@offerpath/hunt';
-import { Button, EmptyState, PageHeader, Panel, StatusPill } from '@offerpath/ui';
-
-const GROUPS: { status: ApplicationStatus; title: string; action: string; hint: string }[] = [
-  {
-    status: 'READY_FOR_REVIEW',
-    title: 'Ready to approve',
-    action: 'Review',
-    hint: 'Prepared and waiting for your yes. Nothing is sent without it.',
-  },
-  {
-    status: 'WAITING_FOR_USER',
-    title: 'Questions to answer',
-    action: 'Answer',
-    hint: 'The form asked something only you can answer.',
-  },
-  {
-    status: 'MANUAL_ACTION_REQUIRED',
-    title: 'A step for you',
-    action: 'Open',
-    hint: 'A login, a CAPTCHA or an email the agent could not do itself.',
-  },
-];
+import { Button, Panel, StatusPill } from '@offerpath/ui';
 
 /**
- * The hunt's "Needs you" (plan 5.3): approvals and questions, and the
- * desktop's agent started or stopped from here. Every action is a request to
- * the desktop, which runs it through the same approval-gated code as its own
- * buttons.
+ * Hunt remote's first page: the same Review queue as the desktop, as a
+ * remote control (change 2). Approving, rejecting and answering a new form
+ * question are requests the desktop runs through its own approval-gated
+ * commands; what only the desktop can do (editing the CV, the receipt's
+ * screenshot, auto-apply rules) says so with a SurfaceNotice. The desktop's
+ * agent is started or stopped from the side column.
  */
 export function NeedsYouPage() {
-  const applications = useApplications();
-  const nav = useHuntNavigator();
-  const items = applications.data ?? [];
-
-  const groups = GROUPS.map((g) => ({
-    ...g,
-    items: items
-      .filter((i) => i.application.status === g.status)
-      .sort((a, b) => b.application.updatedAt.localeCompare(a.application.updatedAt)),
-  }));
-  const total = groups.reduce((n, g) => n + g.items.length, 0);
-
-  return (
-    <div>
-      <PageHeader
-        eyebrow="Hunt"
-        title="Needs you"
-        subtitle="Approvals and questions from the hunt your desktop runs."
-      />
-      <ErrorBanner error={applications.error} onRetry={() => void applications.refetch()} />
-      <div className="today-grid">
-        <div className="col g5" style={{ minWidth: 0 }}>
-          {applications.isLoading ? null : total === 0 ? (
-            <EmptyState
-              icon="checkCircle"
-              title="Nothing needs you"
-              description="When the hunt prepares an application or hits a question, it waits here."
-            />
-          ) : (
-            groups
-              .filter((g) => g.items.length > 0)
-              .map((g) => (
-                <Panel key={g.status} title={`${g.title} · ${g.items.length}`}>
-                  <div className="t-caption mb2">{g.hint}</div>
-                  {g.items.map((item) => (
-                    <Row
-                      key={item.application.id}
-                      item={item}
-                      action={g.action}
-                      onOpen={() =>
-                        nav.navigate({ to: 'application', applicationId: item.application.id })
-                      }
-                    />
-                  ))}
-                </Panel>
-              ))
-          )}
-        </div>
-        <DesktopActions />
-      </div>
-    </div>
-  );
-}
-
-function Row({
-  item,
-  action,
-  onOpen,
-}: {
-  item: ApplicationListItem;
-  action: string;
-  onOpen: () => void;
-}) {
-  const questions = item.application.pendingQuestions?.length ?? 0;
-  return (
-    <div className="today-row">
-      <div style={{ minWidth: 0 }}>
-        <div className="t-h4" style={{ fontSize: 13.5 }}>
-          {item.job.title}
-        </div>
-        <div className="t-caption">
-          {item.job.company}
-          {questions > 0 ? ` · ${questions} ${questions === 1 ? 'question' : 'questions'}` : ''}
-        </div>
-      </div>
-      <Button size="sm" variant={action === 'Review' ? 'primary' : 'secondary'} onClick={onOpen}>
-        {action}
-      </Button>
-    </div>
-  );
+  return <ReviewQueuePage surface="web" aside={<DesktopActions />} />;
 }
 
 /** Start a job hunt / Company careers / Stop, on the desktop. */

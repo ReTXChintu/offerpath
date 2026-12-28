@@ -252,6 +252,17 @@ export const useTextFile = (path: string | null | undefined) => {
     staleTime: 60_000,
   });
 };
+/** An application's receipt screenshot as a `data:` URL; only the desktop has it. */
+export const useReceiptImage = (path: string | null | undefined, enabled = true) => {
+  const invoke = useInvoke();
+  return useQuery({
+    queryKey: ['receipt', path ?? ''],
+    queryFn: () => invoke('read_receipt_image', { path: path ?? '' }),
+    enabled: !!path && enabled,
+    staleTime: Infinity,
+    retry: false,
+  });
+};
 export const useServerInfo = () => {
   const invoke = useInvoke();
   return useQuery({

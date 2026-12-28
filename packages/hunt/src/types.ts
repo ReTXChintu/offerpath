@@ -401,6 +401,11 @@ export interface Application {
   appliedAt: string | null;
   failureReason: string | null;
   evidence: string | null;
+  /**
+   * The receipt: a screenshot of the page that showed the confirmation, on
+   * the desktop (`read_receipt_image` shows it). Absent before the run sent it.
+   */
+  evidenceScreenshot?: string | null;
   claudeSessionId: string | null;
   runId: string | null;
   manualCompleted: boolean;
