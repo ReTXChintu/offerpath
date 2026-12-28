@@ -1479,6 +1479,8 @@ model DailyPlan {
   startedAt      DateTime?
   /// Counts at the time of the last look, for history.
   summary        Json      @default("{}")
+  /// "Start my day": done and skipped steps and the one playing (`DayProgress`).
+  progress       Json      @default("{}")
   createdAt      DateTime  @default(now())
   updatedAt      DateTime  @updatedAt
 
