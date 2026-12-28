@@ -1,0 +1,1 @@
+The blog post page from lesson 3 (`app/exercises/07-dynamic-routes/[slug]/page.tsx`) shows "Post not found" with status 200 for an unknown slug. Make an unknown slug a real **404**: call `notFound()` there, and fill in `[slug]/not-found.tsx` so it renders `<h1>No such post</h1>`. Known posts must still work.

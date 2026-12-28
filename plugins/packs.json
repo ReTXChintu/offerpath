@@ -138,9 +138,9 @@
       "builds": {
         "win32-x64": {
           "file": "nextjs-deps-1.0.0-node22-win32-x64.tar.gz",
-          "sha256": "524292433cb113f8d3d5ac3ae1a23e10cf766d571f9ed62e6f6983b7568c8074",
-          "size": 105242211,
-          "installedSize": 390791581
+          "sha256": "f480e57c04eff68c3a416917e1a97d8e09d1948fedeece1a878149f2892b7a33",
+          "size": 101669337,
+          "installedSize": 381540646
         }
       }
     }

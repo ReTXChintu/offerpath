@@ -172,14 +172,39 @@ const one = (id, label, message) => ({
   output: [{ type: 'text', tone: 'error', text: message }],
 });
 
-/** Dev server lines worth showing: errors and warnings, not the request log. */
-function interesting(lines, hide) {
-  return lines
+/** Dev server lines worth showing: errors and warnings, not the request log; a repeated error once. */
+export function interesting(lines, hide) {
+  const kept = lines
     .map((l) => hide(l.replace(/\x1b\[[0-9;]*m/g, '')).replace(/(\.\/)?\bworkspace\//g, ''))
     .filter((l) => !/^\s*(GET|POST|HEAD|PUT|PATCH|DELETE) \/.* in \d/.test(l))
     .filter((l) => !/^\s*(✓|○|▲|- (Local|Network|Environments|Experiments):|\[offerpath\])/.test(l))
-    .filter((l) => !/offerpath-sync/.test(l))
+    .filter((l) => !/offerpath-sync/.test(l));
+  const blocks = [];
+  for (const l of kept) {
+    if (/^\s*⨯/.test(l) || !blocks.length) blocks.push([l]);
+    else blocks[blocks.length - 1].push(l);
+  }
+  const seen = new Set();
+  return blocks
+    .filter((b) => {
+      const key = b.join('\n');
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    })
+    .flat()
     .slice(-60);
+}
+
+/** The first build error in the dev server's output ("file, line N: message"), or null. */
+export function buildError(lines) {
+  for (let i = 0; i < lines.length; i++) {
+    const at = /^\s*⨯ (\S+\.(?:tsx?|jsx?|mjs|css)):(\d+):\d+/.exec(lines[i]);
+    if (!at) continue;
+    const msg = lines.slice(i + 1, i + 4).find((l) => /^\s*(Error|SyntaxError|TypeError):|^\s*\S.*(failed|Expected|Unexpected|not found|must be)/i.test(l));
+    return `${at[1]}, line ${at[2]}: ${(msg ?? 'the file does not compile').trim().replace(/^Error:\s*/, '')}`;
+  }
+  return null;
 }
 
 /** Runs the step's checks against the learner's files and the dev server. */
@@ -389,7 +414,8 @@ export async function check({ step, code, content, services, workDir }) {
     });
   const pages = opened.filter((u) => !u.includes(SYNC_PATH)).slice(0, 6);
   if (pages.length) output.push({ type: 'text', tone: 'info', text: `Pages the checks opened:\n${pages.join('\n')}` });
-  if (t.results.some((r) => !r.ok)) {
+  let checks = t.results;
+  if (checks.some((r) => !r.ok)) {
     const logs = [];
     for (const [app, info] of [['main', main], ['cache-lab', cacheLab]]) {
       if (!info) continue;
@@ -401,6 +427,9 @@ export async function check({ step, code, content, services, workDir }) {
       }
     }
     if (logs.length) output.push({ type: 'logs', lines: logs });
+    // A build error turns every page into a 500: say so first, with the file and line.
+    const error = buildError(logs);
+    if (error) checks = [{ id: 'build', label: 'Your code compiles', ok: false, message: error }, ...checks];
   }
-  return { checks: t.results, output };
+  return { checks, output };
 }

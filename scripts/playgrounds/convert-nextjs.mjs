@@ -21,13 +21,23 @@
 // lesson.md, checks.js, variants/ and questions.md are written by hand and
 // left alone.
 /* eslint-disable no-console -- a command-line script */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 
 import { REPO, WORKSPACE } from './shared.mjs';
 
 const args = process.argv.slice(2);
-const source = args.find((a) => !a.startsWith('--')) ?? join(WORKSPACE, 'interview-lab', 'playgrounds', 'nextjs');
+const source =
+  args.find((a) => !a.startsWith('--')) ??
+  join(WORKSPACE, 'interview-lab', 'playgrounds', 'nextjs');
 const target = join(REPO, 'plugins', 'nextjs');
 const project = join(target, 'project');
 const withProject = args.includes('--project') || !existsSync(project);
@@ -51,7 +61,8 @@ function listFiles(dir, base = dir) {
 }
 
 /** The playground calls its exercises "Lesson N"; the plugin's lessons are numbered differently. */
-const renumber = (text) => text.replace(/\bLesson (\d+)\b/g, 'Exercise $1').replace(/\blesson (\d+)\b/g, 'exercise $1');
+const renumber = (text) =>
+  text.replace(/\bLesson (\d+)\b/g, 'Exercise $1').replace(/\blesson (\d+)\b/g, 'exercise $1');
 
 // ---------------------------------------------------------------- the template
 
@@ -226,7 +237,10 @@ function buildProject() {
   const layout = join(project, 'cache-lab', 'app', 'layout.tsx');
   writeFileSync(
     layout,
-    readFileSync(layout, 'utf8').replace(/\{" "\}\s*<a href="http:\/\/127\.0\.0\.1:4700\/learn\/17">[^<]*<\/a>/, ''),
+    readFileSync(layout, 'utf8').replace(
+      /\{" "\}\s*<a href="http:\/\/127\.0\.0\.1:4700\/learn\/17">[^<]*<\/a>/,
+      '',
+    ),
   );
   console.log(`nextjs: wrote the project template (${listFiles(project).length} files).`);
 }
@@ -241,7 +255,6 @@ const T = { template: true };
 const S = { solution: true };
 /** The playground's solution of another path. */
 const sol = (path) => ({ solution: path });
-
 
 const PROXY_HEAD = `import { NextResponse, type NextRequest } from "next/server";
 
@@ -295,8 +308,16 @@ export const config = {
 
 const STEPS = {
   '01-app-router/steps/01-pages': [
-    ['app/exercises/01-routing/about/page.tsx', stub('// TODO: export a default component that renders the heading "About us".'), S],
-    ['app/exercises/01-routing/about/team/page.tsx', stub('// TODO: export a default component that renders the heading "Our team".'), S],
+    [
+      'app/exercises/01-routing/about/page.tsx',
+      stub('// TODO: export a default component that renders the heading "About us".'),
+      S,
+    ],
+    [
+      'app/exercises/01-routing/about/team/page.tsx',
+      stub('// TODO: export a default component that renders the heading "Our team".'),
+      S,
+    ],
   ],
   '01-app-router/steps/02-layout': [['app/exercises/02-layouts/layout.tsx', T, S]],
   '01-app-router/steps/03-template': [
@@ -314,7 +335,9 @@ const STEPS = {
     ['app/exercises/04-server-client/LikeButton.tsx', T, S],
     ['app/exercises/04-server-client/page.tsx', T, S],
   ],
-  '02-server-client/steps/02-children-pattern': [['app/exercises/05-composition/Collapsible.tsx', T, S]],
+  '02-server-client/steps/02-children-pattern': [
+    ['app/exercises/05-composition/Collapsible.tsx', T, S],
+  ],
   '03-data-and-params/steps/01-parallel-fetch': [['app/exercises/06-data-fetching/page.tsx', T, S]],
   '03-data-and-params/steps/02-dynamic-segments': [
     ['app/exercises/07-dynamic-routes/[slug]/page.tsx', T, S],
@@ -324,7 +347,9 @@ const STEPS = {
   '04-loading-and-errors/steps/01-loading-suspense': [
     [
       'app/exercises/09-loading/loading.tsx',
-      stub('// TODO: show "Loading dashboard..." while the page loads.\nexport default function Loading() {\n  return null;\n}'),
+      stub(
+        '// TODO: show "Loading dashboard..." while the page loads.\nexport default function Loading() {\n  return null;\n}',
+      ),
       S,
     ],
     ['app/exercises/09-loading/page.tsx', T, S],
@@ -333,7 +358,9 @@ const STEPS = {
     ['app/exercises/10-errors/notes/[id]/page.tsx', T, S],
     [
       'app/exercises/10-errors/notes/[id]/not-found.tsx',
-      stub('// TODO: the 404 page for a note: a heading "Note not found".\nexport default function NoteNotFound() {\n  return null;\n}'),
+      stub(
+        '// TODO: the 404 page for a note: a heading "Note not found".\nexport default function NoteNotFound() {\n  return null;\n}',
+      ),
       S,
     ],
   ],
@@ -357,8 +384,12 @@ const STEPS = {
       S,
     ],
   ],
-  '06-handlers-and-actions/steps/01-route-handlers': [['app/exercises/13-route-handlers/api/notes/route.ts', T, S]],
-  '06-handlers-and-actions/steps/02-route-params': [['app/exercises/13-route-handlers/api/notes/[id]/route.ts', T, S]],
+  '06-handlers-and-actions/steps/01-route-handlers': [
+    ['app/exercises/13-route-handlers/api/notes/route.ts', T, S],
+  ],
+  '06-handlers-and-actions/steps/02-route-params': [
+    ['app/exercises/13-route-handlers/api/notes/[id]/route.ts', T, S],
+  ],
   '06-handlers-and-actions/steps/03-server-action': [
     ['app/exercises/14-server-actions/actions.ts', T, S],
     ['app/exercises/14-server-actions/page.tsx', T, S],
@@ -393,7 +424,9 @@ const STEPS = {
     ['app/exercises/24-modal/layout.tsx', T, S],
     [
       'app/exercises/24-modal/@modal/(.)photo/[id]/page.tsx',
-      stub('// TODO: the modal version of a photo page (see the task).\nexport default function PhotoModal() {\n  return null;\n}'),
+      stub(
+        '// TODO: the modal version of a photo page (see the task).\nexport default function PhotoModal() {\n  return null;\n}',
+      ),
       S,
     ],
   ],
@@ -404,7 +437,9 @@ const STEPS = {
     ['app/exercises/27-final/jobs/actions.ts', T, S],
     ['app/exercises/27-final/jobs/new/NewJobForm.tsx', T, S],
   ],
-  '11-project/steps/04-admin-gate': [['proxy.ts', stub(PROXY_18.trimEnd()), stub(PROXY_FULL.trimEnd())]],
+  '11-project/steps/04-admin-gate': [
+    ['proxy.ts', stub(PROXY_18.trimEnd()), stub(PROXY_FULL.trimEnd())],
+  ],
 };
 
 function fileText(path, spec) {
@@ -418,7 +453,8 @@ function fileText(path, spec) {
   return renumber(read(`solutions/${from}`));
 }
 
-const buffer = (files) => files.map(({ path, text }) => `// ==== file: ${path} ====\n${text.trimEnd()}\n`).join('\n');
+const buffer = (files) =>
+  files.map(({ path, text }) => `// ==== file: ${path} ====\n${text.trimEnd()}\n`).join('\n');
 
 if (withProject) buildProject();
 
