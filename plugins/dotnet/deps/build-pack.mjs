@@ -24,7 +24,8 @@ function runnerSource() {
     const candidate = join(dir, 'plugins', 'dotnet', 'runner-src');
     if (existsSync(join(candidate, 'Runner.csproj'))) return candidate;
     const up = dirname(dir);
-    if (up === dir) throw new Error('Could not find plugins/dotnet/runner-src from ' + process.cwd());
+    if (up === dir)
+      throw new Error('Could not find plugins/dotnet/runner-src from ' + process.cwd());
     dir = up;
   }
 }
@@ -46,7 +47,8 @@ try {
 } catch {
   throw new Error('Building the .NET pack needs the .NET 8 SDK (`dotnet` was not found on PATH).');
 }
-if (!/^8\./m.test(sdks)) throw new Error(`Building the .NET pack needs a .NET 8 SDK; dotnet --list-sdks shows:\n${sdks}`);
+if (!/^8\./m.test(sdks))
+  throw new Error(`Building the .NET pack needs a .NET 8 SDK; dotnet --list-sdks shows:\n${sdks}`);
 
 const build = join(process.cwd(), 'runner-build');
 const out = join(process.cwd(), 'pack-data', 'runner');
@@ -61,7 +63,9 @@ cpSync(source, build, {
 rmSync(join(build, 'global.json'), { force: true });
 
 const started = Date.now();
-console.log(`dotnet: publishing the C# runner for ${rid} (ReadyToRun; the first build restores NuGet packages)…`);
+console.log(
+  `dotnet: publishing the C# runner for ${rid} (ReadyToRun; the first build restores NuGet packages)…`,
+);
 execFileSync(
   'dotnet',
   [
@@ -91,9 +95,25 @@ function dirSize(dir) {
   }
   return total;
 }
-const sdk = sdks.split('\n').filter((l) => /^8\./.test(l)).at(-1)?.split(' ')[0];
+const sdk = sdks
+  .split('\n')
+  .filter((l) => /^8\./.test(l))
+  .at(-1)
+  ?.split(' ')[0];
 writeFileSync(
   join(process.cwd(), 'pack-data', 'runner.json'),
-  JSON.stringify({ rid, sdk, readyToRun: true, size: dirSize(out), builtIn: `${Math.round((Date.now() - started) / 1000)} s` }, null, 2) + '\n',
+  JSON.stringify(
+    {
+      rid,
+      sdk,
+      readyToRun: true,
+      size: dirSize(out),
+      builtIn: `${Math.round((Date.now() - started) / 1000)} s`,
+    },
+    null,
+    2,
+  ) + '\n',
 );
-console.log(`dotnet: runner published to pack-data/runner/ (${(dirSize(out) / 1e6).toFixed(1)} MB) in ${Math.round((Date.now() - started) / 1000)} s.`);
+console.log(
+  `dotnet: runner published to pack-data/runner/ (${(dirSize(out) / 1e6).toFixed(1)} MB) in ${Math.round((Date.now() - started) / 1000)} s.`,
+);

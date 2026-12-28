@@ -45,7 +45,15 @@ export const DEFAULT_INSTALLED = ['missions', 'sql', 'graphql', 'javascript', 't
 /** Always installed and can't be removed: Today's daily mission relies on it. */
 export const REQUIRED = ['missions'];
 /** Folders in a plugin that are not plugin files: sources, the dependency pack, work folders. */
-const SKIP = new Set(['lib-src', 'node_modules', 'deps', 'pack-data', 'runs', 'workspace', 'runner-src']);
+const SKIP = new Set([
+  'lib-src',
+  'node_modules',
+  'deps',
+  'pack-data',
+  'runs',
+  'workspace',
+  'runner-src',
+]);
 /** Files at a plugin's top that stay on this computer (its settings, e.g. the AWS emulator endpoint). */
 const SKIP_TOP = new Set(['settings.json']);
 

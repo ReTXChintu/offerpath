@@ -44,7 +44,13 @@ export function findDotnet(env = process.env) {
     ...(env.PATH ?? env.Path ?? '').split(delimiter),
     ...(process.platform === 'win32'
       ? [join(env.ProgramFiles ?? 'C:\\Program Files', 'dotnet')]
-      : ['/usr/local/share/dotnet', '/opt/homebrew/bin', '/usr/share/dotnet', '/usr/lib/dotnet', '/snap/bin']),
+      : [
+          '/usr/local/share/dotnet',
+          '/opt/homebrew/bin',
+          '/usr/share/dotnet',
+          '/usr/lib/dotnet',
+          '/snap/bin',
+        ]),
     env.HOME && join(env.HOME, '.dotnet'),
     env.USERPROFILE && join(env.USERPROFILE, '.dotnet'),
   ].filter(Boolean);
@@ -94,7 +100,17 @@ export class Runner {
       mkdirSync(this.workDir, { recursive: true });
       const tmp = join(this.workDir, 'tmp');
       mkdirSync(tmp, { recursive: true });
-      const keep = ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'COMSPEC', 'PATHEXT', 'LANG', 'DOTNET_ROOT'];
+      const keep = [
+        'PATH',
+        'Path',
+        'SystemRoot',
+        'SYSTEMROOT',
+        'windir',
+        'COMSPEC',
+        'PATHEXT',
+        'LANG',
+        'DOTNET_ROOT',
+      ];
       const env = {};
       for (const k of keep) if (this.env[k] !== undefined) env[k] = this.env[k];
       const proc = spawn(dotnet, [this.dll], {
@@ -124,7 +140,12 @@ export class Runner {
       const timer = setTimeout(() => {
         if (isReady) return;
         this.kill(proc);
-        reject(new FriendlyError('slow-start', `The .NET runner did not start in ${START_LIMIT_MS / 1000} seconds.`));
+        reject(
+          new FriendlyError(
+            'slow-start',
+            `The .NET runner did not start in ${START_LIMIT_MS / 1000} seconds.`,
+          ),
+        );
       }, START_LIMIT_MS);
       proc.on('error', (e) => {
         clearTimeout(timer);
@@ -281,7 +302,9 @@ export async function createSupervisor({ root, env = process.env, dll } = {}) {
     return next;
   };
   const describe = (e) =>
-    e instanceof FriendlyError ? { error: e.code, message: e.message } : { error: 'crash', message: String(e?.message ?? e) };
+    e instanceof FriendlyError
+      ? { error: e.code, message: e.message }
+      : { error: 'crash', message: String(e?.message ?? e) };
 
   const server = http.createServer((req, res) => {
     let gone = false;
@@ -317,7 +340,8 @@ export async function createSupervisor({ root, env = process.env, dll } = {}) {
         );
       } else if (req.url === '/run') {
         enqueue(
-          () => runner.send(msg.job, Math.min(Math.max(msg.limitMs ?? HARD_LIMIT_MS, 1000), 60_000)),
+          () =>
+            runner.send(msg.job, Math.min(Math.max(msg.limitMs ?? HARD_LIMIT_MS, 1000), 60_000)),
           () => gone,
         ).then(
           (r) => reply(r),

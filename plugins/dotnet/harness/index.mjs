@@ -105,8 +105,13 @@ export function buildJob(step, code) {
       const file = m.file ?? Object.keys(sources)[0];
       const original = sources[file];
       if (original === undefined) throw new Error(`Mutant ${m.id}: the step has no ${file}.`);
-      if (!original.includes(m.find)) throw new Error(`Mutant ${m.id}: "${m.find}" is not in ${file}.`);
-      return { id: m.id, message: m.message, sources: { ...sources, [file]: original.replace(m.find, m.replace) } };
+      if (!original.includes(m.find))
+        throw new Error(`Mutant ${m.id}: "${m.find}" is not in ${file}.`);
+      return {
+        id: m.id,
+        message: m.message,
+        sources: { ...sources, [file]: original.replace(m.find, m.replace) },
+      };
     });
   }
   return job;
@@ -116,7 +121,11 @@ function compileLines(r) {
   const out = [];
   for (const [i, e] of (r.compileErrors ?? []).slice(0, 6).entries()) {
     const where = e.file === FILE ? `your code, line ${e.line}` : `${e.file}, line ${e.line}`;
-    out.push(line(`compile-${i + 1}`, 'Your code compiles', false, { message: `${e.id}: ${e.message} (${where})` }));
+    out.push(
+      line(`compile-${i + 1}`, 'Your code compiles', false, {
+        message: `${e.id}: ${e.message} (${where})`,
+      }),
+    );
   }
   if (!out.length && r.error)
     out.push(line('fits', 'Your code fits the checks', false, { message: yours(r.error) }));
@@ -141,8 +150,8 @@ function checkLines(r) {
   return (r.checks ?? []).map((c, i) =>
     line(slug(c.name, i), c.name, c.ok === true, {
       ...(c.ok ? {} : { message: yours(c.message) }),
-      ...(c.expected != null && !c.ok ? { expected: c.expected } : {}),
-      ...(c.got != null && !c.ok ? { got: c.got } : {}),
+      ...(c.expected !== undefined && c.expected !== null && !c.ok ? { expected: c.expected } : {}),
+      ...(c.got !== undefined && c.got !== null && !c.ok ? { got: c.got } : {}),
     }),
   );
 }
@@ -154,7 +163,8 @@ function testLines(r, job) {
   if (!main.total)
     out.push(
       line('tests', 'Your tests run', false, {
-        message: 'No tests found. Mark each test method with [Fact] or [Theory] (or [Test] for NUnit) and make it public.',
+        message:
+          'No tests found. Mark each test method with [Fact] or [Theory] (or [Test] for NUnit) and make it public.',
       }),
     );
   else if (failed.length)
@@ -211,15 +221,25 @@ export async function check(job) {
   const answer = await call(job.services, '/run', { job: runnerJob }, 90_000);
   if (answer.error === 'no-dotnet') return one('dotnet', 'The .NET 8 SDK is installed', NEEDS_SDK);
   if (answer.error) return one('runner', 'The .NET runner starts', answer.message);
-  if (answer.stopped) return one('stopped', 'Your code finishes in time', answer.stopped, { stopped: true });
+  if (answer.stopped)
+    return one('stopped', 'Your code finishes in time', answer.stopped, { stopped: true });
   if (answer.crashed) return one('crash', 'Your code runs', answer.crashed);
   const r = answer.result ?? {};
   const rules = ruleLines(step, code);
   const compile = compileLines(r);
   if (compile.length) return { checks: [...compile, ...rules], output: outputOf(r) };
-  if (r.error && !r.checks && !r.main) return { checks: [line('runs', 'Your code runs', false, { message: yours(r.error) }), ...rules], output: outputOf(r) };
+  if (r.error && !r.checks && !r.main)
+    return {
+      checks: [line('runs', 'Your code runs', false, { message: yours(r.error) }), ...rules],
+      output: outputOf(r),
+    };
   const lines = runnerJob.kind === 'tests' ? testLines(r, runnerJob) : checkLines(r);
-  if (!lines.length) lines.push(line('checks', 'The checks run', false, { message: 'No checks ran.' }));
+  if (!lines.length)
+    lines.push(line('checks', 'The checks run', false, { message: 'No checks ran.' }));
   const stopped = lines.some((l) => /^Stopped after/.test(l.message ?? ''));
-  return { checks: [...lines, ...rules], output: outputOf(r), ...(stopped ? { stopped: true } : {}) };
+  return {
+    checks: [...lines, ...rules],
+    output: outputOf(r),
+    ...(stopped ? { stopped: true } : {}),
+  };
 }

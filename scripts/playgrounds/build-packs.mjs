@@ -37,7 +37,9 @@ const args = process.argv.slice(2);
 const ids = args.filter((a) => !a.startsWith('--'));
 const install = args.includes('--install');
 const keep = args.includes('--keep');
-const only = ids.length ? ids : ['rest', 'testing', 'orm', 'node', 'react', 'mongodb', 'docker', 'git', 'python', 'dotnet'];
+const only = ids.length
+  ? ids
+  : ['rest', 'testing', 'orm', 'node', 'react', 'mongodb', 'docker', 'git', 'python', 'dotnet'];
 
 const pin = JSON.parse(readFileSync(join(REPO, 'plugins', 'runtime-node.json'), 'utf8'));
 export const platform = `${process.platform}-${process.arch}`;
