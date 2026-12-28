@@ -71,7 +71,7 @@ jobs:
       # dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker --install
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs
