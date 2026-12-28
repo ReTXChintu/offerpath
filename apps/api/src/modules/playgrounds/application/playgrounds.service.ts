@@ -14,6 +14,7 @@ import {
   todaysDaily,
   computeStreak,
   matchSkill,
+  normalizeSkill,
   firstReview,
   nextReview,
   planUpdate,
@@ -883,9 +884,17 @@ export class PlaygroundsService {
     topic: string,
     pluginId?: string,
   ): { pluginId: string; lessonId: string | null; name: string } | null {
+    // A plugin whose own topic it is ("PostgreSQL" is SQL's) comes before a
+    // lesson of another plugin that only names it; then the narrowest match.
+    const n = normalizeSkill(topic);
+    const ownTopic = (id: string) =>
+      [...this.knownPlugin(id).manifest.topics, id].map(normalizeSkill).includes(n) ? 0 : 1;
     const matches = matchSkill(topic, catalogue)
       .filter((m) => !pluginId || m.pluginId === pluginId)
-      .sort((a, b) => a.lessonIds.length - b.lessonIds.length);
+      .sort(
+        (a, b) =>
+          ownTopic(a.pluginId) - ownTopic(b.pluginId) || a.lessonIds.length - b.lessonIds.length,
+      );
     const best = matches[0];
     if (!best) return null;
     const plugin = this.knownPlugin(best.pluginId);

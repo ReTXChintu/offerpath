@@ -154,9 +154,9 @@ describe('the assistant’s actions', () => {
         lessonId: 'windows',
       }),
     ).toMatchObject({ ok: true, link: { page: 'learn-lesson', id: 'sql/windows' } });
-    expect(await service.run('u1', { type: 'START_LESSON', topic: 'Kubernetes' })).toMatchObject({
+    expect(await service.run('u1', { type: 'START_LESSON', topic: 'Terraform' })).toMatchObject({
       ok: false,
-      summary: 'No Learn plugin teaches "Kubernetes" yet.',
+      summary: 'No Learn plugin teaches "Terraform" yet.',
     });
   });
 

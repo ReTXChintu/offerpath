@@ -480,7 +480,7 @@ describe('PlaygroundsService', () => {
       lessonId: null,
       name: 'SQL (PostgreSQL)',
     });
-    expect(svc.lessonFor('Kubernetes')).toBeNull();
+    expect(svc.lessonFor('Terraform')).toBeNull();
   });
 
   it('builds the summary with 35 days, today last', async () => {
