@@ -1,0 +1,24 @@
+[
+  {
+    "name": "12: 3 (4 + 4 + 4)",
+    "code": "equal(numSquares(12), 3);"
+  },
+  {
+    "name": "13: 2 (4 + 9)",
+    "code": "equal(numSquares(13), 2);"
+  },
+  {
+    "name": "A square itself: 9 is 1",
+    "code": "equal(numSquares(9), 1);"
+  },
+  {
+    "name": "7: 4 (4 + 1 + 1 + 1)",
+    "code": "equal(numSquares(7), 4);"
+  },
+  {
+    "name": "n = 899, in under 1.5 seconds.",
+    "code": "equal(numSquares(899), 3); equal(numSquares(898), 2);",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

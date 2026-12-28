@@ -1,0 +1,29 @@
+[
+  {
+    "name": "[73, 74, 75, 71, 69, 72, 76, 73]",
+    "code": "equal(dailyTemperatures([73, 74, 75, 71, 69, 72, 76, 73]), [1, 1, 4, 2, 1, 1, 0, 0]);"
+  },
+  {
+    "name": "Always warmer: all 1 except the last",
+    "code": "equal(dailyTemperatures([30, 40, 50, 60]), [1, 1, 1, 0]);"
+  },
+  {
+    "name": "Never warmer: all 0",
+    "code": "equal(dailyTemperatures([60, 50, 40]), [0, 0, 0]);"
+  },
+  {
+    "name": "The same temperature is not warmer",
+    "code": "equal(dailyTemperatures([50, 50, 51]), [2, 1, 0]);"
+  },
+  {
+    "name": "One day",
+    "code": "equal(dailyTemperatures([20]), [0]);"
+  },
+  {
+    "name": "50,000 days of cooling, then a heat wave, in under 1.5 seconds.",
+    "setup": "var __t = Array.from({ length: 50000 }, (_, i) => 100000 - i); __t[49999] = 200000;",
+    "code": "const r = dailyTemperatures(__t); equal(r[0], 49999); equal(r[25000], 24999); equal(r[49999], 0);",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

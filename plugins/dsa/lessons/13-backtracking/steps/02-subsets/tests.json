@@ -1,0 +1,34 @@
+[
+  {
+    "name": "[1, 2, 2]: 6 subsets",
+    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });",
+    "code": "equal(__norm(subsetsWithDup([1, 2, 2])), [[], [1], [1, 2], [1, 2, 2], [2], [2, 2]]);"
+  },
+  {
+    "name": "[0]: [] and [0]",
+    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });",
+    "code": "equal(__norm(subsetsWithDup([0])), [[], [0]]);"
+  },
+  {
+    "name": "No repeats: [1, 2, 3] has 8",
+    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });",
+    "code": "equal(subsetsWithDup([1, 2, 3]).length, 8);"
+  },
+  {
+    "name": "Repeats in any order: [2, 1, 2]",
+    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });",
+    "code": "equal(__norm(subsetsWithDup([2, 1, 2])).length, 6);"
+  },
+  {
+    "name": "Empty input: only the empty subset",
+    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });",
+    "code": "equal(subsetsWithDup([]), [[]]);"
+  },
+  {
+    "name": "18 numbers with many repeats, in under 1.5 seconds.",
+    "setup": "var __norm = (r) => r.map((s) => [...s].sort((x, y) => x - y)).sort((p, q) => { for (let i = 0; i < Math.min(p.length, q.length); i++) if (p[i] !== q[i]) return p[i] - q[i]; return p.length - q.length; });\nvar __nums = [1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3, 1, 2, 3];",
+    "code": "const r = subsetsWithDup(__nums); equal(r.length, 343); equal(new Set(r.map((s) => [...s].sort().join())).size, 343);",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

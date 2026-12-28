@@ -1,0 +1,3 @@
+function insertInterval(intervals, extra) {
+
+}

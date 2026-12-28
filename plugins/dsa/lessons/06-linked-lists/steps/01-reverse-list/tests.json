@@ -1,0 +1,29 @@
+[
+  {
+    "name": "1 → 2 → 3 → 4 becomes 4 → 3 → 2 → 1",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(arr(reverseList(list([1, 2, 3, 4]))), [4, 3, 2, 1]);"
+  },
+  {
+    "name": "Reverses in place: the old head is now the tail",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "const h = list([1, 2, 3]); const r = reverseList(h); equal(r.val, 3); equal(h.next, null);"
+  },
+  {
+    "name": "One node",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(arr(reverseList(list([7]))), [7]);"
+  },
+  {
+    "name": "Empty list (null)",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(reverseList(null), null);"
+  },
+  {
+    "name": "80,000 nodes, in under 2 seconds.",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\nvar __h = list(Array.from({ length: 80000 }, (_, i) => i));",
+    "code": "const r = reverseList(__h); equal(r.val, 79999); equal(r.next.val, 79998); equal(__h.next, null);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

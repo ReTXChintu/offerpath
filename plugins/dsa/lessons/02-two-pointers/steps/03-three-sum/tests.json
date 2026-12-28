@@ -1,0 +1,34 @@
+[
+  {
+    "name": "[-1, 0, 1, 2, -1, -4] has two triplets",
+    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);",
+    "code": "equal(__norm(threeSum([-1, 0, 1, 2, -1, -4])), [[-1, -1, 2], [-1, 0, 1]]);"
+  },
+  {
+    "name": "No triplet sums to zero",
+    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);",
+    "code": "equal(threeSum([0, 1, 1]), []);"
+  },
+  {
+    "name": "Zeros: [0, 0, 0, 0] gives one triplet",
+    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);",
+    "code": "equal(__norm(threeSum([0, 0, 0, 0])), [[0, 0, 0]]);"
+  },
+  {
+    "name": "Each triplet only once",
+    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);",
+    "code": "equal(__norm(threeSum([-2, 0, 0, 2, 2, -2])), [[-2, 0, 2]]);"
+  },
+  {
+    "name": "Does not change the input",
+    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);",
+    "code": "const a = [3, -1, -2]; threeSum(a); equal(a, [3, -1, -2]);"
+  },
+  {
+    "name": "600 numbers, in under 2.5 seconds.",
+    "setup": "var __norm = (r) => r.map((t) => [...t].sort((x, y) => x - y)).sort((p, q) => p[0] - q[0] || p[1] - q[1] || p[2] - q[2]);\nvar __nums = Array.from({ length: 600 }, (_, i) => ((i * 7919) % 601) - 300 + (i % 3 === 0 ? 1000 : 0));",
+    "code": "const r = threeSum(__nums); equal(r.length, 11167);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]

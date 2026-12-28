@@ -1,0 +1,41 @@
+[
+  {
+    "name": "'()[]{}' is valid",
+    "code": "equal(isValid('()[]{}'), true);"
+  },
+  {
+    "name": "'{[()]}' (nested) is valid",
+    "code": "equal(isValid('{[()]}'), true);"
+  },
+  {
+    "name": "'(]' is not: wrong type",
+    "code": "equal(isValid('(]'), false);"
+  },
+  {
+    "name": "'([)]' is not: crossed",
+    "code": "equal(isValid('([)]'), false);"
+  },
+  {
+    "name": "'((' is not: left open",
+    "code": "equal(isValid('(('), false);"
+  },
+  {
+    "name": "'))' is not: nothing to close",
+    "code": "equal(isValid('))'), false);"
+  },
+  {
+    "name": "Other characters are ignored",
+    "code": "equal(isValid('f(a[1]) { return x; }'), true);"
+  },
+  {
+    "name": "The empty string is valid",
+    "code": "equal(isValid(''), true);"
+  },
+  {
+    "name": "60,000 brackets nested deep, in under 2 seconds.",
+    "setup": "var __s = '({['.repeat(10000) + ']})'.repeat(10000);",
+    "code": "equal(isValid(__s), true); equal(isValid(__s + ')'), false);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

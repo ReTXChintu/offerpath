@@ -1,0 +1,33 @@
+[
+  {
+    "name": "Finds 5 in [1, 3, 5, 7]: index 2",
+    "code": "equal(lowerBound([1, 3, 5, 7], 5), 2);"
+  },
+  {
+    "name": "Missing value: where it would go",
+    "code": "equal(lowerBound([1, 3, 5, 7], 4), 2);"
+  },
+  {
+    "name": "Repeats: the first one",
+    "code": "equal(lowerBound([1, 2, 2, 2, 3], 2), 1);"
+  },
+  {
+    "name": "Smaller than all: 0",
+    "code": "equal(lowerBound([10, 20], 5), 0);"
+  },
+  {
+    "name": "Bigger than all: the length",
+    "code": "equal(lowerBound([10, 20], 25), 2);"
+  },
+  {
+    "name": "Empty array: 0",
+    "code": "equal(lowerBound([], 3), 0);"
+  },
+  {
+    "name": "20,000 searches in 100,000 numbers, in under 2 seconds.",
+    "setup": "var __s = Array.from({ length: 100000 }, (_, i) => i * 3);",
+    "code": "let sum = 0; for (let q = 0; q < 20000; q++) sum += lowerBound(__s, ((q * 7919) % 100000) * 3 + 1); equal(sum, 999730000);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

@@ -1,0 +1,28 @@
+[
+  {
+    "name": "First in, first out",
+    "code": "const q = new Queue(); q.enqueue(1); q.enqueue(2); q.enqueue(3); equal([q.dequeue(), q.dequeue(), q.dequeue()], [1, 2, 3]);"
+  },
+  {
+    "name": "size and peek",
+    "code": "const q = new Queue(); equal(q.size, 0); q.enqueue('a'); q.enqueue('b'); equal(q.size, 2); equal(q.peek(), 'a'); equal(q.size, 2);"
+  },
+  {
+    "name": "dequeue on an empty queue gives undefined",
+    "code": "const q = new Queue(); equal(q.dequeue(), undefined); q.enqueue(5); q.dequeue(); equal(q.dequeue(), undefined); equal(q.size, 0);"
+  },
+  {
+    "name": "Mixed enqueue and dequeue",
+    "code": "const q = new Queue(); q.enqueue(1); q.enqueue(2); q.dequeue(); q.enqueue(3); equal(q.dequeue(), 2); equal(q.peek(), 3); equal(q.size, 1);"
+  },
+  {
+    "name": "Two queues don't share values",
+    "code": "const a = new Queue(); const b = new Queue(); a.enqueue(1); equal(b.size, 0); equal(b.dequeue(), undefined);"
+  },
+  {
+    "name": "120,000 in, 120,000 out, in under 2.5 seconds.",
+    "code": "const q = new Queue(); for (let i = 0; i < 120000; i++) q.enqueue(i); let sum = 0; while (q.size) sum += q.dequeue(); equal(sum, 7199940000);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]
