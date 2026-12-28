@@ -238,7 +238,7 @@ describe("Offerpath's assistant", () => {
   });
 
   it('maps its page names to the app', () => {
-    expect(pathFor({ page: 'interview-prep', id: 'p1' })).toBe('/interview-prep/p1');
+    expect(pathFor({ page: 'interview-prep', id: 'p1' })).toBe('/interview/p1');
     expect(pathFor({ page: 'applications', id: 'a1' })).toBe('/applications/a1');
     expect(pathFor({ page: 'learn-lesson', id: 'sql/windows' })).toBe('/learn/sql/windows');
     expect(pathFor({ page: 'learn-lesson', id: 'graphql' })).toBe('/learn/graphql');
