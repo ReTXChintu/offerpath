@@ -2,7 +2,7 @@
 
 A list of every Offerpath feature and where it works today: the **desktop app** (Tauri, Windows), the **web app** (browser, `http://<server-ip>:50004`) and the **phone app** (Flutter, Android). Each row also says what the feature needs and what we recommend for the redesign.
 
-Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 3 and 7 of the Learn plan), 2026-12-24: the routers and navs (`apps/desktop/src/router.tsx`, `apps/desktop/src/shell/nav.ts`, `apps/web/src/router.tsx`, `apps/web/src/shell/nav.ts`), the phone's tabs (`apps/mobile/lib/screens/shell_screen.dart`, `learn/learn_screen.dart`, `screens/more_screen.dart`), the desktop's Tauri commands (`apps/desktop/src-tauri/src/commands.rs`, `practice_call.rs`), the requests the web and phone may send to the desktop (`crates/offerpath-core/src/remote/dispatch.rs`, `apps/web/src/hunt-client.ts`) and the API modules (`apps/api/src/modules/`).
+Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 3 and 7 of the Learn plan), 2026-12-24: the routers and navs (`apps/desktop/src/router.tsx`, `apps/desktop/src/shell/nav.ts`, `apps/web/src/router.tsx`, `apps/web/src/shell/nav.ts`), the phone's tabs (`apps/mobile/lib/screens/shell_screen.dart`, `screens/home_screen.dart`, `learn/study_screen.dart`, `learn/interviews_screen.dart`, `screens/inbox_screen.dart`, `screens/more_screen.dart`; phone columns updated for the redesign on 2026-12-28), the desktop's Tauri commands (`apps/desktop/src-tauri/src/commands.rs`, `practice_call.rs`), the requests the web and phone may send to the desktop (`crates/offerpath-core/src/remote/dispatch.rs`, `apps/web/src/hunt-client.ts`) and the API modules (`apps/api/src/modules/`).
 
 ## How to read the tables
 
@@ -31,11 +31,11 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Today page (daily plan: learning, hunt to-dos, interviews coming up) | ✅ | ✅ | ✅ | Account | Keep on all three as the home screen. |
-| Agent panel on Today (state, start / stop the hunt) | ✅ | ❌ (it is on "Needs you") | 🎛 | Desktop agent | Show the same small agent card on web Today too, as a remote control. |
+| Today page (daily plan: learning, hunt to-dos, interviews coming up) | ✅ | ✅ | ✅ (Today: the 10-minute plan, next interview, streak, applied today, the agent line) | Account | Keep on all three as the home screen. |
+| Agent panel on Today (state, start / stop the hunt) | ✅ | ❌ (it is on "Needs you") | 🎛 (one line on Today; More → Run on your desktop has the panel with Stop) | Desktop agent | Show the same small agent card on web Today too, as a remote control. |
 | Today's Learn card (minutes, streak, routine) | ✅ | ✅ | ✅ | Account | Keep. |
 | Daily mission (one 10–15 minute problem) | ✅ | ✅ | 👀 (first in the routine, read and predicted) | Runs in the page (QuickJS); medals and today's pick on the account | Done (2026-12-28): a step of the `missions` plugin; medals sync to the account (`docs/daily-mission.md`). |
-| Coming up (interviews and preps in the next three days, reminders) | ✅ | ✅ | 👀 (interviews on Today) | Account | Add today's own events and reminders to the phone's Today. |
+| Coming up (interviews and preps in the next three days, reminders) | ✅ | ✅ | 👀 (next interview on Today and Interviews; More → Calendar) | Account | Done on the phone (redesign, 2026-12-28). Calendar in More. |
 | Desktop online / offline status | ✅ (top bar pill) | ✅ (strip at the top) | ✅ (banner) | Hub | Keep. |
 
 ## Job hunt
@@ -44,14 +44,14 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 |---|---|---|---|---|---|
 | Start / stop a job hunt, find jobs only, prepare applications only | ✅ | 🎛 | 🎛 | Claude CLI, Chrome | Keep the remote control. |
 | Company careers / Telegram / sources in a hunt | ✅ | 🎛 (start only) | 🎛 (start only) | Claude CLI, Chrome | Keep. |
-| Jobs list and filters | ✅ | 👀 | 👀 | Synced data | Keep. |
-| Job detail: match analysis, skills | ✅ | 👀 | 👀 | Synced data | Keep. |
-| Reject a job, generate a resume for it | ✅ | 🎛 | 🎛 | Claude CLI | Keep. |
+| Jobs list and filters | ✅ | 👀 | ❌ (removed: job lists left the phone) | Synced data | Phone: removed in the redesign (change 7). Keep on desktop and web. |
+| Job detail: match analysis, skills | ✅ | 👀 | 👀 (only on an approval card and its Details) | Synced data | Phone: the approval card shows the match; the job list is gone. |
+| Reject a job, generate a resume for it | ✅ | 🎛 | ❌ (the jobs list left the phone) | Claude CLI | Keep. |
 | Save a job, analyse again, delete a job | ✅ | ❌ (buttons show but fail) | ❌ | Desktop store | On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. |
-| Apply from a link / "A job I found" | ✅ | 🎛 | 🎛 | Claude CLI, Chrome | Keep. |
-| Queue (what the agent runs next, remove, clear) | ✅ (Agent page) | ❌ | 🎛 | Desktop agent | The web client already allows `list_queue`, `remove_queued_task` and `clear_queue`; add a small queue panel on web "Needs you". |
-| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 | Rust core gating | Keep. The gating stays in the Rust core; web and phone only send the request. |
-| Answer an application's questions | ✅ | 🎛 | 🎛 | Rust core gating | Keep. |
+| Apply from a link / "A job I found" | ✅ | 🎛 | 🎛 (More → Run on your desktop) | Claude CLI, Chrome | Keep. |
+| Queue (what the agent runs next, remove, clear) | ✅ (Agent page) | ❌ | 🎛 (More → Queue) | Desktop agent | The web client already allows `list_queue`, `remove_queued_task` and `clear_queue`; add a small queue panel on web "Needs you". |
+| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 (Inbox, one at a time: Next after each decision) | Rust core gating | Keep. Phone: approvals moved to the Inbox, one card at a time. The gating stays in the Rust core; web and phone only send the request. |
+| Answer an application's questions | ✅ | 🎛 | 🎛 (in place in the Inbox) | Rust core gating | Keep. |
 | Auto-apply (approves matches ≥ score itself, daily cap) | ✅ | ❌ | ❌ | Desktop settings only (CLAUDE.md) | Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. |
 | Apply runs in Chrome (stops on unknown questions, assessments, accounts, payment) | ✅ | 🎛 (Apply now) | 🎛 (Apply now) | Claude CLI, Chrome | Keep. |
 | Email applications: review and edit the email, then "Approve & Send" | ✅ | ❌ (broken: see Surprises) | 🎛 (approve as prepared, no edit) | Gmail in Chrome | Fix the web: its client doesn't fill the email draft, so the button stays disabled. Then allow editing on the phone too. Email applications are never auto-approved. |
@@ -70,8 +70,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Applications list with "needs you" count | ✅ | ✅ (reads synced data) | ✅ | Synced data | Keep. |
-| Application review page | ✅ | 👀 + 🎛 | 👀 + 🎛 | Synced data, desktop for actions | Keep. Hide the buttons the web can't do (see Job hunt). |
+| Applications list with "needs you" count | ✅ | ✅ (reads synced data) | ❌ (Inbox shows what needs you; the full list is on desktop and web) | Synced data | Phone: replaced by the Inbox in the redesign. |
+| Application review page | ✅ | 👀 + 🎛 | 👀 + 🎛 (Details from an Inbox card or an update) | Synced data, desktop for actions | Keep. Hide the buttons the web can't do (see Job hunt). |
 | Record an interview ("Got an interview call") | ✅ | 🎛 | 🎛 | Desktop store | It fails while the desktop is offline, though the user may be on the phone right after the call. Queue it on the server and let the desktop pick it up. |
 | Hunt funnel (found → applied → interviews → offers) | ✅ | ✅ | ✅ | Synced data | Keep. |
 
@@ -79,8 +79,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Calendar: month, week, agenda (interviews, preps, own events) | ✅ | ✅ | ❌ | Account | Add a phone agenda view (`GET /calendar/events`); the API is ready. |
-| Add / edit own events with reminders | ✅ | ✅ | ❌ | Account | Add to the phone with the agenda. |
+| Calendar: month, week, agenda (interviews, preps, own events) | ✅ | ✅ | ✅ (More → Calendar: four-week agenda) | Account | Done on the phone (redesign, 2026-12-28). |
+| Add / edit own events with reminders | ✅ | ✅ | ✅ (add a reminder, delete own events) | Account | Done on the phone (redesign, 2026-12-28). Editing an event stays on desktop and web. |
 | Link Google Calendar (secret iCal address) | ✅ | ✅ | ❌ | Account | Keep linking on desktop and web (copying the address needs a computer). |
 | Add to Google Calendar | ✅ | ✅ | ❌ | Browser link | Add to the phone. |
 | System notification before an interview | ✅ (a day before, an hour before) | ❌ | ✅ (push, when Firebase is set up) | Desktop running / FCM | Keep. |
@@ -104,22 +104,22 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Practice hub (one place, prep picker, Past practice) | ✅ | ✅ | ❌ (prep page + Interviews + Live practice tabs) | Account | Give the phone one Practice page with the same choices and one Past practice list. |
+| Practice hub (one place, prep picker, Past practice) | ✅ | ✅ | ✅ (Interviews tab: next interview, Practise, Past practice) | Account | Done on the phone (redesign, 2026-12-28). |
 | Voice mock interview with camera coaching | ✅ | 🔒 | ❌ | Mic and camera; Claude CLI or OpenAI key; OpenAI key for transcription | HTTPS unlocks the web. Still "to confirm for real" in WebView2 (`docs/mock-interview.md`). |
 | Natural voice for the interviewer | ✅ | 🔒 | ❌ | OpenAI key (Realtime) | Keep optional; the system voice is the default. |
 | Typed mock interview (prep's mock interview) | ✅ | ✅ | ✅ (typed or dictated, coding round too) | Claude CLI or OpenAI key | Keep. |
-| Classic Interviews (readiness guide, ForgeRoutine sessions) | ✅ | ✅ | ✅ (spoken, no coding modes) | Claude CLI | Merge into the Practice hub (see "Features and flows to rethink"). |
-| Practice call (friend on WhatsApp / Teams, feedback after your own answer) | ✅ (Windows) | 👀 (past calls and reviews) | ❌ | System audio, mic, OpenAI key | Capture must stay desktop-only (hard rule). Add the read-only review to the phone. |
-| Practice room (friend joins by link, live hints, feedback) | 🔒 | 🔒 | ❌ | HTTPS join page, mic, OpenAI key | Not usable anywhere today: the API can't make a room until `PRACTICE_ROOM_PUBLIC_URL` (an HTTPS address) is set. Set up the domain first. Then add past-room reviews to the phone. |
+| Classic Interviews (readiness guide, ForgeRoutine sessions) | ✅ | ✅ | ✅ (Interviews → Practice by topic) | Claude CLI | Merge into the Practice hub (see "Features and flows to rethink"). |
+| Practice call (friend on WhatsApp / Teams, feedback after your own answer) | ✅ (Windows) | 👀 (past calls and reviews) | 👀 (Interviews → Past practice: the review, only once the call ended) | System audio, mic, OpenAI key | Capture must stay desktop-only (hard rule). Phone: the after-call review is done (2026-12-28). |
+| Practice room (friend joins by link, live hints, feedback) | 🔒 | 🔒 | 👀 (Past practice: reviews of ended rooms) | HTTPS join page, mic, OpenAI key | Not usable anywhere today: the API can't make a room until `PRACTICE_ROOM_PUBLIC_URL` (an HTTPS address) is set. Set up the domain first. Then add past-room reviews to the phone. |
 | Live practice (phone on the table, answers as the question is spoken) | ✅ | 🔒 (list, restart, typed questions work) | ✅ | Mic, OpenAI key (Realtime only, never Claude) | Keep. HTTPS unlocks listening on the web. |
 | Voiceprint ("Your voice", threshold check) | ✅ | 🔒 | ✅ | Mic, speaker model download | Keep; one voiceprint per account. |
-| Past practice (all modes, newest first, scores) | ✅ | ✅ | 👀 (per prep and per tab) | Account | One list on the phone too. |
+| Past practice (all modes, newest first, scores) | ✅ | ✅ | ✅ (one list: mocks, live practice, calls, rooms) | Account | Done on the phone (redesign, 2026-12-28). |
 
 ## Learn
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Learn home (goal, streak, continue, review, plugins) | ✅ | ✅ | ✅ | Account | Keep. |
+| Learn home (goal, streak, continue, review, plugins) | ✅ | ✅ | ✅ (Study tab) | Account | Keep. |
 | SQL plugin (real PostgreSQL in a worker) | ✅ | ✅ | 👀 (read and predict) | Runs in the page (PGlite) | Keep. |
 | GraphQL plugin (QuickJS in a worker) | ✅ | ✅ | 👀 (read and predict) | Runs in the page (QuickJS) | Keep. |
 | REST, Testing and ORM (Prisma) plugins | ⏳ | ⏳ 👀 (read, "Open in the desktop app to run code") | ⏳ | Node helper (branch `worktree-agent-ab7c4054b2564d73a`) | Merge the branch. |
@@ -131,25 +131,25 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Hint ladder: plugin hints, Explain the red check, bigger hint, approach, gated solution | ✅ | ✅ | 👀 (plugin hints; solution gate on the wrong-line fix) | Claude CLI or OpenAI key (daily cap on the key) | Keep. The tutor policy is binding. |
 | Ask about this lesson | ✅ | ✅ | ✅ (through the assistant, code removed) | Claude CLI or OpenAI key | Keep. |
 | Review my code | ✅ | ✅ | ❌ | Claude CLI or OpenAI key | Desktop and web only (needs passing code). |
-| Explain it back / Practise saying it | ✅ | ✅ (speaking 🔒) | ✅ (spoken or typed) | Claude CLI or OpenAI key; OpenAI key for speech | Keep. |
-| Spaced review (SM-2, review variants) | ✅ | ✅ | ✅ (review cards) | Account | Keep. |
+| Explain it back / Practise saying it | ✅ | ✅ (speaking 🔒) | ✅ (Study → Explain it back picks an idea; spoken or typed) | Claude CLI or OpenAI key; OpenAI key for speech | Keep. |
+| Spaced review (SM-2, review variants) | ✅ | ✅ | ✅ (Study → Review; Start my day's Review block) | Account | Keep. |
 | Path by goal (next interview or chosen skills) | ✅ | ✅ | ❌ | Account | Add a read-only path to the phone. The chosen skills are kept per device today; move them to the account. |
 | Learn progress (readiness, weak spots, five weeks) | ✅ | ✅ | ✅ | Account | Keep. |
 | Daily goal minutes | ✅ | ✅ | 👀 | Account | Let the phone change it (`PUT /playgrounds/goal`). |
 | Missions | ✅ | ✅ | 👀 | Runs in the page | The `missions` plugin; see Today. |
-| Classic Learn: technologies, concepts, concept tutor | ✅ (palette only) | ✅ (palette only) | ✅ (Read tab, concept pages) | Claude CLI | Remove at plan phase 8 (see "Features and flows to rethink"). |
+| Classic Learn: technologies, concepts, concept tutor | ✅ (palette only) | ✅ (palette only) | 👀 (only from a prep lesson's Read in depth) | Claude CLI | Remove at plan phase 8. Phone: the Read tab is gone (2026-12-28). |
 | Classic Practice: exercises, projects, challenges (Monaco + sandbox) | ✅ | ✅ | ❌ | Sandbox worker on the server | Fold into Learn as plugins, or keep as one "Coding exercises" area. |
-| Classic Recall (flashcards) | ✅ | ✅ | ✅ | Account | Merge into Learn's Review. |
-| Classic Routine | ✅ (inside Today) | ✅ (inside Today) | ✅ (Routine tab) | Account | Remove; Today's Learn card replaces it. |
-| Roadmap and onboarding | ✅ | ✅ | 👀 (reading list) | Claude CLI | Merge the roadmap into Learn's Path. |
+| Classic Recall (flashcards) | ✅ | ✅ | ❌ (removed: Study → Review) | Account | Merged into Learn's Review. Phone: done (2026-12-28). |
+| Classic Routine | ✅ (inside Today) | ✅ (inside Today) | ❌ (removed: Today's plan) | Account | Remove; Today's Learn card replaces it. Phone: done (2026-12-28). |
+| Roadmap and onboarding | ✅ | ✅ | ❌ (the reading list went with the Read tab) | Claude CLI | Merge the roadmap into Learn's Path. |
 | Progress page (coding score, skills, funnel) | ✅ | ✅ | ✅ (summary) | Account | Merge with Learn progress (see below). |
 
 ## Assistant
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Ask Offerpath (answers, page context, Ctrl+J) | ✅ | ✅ | ✅ (only from the Learn tab) | Claude CLI or OpenAI key | Put the button on every phone tab. |
-| Actions: add to today, add event, add prep question, open page, start lesson | ✅ | ✅ | ✅ | API checks each action | Keep. It can never apply, approve, change settings or delete. |
+| Ask Offerpath (answers, page context, Ctrl+J) | ✅ | ✅ | ✅ (the sparkle on every tab, and More) | Claude CLI or OpenAI key | Done on the phone (redesign, 2026-12-28). |
+| Actions: add to today, add event, add prep question, open page, start lesson | ✅ | ✅ | ✅ (each change waits for Confirm, as on the desktop) | API checks each action | Keep. It can never apply, approve, change settings or delete. Phone: the confirm step is done (2026-12-28). |
 | Speak a question | ✅ | 🔒 | ✅ | Mic, OpenAI key | HTTPS for the web. |
 
 ## Portfolio
@@ -172,7 +172,7 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Job sources, agent limits, resume options | ✅ | ❌ | ❌ | Desktop settings file | Keep desktop-only. |
 | Claude and Chrome setup, first-run Setup page | ✅ | ❌ | ❌ | Claude CLI, Chrome | Desktop-only by nature. |
 | Logs (view, clear, export) | ✅ | ❌ | ❌ | Local files | Desktop-only. |
-| Appearance (theme; Learn dark by default) | ✅ | ✅ | ✅ (Learn dark) | – | Keep. |
+| Appearance (theme; Learn dark by default) | ✅ | ✅ | ✅ (More → Settings → Appearance: Dark, Light, System, large text) | – | Done on the phone (redesign, 2026-12-28). |
 
 ## Account and devices
 
@@ -188,8 +188,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Notification list | ✅ (bell) | ❌ | ✅ (Alerts tab) | Synced notifications | Add a bell to the web; the web client already reads `notifications`. |
-| System / push notifications | ✅ (system) | ❌ | ✅ (FCM, when configured) | Desktop running / Firebase | Keep. |
+| Notification list | ✅ (bell) | ❌ | ✅ (Inbox → Updates) | Synced notifications | Add a bell to the web; the web client already reads `notifications`. |
+| System / push notifications | ✅ (system) | ❌ | ✅ (FCM, when configured; a morning "Your day is ready" that opens Start my day) | Desktop running / Firebase | Keep. |
 | App updates | ✅ (signed auto-update, banner) | – (always the latest) | ✅ (APK update banner) | Updater key / downloads folder | Keep. |
 
 ## Offline
@@ -210,14 +210,14 @@ Most useful first:
 1. **Set up the HTTPS domain.** One Traefik hostname unlocks the practice room on every surface (today no room can be made at all), and on the web: voice mock interviews, live practice, the voiceprint, spoken answers and speaking to the assistant.
 2. **Web: approve email applications.** Today the web can't (see Surprises). Small fix in `apps/web/src/hunt-client.ts`.
 3. **Web: notifications bell.** The web shows no alerts at all; the data is already synced.
-4. **Phone: calendar agenda and own events.** The API is ready (`/calendar/events`, `/calendar/reminders`); the phone shows only interviews on Today.
-5. **Phone: reviews of practice calls, practice rooms and voice mocks, in one Past practice list.** The web already shows practice call reviews; the phone shows none.
+4. ~~**Phone: calendar agenda and own events.**~~ Done 2026-12-28 (More → Calendar). The API is ready (`/calendar/events`, `/calendar/reminders`); the phone shows only interviews on Today.
+5. ~~**Phone: reviews of practice calls, practice rooms and voice mocks, in one Past practice list.**~~ Done 2026-12-28 (Interviews → Past practice). The web already shows practice call reviews; the phone shows none.
 6. **Web: queue, saved answers and job sites.** The web client already allows these desktop requests (`list_queue`, `list_answers`, `sync_platform_profile`…); only the pages are missing.
 7. **Web: hide the hunt buttons it can't do** (save, analyse, delete a job; notes; editing resumes and cover letters; restoring files). Today they show and then fail.
 8. **Phone: plugin library and path.** Install / remove plugins and see the path for the next interview, so the phone plans the day too.
 9. **Record an interview while the desktop is off.** Queue it on the server so the prep starts at once.
 10. ~~**Mission medals synced to the account,** so desktop and web count as one.~~ Done 2026-12-28: medals are kept with step progress on the server.
-11. **Assistant on every phone tab,** not only Learn.
+11. ~~**Assistant on every phone tab,** not only Learn.~~ Done 2026-12-28.
 12. **Pairing a phone from the web,** without the desktop.
 
 ## Surprises found while checking
@@ -270,7 +270,7 @@ The redesign may change flows and features. Each row: what overlaps or is clumsy
 | Prep practice questions vs plugin `questions.md` | **Merge** in the prep: show the plugin's questions in that topic's section. | One question bank per topic. |
 | Four practice modes + classic Interviews + prep questions | **Simplify** to two doors in the Practice hub: **With Offerpath AI** (voice or typed mock, one setup) and **With a friend**. Remove classic Interviews; move its readiness guide into the hub. | Six ways to practise, in three nav entries (Interviews, Interview prep, Interview practice), is too many. |
 | With a friend: practice room vs practice call vs live practice | **Simplify**: once HTTPS exists, make the practice room the default friend mode; keep practice call under "Friend on WhatsApp or Teams (desktop)", and live practice under "Phone on the table". Keep each mode's own rules unchanged. | The room is the only mode allowed live hints (with a joined, informed guest); practice call must stay feedback-after-answer only; live practice runs on the OpenAI key only. Merging them into one mode would break these rules, so only the menu changes. |
-| Phone's 8 Learn tabs (Learn, Review, Interview prep, Interviews, Live practice, Routine, Recall, Read) | **Simplify** to 4: Learn, Review, Prep, Practice. Drop Routine, Recall and Read at phase 8. | Eight scrolling tabs hide the important ones; three are classic Learn. |
+| Phone's 8 Learn tabs (Learn, Review, Interview prep, Interviews, Live practice, Routine, Recall, Read) | **Done (2026-12-28):** Study (Learn, Review, Explain it back, interview questions) and Interviews (preps, practice, Past practice) are tabs of their own; Routine, Recall and Read are gone. | Eight scrolling tabs hid the important ones; three were classic Learn. |
 | Old routes that redirect (`/live-practice`, `/practice-call` → the hub) | **Remove** after one release; keep only the session pages (`/live-practice/:id`, `/practice-call/:id`). Check notification links first. | They exist only for old links. |
 | Web "Needs you" vs Applications vs Today | **Merge** "Needs you" into Applications as its first filter, and put the agent card on Today. | Three places show the same waiting applications. |
 | Desktop "Hunt overview" (`/hunt`), Agent page, Today's agent panel | **Merge** the overview into Today and the Agent page. | The overview is reached only from the section header and the palette. |
@@ -290,8 +290,24 @@ The redesign may change flows and features. Each row: what overlaps or is clumsy
 | What | Recommendation | Why |
 |---|---|---|
 | Classic Learn, Candidate profile, Resumes, Setup (desktop) | **Move** profile and resumes into one "Profile" page in the sidebar; Setup into Settings. Classic Learn goes (above). | Today they are only in the command palette. |
-| Assistant on the phone | **Move** to every tab. | It is only on the Learn tab. |
+| Assistant on the phone | **Done (2026-12-28):** on every tab. | It was only on the Learn tab. |
 | "Your voice" setup | **Move** into the live practice start flow, as its first step when no voiceprint exists. | It is a separate page users must find first. |
 | Saved answers | **Move** next to application questions ("save this answer"). | Users meet them while answering, not in a menu. |
 | Daily mission medals | **Keep**, synced (done 2026-12-28). | Separate counts per device made the medals feel random. |
 | The web's "Get the apps" item | **Keep**, but highlight it correctly (it links to `/settings?tab=downloads` and never shows as active). | Small polish. |
+
+## The phone after the redesign (2026-12-28)
+
+The phone does three jobs: **approve, study, practise** (the redesign's change 7). Tabs: **Today · Study · Interviews · Inbox · More**.
+
+| Tab | What it holds |
+|---|---|
+| Today | "Your day · 10 min" and the gold **Start my day**: Needs you, then Review, then one weak answer, then a short lesson, played as a list (`lib/logic/day_plan.dart`, built on the phone from the applications, `GET /playgrounds/today` and the preps). The next interview with readiness and weak answers, the streak, applied today, one line about the desktop's agent. |
+| Study | Review cards and Explain it back side by side, today's mission, Keep reading, the track for the next interview, the plugins' interview questions, the plugins and Progress. |
+| Interviews | The next interview (readiness, weak answers, Open prep), the others coming up, All preps, Practise (live practice, mock interview, practice by topic) and **Past practice**: mock interviews, live practice, and practice call and room reviews once they ended. |
+| Inbox | Approvals **one at a time** (Approve, Details, Reject; after a decision the card says what happened and **Next** brings the next one), form questions answered in place, manual steps, then updates (the desktop's notifications). Filters: All, Approve, Questions, Updates. Buttons are disabled with "Your desktop is offline" before the tap. |
+| More | Ask Offerpath, Calendar, Progress, Portfolio, Run on your desktop (agent, start a hunt, apply from a link, check Gmail), Queue, Job sites, Saved answers, Settings (Appearance, Morning reminder, this device, sign out), About. |
+
+- **Morning notification:** once a day between 07:00 and 11:00 (Settings → Morning reminder, on by default) the background check shows "Your day is ready · 10 min". Tapping it opens Start my day, which waits for **Start**; it never plays by itself. A server notification with `linkPage: 'start-my-day'` opens the same screen.
+- **Left the phone:** the jobs list, job detail and the full applications list (desktop and web keep them), the classic Routine, Recall and Read tabs.
+- **Unchanged rules:** no settings command for auto-apply (More says those settings live on the desktop); approvals are requests the Rust core gates; practice calls are heard only on the desktop and their review shows only after the call; the tutor policy holds in Study.

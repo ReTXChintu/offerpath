@@ -2,7 +2,7 @@
 
 **Ask Offerpath** is in the top bar on the desktop and the web app. Ctrl+J
 (Cmd+J on a Mac) also opens it. On the phone it is the sparkle button on
-Learn. Lessons and practice questions also have **Ask about it**, and you can
+every tab, and More → Ask Offerpath. Lessons and practice questions also have **Ask about it**, and you can
 speak your question. A panel opens beside the page. Type in plain
 language, and the assistant answers or does things for you in Offerpath.
 
@@ -47,9 +47,12 @@ waits for you:
 The panel sits beside the page as a side panel (Ctrl+J). Its header says
 which page it sees ("Sees: Interview prep") when the page describes itself.
 
-On the phone, actions still run at once and the reply lists what was done,
-until the phone's own redesign moves to the confirm step. An action that
-couldn't be done says why.
+The phone works the same way since its redesign (2026-12-28): the sparkle
+button on every tab opens Ask Offerpath, which sends `confirm: true`; each
+proposal shows as a card with **Confirm** / **Cancel** (or **Open** /
+**Cancel** for a page), and a confirmed page opens when the phone has it
+(a prep, the calendar, a Learn lesson, Today, Study or Interviews). An
+action that couldn't be done says why.
 
 It **can't** apply to jobs, approve or reject applications, send emails,
 change settings, delete anything or sign in. It says so and points to where
@@ -90,7 +93,7 @@ you can do it.
   …"`. A decision is claimed first, guarded by the actions as read, so two
   clicks or two devices can't both run it; an action already decided gets
   409, another user's message or a missing action 404.
-- Without `confirm` (the phone today) the API checks and runs each action at
+- Without `confirm` (older phone builds) the API checks and runs each action at
   once (`AssistantService.run`), using the same services the pages use, and
   stores the outcome with the reply (`status: 'done'` or `'failed'`).
   Messages stored before the confirm step have no `status`.
