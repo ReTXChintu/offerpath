@@ -31,7 +31,7 @@ Either way the phone keeps only the device token (Android Keystore), which the A
 | REST | `<server>/api/v1/...` with `Authorization: Bearer <deviceToken>` (`lib/services/api_client.dart`) |
 | Live link to the desktop | WebSocket `<server>/api/v1/hub?token=<deviceToken>`, frames `{v, id, type, payload}` (`lib/services/hub_client.dart`, `docs/hub-protocol.md`) |
 | Hunt data while the desktop is offline | `/applications`, `/applications/:id`, `/data/:collection` |
-| Learning | `/playgrounds/*`, `/interviews/*`, `/concepts/:id{,/explainer,/chat}`, `/progress/overview` |
+| Learning | `/playgrounds/*`, `/review/queue`, `/review/cards/:id{,/grade}`, `/interviews/*`, `/concepts/:id{,/explainer,/chat}`, `/progress/overview` |
 | Calendar and practice reviews | `/calendar/events`, `/practice-calls`, `/practice-rooms` (reviews only) |
 | Assistant | `/assistant/messages` (with `confirm: true`), `/assistant/messages/:id/actions/:index` |
 | Interview prep | `/interview-preps{,/:id,/:id/regenerate,/:id/questions/:questionId/answer}`, `/interview-preps/ai` (where AI would run: `desktop`, `openai` or `null`) |
@@ -44,11 +44,13 @@ Errors are RFC 9457 problem details (`{type, title, status, detail, errors?}`), 
 
 Bottom tabs since the redesign (2026-12-28; the phone approves, studies and practises; `docs/surfaces.md` → "The phone after the redesign"):
 
-- **Today**: "Your day · 10 min" and **Start my day** (Needs you, Review, one weak answer, a short lesson, played as a list), the next interview, the streak, applied today, the desktop's agent in one line.
-- **Study**: Review cards, Explain it back, today's mission, Keep reading, the track for the next interview, plugin interview questions, plugins, progress.
-- **Interviews**: the next interview and its prep, the others coming up, live practice, mock interviews, practice by topic, and Past practice (with the reviews of ended practice calls and rooms).
+- **Today**: "Your day · 10 min" and **Start my day** (Needs you, Review, one weak answer, a short lesson, played as a list), the next interview with its **Cheat sheet**, the streak, applied today, the desktop's agent in one line.
+- **Study**: Review (every mistake in one queue: lessons, prep, mock, practice and explain-back answers, Recall), Explain it back, today's mission, Keep reading, the track for the next interview, plugin interview questions, plugins, progress.
+- **Interviews**: the next interview, its prep and its **Cheat sheet** (what to read just before the call, also with no internet), the others coming up, live practice, mock interviews, practice by topic, and Past practice (with the reviews of ended practice calls and rooms).
 - **Inbox**: approvals one at a time, form questions answered in place, manual steps, and updates (the desktop's and the server's notifications; "Interview prep is ready" opens that prep, also from a system or Firebase notification and on a cold start).
 - **More**: Ask Offerpath, Calendar, Progress, Portfolio, Run on your desktop, Queue, Job sites, Saved answers, Settings (appearance, morning reminder), About.
+
+Review and the cheat sheet work offline: the last copy is kept on the phone, and grades given offline wait there and are sent once when the connection is back. A lesson's code step is never passed on the phone (its checks can't run here): the card stays due for the desktop or the web.
 
 The theme mirrors `docs/design-system.md` (dark first, bundled fonts in `assets/fonts`); see its Phone section.
 
@@ -58,5 +60,5 @@ Every password field has a show/hide eye button labelled "Show password" / "Hide
 
 - `lib/services`: API client, hub socket, notifications, Firebase push, updates, local store.
 - `lib/state`: controllers (auth, appearance, connection, applications, queue, notifications, Learn, ...).
-- `lib/screens`: Today, Inbox, More and Job Hunter's screens; `lib/learn`: Study, Interviews and the learning pages; `lib/logic`: pure, tested rules (the day plan, links, the morning window); `lib/widgets/op.dart`: the design system's parts; `lib/theme`: the tokens.
+- `lib/screens`: Today, Inbox, More and Job Hunter's screens; `lib/learn`: Study, Interviews and the learning pages; `lib/logic`: pure, tested rules (the day plan, the Review queue, the cheat sheet, links, the morning window); `lib/widgets/op.dart`: the design system's parts; `lib/theme`: the tokens.
 - `test/`: unit and widget tests; `test/support/fake_api.dart` runs the real `ApiClient` against canned replies.

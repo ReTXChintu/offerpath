@@ -98,7 +98,7 @@ class _LearnHomePageState extends State<LearnHomePage> {
               _TodayCard(today: today, onOpen: _open),
               const SizedBox(height: 12),
               _continue(today),
-              if (today.review.isNotEmpty) ...[const SizedBox(height: 12), _reviewTile(today)],
+              if (c.dueReviews().isNotEmpty) ...[const SizedBox(height: 12), _reviewTile()],
               const SizedBox(height: 24),
               const SectionLabel('Your plugins'),
               if (today.plugins.isEmpty)
@@ -133,8 +133,9 @@ class _LearnHomePageState extends State<LearnHomePage> {
     );
   }
 
-  Widget _reviewTile(LearnToday today) {
-    final n = today.review.length;
+  Widget _reviewTile() {
+    final due = c.dueReviews();
+    final n = due.length;
     return LearnPanel(
       padding: EdgeInsets.zero,
       child: Material(
@@ -142,7 +143,7 @@ class _LearnHomePageState extends State<LearnHomePage> {
         child: ListTile(
           leading: const Icon(Icons.replay, color: LearnTone.warn),
           title: Text('$n to review today'),
-          subtitle: Text(today.review.map((r) => r.title).take(3).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
+          subtitle: Text(due.map((r) => r.title).take(3).join(' · '), maxLines: 2, overflow: TextOverflow.ellipsis),
           trailing: const Icon(Icons.chevron_right),
           onTap: widget.onOpenReview,
         ),

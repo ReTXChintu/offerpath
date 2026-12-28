@@ -5,6 +5,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../models/json.dart';
 import '../models/playgrounds.dart';
+import '../models/review_queue.dart';
 import 'api_client.dart';
 
 /// A reply, and when it came from the copy kept on this phone (no
@@ -18,12 +19,18 @@ class Kept<T> {
   bool get offline => savedAt != null;
 }
 
+/// What became of a step event: [sent], [waiting] on the phone for a
+/// connection, or [refused] by the server.
+enum EventOutcome { sent, waiting, refused }
+
 /// Learn's playground plugins on the phone (docs/learn.md, plan phase 7).
 ///
 /// - Learn's day and each installed plugin's reading content are kept on
 ///   the phone, as interview preps are, so Learn opens with no connection.
 /// - Step events (time, hints, passes) go to the API; without a connection
 ///   they wait in an outbox on the phone and are sent on the next call.
+/// - The Review queue (every source) is kept the same way, and so are the
+///   grades given with no connection.
 class LearnApi {
   LearnApi(this.api);
 
@@ -138,14 +145,16 @@ class LearnApi {
 
   /// Sends one event; without a connection it waits in the outbox. Other
   /// failures (a step the server refuses) are dropped: they would never go.
-  Future<void> send(StepEvent event) async {
+  Future<EventOutcome> send(StepEvent event) async {
     await flush();
     try {
       await _post(event);
+      return EventOutcome.sent;
     } on ApiException catch (e) {
-      if (!e.isNetwork) return;
+      if (!e.isNetwork) return EventOutcome.refused;
       final box = await _outbox();
       await _saveOutbox([...box, event]);
+      return EventOutcome.waiting;
     }
   }
 
@@ -172,6 +181,127 @@ class LearnApi {
       _flushing = false;
     }
   }
+
+  // -- The Review queue (docs/learn.md "The Review queue") -------------------
+
+  static const _reviewKey = 'offerpath.learn.review';
+  static const _gradesKey = 'offerpath.learn.review.grades';
+
+  /// The last read or write of the waiting grades still going, if any.
+  Future<void>? _gradesTurn;
+
+  /// Runs [work] after the ones before it, so two never write over each other.
+  Future<T> _inTurn<T>(Future<T> Function() work) async {
+    final before = _gradesTurn;
+    final done = Completer<void>();
+    _gradesTurn = done.future;
+    try {
+      if (before != null) await before;
+      return await work();
+    } finally {
+      if (identical(_gradesTurn, done.future)) _gradesTurn = null;
+      done.complete();
+    }
+  }
+
+  Future<List<WaitingGrade>> _grades() async {
+    try {
+      final raw = (await SharedPreferences.getInstance()).getString(_gradesKey);
+      return mapList(raw == null ? null : jsonDecode(raw)).map(WaitingGrade.fromJson).toList();
+    } catch (_) {
+      return [];
+    }
+  }
+
+  Future<void> _saveGrades(List<WaitingGrade> grades) async {
+    final prefs = await SharedPreferences.getInstance();
+    if (grades.isEmpty) {
+      await prefs.remove(_gradesKey);
+    } else {
+      await prefs.setString(_gradesKey, jsonEncode([for (final g in grades) g.toJson()]));
+    }
+  }
+
+  Future<dynamic> _postGrade(WaitingGrade g) => api.post('/review/cards/${Uri.encodeComponent(g.cardId)}/grade', body: g.body);
+
+  /// Every review card, from every source. Grades that waited for a
+  /// connection are sent first, so the cards come back rescheduled. Without a
+  /// connection (or with [keptOnly], when the caller just found there is
+  /// none), the copy kept on this phone.
+  Future<Kept<ReviewQueue>> reviewQueue({bool keptOnly = false}) async {
+    Kept<Object?>? j;
+    if (keptOnly) {
+      final kept = await _kept(_reviewKey);
+      if (kept != null) j = Kept(kept.$1, savedAt: kept.$2 ?? DateTime.now());
+    }
+    j ??= await _getKept('/review/queue', _reviewKey);
+    var queue = ReviewQueue.fromJson(mapOrEmpty(j.value));
+    if (!j.offline && await _inTurn(() => _sendGrades(queue))) {
+      j = await _getKept('/review/queue', _reviewKey);
+      queue = ReviewQueue.fromJson(mapOrEmpty(j.value));
+    }
+    return Kept(queue, savedAt: j.savedAt);
+  }
+
+  /// Sends the waiting grades. A grade is sent only while its card still has
+  /// the due date it was graded at: a card that moved on was graded already
+  /// (a reply lost on the way, or another device), and grading it twice would
+  /// push it too far out. Returns whether any was sent.
+  Future<bool> _sendGrades(ReviewQueue fresh) async {
+    final waiting = await _grades();
+    if (waiting.isEmpty) return false;
+    final due = {for (final c in fresh.cards) c.reviewKey};
+    final left = <WaitingGrade>[];
+    var sent = false;
+    for (final g in waiting) {
+      if (!due.contains(g.reviewKey)) continue;
+      try {
+        await _postGrade(g);
+        sent = true;
+      } on ApiException catch (e) {
+        // A grade the server will never take is dropped, and its card shows
+        // as due again; any other failure waits for the next time.
+        if (!const {400, 404, 409, 422}.contains(e.status)) left.add(g);
+      }
+    }
+    await _saveGrades(left);
+    return sent;
+  }
+
+  /// The user's grade, or a [choice] on a recall card. With no connection it
+  /// waits on the phone. Any other failure throws, so the card stays open and
+  /// the user can try again.
+  Future<ReviewGradeResult> gradeReview(ReviewQueueCard card, {ReviewGrade? grade, int? choice}) async {
+    final g = WaitingGrade(cardId: card.id, reviewKey: card.reviewKey, grade: grade?.wire, choice: choice);
+    try {
+      final j = mapOrEmpty(await _postGrade(g));
+      return ReviewGradeResult(correct: j['correct'] is bool ? j['correct'] as bool : null, correctIndex: j['correctIndex'] is num ? intOf(j['correctIndex']) : null);
+    } on ApiException catch (e) {
+      if (!e.isNetwork) rethrow;
+      await _inTurn(() async => _saveGrades([...(await _grades()).where((w) => w.cardId != card.id), g]));
+      final right = card.card?.correctIndex;
+      return ReviewGradeResult(waiting: true, correct: choice == null ? null : choice == right, correctIndex: right);
+    }
+  }
+
+  /// Takes a card out of the queue. One that is gone already is fine.
+  Future<void> removeReview(ReviewQueueCard card) async {
+    try {
+      await api.delete('/review/cards/${Uri.encodeComponent(card.id)}');
+    } on ApiException catch (e) {
+      if (e.status != 404) rethrow;
+    }
+  }
+
+  /// What was reviewed on this phone and still waits to be sent: the review
+  /// keys of graded cards, and `plugin/lesson/step` of passed steps.
+  Future<({Set<String> grades, Set<String> steps})> waitingReviews() async => (
+    grades: {for (final g in await _inTurn(_grades)) g.reviewKey},
+    steps: {
+      for (final e in await _outbox())
+        if (e.type == 'PASS') '${e.pluginId}/${e.stepKey}',
+    },
+  );
 
   // -- AI: explain it back -------------------------------------------------
 

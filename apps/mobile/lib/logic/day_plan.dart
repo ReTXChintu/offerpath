@@ -1,6 +1,7 @@
 import '../models/application.dart';
 import '../models/interview_prep.dart';
 import '../models/playgrounds.dart';
+import 'review.dart';
 
 /// "Start my day" on the phone (the redesign's flow 1, phone version): a
 /// 10-minute plan that plays as a list. Needs you first, then Review, then
@@ -33,7 +34,7 @@ class DayBlock {
   final List<String> applicationIds;
 
   /// Review: the cards taken today (the rest wait for tomorrow).
-  final List<ReviewCard> reviewCards;
+  final List<ShownReview> reviewCards;
 
   /// Weak answer: the prep and the question to answer again.
   final String? prepId;
@@ -82,15 +83,18 @@ String _plural(int n, String one, [String? many]) => '$n ${n == 1 ? one : (many 
 ///
 /// - [applications]: everything synced; approvals (READY_FOR_REVIEW) and
 ///   open questions (WAITING_FOR_USER with questions) make "Needs you".
-/// - [learn]: Learn's day (`GET /playgrounds/today`): its review cards and
-///   the routine's next lesson step.
+/// - [learn]: Learn's day (`GET /playgrounds/today`): the routine's next
+///   lesson step.
+/// - [review]: the due cards of the one Review queue, from every source: the
+///   same list Study counts. Cards the phone can finish are played first; a
+///   lesson step often needs the desktop, so those come after.
 /// - [preps]: upcoming preps, soonest first: the weakest answer comes from them.
-DayPlan buildDayPlan({Iterable<ApplicationListItem> applications = const [], LearnToday? learn, Iterable<Prep> preps = const []}) {
+DayPlan buildDayPlan({Iterable<ApplicationListItem> applications = const [], LearnToday? learn, List<ShownReview> review = const [], Iterable<Prep> preps = const []}) {
   final approvals = applications.where((i) => i.application.status == 'READY_FOR_REVIEW').toList();
   final questions = applications.where((i) => i.application.status == 'WAITING_FOR_USER' && i.application.pendingQuestions.isNotEmpty).toList();
   final waiting = approvals.length + questions.length;
 
-  final cards = learn?.review ?? const <ReviewCard>[];
+  final cards = [...review.where((c) => !c.byStep), ...review.where((c) => c.byStep)];
   final weak = weakestAnswer(preps);
   final lessonEntry = learn?.routine.where((e) => e.kind != 'review' && e.kind != 'mission').firstOrNull;
   final lessonTarget = lessonEntry?.target ?? learn?.plugins.map((p) => p.next).whereType<StepTarget>().firstOrNull;
@@ -108,7 +112,7 @@ DayPlan buildDayPlan({Iterable<ApplicationListItem> applications = const [], Lea
     if (room < 2) lessonMin = 0;
   }
   final reviewRoom = dayPlanMinutes - needsMin - weakMin - lessonMin;
-  final taken = cards.take(reviewRoom < 1 ? 0 : reviewRoom).toList();
+  final taken = cards.take(reviewRoom < 1 ? 0 : reviewRoom ~/ reviewMinutesPerCard).toList();
 
   final blocks = <DayBlock>[];
   if (waiting > 0) {
@@ -129,7 +133,7 @@ DayPlan buildDayPlan({Iterable<ApplicationListItem> applications = const [], Lea
     blocks.add(DayBlock(
       kind: DayBlockKind.review,
       title: taken.length == cards.length ? 'Review ${_plural(cards.length, 'card')}' : 'Review ${taken.length} of ${cards.length} cards',
-      minutes: taken.length,
+      minutes: taken.length * reviewMinutesPerCard,
       detail: taken.map((c) => c.title).take(2).join(' · '),
       reviewCards: taken,
     ));

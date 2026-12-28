@@ -9,6 +9,7 @@ import '../state/interview_prep_controller.dart';
 import '../theme/theme.dart';
 import '../widgets/op.dart';
 import 'assistant_page.dart';
+import 'cheat_sheet_page.dart';
 import 'interview_page.dart';
 import 'live/live_practice_list_page.dart';
 import 'mock_interview_page.dart';
@@ -49,7 +50,15 @@ class _InterviewsScreenState extends State<InterviewsScreen> {
     if (api == null || _loadingPast) return;
     setState(() => _loadingPast = true);
     final preps = Provider.of<InterviewPrepController?>(context, listen: false)?.items ?? const <Prep>[];
-    Future<T> quiet<T>(Future<T> f, T fallback) => f.catchError((_) => fallback);
+    // Each list alone may fail (no connection): the others still show.
+    Future<T> quiet<T>(Future<T> f, T fallback) async {
+      try {
+        return await f;
+      } catch (_) {
+        return fallback;
+      }
+    }
+
     final live = await quiet(api.listLivePractice(), const []);
     final calls = await quiet(api.listPracticeCalls(), const <PracticeSummary>[]);
     final rooms = await quiet(api.listPracticeRooms(), const <PracticeSummary>[]);
@@ -237,6 +246,10 @@ class _NextCard extends StatelessWidget {
           ),
           const SizedBox(height: 10),
           FilledButton(onPressed: () => openPrep(context, prep.id), child: const Text('Open prep')),
+          if (prep.isReady) ...[
+            const SizedBox(height: 8),
+            OutlinedButton.icon(onPressed: () => openCheatSheet(context, prep.id), icon: const Icon(Icons.sticky_note_2_outlined, size: 18), label: const Text('Cheat sheet')),
+          ],
         ],
       ),
     );

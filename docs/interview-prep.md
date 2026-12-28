@@ -126,7 +126,9 @@ company and role, the readiness % (answered share × average score), and
 - **Cheat sheet**: the key points (plan summary, focus areas, what you have),
   why this company and what to check, the interview lines (each lesson's "your
   angle"), your best answers (7/10 or more, the stronger version when there
-  is one) and the questions to ask. **Print** prints it without the menus.
+  is one) and the questions to ask. **Print** prints it without the menus. The
+  phone has the same sheet, one tap from Today, Interviews and the prep, also
+  offline.
 
 ### Weak answers go to Review
 

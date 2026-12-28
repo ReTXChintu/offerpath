@@ -98,8 +98,8 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
 | Prep list, create a prep (job description, CV) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
-| Interview workspace (one per interview: Overview, Learn first, Questions, Practice, Cheat sheet; `/interview/:id/:tab`, old prep addresses redirect) | ✅ | ✅ | ❌ (prep screens) | Account | Done 2026-12-29 (redesign change 3). Give the phone the same tabs. |
-| Cheat sheet (key points, interview lines, best answers, questions to ask; printable) | ✅ | ✅ | ❌ | Account | Done 2026-12-29. Add it to the phone: it is what you read just before a call. |
+| Interview workspace (one per interview: Overview, Learn first, Questions, Practice, Cheat sheet; `/interview/:id/:tab`, old prep addresses redirect) | ✅ | ✅ | ❌ (prep screens, with the Cheat sheet) | Account | Done 2026-12-29 (redesign change 3). Give the phone the same tabs. |
+| Cheat sheet (key points, interview lines, best answers, questions to ask; printable) | ✅ | ✅ | ✅ (one tap from Today, Interviews and the prep; works offline; no Print) | Account | Done 2026-12-29, on the phone too (`lib/learn/cheat_sheet_page.dart`). |
 | Weak answers (under 6) to Review | ✅ | ✅ | ✅ (server-side) | Learn plugin that teaches the topic | Done 2026-12-29: prep questions, mock reports, practice calls and rooms send the topic's lesson step to Review (`WeakAnswersService`). |
 | Preps made by themselves for recorded interviews | ✅ | ✅ | ✅ | API (`AutoPrepService`) | Keep. |
 | How you fit the job (Compare again) | ✅ | ✅ | ✅ | Claude CLI or OpenAI key | Keep. |
@@ -145,7 +145,7 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 | Ask about this lesson | ✅ | ✅ | ✅ (through the assistant, code removed) | Claude CLI or OpenAI key | Keep. |
 | Review my code | ✅ | ✅ | ❌ | Claude CLI or OpenAI key | Desktop and web only (needs passing code). |
 | Explain it back / Practise saying it | ✅ | ✅ (speaking 🔒) | ✅ (Study → Explain it back picks an idea; spoken or typed) | Claude CLI or OpenAI key; OpenAI key for speech | Keep. A weak one becomes a Review card. |
-| **One Review queue** for every mistake: lesson steps, prep answers under 6/10, mock answers under 6/10, practice call and practice room answers under 6/10, explain-it-back gaps, the old Recall cards (SM-2, review variants) | ✅ | ✅ | 👀 (Study → Review and Start my day's Review block: plugin review cards; not the other sources yet) | Account | Done 2026-12-29 (`/review`, `GET /review/queue`). Next: the phone's Review reads `/review/queue` and grades with `/review/cards/:id/grade`. |
+| **One Review queue** for every mistake: lesson steps, prep answers under 6/10, mock answers under 6/10, practice call and practice room answers under 6/10, explain-it-back gaps, the old Recall cards (SM-2, review variants) | ✅ | ✅ | ✅ (Study → Review and Start my day: every source, also offline; a lesson's code step is read and predicted, and stays due for the desktop or the web) | Account | Done 2026-12-29 (`/review`, `GET /review/queue`), on the phone too. |
 | Path (by goal, by interview, by plugin; the old Roadmap merged in) | ✅ | ✅ | ❌ | Account | Add a read-only path to the phone. The chosen skills are kept per device today; move them to the account. |
 | Progress: one page (Learning: totals, interviews' readiness, skills, weak spots, five weeks, plugins; then the hunt's funnel) | ✅ | ✅ | ✅ (summary) | Account | Merged 2026-12-29: `/learn/progress` redirects to `/progress`. |
 | Daily goal minutes | ✅ | ✅ | 👀 | Account | Let the phone change it (`PUT /playgrounds/goal`). |
@@ -315,12 +315,14 @@ The phone does three jobs: **approve, study, practise** (the redesign's change 7
 
 | Tab | What it holds |
 |---|---|
-| Today | "Your day · 10 min" and the gold **Start my day**: Needs you, then Review, then one weak answer, then a short lesson, played as a list (`lib/logic/day_plan.dart`, built on the phone from the applications, `GET /playgrounds/today` and the preps). The next interview with readiness and weak answers, the streak, applied today, one line about the desktop's agent. |
-| Study | Review cards and Explain it back side by side, today's mission, Keep reading, the track for the next interview, the plugins' interview questions, the plugins and Progress. |
-| Interviews | The next interview (readiness, weak answers, Open prep), the others coming up, All preps, Practise (live practice, mock interview, practice by topic) and **Past practice**: mock interviews, live practice, and practice call and room reviews once they ended. |
+| Today | "Your day · 10 min" and the gold **Start my day**: Needs you, then Review, then one weak answer, then a short lesson, played as a list (`lib/logic/day_plan.dart`, built on the phone from the applications, `GET /playgrounds/today`, `GET /review/queue` and the preps). The next interview with readiness, weak answers and its **Cheat sheet**, the streak, applied today, one line about the desktop's agent. |
+| Study | **Review** (every source in one queue) and Explain it back side by side, today's mission, Keep reading, the track for the next interview, the plugins' interview questions, the plugins and Progress. |
+| Interviews | The next interview (readiness, weak answers, Open prep, Cheat sheet), the others coming up, All preps, Practise (live practice, mock interview, practice by topic) and **Past practice**: mock interviews, live practice, and practice call and room reviews once they ended. |
 | Inbox | Approvals **one at a time** (Approve, Details, Reject; after a decision the card says what happened and **Next** brings the next one), form questions answered in place, manual steps, then updates (the desktop's notifications). Filters: All, Approve, Questions, Updates. Buttons are disabled with "Your desktop is offline" before the tap. |
 | More | Ask Offerpath, Calendar, Progress, Portfolio, Run on your desktop (agent, start a hunt, apply from a link, check Gmail), Queue, Job sites, Saved answers, Settings (Appearance, Morning reminder, this device, sign out), About. |
 
 - **Morning notification:** once a day between 07:00 and 11:00 (Settings → Morning reminder, on by default) the background check shows "Your day is ready · 10 min". Tapping it opens Start my day, which waits for **Start**; it never plays by itself. A server notification with `linkPage: 'start-my-day'` opens the same screen.
+- **Cheat sheet:** the same content and order as the desktop's tab, only from what the prep holds (`lib/logic/cheat_sheet.dart`). A best answer says whether it is "Your answer" or "A stronger version of your answer". The prep on the phone shows at once and the newest one replaces it; with no internet it stays, with when it was saved.
+- **Review:** Study's count, Today's plan and Start my day read one list, `LearnHomeController.dueReviews()`. Cards are graded as on the desktop (`docs/learn.md`, "On the phone"). A grade given offline waits on the phone and is sent once.
 - **Left the phone:** the jobs list, job detail and the full applications list (desktop and web keep them), the classic Routine, Recall and Read tabs.
 - **Unchanged rules:** no settings command for auto-apply (More says those settings live on the desktop); approvals are requests the Rust core gates; practice calls are heard only on the desktop and their review shows only after the call; the tutor policy holds in Study.

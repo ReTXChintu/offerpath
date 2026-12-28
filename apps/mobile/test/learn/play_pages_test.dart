@@ -6,7 +6,6 @@ import 'package:offerpath_mobile/learn/play/explain_back_page.dart';
 import 'package:offerpath_mobile/learn/play/learn_home_page.dart';
 import 'package:offerpath_mobile/learn/play/learn_progress_page.dart';
 import 'package:offerpath_mobile/learn/play/play_step_page.dart';
-import 'package:offerpath_mobile/learn/play/review_page.dart';
 import 'package:offerpath_mobile/learn/play/tutor_policy.dart';
 import 'package:offerpath_mobile/learn/prep_lesson_page.dart';
 import 'package:offerpath_mobile/learn/voice.dart';
@@ -20,7 +19,7 @@ import '../support/fake_api.dart';
 import '../support/learn_fixtures.dart';
 
 /// The phone's new Learn (plan phase 7): Today's Learn card, read-and-predict
-/// steps with the tutor policy's gate, review cards, explain it back by
+/// steps with the tutor policy's gate, explain it back by
 /// voice, and progress.
 void main() {
   setUp(() => SharedPreferences.setMockInitialValues({}));
@@ -200,61 +199,6 @@ void main() {
     await tester.pumpAndSettle();
     expect(sentEvents(fake), contains('joins/guess PASS'));
     await close(tester);
-  });
-
-  group('review cards', () {
-    testWidgets('lists what is due and why', (tester) async {
-      tall(tester);
-      final (_, controller) = await tester.runAsync(loaded) as (FakeApi, LearnHomeController);
-      await tester.pumpWidget(wrap(ReviewPage(controller: controller)));
-      await tester.pump();
-      expect(find.text('1 to review today'), findsOneWidget);
-      expect(find.text('You needed a hint'), findsOneWidget);
-      await close(tester);
-    });
-
-    testWidgets('right first time is a clean review', (tester) async {
-      tall(tester);
-      final (fake, controller) = await tester.runAsync(loaded) as (FakeApi, LearnHomeController);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ReviewSessionPage(controller: controller, cards: controller.today!.review),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.pump();
-      expect(find.text('Review · 1 of 1'), findsOneWidget);
-      await tester.tap(find.text('SELECT c.name, COUNT(*)'));
-      await tester.pump();
-      await tester.pumpAndSettle();
-      // A passed step: the fix shows at once.
-      expect(find.textContaining('COUNT(p.id)'), findsWidgets);
-      final pass = fake.requests.where((r) => r.path.endsWith('count/events')).single.body as Map;
-      expect(pass['type'], 'PASS');
-      expect(pass['attempt'], {'failedRuns': 0, 'hints': 0, 'solution': false});
-      expect(find.text('Finish'), findsOneWidget);
-      await close(tester);
-    });
-
-    testWidgets('a miss brings the step back tomorrow', (tester) async {
-      tall(tester);
-      final (fake, controller) = await tester.runAsync(loaded) as (FakeApi, LearnHomeController);
-      await tester.pumpWidget(
-        MaterialApp(
-          home: ReviewSessionPage(controller: controller, cards: controller.today!.review),
-        ),
-      );
-      await tester.pumpAndSettle();
-      await tester.pump();
-      await tester.tap(find.text('LEFT JOIN products p'));
-      await tester.pump();
-      await tester.tap(find.text('SELECT c.name, COUNT(*)'));
-      await tester.pump();
-      await tester.pumpAndSettle();
-      final pass = fake.requests.where((r) => r.path.endsWith('count/events')).single.body as Map;
-      expect(pass['attempt'], {'failedRuns': 0, 'hints': 0, 'solution': true});
-      await close(tester);
-    });
   });
 
   group('explain it back', () {
