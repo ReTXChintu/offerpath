@@ -200,7 +200,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     private readonly technologies: TechnologiesService,
     // Learn's plugins: "Read in depth" opens a matching plugin lesson (docs/learn.md).
     @Optional() private readonly playgrounds?: PlaygroundsService,
-    // Weak answers go to Learn's Review (docs/interview-prep.md).
+    // Weak answers go to Learn's one Review queue (docs/learn.md).
     @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
@@ -1201,10 +1201,23 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         answeredAt: new Date(),
       },
     });
-    // Under 6: the topic's plugin lesson comes back in Review.
+    // Under 6: a card in Learn's Review queue (with the plugin lesson that
+    // teaches the topic, if any); 6 or more reviews a due card.
     const review =
       (await this.weak?.send(userId, [
-        { topic: question.topic, question: question.question, score: grade.score },
+        {
+          source: 'prep',
+          refId: question.id,
+          topic: question.topic,
+          question: question.question,
+          score: grade.score,
+          said: answer,
+          better: grade.improvedAnswer || question.keyPoints.map((p) => `- ${p}`).join('\n'),
+          note: grade.missed.length ? `You missed: ${grade.missed.join('; ')}.` : null,
+          label: `From the prep${(prep.company ?? prep.role) ? ` · ${prep.company ?? prep.role}` : ''}`,
+          prepId: prep.id,
+          link: { kind: 'prep-question', prepId: prep.id, questionId: question.id },
+        },
       ])) ?? [];
     return { ...toQuestionView(saved), review };
   }

@@ -17,15 +17,12 @@ import {
   LearnHome,
   LearnPathPage,
   LearnPluginsPage,
-  LearnProgressPage,
   Onboarding,
   PRACTICE_REDIRECTS,
   PracticePage,
   PracticeRoomList,
   PrepCreate,
-  RecallPage,
-  RoadmapPage,
-  Technologies,
+  ReviewPage,
   VoiceSetupPage,
 } from '@offerpath/learn';
 import { PortfolioPage } from '@offerpath/portfolio';
@@ -41,7 +38,6 @@ import type { ComponentType, ReactNode } from 'react';
 
 import {
   ChallengeRoute,
-  ConceptRoute,
   DesktopProgress,
   ExerciseRoute,
   InterviewPrepRoute,
@@ -55,7 +51,6 @@ import {
   PracticeRoomRoute,
   ProjectRoute,
   RequireAccount,
-  TechnologyRoute,
 } from './learn';
 import { DesktopToday } from './pages/Today';
 import { PortfolioTabRoute } from './portfolio';
@@ -103,6 +98,15 @@ const renamed = (from: string) =>
     },
   });
 
+/** A classic Learn page (a technology, a concept): it opens Learn now. */
+const toLearn = (path: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to: '/learn', replace: true });
+    },
+  });
 /** The old prep page's address: the interview's workspace now (keeping the query). */
 const oldPrepPage = createRoute({
   getParentRoute: () => rootRoute,
@@ -129,18 +133,33 @@ const routeTree = rootRoute.addChildren([
   page('/', DesktopToday),
   // Grow and Progress: @offerpath/learn's pages over the desktop's API client.
   learn('/calendar', CalendarPage),
-  learn('/roadmap', RoadmapPage),
-  // Learn: playground plugins (docs/learn.md); the old Learn is at /learn-classic.
+  // Roadmap merged into Path (docs/surfaces.md).
+  renamed('/roadmap'),
+  // Learn: playground plugins and the interviews' Learn tracks (docs/learn.md).
   learn('/learn', LearnHome),
   learn('/learn/plugins', LearnPluginsPage),
   learn('/learn/path', LearnPathPage),
-  learn('/learn/progress', LearnProgressPage),
+  // Learn's progress is part of the one Progress page.
+  renamed('/learn/progress'),
+  // An interview's Learn track is the workspace's Learn first tab.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/track/$prepId',
+    beforeLoad: ({ params }) => {
+      throw redirect({
+        to: '/interview/$prepId/$tab',
+        params: { prepId: (params as { prepId: string }).prepId, tab: 'learn' },
+        replace: true,
+      });
+    },
+  }),
   learn('/learn/$pluginId', LearnPluginRoute),
   learn('/learn/$pluginId/$lessonId', LearnStepRoute),
   learn('/learn/$pluginId/$lessonId/$stepId', LearnStepRoute),
-  learn('/learn-classic', Technologies),
-  learn('/learn-classic/$technologyId', TechnologyRoute),
-  learn('/concept/$conceptId', ConceptRoute),
+  // Classic Learn is gone: plugin lessons and the Learn tracks cover it.
+  renamed('/learn-classic'),
+  toLearn('/learn-classic/$technologyId'),
+  toLearn('/concept/$conceptId'),
   learn('/exercises', PracticePage),
   renamed('/practice'),
   learn('/exercise/$exerciseId', ExerciseRoute),
@@ -148,7 +167,8 @@ const routeTree = rootRoute.addChildren([
   learn('/challenge/$exerciseId', ChallengeRoute),
   // The old mission URL opens the mission's step in the missions plugin.
   page('/mission/$missionId', MissionRoute),
-  learn('/review', RecallPage),
+  // One Review queue for every mistake (docs/learn.md).
+  learn('/review', ReviewPage),
   renamed('/recall'),
   learn('/interviews', InterviewGuide),
   learn('/interviews/$interviewId', InterviewRoute),

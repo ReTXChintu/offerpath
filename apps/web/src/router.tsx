@@ -9,7 +9,6 @@ import {
   CalendarPage,
   DesktopWaitingPanel,
   ChallengeWorkspace,
-  ConceptView,
   ExerciseWorkspace,
   InterviewGuide,
   InterviewPrepList,
@@ -19,7 +18,6 @@ import {
   LearnPluginPage,
   LearnPathPage,
   LearnPluginsPage,
-  LearnProgressPage,
   LearnStepPage,
   LivePracticeSession,
   PRACTICE_REDIRECTS,
@@ -34,10 +32,7 @@ import {
   PrepCreate,
   InterviewWorkspace,
   ProjectWorkspace,
-  RecallPage,
-  RoadmapPage,
-  Technologies,
-  TechnologyView,
+  ReviewPage,
   TodayPage,
   VoiceSetupPage,
 } from '@offerpath/learn';
@@ -116,6 +111,16 @@ const renamed = (from: string) =>
     },
   });
 
+/** A classic Learn page (a technology, a concept): it opens Learn now. */
+const toLearn = (path: string) =>
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path,
+    beforeLoad: () => {
+      throw redirect({ to: '/learn', replace: true });
+    },
+  });
+
 /** A desktop-only page's address on the web: says so and where it runs. */
 const desktopOnly = (path: string) =>
   page(path, () => <DesktopOnlyPage {...DESKTOP_ONLY[path]!} />);
@@ -181,27 +186,36 @@ const routeTree = rootRoute.addChildren([
   page('/', () => <TodayPage side={<DesktopWaitingPanel />} />),
   // The learning side: the same @offerpath/learn pages as the desktop.
   page('/calendar', CalendarPage),
-  page('/roadmap', RoadmapPage),
-  // Learn: playground plugins (docs/learn.md); the old Learn is at /learn-classic.
+  // Roadmap merged into Path (docs/surfaces.md).
+  renamed('/roadmap'),
+  // Learn: playground plugins and the interviews' Learn tracks (docs/learn.md).
   page('/learn', () => <LearnHome />),
   page('/learn/plugins', LearnPluginsPage),
   page('/learn/path', LearnPathPage),
-  page('/learn/progress', LearnProgressPage),
+  // Learn's progress is part of the one Progress page.
+  renamed('/learn/progress'),
+  // An interview's Learn track is the workspace's Learn first tab.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/track/$prepId',
+    beforeLoad: ({ params }) => {
+      throw redirect({
+        to: '/interview/$prepId/$tab',
+        params: { prepId: (params as { prepId: string }).prepId, tab: 'learn' },
+        replace: true,
+      });
+    },
+  }),
   page(
     '/learn/$pluginId',
     withParam('pluginId', (id) => <LearnPluginPage key={id} pluginId={id} />),
   ),
   page('/learn/$pluginId/$lessonId', LearnStepRoute),
   page('/learn/$pluginId/$lessonId/$stepId', LearnStepRoute),
-  page('/learn-classic', Technologies),
-  page(
-    '/learn-classic/$technologyId',
-    withParam('technologyId', (id) => <TechnologyView technologyId={id} />),
-  ),
-  page(
-    '/concept/$conceptId',
-    withParam('conceptId', (id) => <ConceptView key={id} conceptId={id} />),
-  ),
+  // Classic Learn is gone: plugin lessons and the Learn tracks cover it.
+  renamed('/learn-classic'),
+  toLearn('/learn-classic/$technologyId'),
+  toLearn('/concept/$conceptId'),
   page('/exercises', PracticePage),
   renamed('/practice'),
   page(
@@ -221,7 +235,8 @@ const routeTree = rootRoute.addChildren([
     // The old mission URL opens the mission's step in the missions plugin.
     withParam('missionId', (id) => <MissionRedirect key={id} missionId={id} />),
   ),
-  page('/review', RecallPage),
+  // One Review queue for every mistake (docs/learn.md).
+  page('/review', ReviewPage),
   renamed('/recall'),
   page('/interviews', InterviewGuide),
   page(

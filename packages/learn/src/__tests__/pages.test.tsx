@@ -6,7 +6,6 @@ import { describe, expect, it, vi } from 'vitest';
 import { AI_OFFLINE_MESSAGE } from '../components/AiOffline';
 import { ConceptExplainer } from '../features/concepts/ConceptExplainer';
 import { ExerciseWorkspace } from '../features/exercise/ExerciseWorkspace';
-import { RecallPage } from '../features/recall/RecallPage';
 import { LearningSettings } from '../features/settings/Settings';
 import { DesktopOfflineStrip } from '../features/today/DesktopOfflineStrip';
 import { TodayPage } from '../features/today/TodayPage';
@@ -414,39 +413,6 @@ describe('offline desktop', () => {
     expect(await screen.findByText(AI_OFFLINE_MESSAGE)).toBeInTheDocument();
     expect(screen.getByText('Functions and scope.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
-  });
-
-  it('runs recall with no AI at all', async () => {
-    const user = userEvent.setup();
-    const request = router((path) => {
-      if (path === '/recall/due') {
-        return [
-          {
-            id: 'q1',
-            conceptId: 'c1',
-            conceptName: 'Closures',
-            technologyName: 'JavaScript',
-            prompt: 'What does a closure keep?',
-            options: ['A copy of the values', 'A reference to its scope'],
-          },
-        ];
-      }
-      if (path === '/recall/answer') {
-        return {
-          correct: true,
-          correctIndex: 1,
-          explanation: 'It keeps the scope itself.',
-          nextDueAt: '2026-10-20T00:00:00Z',
-        };
-      }
-      return null;
-    });
-    renderLearn(<RecallPage />, { request });
-    await user.click(await screen.findByRole('button', { name: 'A reference to its scope' }));
-    expect(await screen.findByText('It keeps the scope itself.')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Continue' }));
-    expect(await screen.findByText('Reviews done')).toBeInTheDocument();
-    expect(screen.getByText(/1 of 1 right/)).toBeInTheDocument();
   });
 });
 

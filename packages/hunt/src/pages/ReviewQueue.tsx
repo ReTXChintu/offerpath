@@ -26,6 +26,7 @@ import {
   useAnswers,
   useApplication,
   useApplications,
+  useAgentStatus,
   useApproveApplication,
   useRejectApplication,
   useSettings,
@@ -1107,8 +1108,11 @@ function FormAnswers({ detail }: { detail: ApplicationDetail }) {
 /** Auto-apply's rules, view only here: they change only in the desktop's Settings. */
 function RulesPanel({ surface, all }: { surface: 'desktop' | 'web'; all: ApplicationListItem[] }) {
   const settings = useSettings();
+  // The web has no settings call; the desktop reports its rules with its status.
+  const status = useAgentStatus();
   const nav = useHuntNavigator();
   const s = settings.data;
+  const reported = status.data?.autoApply;
   const now = new Date();
   const autoToday = all.filter((i) =>
     i.application.statusHistory.some(
@@ -1119,12 +1123,18 @@ function RulesPanel({ surface, all }: { surface: 'desktop' | 'web'; all: Applica
     return (
       <SidePanel tone="dashed" title="Auto-apply rules · view only">
         <p className="t-small text-muted" style={{ margin: 0 }}>
+          {reported
+            ? reported.on
+              ? `On: matches of ${reported.minScore} or more are approved by your desktop, up to ${reported.dailyCap} a day. It stops on new questions, and email applications always wait for you. `
+              : 'Off: every application waits for your yes. '
+            : s?.approvalMode === 'AUTO_ABOVE_SCORE'
+              ? `Match ${s.autoApply.minScore}+ · up to ${s.autoApply.dailyCap} a day. `
+              : ''}
           Auto-apply rules change only in the desktop app's Settings.
-          {s?.approvalMode === 'AUTO_ABOVE_SCORE'
-            ? ` Match ${s.autoApply.minScore}+ · up to ${s.autoApply.dailyCap} a day.`
-            : ''}
         </p>
-        {surface === 'web' ? <SurfaceNotice kind="desktop" compact /> : null}
+        {surface === 'web' ? (
+          <SurfaceNotice kind="desktop" compact title="Change them in the desktop app" />
+        ) : null}
       </SidePanel>
     );
   const on = s.approvalMode === 'AUTO_ABOVE_SCORE';

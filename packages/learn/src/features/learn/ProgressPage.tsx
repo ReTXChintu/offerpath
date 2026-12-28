@@ -5,12 +5,17 @@ import {
   type StepProgressView,
 } from '@offerpath/playgrounds';
 
+import { PageLayout } from '@offerpath/ui';
+import type { ReactNode } from 'react';
+
 import { LearnLink, learnPaths } from '../../context';
+import { SOURCE_NAME, useReviewQueue } from '../review/data';
 
 import { progressMap, useCatalogue, useLearnSummary } from './data';
 import { useLearnGoal } from './goal';
 import { findRef, isPassed } from './outline';
 import { useLearnDark } from './theme';
+import { interviewDay, interviewReadiness, useLearnTracks } from './tracks';
 
 const REASON: Record<string, string> = {
   FAILED: 'failed the checks more than twice',
@@ -46,11 +51,17 @@ function hoursText(minutes: number): string {
 }
 
 /**
- * `/learn/progress`: totals, readiness by the goal's skills, weak spots, the
- * last five weeks and a table per plugin (design Progress.dc.html).
+ * `/progress`: the one Progress page (docs/surfaces.md: the old Progress and
+ * Learn's progress merged; `/learn/progress` redirects here). Learning:
+ * totals, each upcoming interview's readiness and Learn track, readiness by
+ * the goal's skills, what waits in Review, the last five weeks and a table
+ * per plugin. Then the hunt's funnel, which the host passes in (`hunt`):
+ * the desktop reads its own store, the web what the desktop synced.
  */
-export function LearnProgressPage() {
+export function LearnProgressPage({ hunt }: { hunt?: ReactNode } = {}) {
   useLearnDark();
+  const { tracks, preps } = useLearnTracks();
+  const queue = useReviewQueue();
   const summary = useLearnSummary();
   const all = useCatalogue();
   const goal = useLearnGoal();
@@ -65,6 +76,7 @@ export function LearnProgressPage() {
   const readiness = goal.skills.map((skill) =>
     skillReadiness(skill, all, (pluginId, key) => isPassed(maps.get(pluginId)?.get(key))),
   );
+  const reviewDue = queue.data?.due ?? 0;
   const weak = (s?.review ?? [])
     .map((r) => {
       const plugin = all.find((p) => p.manifest.id === r.pluginId);
@@ -74,12 +86,15 @@ export function LearnProgressPage() {
     .filter((x) => x !== null);
 
   return (
-    <div className="lp-page">
-      <header className="col g2">
-        <LearnLink to={learnPaths.learn}>← Learn</LearnLink>
-        <h1 style={{ margin: 0, fontSize: 28 }}>Your progress</h1>
-      </header>
-
+    <PageLayout
+      className="lp-page"
+      eyebrow="You"
+      title="Progress"
+      subtitle="Learning and the hunt in one place: steps done, how ready you are for each interview, what comes back in Review, and the hunt from found jobs to offers."
+    >
+      <h2 className="t-h2" style={{ margin: 0 }}>
+        Learning
+      </h2>
       <section aria-label="Totals" className="lp-grid-sm">
         <Metric value={String(passed.length)} label="steps done" />
         <Metric value={hoursText(weekMinutes)} label="this week" />
@@ -91,7 +106,48 @@ export function LearnProgressPage() {
           value={percent(passed.filter(firstTry).length, passed.length)}
           label="checks passed on the first try"
         />
+        <Metric value={String(reviewDue)} label="cards due in Review" />
       </section>
+
+      {preps.length > 0 ? (
+        <section aria-labelledby="lp-int-h" className="lp-card">
+          <div className="row justify-between items-center g3 wrap">
+            <h2 id="lp-int-h" style={{ fontSize: 17 }}>
+              Interviews coming up
+            </h2>
+            <span className="t-small lp-muted">
+              practice questions and the Learn track, half each
+            </span>
+          </div>
+          {preps.map((prep) => {
+            const track = tracks.find((t) => t.prepId === prep.id) ?? null;
+            const ready = interviewReadiness(prep, track);
+            return (
+              <div
+                key={prep.id}
+                className="lp-skill-row"
+                aria-label={`${prep.company ?? prep.role ?? 'Interview'}: ${ready ?? 0}% ready`}
+              >
+                <LearnLink to={learnPaths.learnTrack(prep.id)}>
+                  {prep.company ?? prep.role ?? 'Interview'} · {interviewDay(prep.scheduledAt)}
+                </LearnLink>
+                <div className="lp-bar" style={{ height: 8 }}>
+                  <div
+                    style={{
+                      width: `${ready ?? 0}%`,
+                      background: (ready ?? 0) >= 50 ? 'var(--success)' : 'var(--warning)',
+                    }}
+                  />
+                </div>
+                <span className="lp-muted" style={{ textAlign: 'right' }}>
+                  {ready === null ? '–' : `${ready}%`}
+                  {track && track.total ? ` · track ${track.done}/${track.total}` : ''}
+                </span>
+              </div>
+            );
+          })}
+        </section>
+      ) : null}
 
       <div className="row g5 wrap items-start">
         <section
@@ -140,9 +196,23 @@ export function LearnProgressPage() {
           className="lp-card"
           style={{ flex: '2 1 340px', minWidth: 0 }}
         >
-          <h2 id="lp-weak-h" style={{ fontSize: 17 }}>
-            Weak spots
-          </h2>
+          <div className="row justify-between items-center g3 wrap">
+            <h2 id="lp-weak-h" style={{ fontSize: 17 }}>
+              Weak spots
+            </h2>
+            <LearnLink to={learnPaths.review}>
+              {reviewDue ? `Review ${reviewDue} due` : 'Open Review'}
+            </LearnLink>
+          </div>
+          {queue.data && reviewDue > 0 ? (
+            <p className="t-small lp-muted" style={{ margin: 0 }}>
+              Due now:{' '}
+              {Object.entries(queue.data.bySource)
+                .filter(([, n]) => n > 0)
+                .map(([source, n]) => `${SOURCE_NAME[source as keyof typeof SOURCE_NAME]} ${n}`)
+                .join(' · ')}
+            </p>
+          ) : null}
           {weak.length ? (
             weak.map(({ r, ref }) => (
               <div key={`${r.pluginId}/${r.stepId}`} className="lp-row">
@@ -241,7 +311,16 @@ export function LearnProgressPage() {
           </div>
         </section>
       </div>
-    </div>
+
+      {hunt ? (
+        <section aria-labelledby="lp-hunt-h" className="col g3">
+          <h2 id="lp-hunt-h" className="t-h2" style={{ margin: 0 }}>
+            Hunt
+          </h2>
+          {hunt}
+        </section>
+      ) : null}
+    </PageLayout>
   );
 }
 

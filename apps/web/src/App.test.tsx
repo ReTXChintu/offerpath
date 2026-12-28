@@ -171,12 +171,31 @@ describe('the signed-in web app', () => {
       'page',
     );
     const learn = screen.getByRole('navigation', { name: 'Learn' });
-    for (const label of ['Learn', 'Review', 'Exercises', 'Roadmap', 'Progress']) {
+    for (const label of ['Learn', 'Review', 'Exercises', 'Path', 'Progress']) {
       expect(within(learn).getByRole('link', { name: label })).toBeInTheDocument();
     }
     expect(screen.queryByRole('link', { name: 'Recall' })).toBeNull();
     expect(screen.getByRole('button', { name: /Ask/ })).toBeInTheDocument();
     expect(await screen.findByText('Desktop offline')).toBeInTheDocument();
+  });
+
+  it('redirects classic Learn, Roadmap and the old Progress to their new pages', async () => {
+    signedIn();
+    const { history } = renderApp('/roadmap');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn/path'));
+    history.push('/learn/progress');
+    await waitFor(() => expect(history.location.pathname).toBe('/progress'));
+    history.push('/learn-classic');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn'));
+    history.push('/learn-classic/t-react');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn'));
+    history.push('/concept/c1');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn'));
+    history.push('/recall');
+    await waitFor(() => expect(history.location.pathname).toBe('/review'));
+    // An interview's Learn track is its workspace's Learn first tab.
+    history.push('/learn/track/p1');
+    await waitFor(() => expect(history.location.pathname).toBe('/interview/p1/learn'));
   });
 
   it('redirects the renamed pages, keeping the query', async () => {
@@ -284,9 +303,9 @@ describe('the signed-in web app', () => {
       }
       return undefined;
     });
-    const rules = (await screen.findByRole('heading', { name: 'Auto-apply rules' })).closest(
-      'section',
-    )!;
+    const rules = (
+      await screen.findByRole('heading', { name: 'Auto-apply rules · view only' })
+    ).closest('section')!;
     expect(
       await within(rules).findByText(/matches of 75 or more are approved by your desktop/),
     ).toBeInTheDocument();

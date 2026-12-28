@@ -641,3 +641,150 @@ button.lp-path-item:hover {
   font-size: calc(26px * var(--text-scale));
   font-weight: 700;
 }
+
+/* -- Learn tracks (docs/learn.md "Learn tracks") ----------------------------- */
+
+.lp-track {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.lp-track-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+
+.lp-track-row.is-started {
+  border-color: var(--primary-border);
+}
+
+.lp-track-mark {
+  width: 16px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.lp-track-mark.is-done {
+  color: var(--success);
+}
+
+.lp-track-mark.is-started {
+  color: var(--primary);
+}
+
+/* "Helps: Gravity interview": gold is a background here, never text in light. */
+.lp-helps {
+  display: inline-flex;
+  align-items: center;
+  margin-left: 8px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  background: var(--highlight-subtle);
+  color: var(--needs-you-text);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+  text-decoration: none;
+  align-self: flex-start;
+}
+
+.lp-helps:hover {
+  text-decoration: underline;
+}
+
+/* -- The Review queue (docs/learn.md "The Review queue") ----------------------- */
+
+.lp-plain {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.lp-source {
+  display: inline-flex;
+  padding: 3px 10px;
+  border-radius: 999px;
+  background: var(--primary-subtle);
+  color: var(--link);
+  font-size: calc(12px * var(--text-scale));
+  font-weight: 600;
+}
+
+.lp-review-card {
+  gap: 16px;
+  padding: 24px;
+}
+
+.lp-review-card h2 {
+  font-family: var(--font-display);
+  font-size: calc(22px * var(--text-scale));
+  font-weight: 600;
+}
+
+.lp-review-prompt {
+  margin: 0;
+  color: var(--text-body);
+  font-size: calc(17px * var(--text-scale));
+  line-height: 1.6;
+}
+
+.lp-review-answer {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+}
+
+.lp-review-foot {
+  align-items: center;
+  border-top: 1px solid var(--border);
+  padding-top: 12px;
+}
+
+.lp-review-done h2 {
+  font-size: calc(19px * var(--text-scale));
+}
+
+.lp-choice {
+  text-align: left;
+  padding: 12px 14px;
+  min-height: 44px;
+  background: var(--surface-2);
+  color: var(--text-primary);
+  border: 1px solid var(--border-strong);
+  border-radius: 10px;
+  font: inherit;
+  cursor: pointer;
+}
+
+.lp-choice:hover:not(:disabled) {
+  border-color: var(--primary);
+}
+
+.lp-choice.is-right {
+  border-color: var(--success);
+  background: var(--success-subtle);
+}
+
+.lp-choice.is-wrong {
+  border-color: var(--error);
+  background: var(--error-subtle);
+}
+
+.lp-explain {
+  flex-direction: row;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 20px;
+}

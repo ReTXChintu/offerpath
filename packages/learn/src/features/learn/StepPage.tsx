@@ -26,6 +26,7 @@ import { MEDAL_NAME, MedalWin, type Win } from './medal-parts';
 import { isPassed, lessonState } from './outline';
 import { ChecksPanel, LessonMarkdown, NodeRunNote, OutputPanel } from './parts';
 import { useLearnDark } from './theme';
+import { HelpsChip } from './tracks-parts';
 
 /** A CHECK event (a red run) is sent at most this often; typing runs checks many times. */
 const CHECK_EVENT_EVERY_MS = 20_000;
@@ -361,6 +362,7 @@ function StepView({
           <LearnLink to={learnPaths.learnPlugin(pluginId)}>{plugin.manifest.title}</LearnLink>
           <span className="lp-faint">/</span>
           <span>{lesson.title}</span>
+          <HelpsChip pluginId={pluginId} lessonId={lesson.id} />
         </nav>
         <div className="row items-center g4 t-small lp-muted wrap">
           {goldRun && medal !== 'GOLD' && (

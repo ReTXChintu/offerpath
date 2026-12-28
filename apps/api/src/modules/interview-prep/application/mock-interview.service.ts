@@ -599,9 +599,23 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         `Mock interview ${id} report ready (${cleaned.overallScore}/10 via ${source})`,
       );
       this.announce(userId, id, cleaned);
+      // Answers under 6 become cards in Learn's Review queue (docs/learn.md).
+      const who = interview.prep.company ?? interview.prep.role;
       await this.weak?.send(
         userId,
-        cleaned.questions.map((q) => ({ topic: null, question: q.question, score: q.score })),
+        cleaned.questions.map((q) => ({
+          source: 'mock' as const,
+          refId: `${id}:${q.turnOrder}`,
+          topic: null,
+          question: q.question,
+          score: q.score,
+          said: q.answerSummary,
+          better: q.strongerAnswer,
+          note: q.couldBeBetter,
+          label: `From your mock${who ? ` · ${who}` : ''}`,
+          prepId: interview.prepId,
+          link: { kind: 'mock' as const, interviewId: id },
+        })),
       );
     } catch (error) {
       const message =

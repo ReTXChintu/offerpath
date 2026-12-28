@@ -17,7 +17,8 @@ import { RequestError } from '../../components/AiOffline';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 import { isInterview, useCalendarReminders, type CalendarItem } from '../../lib/calendar';
 import { useDayPlan } from '../../lib/day';
-import { prepReadiness, useInterviewPreps } from '../../lib/interview-prep';
+import { useInterviewPreps } from '../../lib/interview-prep';
+import { interviewReadiness, useLearnTrack } from '../learn/tracks';
 import {
   useAddSkillGap,
   useTodayPlan,
@@ -97,6 +98,8 @@ function NextInterview() {
   const navigate = useLearnNavigate();
   const preps = useInterviewPreps();
   const prep = nextInterview(preps.data);
+  // Readiness: practice questions and the Learn track (docs/learn.md "Learn tracks").
+  const track = useLearnTrack(prep);
   if (!prep) {
     return (
       <SidePanel title="No interview coming up" tone="dashed">
@@ -116,7 +119,7 @@ function NextInterview() {
       </SidePanel>
     );
   }
-  const readiness = prepReadiness(prep);
+  const readiness = interviewReadiness(prep, track);
   const lessons = prep.lessons ?? [];
   const mocks = prep.mockInterviews ?? [];
   const learned = lessons.filter((l) => l.learnedAt).length;

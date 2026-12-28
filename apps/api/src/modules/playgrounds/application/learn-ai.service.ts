@@ -1,4 +1,4 @@
-import { Injectable, Logger } from '@nestjs/common';
+import { Injectable, Logger, Optional } from '@nestjs/common';
 import {
   EXPLAIN_LOW_SCORE,
   describeAIFailure,
@@ -26,6 +26,7 @@ import {
 } from '../../ai/application/user-ai.router.js';
 
 import { PlaygroundsService } from './playgrounds.service.js';
+import { ReviewQueueService } from './review-queue.service.js';
 
 /** The daily cap on Learn's OpenAI calls when the user hasn't chosen one (plan section 5). */
 export const DEFAULT_LEARN_AI_CAP = 40;
@@ -98,6 +99,7 @@ export class LearnAiService {
     private readonly prisma: PrismaService,
     private readonly router: UserAiRouter,
     private readonly playgrounds: PlaygroundsService,
+    @Optional() private readonly queue?: ReviewQueueService,
   ) {}
 
   async cap(userId: string): Promise<number> {
@@ -270,10 +272,37 @@ export class LearnAiService {
         },
       },
     });
-    const review =
-      input.mode === 'explain-back' && graded.score < EXPLAIN_LOW_SCORE
-        ? await this.playgrounds.addReview(userId, ref.pluginId, ref.stepId, 'EXPLAIN_LOW')
-        : false;
+    // The gaps go to the Review queue (docs/learn.md "The Review queue"): a low
+    // explain-back puts the step there with what was missed; a weak "Practise
+    // saying it" makes a card to say it again. Both texts are guarded already.
+    let review = false;
+    if (input.mode === 'explain-back' && graded.score < EXPLAIN_LOW_SCORE) {
+      const [lessonId, stepId] = ref.stepId.split('/');
+      review = await this.playgrounds.addReview(
+        userId,
+        ref.pluginId,
+        ref.stepId,
+        'EXPLAIN_LOW',
+        undefined,
+        {
+          title: input.step.stepTitle,
+          prompt: input.question,
+          answer: graded.strongerAnswer,
+          said: input.answer.slice(0, 600),
+          note: graded.missed.length ? `You missed: ${graded.missed.join('; ')}.` : null,
+          sourceLabel: `From explain it back · ${graded.score}/10`,
+          link:
+            lessonId && stepId ? { kind: 'step', pluginId: ref.pluginId, lessonId, stepId } : null,
+        },
+      );
+    } else if (input.mode === 'say-it' && this.queue) {
+      review = await this.queue.fromSayIt(
+        userId,
+        { pluginId: ref.pluginId, stepId: ref.stepId, title: input.step.stepTitle },
+        input,
+        graded,
+      );
+    }
     return { ...graded, id: row.id, review };
   }
 

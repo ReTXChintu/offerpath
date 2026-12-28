@@ -2,7 +2,6 @@ import { useDashboard, useSyncStatus, type Dashboard } from '@offerpath/hunt';
 import {
   ApiError,
   ChallengeWorkspace,
-  ConceptView,
   ExerciseWorkspace,
   FunnelPanel,
   InterviewSession,
@@ -14,9 +13,8 @@ import {
   PracticeCallPage,
   PracticeRoomPage,
   InterviewWorkspace,
-  ProgressPage,
+  LearnProgressPage,
   ProjectWorkspace,
-  TechnologyView,
   untagChunk,
   type CallAudioCapture,
   type CallSide,
@@ -241,14 +239,6 @@ export function RequireAccount({ children }: { children: ReactNode }) {
 }
 
 /** Route wrappers: read the URL's params and hand them to the learning pages. */
-export function TechnologyRoute() {
-  const { technologyId } = useParams({ strict: false }) as { technologyId?: string };
-  return <TechnologyView technologyId={technologyId ?? ''} />;
-}
-export function ConceptRoute() {
-  const { conceptId } = useParams({ strict: false }) as { conceptId?: string };
-  return <ConceptView key={conceptId} conceptId={conceptId ?? ''} />;
-}
 export function ExerciseRoute() {
   const { exerciseId } = useParams({ strict: false }) as { exerciseId?: string };
   return <ExerciseWorkspace key={exerciseId} exerciseId={exerciseId ?? ''} />;
@@ -336,7 +326,8 @@ export function funnelFrom(d: Dashboard | undefined) {
   };
 }
 
+/** The one Progress page: Learning, then the hunt's funnel from this desktop's store. */
 export function DesktopProgress() {
   const dashboard = useDashboard();
-  return <ProgressPage hunt={<FunnelPanel counts={funnelFrom(dashboard.data)} />} />;
+  return <LearnProgressPage hunt={<FunnelPanel counts={funnelFrom(dashboard.data)} />} />;
 }

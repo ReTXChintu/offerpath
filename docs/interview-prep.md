@@ -131,13 +131,18 @@ company and role, the readiness % (answered share × average score), and
 ### Weak answers go to Review
 
 An answer graded under 6 (prep questions, mock interviews, practice calls and
-practice rooms) sends its topic to Learn's Review through Review's own API
-(`PlaygroundsService.addReview`, reason `EXPLAIN_LOW`, as a low explain-back
-does). `WeakAnswersService` matches the topic (or the question) to the Learn
-plugin lesson that teaches it (`lessonFor`, as Read in depth), installs the
-plugin if needed and adds the lesson's explain step (else its first step).
-A topic no plugin teaches has nothing to send. Grading a prep question
-answers with `review: [{ pluginId, stepId, name }]`, and the page says
+practice rooms) becomes a card in Learn's one Review queue (`docs/learn.md`,
+"The Review queue"). `WeakAnswersService` is the only path: each answer is
+its own card (`@prep` + the question, `@mock` + `interviewId:turnOrder`,
+`@practice` + `call:<exchange>` or `room:<exchange>`), with the question, the
+stronger answer, what was said, what was missed, the interview it helps and a
+link back to where it was asked. When a Learn plugin lesson teaches the topic
+(`lessonFor`, as Read in depth), the card also links to that lesson's explain
+step (else its first step), as "Practise it in Learn"; a topic no plugin
+teaches is still a card. Grading the same question again refreshes its card,
+and an answer of 6 or more to a question whose card is due counts as
+reviewing it. Grading a prep question answers with
+`review: [{ cardId, name, pluginId, stepId }]`, and the page says
 "Sent to Review: …".
 
 AI runs on your laptop's Claude when Offerpath is open there, otherwise on your

@@ -88,7 +88,7 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 
 ## The shells
 
-**Desktop** (`apps/desktop/src/shell/`): the side menu in five groups (Today and Calendar; Hunt: Review queue, Applications, Jobs, Job sites; Interviews: a row per upcoming interview with its readiness %, then Practice; Learn: Learn, Review, Exercises, Roadmap; You: Progress, Portfolio), Agent and Settings at the bottom, Ask Offerpath (Ctrl+J) at the top. The top bar: the page's name, the Ctrl+K search, the live agent pill (`AgentPill` from `@offerpath/hunt`, with pause and stop), Claude's state, sync problems, alerts.
+**Desktop** (`apps/desktop/src/shell/`): the side menu in five groups (Today and Calendar; Hunt: Review queue, Applications, Jobs, Job sites; Interviews: a row per upcoming interview with its readiness %, then Practice; Learn: Learn, Review, Exercises, Path; You: Progress, Portfolio), Agent and Settings at the bottom, Ask Offerpath (Ctrl+J) at the top. The top bar: the page's name, the Ctrl+K search, the live agent pill (`AgentPill` from `@offerpath/hunt`, with pause and stop), Claude's state, sync problems, alerts.
 
 **Web** (`apps/web/src/shell/`): the top menu (Today, Learn, Interviews, Hunt remote, Calendar, Portfolio), the current place's pages in a row under it (`SubNav`), the desktop's online/offline pill, Ask and the account menu; the offline strip while the desktop is away. Desktop-only addresses render `SurfaceNotice kind="desktop"`.
 
@@ -117,7 +117,7 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 
 ## Names and addresses
 
-The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). A prep's page → the interview **workspace** (`/interview/:id/:tab`, was `/interview-prep/:id`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
+The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`; one queue for every mistake); Roadmap → **Path** (`/learn/path`, was `/roadmap`); Learn's progress → the one **Progress** (`/progress`, was also `/learn/progress`); classic Learn (`/learn-classic`, `/concept/:id`) → **Learn**; Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). A prep's page → the interview **workspace** (`/interview/:id/:tab`, was `/interview-prep/:id`); an interview's Learn track is its Learn first tab (`/learn/track/:id` redirects there). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
 
 ## Phone
 

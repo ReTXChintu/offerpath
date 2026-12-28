@@ -1,8 +1,10 @@
-import { Icon } from '../../components/Icon';
-import { Badge, Button, Card, SectionHead, StatRow } from '../../components/ui';
-import { exercisePath, learnPaths, useLearnNavigate } from '../../context';
+import { Badge, Button, PageLayout, SidePanel } from '@offerpath/ui';
+
+import { StatRow } from '../../components/ui';
+import { LearnLink, exercisePath, learnPaths, useLearnNavigate } from '../../context';
 import { useTodayRoutine, useWeakestSkills } from '../../lib/queries';
 import { ChallengeList } from '../challenges/ChallengeList';
+import { useLearnDark } from '../learn/theme';
 
 const CODING_KINDS = new Set(['CODE', 'BLIND_CODE', 'DEBUG', 'PROJECT']);
 
@@ -14,14 +16,14 @@ const KIND_LABEL: Record<string, string> = {
 };
 
 /**
- * Practice: everything done at the keyboard.
- *
- * Today's coding items (exercises, blind coding, debugging, projects) first,
- * then the weakest skills to drill, then the engineering challenges. Running
- * and testing code needs no AI, so all of it works with the desktop offline;
- * only hints and reviews wait for it.
+ * `/exercises` (was Practice): everything done at the keyboard outside a
+ * Learn lesson. Today's coding items (exercises, blind coding, debugging,
+ * projects), the daily missions, the weakest skills, then the engineering
+ * challenges. Running and testing code needs no AI, so all of it works with
+ * the desktop offline; only hints and reviews wait for it.
  */
 export function PracticePage() {
+  useLearnDark();
   const { data: routine } = useTodayRoutine();
   const { data: weakest } = useWeakestSkills();
   const navigate = useLearnNavigate();
@@ -31,86 +33,81 @@ export function PracticePage() {
   );
 
   return (
-    <>
-      <SectionHead
-        eyebrow="Grow"
-        title="Exercises"
-        description="Exercises, blind coding, projects and engineering challenges."
-      />
-
-      <div className="grid grid-2 g5 mb7 cq-stack">
-        <Card>
-          <div className="t-h3 mb3">Coding today</div>
-          {coding.length === 0 ? (
-            <div className="t-small">
-              Nothing to code in today&apos;s plan. Open a concept from Learn to practise it, or
-              take on a challenge below.
+    <PageLayout
+      className="lp-page"
+      eyebrow="Learn"
+      title="Exercises"
+      subtitle="Coding exercises, blind coding, projects, the daily missions and engineering challenges."
+      side={
+        <>
+          <SidePanel eyebrow="Daily missions" title="One real bug a day">
+            <p className="t-small lp-muted" style={{ margin: 0 }}>
+              A 10–15 minute problem from a small app, with bronze, silver and gold. Today&apos;s is
+              first on your Learn card.
+            </p>
+            <div>
+              <LearnLink to={learnPaths.learnPlugin('missions')} className="btn btn-secondary">
+                All missions
+              </LearnLink>
             </div>
-          ) : (
-            <div className="col g2">
-              {coding.map((item) => (
-                <div key={item.id} className="row items-center justify-between g3">
-                  <div style={{ minWidth: 0 }}>
-                    <div className="t-h4" style={{ fontSize: 13.5 }}>
-                      {item.title}
-                    </div>
-                    <div className="t-caption">
-                      {KIND_LABEL[item.kind] ?? item.kind} · {item.minutes} min
-                    </div>
-                  </div>
-                  <div className="row items-center g2" style={{ flexShrink: 0 }}>
-                    {item.status === 'DONE' && <Badge variant="success">Done</Badge>}
-                    <Button
-                      size="sm"
-                      variant={item.status === 'DONE' ? 'ghost' : 'secondary'}
-                      onClick={() => navigate(exercisePath(item.kind, item.exerciseId!))}
-                    >
-                      {item.status === 'DONE' ? 'Revisit' : 'Open'}
-                    </Button>
+          </SidePanel>
+          <SidePanel eyebrow="Weakest skills" title="Where to drill">
+            {!weakest || weakest.length === 0 ? (
+              <p className="t-small lp-muted" style={{ margin: 0 }}>
+                Not enough evidence yet. This fills in once you have done a few exercises.
+              </p>
+            ) : (
+              <div className="col g2">
+                {weakest.slice(0, 5).map((skill) => (
+                  <StatRow
+                    key={`${skill.conceptId}-${skill.dimension}`}
+                    label={`${skill.conceptName} · ${skill.technologyName}`}
+                    pct={skill.value * 100}
+                  />
+                ))}
+                <LearnLink to={learnPaths.learnPath}>Find lessons for them on your path</LearnLink>
+              </div>
+            )}
+          </SidePanel>
+        </>
+      }
+    >
+      <section className="lp-card" aria-labelledby="ex-today-h">
+        <h2 id="ex-today-h" style={{ fontSize: 17 }}>
+          Coding today
+        </h2>
+        {coding.length === 0 ? (
+          <p className="t-small lp-muted" style={{ margin: 0 }}>
+            Nothing to code in today&apos;s plan. Continue a Learn lesson, or take on a challenge
+            below.
+          </p>
+        ) : (
+          <div className="col g2">
+            {coding.map((item) => (
+              <div key={item.id} className="lp-row">
+                <div style={{ minWidth: 0 }}>
+                  <strong>{item.title}</strong>
+                  <div className="t-caption lp-muted">
+                    {KIND_LABEL[item.kind] ?? item.kind} · {item.minutes} min
                   </div>
                 </div>
-              ))}
-            </div>
-          )}
-        </Card>
-
-        <Card>
-          <div className="t-h3 mb3">Weakest skills</div>
-          {!weakest || weakest.length === 0 ? (
-            <div className="t-small">
-              Not enough evidence yet. This fills in once you have practised a few concepts.
-            </div>
-          ) : (
-            <div className="col g2">
-              {weakest.slice(0, 5).map((skill) => (
-                <button
-                  key={`${skill.conceptId}-${skill.dimension}`}
-                  type="button"
-                  className="row items-center g3"
-                  onClick={() => navigate(learnPaths.concept(skill.conceptId))}
-                  style={{
-                    all: 'unset',
-                    cursor: 'pointer',
-                    display: 'flex',
-                    alignItems: 'center',
-                    gap: 12,
-                  }}
-                >
-                  <div className="flex-1" style={{ minWidth: 0 }}>
-                    <StatRow
-                      label={`${skill.conceptName} · ${skill.technologyName}`}
-                      pct={skill.value * 100}
-                    />
-                  </div>
-                  <Icon name="chevronRight" size={14} />
-                </button>
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
+                <div className="row items-center g2" style={{ flexShrink: 0 }}>
+                  {item.status === 'DONE' && <Badge variant="success">Done</Badge>}
+                  <Button
+                    size="sm"
+                    variant={item.status === 'DONE' ? 'ghost' : 'secondary'}
+                    onClick={() => navigate(exercisePath(item.kind, item.exerciseId!))}
+                  >
+                    {item.status === 'DONE' ? 'Revisit' : 'Open'}
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </section>
 
       <ChallengeList embedded />
-    </>
+    </PageLayout>
   );
 }

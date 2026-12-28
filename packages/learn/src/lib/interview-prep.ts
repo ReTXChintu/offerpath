@@ -689,11 +689,16 @@ export function useDeletePrep() {
   });
 }
 
-/** A Learn lesson step a weak answer sent to Review (`WeakAnswersService`). */
+/**
+ * A weak answer sent to Learn's Review queue (`WeakAnswersService`): its
+ * card, and the plugin lesson that teaches the topic when one does.
+ */
 export interface SentToReview {
-  pluginId: string;
-  stepId: string;
+  cardId?: string;
+  /** The lesson's name, or the card's title. */
   name: string;
+  pluginId: string | null;
+  stepId: string | null;
 }
 
 /**

@@ -7,6 +7,7 @@ import { useMemo, useRef, useState, type FormEvent } from 'react';
 import { CodeBlock } from '../../components/CodeBlock';
 import { RequestError } from '../../components/AiOffline';
 import { SpeakButton } from '../../components/SpeakButton';
+import { LearnLink, learnPaths } from '../../context';
 
 import {
   explainQuestion,
@@ -435,7 +436,11 @@ function GradeView({ grade }: { grade: ExplainReply }) {
           </p>
         </div>
       )}
-      {grade.review && <span className="t-caption">This step comes back for review tomorrow.</span>}
+      {grade.review && (
+        <span className="t-caption">
+          This comes back in <LearnLink to={learnPaths.review}>Review</LearnLink> tomorrow.
+        </span>
+      )}
     </div>
   );
 }

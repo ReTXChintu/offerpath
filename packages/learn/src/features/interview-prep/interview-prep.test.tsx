@@ -276,7 +276,14 @@ describe('a prep', () => {
       within(tabs)
         .getAllByRole('link')
         .map((l) => l.textContent),
-    ).toEqual(['Overview', 'Learn first', 'Questions · 0/2', 'Practice', 'Cheat sheet']);
+    ).toEqual([
+      'Overview',
+      // The Learn track: the job's technologies (Node.js, PostgreSQL) as plugin lessons.
+      expect.stringMatching(/^Learn first · 0\/\d+$/),
+      'Questions · 0/2',
+      'Practice',
+      'Cheat sheet',
+    ]);
     expect(within(tabs).getByRole('link', { name: 'Overview' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -355,12 +362,12 @@ describe('a prep', () => {
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/fit', { method: 'POST' });
   });
 
-  it('learn first: lists the skills, writes a lesson when opened, and marks it learned', async () => {
+  it('learn first: a topic no plugin teaches is written when opened, and marked learned', async () => {
     const user = userEvent.setup();
     const lesson = (over: Record<string, unknown> = {}) => ({
       id: 'l1',
       order: 0,
-      topic: 'GraphQL',
+      topic: 'Cache stampede',
       why: 'The job lists REST and GraphQL.',
       covers: 'schemas, resolvers, N+1 and DataLoader',
       familiarity: 'NEW' as const,
@@ -399,13 +406,13 @@ describe('a prep', () => {
 
     const list = await screen.findByRole('group', { name: 'Lessons' });
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
-    expect(screen.getByText('0/2 learned')).toBeInTheDocument();
+    expect(screen.getByText(/^0\/\d+ done$/)).toBeInTheDocument();
 
-    await user.click(within(list).getByRole('button', { name: /GraphQL/ }));
+    await user.click(within(list).getByRole('button', { name: /Cache stampede/ }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/write', {
       method: 'POST',
     });
-    const lessonView = await screen.findByRole('region', { name: 'Lesson: GraphQL' });
+    const lessonView = await screen.findByRole('region', { name: 'Lesson: Cache stampede' });
     expect(await within(lessonView).findByText('A query language for APIs.')).toBeInTheDocument();
     await user.click(within(lessonView).getByRole('button', { name: 'Show the answer' }));
     expect(within(lessonView).getByText('One query per item.')).toBeInTheDocument();
@@ -415,7 +422,7 @@ describe('a prep', () => {
       method: 'PATCH',
       body: { learned: true },
     });
-    expect(await screen.findByText('1/2 learned')).toBeInTheDocument();
+    expect(await screen.findByText(/^1\/\d+ done$/)).toBeInTheDocument();
   });
 
   it('puts questions in sections: HR, one per lesson in learning order, then the mixed round', async () => {
@@ -491,17 +498,24 @@ describe('a prep', () => {
             ...base,
             id: 'a',
             order: 0,
-            topic: 'React',
+            topic: 'Tailwind CSS',
             area: 'Frontend',
             learnedAt: '2026-12-23T00:00:00Z',
           },
-          { ...base, id: 'b', order: 1, topic: 'Next.js', area: 'Frontend', learnedAt: null },
-          { ...base, id: 'c', order: 2, topic: 'MongoDB', area: 'Databases', learnedAt: null },
+          { ...base, id: 'b', order: 1, topic: 'Storybook', area: 'Frontend', learnedAt: null },
+          {
+            ...base,
+            id: 'c',
+            order: 2,
+            topic: 'Redis caching',
+            area: 'Databases',
+            learnedAt: null,
+          },
           {
             ...base,
             id: 'd',
             order: 3,
-            topic: 'ORMs and ODMs',
+            topic: 'Elasticsearch relevance',
             area: 'Databases',
             learnedAt: null,
           },
@@ -512,20 +526,22 @@ describe('a prep', () => {
     const lessons = await screen.findByRole('group', { name: 'Lessons' });
     const frontend = within(lessons).getByRole('region', { name: 'Frontend' });
     expect(within(frontend).getByText('1/2 learned')).toBeInTheDocument();
-    expect(within(frontend).getByRole('button', { name: /Next\.js/ })).toBeInTheDocument();
+    expect(within(frontend).getByRole('button', { name: /Storybook/ })).toBeInTheDocument();
     const databases = within(lessons).getByRole('region', { name: 'Databases' });
-    expect(within(databases).getByRole('button', { name: /ORMs and ODMs/ })).toBeInTheDocument();
+    expect(
+      within(databases).getByRole('button', { name: /Elasticsearch relevance/ }),
+    ).toBeInTheDocument();
   });
 
-  // Topics no plugin teaches (REST, Testing and ORM now cover Express and testing).
-  it('read in depth opens the technology in Learn, adding it when needed', async () => {
+  // Classic Learn is gone (docs/learn.md "Learn tracks"): no technology to open.
+  it("a topic no plugin teaches stays the prep's own lesson, with no classic Learn", async () => {
     const user = userEvent.setup();
     const lesson = {
       id: 'l1',
       order: 0,
       topic: 'Kubernetes and Helm',
       why: 'The stack.',
-      covers: 'event loop',
+      covers: 'charts',
       familiarity: 'REFRESH' as const,
       status: 'READY' as const,
       error: null,
@@ -533,39 +549,20 @@ describe('a prep', () => {
       learnedAt: null,
       technologies: [{ id: 't-k8s', name: 'Kubernetes' }],
     };
-    const request = router((path) =>
-      path === '/interview-preps/p1/lessons/l1/read-in-depth'
-        ? { technologyId: 't-k8s', name: 'Kubernetes' }
-        : prep({
-            lessons: [
-              lesson,
-              { ...lesson, id: 'l2', order: 1, topic: 'Terraform modules', technologies: [] },
-            ],
-          }),
-    );
-    const { navigator } = renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, {
-      request,
-    });
+    const request = router(() => prep({ lessons: [lesson] }));
+    renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, { request });
 
-    const list = await screen.findByRole('group', { name: 'Lessons' });
-    await user.click(within(list).getByRole('button', { name: /Kubernetes and Helm/ }));
+    const written = await screen.findByRole('region', { name: 'Written for this interview' });
+    await user.click(within(written).getByRole('button', { name: /Kubernetes and Helm/ }));
     const view = await screen.findByRole('region', { name: 'Lesson: Kubernetes and Helm' });
-    await user.click(within(view).getByRole('button', { name: 'Kubernetes' }));
-    expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/read-in-depth', {
-      method: 'POST',
-      body: { technologyId: 't-k8s' },
-    });
-    await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/learn-classic/t-k8s', undefined),
-    );
-
-    // No technology in Learn yet (and no plugin teaches it): one button that makes it.
-    await user.click(within(list).getByRole('button', { name: /Terraform modules/ }));
-    const testing = await screen.findByRole('region', { name: 'Lesson: Terraform modules' });
-    expect(within(testing).getByRole('button', { name: 'Read in depth' })).toBeInTheDocument();
+    expect(within(view).queryByRole('button', { name: 'Kubernetes' })).toBeNull();
+    expect(within(view).queryByRole('button', { name: 'Read in depth' })).toBeNull();
+    // The job's technologies (Node.js, PostgreSQL) are plugin lessons; Kubernetes is not.
+    const hands = screen.getByRole('group', { name: 'Learn lessons' });
+    expect(within(hands).queryByText(/Kubernetes/)).toBeNull();
   });
 
-  it('read in depth opens a matching Learn plugin lesson first', async () => {
+  it("a topic a plugin teaches is that plugin's lesson in the Learn track", async () => {
     const user = userEvent.setup();
     const lesson = {
       id: 'l1',
@@ -574,33 +571,28 @@ describe('a prep', () => {
       why: 'Asked often.',
       covers: 'ROW_NUMBER, RANK',
       familiarity: 'NEW' as const,
-      status: 'READY' as const,
+      status: 'PENDING' as const,
       error: null,
       content: null,
       learnedAt: null,
       technologies: [{ id: 't-pg', name: 'PostgreSQL' }],
     };
-    const request = router((path) =>
-      path === '/interview-preps/p1/lessons/l1/read-in-depth'
-        ? { pluginId: 'sql', lessonId: 'windows', name: 'SQL (PostgreSQL) · Window functions' }
-        : prep({ lessons: [lesson] }),
-    );
+    const request = router(() => prep({ lessons: [lesson] }));
     const { navigator } = renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, {
       request,
     });
 
-    const list = await screen.findByRole('group', { name: 'Lessons' });
-    await user.click(within(list).getByRole('button', { name: /Window functions/ }));
-    const view = await screen.findByRole('region', { name: 'Lesson: Window functions' });
+    const hands = await screen.findByRole('group', { name: 'Learn lessons' });
+    expect(within(hands).getByText('SQL (PostgreSQL) · Window functions')).toBeInTheDocument();
+    expect(within(hands).getByText(/For Window functions/)).toBeInTheDocument();
+    // Not an AI-written lesson as well: the plugin teaches it.
+    expect(screen.queryByRole('region', { name: 'Written for this interview' })).toBeNull();
     await user.click(
-      within(view).getByRole('button', { name: 'SQL (PostgreSQL) · Window functions' }),
+      within(hands).getByRole('button', { name: 'Start SQL (PostgreSQL) · Window functions' }),
     );
-    expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/read-in-depth', {
-      method: 'POST',
-      body: { pluginId: 'sql' },
-    });
-    await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/learn/sql/windows', undefined),
+    expect(navigator.navigate).toHaveBeenCalledWith(
+      expect.stringMatching(/^\/learn\/sql\/windows\//),
+      undefined,
     );
   });
 

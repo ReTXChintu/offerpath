@@ -478,7 +478,10 @@ export function pathFor(link: { page: string; id?: string }): string {
     case 'jobs':
       return '/jobs';
     case 'roadmap':
-      return learnPaths.roadmap;
+      // Roadmap merged into Path (docs/surfaces.md).
+      return learnPaths.learnPath;
+    case 'review':
+      return learnPaths.review;
     case 'learn':
       return learnPaths.learn;
     case 'learn-lesson': {

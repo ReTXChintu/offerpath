@@ -19,10 +19,10 @@ import {
   ComingUp,
   DayBar,
   useMorningReminder,
-  prepReadiness,
   upcomingPreps,
   useAssistant,
   useInterviewPreps,
+  useInterviewReadiness,
   type PrepView,
 } from '@offerpath/learn';
 import { usePortfolioUnread } from '@offerpath/portfolio';
@@ -151,11 +151,13 @@ function when(at: Date, now: Date): string {
 /** The upcoming interviews of a signed-in desktop, as menu rows. */
 export function useInterviewRows(enabled: boolean) {
   const preps = useInterviewPreps({ enabled });
+  // Practice questions and the Learn track, half each (docs/learn.md "Learn tracks").
+  const ready = useInterviewReadiness({ enabled });
   return useMemo(() => {
     const now = new Date();
     return upcomingPreps(preps.data ?? [], now).map((prep: PrepView) => {
       const at = new Date(prep.scheduledAt);
-      const readiness = prepReadiness(prep);
+      const readiness = ready.get(prep.id) ?? null;
       const soon = at.getTime() - now.getTime() < 24 * 60 * 60 * 1000;
       const name = prep.company ?? prep.role ?? 'Interview';
       return {
@@ -167,7 +169,7 @@ export function useInterviewRows(enabled: boolean) {
         name,
       };
     });
-  }, [preps.data]);
+  }, [preps.data, ready]);
 }
 
 function AskButton() {

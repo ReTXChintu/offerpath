@@ -92,7 +92,7 @@ export const LEARN: NavSection = {
       path: '/review',
       label: 'Review',
       icon: 'review',
-      keywords: 'recall flashcards mistakes spaced repetition due',
+      keywords: 'recall flashcards mistakes spaced repetition due cards prep mock explain practice',
     },
     {
       path: '/exercises',
@@ -100,14 +100,25 @@ export const LEARN: NavSection = {
       icon: 'practice',
       keywords: 'coding practice projects challenges missions',
     },
-    { path: '/roadmap', label: 'Roadmap', icon: 'flag', keywords: 'goal skill tree path' },
+    // Roadmap merged into Path (docs/surfaces.md); /roadmap redirects here.
+    {
+      path: '/learn/path',
+      label: 'Path',
+      icon: 'route',
+      keywords: 'roadmap goal skill tree path next interview track',
+    },
   ],
 };
 
 export const YOU: NavSection = {
   label: 'You',
   items: [
-    { path: '/progress', label: 'Progress', icon: 'progress', keywords: 'skills funnel history' },
+    {
+      path: '/progress',
+      label: 'Progress',
+      icon: 'progress',
+      keywords: 'skills funnel history learning readiness streak weeks',
+    },
     {
       path: '/portfolio',
       label: 'Portfolio',
@@ -150,13 +161,11 @@ export const MORE: NavEntry[] = [
   },
   { path: '/interviews', label: 'Mock interviews', icon: 'interview', keywords: 'mock classic' },
   { path: '/hunt', label: 'Hunt overview', icon: 'dashboard', keywords: 'dashboard' },
-  { path: '/learn/path', label: 'Learn path', icon: 'route', keywords: 'path next interview' },
-  // The old Learn, until the new one replaces it (plan phase 8).
   {
-    path: '/learn-classic',
-    label: 'Learn (classic)',
+    path: '/learn/plugins',
+    label: 'Learn plugins',
     icon: 'learn',
-    keywords: 'concepts tutor technologies old',
+    keywords: 'install plugins library sql graphql react node',
   },
   { path: '/candidate', label: 'Candidate profile', icon: 'user', keywords: 'skills experience' },
   { path: '/resumes', label: 'Resumes', icon: 'fileText', keywords: 'cv master' },
@@ -169,11 +178,16 @@ export const RENAMED: Record<string, string> = {
   '/practice': '/exercises',
   '/recall': '/review',
   '/interview-practice': '/interviews/practice',
+  // Merged (docs/surfaces.md "Features that overlap"): Roadmap into Path,
+  // Learn's progress into the one Progress page, classic Learn into Learn.
+  '/roadmap': '/learn/path',
+  '/learn/progress': '/progress',
+  '/learn-classic': '/learn',
 };
 
 /** Pages that belong to a menu entry without sharing its path. */
 const ALSO: Record<string, string[]> = {
-  '/learn': ['/learn-classic', '/concept'],
+  '/learn': [],
   '/exercises': ['/exercise', '/project', '/challenge', '/mission'],
   '/interviews/practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
   // An interview's workspace (/interview/:id/:tab) is under Interviews.
@@ -184,6 +198,7 @@ const ALSO: Record<string, string[]> = {
 /** Paths that must not light up a parent entry (Practice lives under /interviews). */
 const NOT_UNDER: Record<string, string[]> = {
   '/interview-prep': ['/interview-prep/new'],
+  '/learn': ['/learn/path'],
 };
 
 /** Whether a menu entry is the current page (sub-pages count: /jobs/42 → Jobs). */
@@ -224,7 +239,7 @@ export function isFullBleed(path: string): boolean {
   return (
     /^\/(exercise|project|challenge|mission)\/[^/]+$/.test(path) ||
     // A Learn step: /learn/:pluginId/:lessonId[/:stepId].
-    /^\/learn\/(?!plugins$|path$|progress$)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
+    /^\/learn\/(?!plugins$|path$|progress$|track\/)[^/]+\/[^/]+(\/[^/]+)?$/.test(path) ||
     // A mock interview session; /interviews/practice is the Practice hub, a page.
     /^\/interviews\/(?!practice$)[^/]+$/.test(path) ||
     path === '/onboarding'

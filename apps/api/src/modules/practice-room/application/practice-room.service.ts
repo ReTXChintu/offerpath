@@ -608,8 +608,21 @@ export class PracticeRoomService {
         gradedAt: new Date(),
       },
     });
+    // Under 6: a card in Learn's Review queue (docs/learn.md).
     await this.weak?.send(userId, [
-      { topic: saved.topic, question: saved.question, score: saved.score },
+      {
+        source: 'practice',
+        refId: `room:${saved.id}`,
+        topic: saved.topic || null,
+        question: saved.question,
+        score: saved.score,
+        said: saved.answer,
+        better: saved.improvedAnswer,
+        note: saved.missed.length ? `You missed: ${saved.missed.join('; ')}.` : null,
+        label: 'From a practice room',
+        prepId: room.prepId,
+        link: { kind: 'path', path: `/practice-room/${room.id}`, label: 'Open the room review' },
+      },
     ]);
     return toExchangeView(saved);
   }

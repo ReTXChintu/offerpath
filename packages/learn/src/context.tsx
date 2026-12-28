@@ -16,12 +16,19 @@ import type { LearnClient, RequestOptions } from './lib/api';
  */
 export const learnPaths = {
   today: '/',
-  roadmap: '/roadmap',
+  // Merged into Path; the old address redirects.
+  roadmap: '/learn/path',
   // The new Learn: playground plugins (docs/learn.md).
   learn: '/learn',
   learnPlugins: '/learn/plugins',
   learnPath: '/learn/path',
-  learnProgress: '/learn/progress',
+  // One Progress page (Learning and the hunt); /learn/progress redirects to it.
+  learnProgress: '/progress',
+  // An interview's Learn track (docs/learn.md "Learn tracks"): the workspace's
+  // Learn first tab (/learn/track/:prepId redirects there).
+  learnTrack: (prepId: string) => `/interview/${encodeURIComponent(prepId)}/learn`,
+  // One Review queue for every mistake (was Recall at /recall).
+  review: '/review',
   learnPlugin: (pluginId: string) => `/learn/${encodeURIComponent(pluginId)}`,
   learnLesson: (pluginId: string, lessonId: string, stepId?: string) =>
     `/learn/${encodeURIComponent(pluginId)}/${encodeURIComponent(lessonId)}${stepId ? `/${encodeURIComponent(stepId)}` : ''}`,

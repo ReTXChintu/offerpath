@@ -423,8 +423,23 @@ export class PracticeCallService {
       where: { id: exchange.id },
       data: gradeData(result),
     });
+    // Under 6: a card in Learn's Review queue (docs/learn.md); only after the
+    // user's own answer, like everything else about a question here.
+    const fb = (saved.feedback ?? {}) as { missed?: string[]; feedback?: string };
     await this.weak?.send(userId, [
-      { topic: saved.topic, question: saved.question, score: saved.score },
+      {
+        source: 'practice',
+        refId: `call:${saved.id}`,
+        topic: saved.topic,
+        question: saved.question,
+        score: saved.score,
+        said: saved.answer,
+        better: saved.improvedAnswer,
+        note: fb.missed?.length ? `You missed: ${fb.missed.join('; ')}.` : (fb.feedback ?? null),
+        label: 'From a practice call',
+        prepId: call.prepId,
+        link: { kind: 'path', path: `/practice-call/${call.id}`, label: 'Open the call review' },
+      },
     ]);
     return saved;
   }

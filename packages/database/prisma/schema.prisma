@@ -102,6 +102,9 @@ model UserPreferences {
   learnGoalMinutes     Int             @default(20)
   /// Learn's lesson help on the OpenAI key: at most this many calls a learning day (desktop Claude is not counted).
   learnAiDailyCap      Int             @default(40)
+  /// When the old Recall schedules were last moved into the Review queue
+  /// (docs/learn.md "The Review queue"); null until the first time.
+  recallMovedAt        DateTime?
   createdAt            DateTime        @default(now())
   updatedAt            DateTime        @updatedAt
 
@@ -2205,14 +2208,26 @@ model StepProgress {
   @@map("step_progress")
 }
 
-/// A step to see again (SM-2 from packages/shared), because it was hard.
+/// One card of the Review queue (SM-2 from packages/shared): every mistake
+/// comes back here (docs/learn.md "The Review queue"). A plugin step that was
+/// hard has its plugin and `lessonId/stepId`; any other source has
+/// `@<source>` and its own id (`@prep` + the question id, `@mock` + the
+/// interview and turn, `@recall` + the concept id…).
 model ReviewItem {
   id             String    @id @default(cuid())
   userId         String
   pluginId       String
   stepId         String
-  /// FAILED | HINT | SOLUTION | EXPLAIN_LOW | UPDATED
+  /// plugin | prep | mock | explain | practice | recall
+  source         String    @default("plugin")
+  /// Plugin steps: FAILED | HINT | SOLUTION | EXPLAIN_LOW | UPDATED. Others:
+  /// LOW_SCORE | CORRECTION | GAP | RECALL.
   reason         String
+  /// What the card shows (`ReviewCardContent`): title, prompt, answer, what
+  /// was said, the note, choices, the source's label and where to retry.
+  card           Json?
+  /// The interview the card helps, if any: its cards come back first.
+  prepId         String?
   /// A fresh variant of the step, verified in the runner (phase 6); null = the step itself.
   variant        Json?
   easeFactor     Float     @default(2.5)
@@ -2225,6 +2240,7 @@ model ReviewItem {
 
   @@unique([userId, pluginId, stepId])
   @@index([userId, dueAt])
+  @@index([userId, source])
   @@map("review_items")
 }
 

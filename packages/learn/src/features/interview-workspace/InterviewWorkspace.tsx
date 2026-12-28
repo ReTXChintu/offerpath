@@ -23,7 +23,6 @@ import {
   type WorkspaceTab,
 } from '../../context';
 import {
-  prepReadiness,
   useDeletePrep,
   useInterviewPrep,
   useRegeneratePrep,
@@ -32,6 +31,7 @@ import {
 } from '../../lib/interview-prep';
 import { countdown, formatWhen, isPast } from '../../lib/when';
 import { LearnFirst } from '../interview-prep/LearnFirst';
+import { useLearnTrack, useReadiness } from '../learn/tracks';
 import {
   CompanyPanel,
   ContinueMockButton,
@@ -266,11 +266,12 @@ function WorkspaceHeader({
   actions: ReactNode;
 }) {
   const navigator = useLearnNavigator();
-  const readiness = prepReadiness(prep);
+  // Practice questions and the Learn track, half each (docs/learn.md "Learn tracks").
+  const readiness = useReadiness(prep);
+  const track = useLearnTrack(prep);
   const when = whenLine(prep);
-  const learned = prep.lessons.filter((l) => l.learnedAt).length;
   const counts: Partial<Record<WorkspaceTab, string>> = {
-    learn: prep.lessons.length > 0 ? `${learned}/${prep.lessons.length}` : undefined,
+    learn: track && track.total > 0 ? `${track.done}/${track.total}` : undefined,
     questions:
       prep.progress.total > 0 ? `${prep.progress.answered}/${prep.progress.total}` : undefined,
     practice:
@@ -370,8 +371,8 @@ function ReadyTab({
 
 function OverviewTab({ prep, onTab }: { prep: PrepView; onTab: (tab: WorkspaceTab) => void }) {
   const { answered, total, averageScore } = prep.progress;
-  const readiness = prepReadiness(prep);
-  const learned = prep.lessons.filter((l) => l.learnedAt).length;
+  const readiness = useReadiness(prep);
+  const track = useLearnTrack(prep);
   const by = generatedByLabel(prep.generatedBy);
   return (
     <div className="workspace-overview">
@@ -409,9 +410,9 @@ function OverviewTab({ prep, onTab }: { prep: PrepView; onTab: (tab: WorkspaceTa
               )}
             </div>
             <div className="row justify-between">
-              <span>Lessons learned</span>
+              <span>Learn track</span>
               <strong>
-                {learned}/{prep.lessons.length}
+                {track?.done ?? 0}/{track?.total ?? 0} lessons
               </strong>
             </div>
             <div className="row justify-between">

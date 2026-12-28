@@ -1,28 +1,54 @@
 import { catalogue } from '@offerpath/plugins';
 
 import type { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
+import type { ReviewQueueService } from '../../playgrounds/application/review-queue.service.js';
 import { reviewStepOf, WEAK_ANSWER_SCORE, weakAnswers } from '../domain/weak-answers.js';
 
-import { WeakAnswersService } from './weak-answers.service.js';
+import { WeakAnswersService, type InterviewAnswer } from './weak-answers.service.js';
+
+type Added = {
+  source: string;
+  refId: string;
+  lesson: unknown;
+  prompt: string;
+  sourceLabel: string;
+};
 
 function setup(match: (topic: string) => { pluginId: string; lessonId: string | null } | null) {
-  const added: { pluginId: string; stepId: string; reason: string }[] = [];
-  const installed: string[] = [];
+  const added: Added[] = [];
+  const reviewed: string[] = [];
+  const queue = {
+    add: async (_userId: string, input: Added) => {
+      added.push(input);
+      return { card: { id: `card-${added.length}`, card: { title: input.prompt } }, added: true };
+    },
+    reviewedAgain: async (_userId: string, source: string, refId: string) => {
+      reviewed.push(`${source}:${refId}`);
+    },
+  } as unknown as ReviewQueueService;
   const playgrounds = {
     lessonFor: (topic: string) => {
       const m = match(topic);
       return m ? { ...m, name: `Lesson for ${topic}` } : null;
     },
-    ensureInstalled: async (_userId: string, pluginId: string) => {
-      installed.push(pluginId);
-    },
-    addReview: async (_userId: string, pluginId: string, stepId: string, reason: string) => {
-      added.push({ pluginId, stepId, reason });
-      return true;
-    },
   } as unknown as PlaygroundsService;
-  return { service: new WeakAnswersService(playgrounds), added, installed };
+  return { service: new WeakAnswersService(queue, playgrounds), added, reviewed };
 }
+
+const answer = (
+  refId: string,
+  topic: string | null,
+  question: string,
+  score: number | null,
+): InterviewAnswer => ({
+  source: 'prep',
+  refId,
+  topic,
+  question,
+  score,
+  label: 'From the prep · Gravity',
+  prepId: 'p1',
+});
 
 describe('weak answers go to Review', () => {
   const sql = catalogue.find((p) => p.manifest.id === 'sql')!;
@@ -49,39 +75,52 @@ describe('weak answers go to Review', () => {
     expect(reviewStepOf([])).toBeNull();
   });
 
-  it("sends a weak answer's topic as the plugin step that teaches it, through Review's API", async () => {
+  it('makes one Review card per weak answer, with the plugin lesson that teaches it as context', async () => {
     const t = setup((topic) =>
       topic === 'SQL joins' ? { pluginId: 'sql', lessonId: null } : null,
     );
     const sent = await t.service.send('u1', [
-      { topic: 'SQL joins', question: 'Explain an inner join', score: 4 },
-      { topic: 'SQL joins', question: 'And a left join?', score: 3 },
-      { topic: 'SQL joins', question: 'Strong one', score: 9 },
-      { topic: 'Kafka', question: 'What is a partition?', score: 2 },
+      answer('q1', 'SQL joins', 'Explain an inner join', 4),
+      answer('q2', 'SQL joins', 'And a left join?', 3),
+      answer('q3', 'SQL joins', 'Strong one', 9),
+      answer('q4', 'Kafka', 'What is a partition?', 2),
     ]);
-    const step = reviewStepOf(sql.lessons[0]!.steps)!;
-    // Once per step, the plugin installed so Review shows it, reason EXPLAIN_LOW.
-    expect(t.added).toEqual([{ pluginId: 'sql', stepId: step, reason: 'EXPLAIN_LOW' }]);
-    expect(t.installed).toEqual(['sql']);
-    expect(sent).toEqual([{ pluginId: 'sql', stepId: step, name: 'Lesson for SQL joins' }]);
+    const [lessonId, stepId] = reviewStepOf(sql.lessons[0]!.steps)!.split('/');
+    const lesson = { pluginId: 'sql', lessonId, stepId, name: 'Lesson for SQL joins' };
+    // Each weak answer is its own card; a topic no plugin teaches is a card too.
+    expect(t.added.map((a) => a.refId)).toEqual(['q1', 'q2', 'q4']);
+    expect(t.added.every((a) => a.source === 'prep')).toBe(true);
+    expect(t.added[0]).toMatchObject({ lesson, sourceLabel: 'From the prep · Gravity · 4/10' });
+    expect(t.added[2]!.lesson).toBeNull();
+    // The good answer reviews its card if one is due.
+    expect(t.reviewed).toEqual(['prep:q3']);
+    expect(sent.map((x) => x.name)).toEqual([
+      'Lesson for SQL joins',
+      'Lesson for SQL joins',
+      'What is a partition?',
+    ]);
+    expect(sent[0]).toMatchObject({ pluginId: 'sql', stepId: `${lessonId}/${stepId}` });
   });
 
   it('falls back to the question when there is no topic, and never throws', async () => {
     const t = setup((topic) =>
       topic.includes('index') ? { pluginId: 'sql', lessonId: null } : null,
     );
-    await expect(
-      t.service.send('u1', [{ topic: null, question: 'When does an index help?', score: 5 }]),
-    ).resolves.toHaveLength(1);
+    await t.service.send('u1', [answer('q1', null, 'When does an index help?', 5)]);
+    expect(t.added[0]!.lesson).toMatchObject({ pluginId: 'sql' });
 
-    const broken = new WeakAnswersService({
-      lessonFor: () => {
-        throw new Error('boom');
-      },
-    } as unknown as PlaygroundsService);
-    await expect(broken.send('u1', [{ topic: 'x', question: 'y', score: 1 }])).resolves.toEqual([]);
-    await expect(
-      new WeakAnswersService().send('u1', [{ topic: 'x', question: 'y', score: 1 }]),
-    ).resolves.toEqual([]);
+    const broken = new WeakAnswersService(
+      {
+        add: async () => {
+          throw new Error('boom');
+        },
+        reviewedAgain: async () => undefined,
+      } as unknown as ReviewQueueService,
+      { lessonFor: () => null } as unknown as PlaygroundsService,
+    );
+    await expect(broken.send('u1', [answer('x', 'x', 'y', 1)])).resolves.toEqual([]);
+    await expect(new WeakAnswersService().send('u1', [answer('x', 'x', 'y', 1)])).resolves.toEqual(
+      [],
+    );
   });
 });

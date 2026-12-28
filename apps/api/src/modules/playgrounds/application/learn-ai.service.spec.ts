@@ -8,6 +8,7 @@ import type { AISettingsService } from '../../settings/application/ai-settings.s
 
 import { LearnAiService } from './learn-ai.service.js';
 import { PlaygroundsService } from './playgrounds.service.js';
+import { ReviewQueueService } from './review-queue.service.js';
 
 type Row = Record<string, unknown>;
 
@@ -99,11 +100,12 @@ function setup({
       findUnique: async ({ where }: { where: { userId_pluginId_stepId: Row } }) =>
         reviews.get(JSON.stringify(where.userId_pluginId_stepId)) ?? null,
       create: async ({ data }: { data: Row }) => {
+        const row = { id: `r${reviews.size + 1}`, createdAt: new Date(), variant: null, ...data };
         reviews.set(
           JSON.stringify({ userId: data.userId, pluginId: data.pluginId, stepId: data.stepId }),
-          data,
+          row,
         );
-        return data;
+        return row;
       },
     },
     explainBack: {
@@ -148,7 +150,7 @@ function setup({
   } as unknown as AiFallbackService;
   const router = new UserAiRouter(desktopProvider, settings, fallback, prisma);
   const playgrounds = new PlaygroundsService(prisma, config);
-  const service = new LearnAiService(prisma, router, playgrounds);
+  const service = new LearnAiService(prisma, router, playgrounds, new ReviewQueueService(prisma));
   return { service, days, reviews, explainBacks, desktopCalls, openaiCalls };
 }
 
@@ -267,9 +269,19 @@ describe('LearnAiService', () => {
     expect(out).toMatchObject({ score: 3, review: true, id: 'eb1' });
     expect(out.corrections[0]!.quote).toBe('group rows like GROUP BY does');
     expect(t.explainBacks[0]).toMatchObject({ mode: 'explain-back', spoken: true, score: 3 });
-    expect([...t.reviews.values()][0]).toMatchObject({ reason: 'EXPLAIN_LOW' });
+    // The step goes to the Review queue with what was missed on its card.
+    expect([...t.reviews.values()][0]).toMatchObject({
+      reason: 'EXPLAIN_LOW',
+      pluginId: 'sql',
+      card: {
+        prompt: 'Explain window functions.',
+        note: 'You missed: keeps every row.',
+        link: { kind: 'step', pluginId: 'sql', lessonId: 'windows', stepId: 'top-n-per-group' },
+      },
+    });
 
-    // Practise saying it never sends a step to review.
+    // Practise saying it never sends the step itself to review: a weak one
+    // makes an explain card in the queue, to say it again.
     const say = setup({ desktop: true, grade });
     const practised = await say.service.explain('u1', ref, {
       step,
@@ -279,7 +291,9 @@ describe('LearnAiService', () => {
       answer,
       spoken: false,
     });
-    expect(practised.review).toBe(false);
-    expect(say.reviews.size).toBe(0);
+    expect(practised.review).toBe(true);
+    expect([...say.reviews.values()]).toEqual([
+      expect.objectContaining({ source: 'explain', pluginId: '@explain', reason: 'GAP' }),
+    ]);
   });
 });
