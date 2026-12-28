@@ -676,3 +676,21 @@ List<String> splitTechnologies(String text, {List<String> existing = const []}) 
   }
   return out;
 }
+
+/// How ready the user is for a prep's interview, 0-100: the share of its
+/// questions answered times their average score, as the desktop's side
+/// menu shows it (`prepReadiness` in `packages/learn`). Null with no questions.
+int? prepReadiness(Prep prep) {
+  final p = prep.progress;
+  if (p.total <= 0) return null;
+  final share = (p.answered / p.total).clamp(0.0, 1.0);
+  final quality = p.averageScore == null ? 1.0 : p.averageScore!.clamp(0.0, 10.0) / 10;
+  return (share * quality * 100).round();
+}
+
+/// The answered questions scoring below 7 (Almost or Missed), weakest first.
+List<PrepQuestion> weakAnswers(Prep prep) {
+  final list = prep.questions.where((q) => q.score != null && q.score! < 7).toList();
+  list.sort((a, b) => a.score!.compareTo(b.score!));
+  return list;
+}

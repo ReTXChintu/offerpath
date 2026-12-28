@@ -2,7 +2,7 @@ import 'dart:convert';
 
 /// Where tapping a notification (in the Alerts tab, a system notification,
 /// or a Firebase push) takes the user.
-enum LinkKind { application, applications, jobs, jobSites, interviewPrep, interviewPreps, mockInterview, portfolioMessage, portfolioMessages, home }
+enum LinkKind { application, applications, jobs, jobSites, interviewPrep, interviewPreps, mockInterview, portfolioMessage, portfolioMessages, startMyDay, home }
 
 class AppLink {
   final LinkKind kind;
@@ -49,6 +49,12 @@ AppLink resolveLink(String? linkPage, String? linkId) {
     case 'portfolio_messages':
     case 'portfolio-message':
       return id == null ? const AppLink(LinkKind.portfolioMessages) : AppLink(LinkKind.portfolioMessage, id);
+    // The morning notification: opens Start my day (it never starts it).
+    case 'start-my-day':
+    case 'start_my_day':
+    case 'day-plan':
+    case 'today-plan':
+      return const AppLink(LinkKind.startMyDay);
     default:
       return const AppLink(LinkKind.home);
   }
@@ -73,23 +79,16 @@ AppLink? decodeLinkPayload(String? payload) {
 /// A Firebase message's `data` map (string values; empty means absent).
 AppLink linkFromPushData(Map<String, dynamic> data) => resolveLink(data['linkPage']?.toString(), data['linkId']?.toString());
 
-/// Tab order in the signed-in shell (plan section 5.4).
-const tabToday = 0, tabLearn = 1, tabHunt = 2, tabAlerts = 3, tabMore = 4;
+/// Tab order in the signed-in shell (the redesign's change 7: the phone
+/// does three jobs, approve, study, practise).
+const tabToday = 0, tabStudy = 1, tabInterviews = 2, tabInbox = 3, tabMore = 4;
 
-/// The Hunt tab's two pages.
-const huntApplications = 0, huntJobs = 1;
-
-/// The Learn tab's pages: the new Learn (playground plugins) and its review
-/// first, then interview prep, mock interviews and live practice; the old
-/// Learn's routine, recall and reading last, until plan phase 8 removes them.
-const learnHome = 0, learnReview = 1, learnPrep = 2, learnInterviews = 3, learnLive = 4, learnRoutine = 5, learnRecall = 6, learnReading = 7;
-
-/// The tab a link lands on (an application detail opens over Hunt, job
-/// sites and portfolio messages over More, an interview prep or a mock
-/// interview over Learn).
+/// The tab a link lands on: applications (and the job list, which left the
+/// phone) over Inbox, preps and mock interviews over Interviews, job sites
+/// and portfolio messages over More, Start my day over Today.
 int tabFor(AppLink link) => switch (link.kind) {
-      LinkKind.application || LinkKind.applications || LinkKind.jobs => tabHunt,
+      LinkKind.application || LinkKind.applications || LinkKind.jobs => tabInbox,
       LinkKind.jobSites || LinkKind.portfolioMessage || LinkKind.portfolioMessages => tabMore,
-      LinkKind.interviewPrep || LinkKind.interviewPreps || LinkKind.mockInterview => tabLearn,
-      LinkKind.home => tabToday,
+      LinkKind.interviewPrep || LinkKind.interviewPreps || LinkKind.mockInterview => tabInterviews,
+      LinkKind.startMyDay || LinkKind.home => tabToday,
     };

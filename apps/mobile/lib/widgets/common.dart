@@ -125,8 +125,9 @@ class ActionTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final enabled = onTap != null;
-    final fg = primary ? Colors.white : theme.colorScheme.onSurface;
-    final muted = primary ? Colors.white.withValues(alpha: 0.8) : theme.colorScheme.onSurfaceVariant;
+    final onPrimary = theme.colorScheme.onPrimary;
+    final fg = primary ? onPrimary : theme.colorScheme.onSurface;
+    final muted = primary ? onPrimary.withValues(alpha: 0.8) : theme.colorScheme.onSurfaceVariant;
     return Opacity(
       opacity: enabled || busy ? 1 : 0.55,
       child: AppCard(
@@ -138,8 +139,8 @@ class ActionTile extends StatelessWidget {
           children: [
             Row(children: [
               busy
-                  ? SizedBox(width: 34, height: 34, child: Padding(padding: const EdgeInsets.all(7), child: CircularProgressIndicator(strokeWidth: 2.5, color: primary ? Colors.white : color)))
-                  : IconBubble(icon, color: primary ? Colors.white : color, size: 34),
+                  ? SizedBox(width: 34, height: 34, child: Padding(padding: const EdgeInsets.all(7), child: CircularProgressIndicator(strokeWidth: 2.5, color: primary ? onPrimary : color)))
+                  : IconBubble(icon, color: primary ? onPrimary : color, size: 34),
               const Spacer(),
               Icon(Icons.arrow_outward, size: 16, color: muted),
             ]),

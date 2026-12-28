@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
+import 'package:provider/provider.dart';
 
 import '../../models/playgrounds.dart';
+import '../../state/appearance_controller.dart';
 import '../../theme/theme.dart';
 import '../ui.dart';
 
@@ -13,8 +15,13 @@ class LearnDark extends StatelessWidget {
 
   static final ThemeData _dark = buildTheme(Brightness.dark);
 
+  /// Dark unless the user picked Light in Settings → Appearance.
   @override
-  Widget build(BuildContext context) => Theme(data: _dark, child: child);
+  Widget build(BuildContext context) {
+    final look = Provider.of<AppearanceController?>(context, listen: true);
+    if (look?.mode == ThemeMode.light) return child;
+    return Theme(data: _dark, child: child);
+  }
 }
 
 /// Pushes a Learn page, dark.

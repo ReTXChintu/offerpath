@@ -1,25 +1,27 @@
 import 'package:flutter/material.dart';
 
 import '../services/api_client.dart';
+import '../theme/theme.dart';
 
 /// The colours the learning pages use, taken from the app theme so they
 /// follow light and dark mode and Offerpath's brand.
 class LearnTone {
-  LearnTone.of(BuildContext context) : _scheme = Theme.of(context).colorScheme;
+  LearnTone.of(BuildContext context) : _c = OpColors.of(context);
 
-  final ColorScheme _scheme;
+  final OpColors _c;
 
-  Color get strong => _scheme.onSurface;
-  Color get body => _scheme.onSurface.withValues(alpha: 0.85);
-  Color get muted => _scheme.onSurfaceVariant;
-  Color get line => _scheme.outlineVariant;
-  Color get card => _scheme.surface;
-  Color get raised => _scheme.surfaceContainerLow;
-  Color get accent => _scheme.primary;
-  Color get fail => _scheme.error;
+  Color get strong => _c.textPrimary;
+  Color get body => _c.textBody;
+  Color get muted => _c.textSecondary;
+  Color get line => _c.border;
+  Color get card => _c.surface;
+  Color get raised => _c.elevated;
+  Color get accent => _c.primary;
+  Color get fail => _c.error;
 
-  static const pass = Color(0xFF2E9E48);
-  static const warn = Color(0xFFD08A0E);
+  /// The dark tokens' success and warning (Learn is dark by default).
+  static const pass = Color(0xFF46B985);
+  static const warn = Color(0xFFEBA640);
 }
 
 /// The sentence to show for a failed learning call. AI answers come from

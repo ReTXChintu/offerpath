@@ -38,7 +38,7 @@ void main() {
       decodeLinkPayload(encodeLinkPayload('mock-interview', 'm1')),
       const AppLink(LinkKind.mockInterview, 'm1'),
     );
-    expect(tabFor(const AppLink(LinkKind.mockInterview, 'm1')), tabLearn);
+    expect(tabFor(const AppLink(LinkKind.mockInterview, 'm1')), tabInterviews);
   });
 
   testWidgets('the prep screen starts a mock interview and lists past ones', (

@@ -3,10 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
-import '../logic/filters.dart';
-import '../learn/learn_screen.dart';
+import '../learn/interviews_screen.dart';
 import '../learn/mock_interview_page.dart';
 import '../learn/prep_detail_page.dart';
+import '../learn/study_screen.dart';
 import '../logic/links.dart';
 import '../services/link_bus.dart';
 import '../state/applications_controller.dart';
@@ -16,10 +16,10 @@ import 'about_screen.dart';
 import 'application_detail_screen.dart';
 import 'home_screen.dart';
 import 'job_sites_screen.dart';
-import 'hunt_screen.dart';
+import 'inbox_screen.dart';
 import 'more_screen.dart';
-import 'notifications_screen.dart';
 import 'portfolio_messages_screen.dart';
+import 'start_my_day_screen.dart';
 
 /// Opens the screen a notification links to: switches tab, then pushes a
 /// detail screen when the link names one.
@@ -27,22 +27,23 @@ void openAppLink(BuildContext context, AppLink link) {
   final nav = context.read<NavController>();
   switch (link.kind) {
     case LinkKind.application:
-      nav.openApplications();
+      nav.openInbox();
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => ApplicationDetailScreen(applicationId: link.id!)));
     case LinkKind.applications:
-      nav.openApplications();
+      nav.openInbox(InboxFilter.approve);
+    // Job lists left the phone: the Inbox holds what needs the user.
     case LinkKind.jobs:
-      nav.openJobs();
+      nav.openInbox();
     case LinkKind.jobSites:
       nav.select(tabMore);
       Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => const JobSitesScreen()));
     case LinkKind.interviewPrep:
-      nav.openLearn(learnPrep);
+      nav.openInterviews();
       openPrep(context, link.id!);
     case LinkKind.interviewPreps:
-      nav.openLearn(learnPrep);
+      nav.openInterviews();
     case LinkKind.mockInterview:
-      nav.openLearn(learnPrep);
+      nav.openInterviews();
       openMockInterview(context, link.id!);
     case LinkKind.portfolioMessages:
       nav.select(tabMore);
@@ -52,12 +53,17 @@ void openAppLink(BuildContext context, AppLink link) {
       // The inbox under the message, so Back lands there.
       openPortfolioMessages(context);
       openPortfolioMessage(context, link.id!);
+    // The morning notification: opens the plan, waiting for the user's Start.
+    case LinkKind.startMyDay:
+      nav.select(tabToday);
+      openStartMyDay(context);
     case LinkKind.home:
       nav.select(tabToday);
   }
 }
 
-/// The signed-in shell (plan section 5.4): Today, Learn, Hunt, Alerts, More.
+/// The signed-in shell (the redesign's change 7: the phone approves, studies
+/// and practises): Today, Study, Interviews, Inbox, More.
 class AppShell extends StatelessWidget {
   const AppShell({super.key});
 
@@ -114,10 +120,11 @@ class _Shell extends StatelessWidget {
   Widget build(BuildContext context) {
     final nav = context.watch<NavController>();
     final unread = context.watch<NotificationsController>().unread;
-    final counts = bucketCounts(context.watch<ApplicationsController>().items);
-    final waiting = counts[ApplicationBucket.needsYou]! + counts[ApplicationBucket.pendingApproval]!;
+    final inbox = InboxCounts.from(context.watch<ApplicationsController>().items);
+    // Gold: approvals and questions wait for the user; updates count too.
+    final badge = inbox.needsYou + unread;
 
-    Widget badged(IconData icon, int count) => Badge(isLabelVisible: count > 0, label: Text(count > 99 ? '99+' : '$count'), child: Icon(icon));
+    Widget badged(IconData icon) => Badge(isLabelVisible: badge > 0, label: Text(badge > 99 ? '99+' : '$badge'), child: Icon(icon));
 
     return Scaffold(
       body: Column(
@@ -126,7 +133,7 @@ class _Shell extends StatelessWidget {
           Expanded(
             child: IndexedStack(
               index: nav.tab,
-              children: const [HomeScreen(), LearnScreen(), HuntScreen(), NotificationsScreen(), MoreScreen()],
+              children: const [HomeScreen(), StudyScreen(), InterviewsScreen(), InboxScreen(), MoreScreen()],
             ),
           ),
         ],
@@ -134,15 +141,15 @@ class _Shell extends StatelessWidget {
       bottomNavigationBar: NavigationBar(
         selectedIndex: nav.tab,
         onDestinationSelected: (i) {
-          // Leaving the Alerts tab counts as having seen them.
-          if (nav.tab == tabAlerts && i != tabAlerts) context.read<NotificationsController>().markAllSeen();
+          // Leaving the Inbox counts as having seen its updates.
+          if (nav.tab == tabInbox && i != tabInbox) context.read<NotificationsController>().markAllSeen();
           nav.select(i);
         },
         destinations: [
-          const NavigationDestination(icon: Icon(Icons.today_outlined), selectedIcon: Icon(Icons.today), label: 'Today'),
-          const NavigationDestination(icon: Icon(Icons.school_outlined), selectedIcon: Icon(Icons.school), label: 'Learn'),
-          NavigationDestination(icon: badged(Icons.work_outline, waiting), selectedIcon: badged(Icons.work, waiting), label: 'Hunt'),
-          NavigationDestination(icon: badged(Icons.notifications_outlined, unread), selectedIcon: badged(Icons.notifications, unread), label: 'Alerts'),
+          const NavigationDestination(icon: Icon(Icons.home_outlined), selectedIcon: Icon(Icons.home), label: 'Today'),
+          const NavigationDestination(icon: Icon(Icons.menu_book_outlined), selectedIcon: Icon(Icons.menu_book), label: 'Study'),
+          const NavigationDestination(icon: Icon(Icons.mic_none), selectedIcon: Icon(Icons.mic), label: 'Interviews'),
+          NavigationDestination(icon: badged(Icons.inbox_outlined), selectedIcon: badged(Icons.inbox), label: 'Inbox'),
           const NavigationDestination(icon: Icon(Icons.more_horiz), selectedIcon: Icon(Icons.more_horiz), label: 'More'),
         ],
       ),
