@@ -1,0 +1,1 @@
+Write the generator function `sliding(items, size)`. It yields **tuples** of `size` neighbouring items from any iterable, moving one item at a time: `list(sliding([1, 2, 3, 4], 2))` is `[(1, 2), (2, 3), (3, 4)]`. Fewer items than `size` yields nothing. It must work on an endless generator, taking only what it needs. (`deque(maxlen=size)` is a good window.)
