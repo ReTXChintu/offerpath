@@ -250,6 +250,10 @@ export function refuseGit(args, ctx) {
     if (/^--(template|separate-git-dir|exec-path|upload-pack|receive-pack|exec)(=|$)/.test(arg))
       return `\`${arg.split('=')[0]}\` is not supported here.`;
     if (/^--(recurse-submodules|recursive)(=|$)/.test(arg)) return 'Submodules are not part of this playground.';
+    if (/^--output(-directory)?(=|$)/.test(arg))
+      return 'Writing git’s output to a file is not supported here: the output panel shows it.';
+    if (/(^|[\\/:])\.git[\\/]/i.test(value))
+      return 'Files inside .git are Git’s own: use git commands instead of naming them.';
   }
 
   const has = (...flags) => rest.some((r) => flags.includes(r) || flags.some((f) => f.startsWith('--') && r.startsWith(f + '=')));
@@ -421,9 +425,23 @@ export class Session {
     if (/[*?[\]]/.test(p)) throw new ShellError(`Name each file: wildcards like \`${p}\` are not expanded here.`);
     const full = path.resolve(this.cwd, p);
     if (!this.inside(full)) throw new ShellError(`\`${p}\` is outside this playground’s folder.`);
-    if (write && path.relative(this.root, full).split(path.sep).some((s) => s.toLowerCase() === '.git'))
-      throw new ShellError('Files inside .git are Git’s own: change them with git commands, not by hand.');
+    if (write && (path.relative(this.root, full).split(path.sep).some((s) => s.toLowerCase() === '.git') || this.inGitDir(full)))
+      throw new ShellError('Files inside .git (or a bare repository) are Git’s own: change them with git commands, not by hand.');
     return full;
+  }
+
+  /** True when `full` is inside a Git directory: a folder with HEAD, objects/ and refs/ (a bare repository too). */
+  inGitDir(full) {
+    for (let dir = path.dirname(full); this.inside(dir); dir = path.dirname(dir)) {
+      if (
+        fs.existsSync(path.join(dir, 'HEAD')) &&
+        fs.existsSync(path.join(dir, 'objects')) &&
+        fs.existsSync(path.join(dir, 'refs'))
+      )
+        return true;
+      if (dir === this.root) break;
+    }
+    return false;
   }
 
   rel(full) {
@@ -585,7 +603,10 @@ export class Session {
       return { code: null, timedOut: true, out: `Stopped: \`git ${args.join(' ')}\` did not finish in time. Is it waiting for something?` };
     const text = r.stdout + (r.stderr ? (r.stdout && !r.stdout.endsWith('\n') ? '\n' : '') + r.stderr : '');
     // Progress lines that overwrite themselves (\r) show only their last state.
-    return { code: r.code, out: text.replace(/[^\n]*\r(?!\n)/g, '').replace(/\n$/, '') };
+    let out = text.replace(/[^\n]*\r(?!\n)/g, '').replace(/\n$/, '');
+    if (/Aborting commit due to empty commit message|no tag message\?/.test(out))
+      out += '\n(There is no editor here: give the message on the line, with -m "…".)';
+    return { code: r.code, out };
   }
 
   testRules() {
