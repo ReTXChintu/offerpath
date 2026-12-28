@@ -14,6 +14,7 @@ import { useInterviewPreps, type PrepView } from '../../lib/interview-prep';
 
 import { installedIds, progressMap, useCatalogue, useLearnSummary } from './data';
 import { continueTarget, findRef, isPassed, stepMinutes } from './outline';
+import { useReviewQueue } from '../review/data';
 
 /**
  * The goal Learn plans toward (the path by goal, approved 2026-12-24): the
@@ -143,6 +144,7 @@ export function useLearnRoutine() {
   const summary = useLearnSummary();
   const all = useCatalogue();
   const goal = useLearnGoal();
+  const queue = useReviewQueue();
   return useMemo(() => {
     const s = summary.data;
     const installed = installedIds(s);
@@ -163,12 +165,24 @@ export function useLearnRoutine() {
           }
         : null;
 
-    const reviews = dueReview(s, plugins).map(({ ref }) => ({
+    const reviews: RoutineCandidate<RoutineTarget>[] = dueReview(s, plugins).map(({ ref }) => ({
       key: `${ref.plugin.manifest.id}/${ref.step.key}`,
       title: `${ref.plugin.manifest.title} · ${ref.step.title}`,
       minutes: 2,
       target: { path: stepPath(ref.plugin.manifest.id, ref.lesson.id, ref.step.id) },
     }));
+    // The Review queue's other due cards (prep, mocks, explain it back,
+    // practice, Recall) are one block of the day, done on the Review page.
+    const others = (queue.data?.cards ?? []).filter(
+      (c) => c.source !== 'plugin' && new Date(c.dueAt).getTime() <= Date.now(),
+    ).length;
+    if (others > 0)
+      reviews.push({
+        key: 'review/queue',
+        title: `Review · ${others} ${others === 1 ? 'card' : 'cards'} from your mistakes`,
+        minutes: Math.min(15, others * 2),
+        target: { path: learnPaths.review, eyebrow: 'Review' },
+      });
 
     const candidate = (
       pluginId: string,
@@ -241,5 +255,5 @@ export function useLearnRoutine() {
       next,
     });
     return { routine, summary: s, goal, loading: summary.isLoading };
-  }, [summary.data, summary.isLoading, all, goal]);
+  }, [summary.data, summary.isLoading, all, goal, queue.data]);
 }

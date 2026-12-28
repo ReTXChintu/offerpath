@@ -201,7 +201,7 @@ describe('learn tracks', () => {
   });
 
   it('counts a half-done lesson by its steps', () => {
-    const half = (pluginId: string, key: string) => key === 'windows/ranking';
+    const half = (_pluginId: string, key: string) => key === 'windows/ranking';
     const track = buildTrack({ prep, plugins, installed, isPassed: half });
     expect(track.items[0]).toMatchObject({
       state: 'started',
