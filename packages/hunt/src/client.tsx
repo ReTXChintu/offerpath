@@ -81,6 +81,7 @@ export type HuntTarget =
   | { to: 'jobs' }
   | { to: 'job'; jobId: string }
   | { to: 'applications' }
+  | { to: 'review-queue' }
   | { to: 'application'; applicationId: string }
   | { to: 'candidate' }
   | { to: 'resumes' }

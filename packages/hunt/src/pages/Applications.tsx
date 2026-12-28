@@ -1,20 +1,26 @@
 import {
+  Badge,
   Button,
+  CountBadge,
   EmptyState,
   Input,
-  MatchScore,
-  PageHeader,
+  PageLayout,
   SegmentedControl,
+  SidePanel,
   Table,
 } from '@offerpath/ui';
 import { useMemo, useState } from 'react';
 
 import { useHuntNavigator } from '../client';
 import { ErrorBanner, HuntStatusBadge, InfoBanner, LocationFilter } from '../components/common';
+import { MatchCell } from '../components/MatchCell';
 import { isBulkRejectable, RejectAllButton } from '../components/RejectAllButton';
 import { filterApplications, locationOptions, timeAgo } from '../logic';
 import { useAgentStatus, useApplications, useCheckInbox, useRuns, useSettings } from '../queries';
 import type { ApplicationStatus } from '../types';
+
+/** Statuses that wait for the user's yes or answers: they are worked in the review queue. */
+const NEEDS_YOU: ApplicationStatus[] = ['READY_FOR_REVIEW', 'WAITING_FOR_USER'];
 
 type Bucket = 'PENDING' | 'ALL' | 'APPLIED' | 'REJECTED';
 const BUCKETS: { key: Bucket; label: string; statuses?: ApplicationStatus[] }[] = [
@@ -60,6 +66,7 @@ export function ApplicationsPage() {
   const awaiting = (apps.data ?? []).filter(
     (i) => i.application.status === 'READY_FOR_REVIEW',
   ).length;
+  const needsYou = (apps.data ?? []).filter((i) => NEEDS_YOU.includes(i.application.status)).length;
   const sent = (apps.data ?? []).filter((i) =>
     ['APPLIED', 'INTERVIEW', 'OFFER'].includes(i.application.status),
   ).length;
@@ -70,33 +77,71 @@ export function ApplicationsPage() {
   const runs = useRuns(40);
   const lastCheck = runs.data?.find((r) => r.kind === 'INBOX_CHECK');
 
+  const inboxButton = (
+    <Button
+      size="sm"
+      icon="mail"
+      onClick={() => checkInbox.mutate()}
+      loading={checkInbox.isPending || agent.data?.state === 'CHECKING_INBOX'}
+      disabled={sent === 0}
+      title={
+        hours
+          ? `Also checked automatically every ${hours} hours`
+          : 'Automatic checks are off (Settings)'
+      }
+    >
+      Check Gmail for replies
+    </Button>
+  );
+
+  const side = (
+    <>
+      <SidePanel
+        eyebrow="Needs you"
+        eyebrowTone={needsYou > 0 ? 'needs-you' : 'muted'}
+        title={
+          needsYou > 0 ? `${needsYou} waiting for your yes or answers` : 'Nothing waits for you'
+        }
+        action={needsYou > 0 ? <CountBadge count={needsYou} label={`${needsYou} waiting`} /> : null}
+        tone={needsYou > 0 ? 'focus' : 'default'}
+      >
+        <p className="t-small text-muted" style={{ margin: 0 }}>
+          You approve, edit or reject in the review queue, one application at a time. This list is
+          for looking things up.
+        </p>
+        <Button
+          size="sm"
+          variant={needsYou > 0 ? 'primary' : 'secondary'}
+          icon="arrowRight"
+          onClick={() => nav.navigate({ to: 'review-queue' })}
+        >
+          Open the review queue
+        </Button>
+      </SidePanel>
+      <SidePanel eyebrow="Replies" title={`${sent} sent`}>
+        <p className="t-small text-muted" style={{ margin: 0 }}>
+          {hours
+            ? `Gmail is checked for replies every ${hours} hours.`
+            : 'Automatic Gmail checks are off (Settings).'}
+        </p>
+      </SidePanel>
+    </>
+  );
+
   return (
-    <div>
-      <PageHeader
-        eyebrow="Hunt"
-        title="Applications"
-        subtitle={
-          awaiting > 0
-            ? `${awaiting} application${awaiting === 1 ? '' : 's'} waiting for your approval`
-            : 'Every submission needs your explicit approval.'
-        }
-        actions={
-          <Button
-            size="sm"
-            icon="mail"
-            onClick={() => checkInbox.mutate()}
-            loading={checkInbox.isPending || agent.data?.state === 'CHECKING_INBOX'}
-            disabled={sent === 0}
-            title={
-              hours
-                ? `Also checked automatically every ${hours} hours`
-                : 'Automatic checks are off (Settings)'
-            }
-          >
-            Check Gmail for replies
-          </Button>
-        }
-      />
+    <PageLayout
+      eyebrow="Hunt"
+      title="Applications"
+      subtitle={
+        awaiting > 0
+          ? `${awaiting} application${awaiting === 1 ? '' : 's'} waiting for your approval`
+          : 'Every submission needs your explicit approval.'
+      }
+      actions={inboxButton}
+      side={side}
+      mainWidth="minmax(0, 3fr)"
+      sideWidth="minmax(260px, 1fr)"
+    >
       <ErrorBanner error={apps.error ?? checkInbox.error} onRetry={() => void apps.refetch()} />
       {lastCheck?.state === 'FAILED' && agent.data?.state !== 'CHECKING_INBOX' ? (
         <InfoBanner status="warning" title={`Gmail check failed ${timeAgo(lastCheck.startedAt)}`}>
@@ -124,7 +169,7 @@ export function ApplicationsPage() {
           .
         </p>
       ) : null}
-      <div className="row g4 items-center wrap mb4">
+      <div className="row g4 items-center wrap">
         <div className="flex-1" style={{ minWidth: 0 }}>
           <SegmentedControl<Bucket>
             label="Show applications"
@@ -198,17 +243,32 @@ export function ApplicationsPage() {
                   </div>
                 </td>
                 <td>
-                  <MatchScore
-                    score={item.analysis?.matchScore}
-                    relevant={item.analysis?.relevant}
-                    compact
-                  />
+                  <MatchCell score={item.analysis?.matchScore} relevant={item.analysis?.relevant} />
                 </td>
                 <td>
-                  <HuntStatusBadge status={item.application.status} />
+                  <div className="col g1 items-start">
+                    <HuntStatusBadge status={item.application.status} />
+                    {NEEDS_YOU.includes(item.application.status) ? (
+                      <Badge variant="highlight" size="sm">
+                        Needs you
+                      </Badge>
+                    ) : null}
+                  </div>
                 </td>
                 <td className="text-muted">{timeAgo(item.application.updatedAt)}</td>
                 <td>
+                  {NEEDS_YOU.includes(item.application.status) ? (
+                    <Button
+                      size="xs"
+                      variant="ghost"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        nav.navigate({ to: 'review-queue' });
+                      }}
+                    >
+                      Open in the review queue
+                    </Button>
+                  ) : null}
                   <span
                     className={`t-caption truncate ${item.application.failureReason ? 'text-warning' : ''}`}
                     style={{ display: 'block', maxWidth: 320 }}
@@ -226,6 +286,6 @@ export function ApplicationsPage() {
           </tbody>
         </Table>
       )}
-    </div>
+    </PageLayout>
   );
 }
