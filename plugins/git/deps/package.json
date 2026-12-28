@@ -1,0 +1,10 @@
+{
+  "name": "offerpath-plugin-git-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Git plugin's dependency pack (scripts/playgrounds/build-packs.mjs): dugite, which downloads a portable Git for this OS when it installs, so the learner needs no Git of their own.",
+  "type": "module",
+  "dependencies": {
+    "dugite": "3.3.4"
+  }
+}

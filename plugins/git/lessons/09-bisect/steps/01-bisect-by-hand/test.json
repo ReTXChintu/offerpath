@@ -1,0 +1,1 @@
+{ "name": "withGst adds 18% GST (price.js multiplies by 1.18)", "file": "price.js", "contains": "* 1.18" }
