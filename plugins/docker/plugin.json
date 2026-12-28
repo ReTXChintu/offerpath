@@ -21,7 +21,7 @@
     "harness": "harness/index.mjs",
     "node": 22,
     "deps": "1.0.0",
-    "timeoutMs": 20000,
+    "timeoutMs": 30000,
     "memoryMb": 256
   },
   "offline": false,
