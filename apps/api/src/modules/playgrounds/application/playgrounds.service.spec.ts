@@ -34,6 +34,10 @@ function fakePrisma(goal = 20, preps: Row[] = []) {
           .sort(
             (a, b) => (a.scheduledAt as Date).getTime() - (b.scheduledAt as Date).getTime(),
           )[0] ?? null,
+      findMany: async ({ where }: { where: { userId: string; scheduledAt: { gt: Date } } }) =>
+        preps.filter(
+          (p) => p.userId === where.userId && (p.scheduledAt as Date) > where.scheduledAt.gt,
+        ),
     },
     userPreferences: {
       findUnique: async () => ({ learnGoalMinutes: goal }),
@@ -421,6 +425,47 @@ describe('PlaygroundsService', () => {
     const swapped = await svc.swapMission('u1', 'Asia/Kolkata');
     expect(swapped.mission).not.toBe(first);
     expect((await svc.summary('u1', 'Asia/Kolkata')).mission).toBe(swapped.mission);
+  });
+
+  it("builds each upcoming interview's Learn track, which goes up when a lesson is passed", async () => {
+    const prep = {
+      id: 'gravity',
+      userId: 'u1',
+      company: 'Gravity',
+      role: null,
+      scheduledAt: new Date(NOW.getTime() + 2 * 86_400_000),
+      technologies: [],
+      lessons: [
+        {
+          id: 'l1',
+          order: 0,
+          topic: 'Window functions',
+          area: null,
+          status: 'PENDING',
+          learnedAt: null,
+        },
+        {
+          id: 'l2',
+          order: 1,
+          topic: 'Cache stampede',
+          area: null,
+          status: 'READY',
+          learnedAt: null,
+        },
+      ],
+    };
+    const { prisma } = fakePrisma(20, [prep]);
+    const svc = new PlaygroundsService(prisma, config);
+    const [before] = await svc.tracks('u1', NOW);
+    expect(before!.items.map((i) => i.key)).toEqual(['sql/windows', 'prep/l2']);
+    expect(before).toMatchObject({ label: 'Gravity interview', done: 0, total: 2, percent: 0 });
+
+    const lesson = svc.knownPlugin('sql').lessons.find((l) => l.id === 'windows')!;
+    for (const step of lesson.steps)
+      await svc.recordEvent('u1', 'sql', step.key, { ...base, type: 'PASS' }, NOW);
+    const [after] = await svc.tracks('u1', NOW);
+    expect(after).toMatchObject({ done: 1, percent: 50 });
+    expect(after!.items[0]).toMatchObject({ state: 'done' });
   });
 
   it('finds the plugin lesson that teaches a topic', () => {

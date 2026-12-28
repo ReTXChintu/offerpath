@@ -143,6 +143,9 @@ const TODAY = {
 function fakeLearn(routes: Record<string, unknown> = {}) {
   const request = vi.fn(async (path: string) => {
     if (path in routes) return routes[path];
+    // Learn's summary carries the device's zone.
+    if (path.startsWith('/playgrounds/summary?') && '/playgrounds/summary' in routes)
+      return routes['/playgrounds/summary'];
     if (path === '/today') return TODAY;
     if (path === '/recall/due') return [];
     return null;
@@ -274,6 +277,90 @@ describe('desktop shell', () => {
       expect(row).toHaveTextContent('72%');
       expect(row).toHaveAttribute('title', 'Gravity: 72% ready');
     });
+  });
+
+  it('redirects classic Learn, Roadmap and the old Progress to their new pages', async () => {
+    const app = renderApp('/roadmap');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/learn/path'));
+    app.history.push('/learn/progress');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/progress'));
+    app.history.push('/learn-classic');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/learn'));
+    app.history.push('/learn-classic/t-react');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/learn'));
+    app.history.push('/concept/c1');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/learn'));
+    app.history.push('/recall');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/review'));
+  });
+
+  it("adds the interview's Learn track to its readiness in the side menu", async () => {
+    const soon = new Date(Date.now() + 3 * 60 * 60 * 1000).toISOString();
+    // The SQL plugin's "Window functions" lesson (plugins/sql/lessons/05-windows).
+    const windows = [
+      'window-basics',
+      'ranking',
+      'second-highest',
+      'top-n-per-group',
+      'running-totals',
+      'lag-lead',
+    ].map((id) => ({ key: `windows/${id}` }));
+    renderApp(
+      '/',
+      {},
+      {
+        '/interview-preps': {
+          preps: [
+            {
+              id: 'p1',
+              company: 'Gravity',
+              role: 'Full Stack Developer',
+              scheduledAt: soon,
+              technologies: [],
+              lessons: [
+                {
+                  id: 'l1',
+                  order: 0,
+                  topic: 'Window functions',
+                  status: 'PENDING',
+                  learnedAt: null,
+                },
+              ],
+              progress: { answered: 18, total: 24, averageScore: 9.6 },
+            },
+          ],
+        },
+        // Every step of the track's one lesson passed: the track is 100%.
+        '/playgrounds/summary': {
+          goalMinutes: 20,
+          today: { date: '2026-10-16', minutes: 0, steps: 0, goalMet: false },
+          streak: { current: 0, freeDaysLeft: 1, metToday: false },
+          days: [],
+          installed: null,
+          review: [],
+          progress: windows.map((s) => ({
+            pluginId: 'sql',
+            stepId: s.key,
+            status: 'PASSED',
+            contentHash: 'x',
+            attempts: 0,
+            hintsUsed: 0,
+            solutionSeen: false,
+            seconds: 60,
+            firstPassedAt: '2026-10-15T10:00:00.000Z',
+            lastAt: '2026-10-15T10:00:00.000Z',
+          })),
+        },
+      },
+    );
+    const group = await screen.findByRole('group', { name: 'Interviews' });
+    // Questions 72%, track 100%: half each.
+    await waitFor(() =>
+      expect(within(group).getByRole('link', { name: /Gravity/ })).toHaveAttribute(
+        'title',
+        'Gravity: 86% ready',
+      ),
+    );
   });
 
   it('redirects the renamed pages, keeping the query', async () => {

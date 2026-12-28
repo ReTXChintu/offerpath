@@ -179,6 +179,22 @@ describe('the signed-in web app', () => {
     expect(await screen.findByText('Desktop offline')).toBeInTheDocument();
   });
 
+  it('redirects classic Learn, Roadmap and the old Progress to their new pages', async () => {
+    signedIn();
+    const { history } = renderApp('/roadmap');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn/path'));
+    history.push('/learn/progress');
+    await waitFor(() => expect(history.location.pathname).toBe('/progress'));
+    history.push('/learn-classic');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn'));
+    history.push('/learn-classic/t-react');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn'));
+    history.push('/concept/c1');
+    await waitFor(() => expect(history.location.pathname).toBe('/learn'));
+    history.push('/recall');
+    await waitFor(() => expect(history.location.pathname).toBe('/review'));
+  });
+
   it('redirects the renamed pages, keeping the query', async () => {
     signedIn();
     const { history } = renderApp('/recall');

@@ -65,7 +65,7 @@ export function nextInterview(preps: PrepView[] | undefined, now = Date.now()): 
 }
 
 export function skillsOfPrep(prep: PrepView): string[] {
-  const all = [...prep.technologies, ...prep.lessons.map((l) => l.topic)];
+  const all = [...(prep.technologies ?? []), ...(prep.lessons ?? []).map((l) => l.topic)];
   const seen = new Set<string>();
   return all.filter((s) => {
     const k = s.trim().toLowerCase();

@@ -199,9 +199,11 @@ export function useExplain(pluginId: string, stepKey: string) {
       mutation.mutate(input, {
         ...options,
         onSuccess: (...args) => {
-          // A low explain-back adds a review item.
-          if (args[0].review)
+          // A low explain-back (or a weak "Practise saying it") adds a card to Review.
+          if (args[0].review) {
             void queryClient.invalidateQueries({ queryKey: ['learn', 'summary'] });
+            void queryClient.invalidateQueries({ queryKey: ['review', 'queue'] });
+          }
           options?.onSuccess?.(...args);
         },
       }),
