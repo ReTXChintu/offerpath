@@ -1,0 +1,7 @@
+services:
+  api:
+    build: .
+    ports:
+      - 3000:3000
+    environment:
+      DATABASE_URL: postgres://orders:orders123@localhost:5432/orders
