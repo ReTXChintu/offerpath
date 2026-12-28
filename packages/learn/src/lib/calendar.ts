@@ -236,3 +236,94 @@ export function groupByDay(items: CalendarItem[]): Map<string, CalendarItem[]> {
   }
   return days;
 }
+
+// -- The week's time grid (the redesign's Calendar) ---------------------------
+
+/** One timed item placed in a day column: minutes from the grid's top, and its lane. */
+export interface PlacedItem {
+  item: CalendarItem;
+  /** Minutes from the grid's first hour. */
+  top: number;
+  /** Minutes long (at least 30, so a short item can still be read). */
+  height: number;
+  /** Side-by-side position among overlapping items, 0-based, of `lanes`. */
+  lane: number;
+  lanes: number;
+}
+
+/** Minutes after local midnight. */
+function minuteOfDay(d: Date): number {
+  return d.getHours() * 60 + d.getMinutes();
+}
+
+/** How long an item lasts: its end, else an hour. */
+function minutesLong(item: CalendarItem): number {
+  if (!item.endsAt) return 60;
+  return Math.max(15, (Date.parse(item.endsAt) - Date.parse(item.startsAt)) / 60_000);
+}
+
+/**
+ * The hours a week grid shows: 08:00 to 20:00, stretched to hold every
+ * timed item of the week.
+ */
+export function hourRange(items: CalendarItem[]): { start: number; end: number } {
+  let start = 8;
+  let end = 20;
+  for (const item of items) {
+    if (item.allDay) continue;
+    const from = minuteOfDay(new Date(item.startsAt));
+    start = Math.min(start, Math.floor(from / 60));
+    end = Math.max(end, Math.min(24, Math.ceil((from + minutesLong(item)) / 60)));
+  }
+  return { start, end };
+}
+
+/**
+ * Places one day's timed items in the grid starting at `startHour`.
+ * Overlapping items share the column side by side.
+ */
+export function layoutDay(items: CalendarItem[], startHour: number): PlacedItem[] {
+  const timed = items
+    .filter((i) => !i.allDay)
+    .map((item) => {
+      const top = minuteOfDay(new Date(item.startsAt)) - startHour * 60;
+      return { item, top, end: top + minutesLong(item) };
+    })
+    .sort((a, b) => a.top - b.top || b.end - a.end);
+  const placed: PlacedItem[] = [];
+  // Clusters of items that overlap one another share a lane count.
+  let cluster: (PlacedItem & { end: number })[] = [];
+  let clusterEnd = -Infinity;
+  const flush = () => {
+    const lanes = cluster.reduce((n, p) => Math.max(n, p.lane + 1), 1);
+    for (const p of cluster) {
+      placed.push({ item: p.item, top: p.top, height: p.height, lane: p.lane, lanes });
+    }
+    cluster = [];
+  };
+  for (const t of timed) {
+    if (t.top >= clusterEnd) {
+      flush();
+      clusterEnd = -Infinity;
+    }
+    const busy = new Set(cluster.filter((p) => p.end > t.top).map((p) => p.lane));
+    let lane = 0;
+    while (busy.has(lane)) lane += 1;
+    cluster.push({
+      item: t.item,
+      top: t.top,
+      height: Math.max(30, t.end - t.top),
+      lane,
+      lanes: 1,
+      end: t.end,
+    });
+    clusterEnd = Math.max(clusterEnd, t.end);
+  }
+  flush();
+  return placed;
+}
+
+/** The colour group an item is shown in. */
+export function itemTone(item: CalendarItem): 'interview' | 'event' | 'google' {
+  return isInterview(item) ? 'interview' : item.source === 'GOOGLE' ? 'google' : 'event';
+}

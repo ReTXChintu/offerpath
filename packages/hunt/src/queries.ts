@@ -6,7 +6,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { toast } from '@offerpath/ui';
 
-import { useInvoke } from './client';
+import { useCan, useInvoke } from './client';
 import { isAgentRunning } from './logic';
 import type { SkillGroup } from './protocol';
 import type {
@@ -136,7 +136,10 @@ export const useLegacyImport = () => {
 };
 export const useSettings = () => {
   const invoke = useInvoke();
-  return useQuery({ queryKey: keys.settings, queryFn: () => invoke('get_settings') });
+  // The web's remote control has no settings command (auto-apply and the
+  // rest stay on the desktop): it doesn't ask.
+  const enabled = useCan('get_settings');
+  return useQuery({ queryKey: keys.settings, queryFn: () => invoke('get_settings'), enabled });
 };
 export const useSyncStatus = () => {
   const invoke = useInvoke();

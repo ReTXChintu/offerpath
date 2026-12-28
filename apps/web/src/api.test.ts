@@ -314,6 +314,29 @@ describe('the hunt remote control', () => {
     });
   });
 
+  it('says which commands it can run, so the pages hide the rest', () => {
+    const client = httpHuntClient({ request: vi.fn() as never });
+    // Synced reads, links and desktop requests run here.
+    for (const command of ['list_jobs', 'get_application', 'open_url', 'approve_application']) {
+      expect(client.can?.(command as never)).toBe(true);
+    }
+    // The desktop's own store and files: hidden or "Desktop only" on the web.
+    for (const command of [
+      'set_job_saved',
+      'analyze_job',
+      'delete_job',
+      'add_application_note',
+      'update_resume_content',
+      'update_cover_letter',
+      'restore_application_files',
+      'mark_skills_known',
+      'get_settings',
+      'save_settings',
+    ]) {
+      expect(client.can?.(command as never)).toBe(false);
+    }
+  });
+
   it('turns the relay error into a sentence for the user', async () => {
     const { ApiError } = await import('@offerpath/learn');
     const request = vi.fn(async () => {

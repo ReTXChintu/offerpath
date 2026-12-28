@@ -31,12 +31,15 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Today page (daily plan: learning, hunt to-dos, interviews coming up) | ✅ | ✅ | ✅ (Today: the 10-minute plan, next interview, streak, applied today, the agent line) | Account | Keep on all three as the home screen. |
-| Agent panel on Today (state, start / stop the hunt) | ✅ | ❌ (it is on "Needs you") | 🎛 (one line on Today; More → Run on your desktop has the panel with Stop) | Desktop agent | Show the same small agent card on web Today too, as a remote control. |
+| Today page (daily plan: learning, hunt to-dos, interviews coming up) | ✅ | ✅ | ✅ (Today: the 10-minute plan, next interview, streak, applied today, the agent line) | Account | Keep on all three as the home screen. Done on desktop and web (2026-12-29): the heading says the day's fact ("Interview today at 16:00"). |
+| **Start my day**: one plan of about 35 minutes (needs you, review, the next interview's weak answers, Learn), played like a list you can pause | ✅ | ✅ | ✅ (a 10-minute plan built on the phone by `buildDayPlan`; can switch to `GET /today/plan`) | Account | Done on desktop and web (2026-12-29). The place in the plan is kept per day on the account, so it continues on any device. Approvals are only linked, never approved from the plan. |
+| Morning notification ("Your day is ready", one tap opens Start my day; never starts by itself) | ✅ (system notification, time on Today) | ❌ (no notifications on the web) | ✅ (local, once a day 07:00–11:00, on/off in Settings; opens the plan, never plays it) | Desktop running / FCM | Done on the desktop (2026-12-29). |
+| Agent panel on Today (state, start / stop the hunt) | ✅ | 👀 (a Hunt card: how many need you, the review queue; start / stop on the review queue) | 🎛 (one line on Today; More → Run on your desktop has the panel with Stop) | Desktop agent | Show the same small agent card on web Today too, as a remote control. |
 | Today's Learn card (minutes, streak, routine) | ✅ | ✅ | ✅ | Account | Keep. |
 | Daily mission (one 10–15 minute problem) | ✅ | ✅ | 👀 (first in the routine, read and predicted) | Runs in the page (QuickJS); medals and today's pick on the account | Done (2026-12-28): a step of the `missions` plugin; medals sync to the account (`docs/daily-mission.md`). |
-| Coming up (interviews and preps in the next three days, reminders) | ✅ | ✅ | 👀 (next interview on Today and Interviews; More → Calendar) | Account | Done on the phone (redesign, 2026-12-28). Calendar in More. |
-| Desktop online / offline status | ✅ (top bar pill) | ✅ (strip at the top) | ✅ (banner) | Hub | Keep. |
+| Coming up (interviews and preps in the next three days, reminders) | ✅ | ✅ | 👀 (next interview on Today and Interviews; More → Calendar) | Account | Add today's own events and reminders to the phone's Today. Done on the phone (redesign, 2026-12-28). Calendar in More. |
+| Desktop online / offline status | ✅ (top bar pill) | ✅ (strip under the menu on every page) | ✅ (banner) | Hub | Keep. |
+| AI work waiting for the desktop (a prep to write, a mock interview's feedback), with Cancel | – (runs at once) | ✅ ("N tasks waiting" in the strip; a panel on Today) | ❌ | API (`GET /desktop/waiting`) | Done on the web (2026-12-29). Approvals and other hunt requests still fail at once while the desktop is offline: queueing them is a separate change. |
 
 ## Job hunt
 
@@ -44,21 +47,21 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 |---|---|---|---|---|---|
 | Start / stop a job hunt, find jobs only, prepare applications only | ✅ | 🎛 | 🎛 | Claude CLI, Chrome | Keep the remote control. |
 | Company careers / Telegram / sources in a hunt | ✅ | 🎛 (start only) | 🎛 (start only) | Claude CLI, Chrome | Keep. |
-| Jobs list and filters | ✅ | 👀 | ❌ (removed: job lists left the phone) | Synced data | Phone: removed in the redesign (change 7). Keep on desktop and web. |
-| Job detail: match analysis, skills | ✅ | 👀 | 👀 (only on an approval card and its Details) | Synced data | Phone: the approval card shows the match; the job list is gone. |
+| Jobs list and filters | ✅ | 👀 | ❌ (removed: job lists left the phone) | Synced data | Keep. Phone: removed in the redesign (change 7). Keep on desktop and web. |
+| Job detail: match analysis, skills | ✅ | 👀 | 👀 (only on an approval card and its Details) | Synced data | Keep. Phone: the approval card shows the match; the job list is gone. |
 | Reject a job, generate a resume for it | ✅ | 🎛 | ❌ (the jobs list left the phone) | Claude CLI | Keep. |
-| Save a job, analyse again, delete a job | ✅ | ❌ (buttons show but fail) | ❌ | Desktop store | On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. |
+| Save a job, analyse again, delete a job | ✅ | ❌ (hidden; "Desktop only" beside Match analysis) | ❌ | Desktop store | Done (2026-12-29): hidden on the web (`HuntClient.can`). On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. |
 | Apply from a link / "A job I found" | ✅ | 🎛 | 🎛 (More → Run on your desktop) | Claude CLI, Chrome | Keep. |
 | Queue (what the agent runs next, remove, clear) | ✅ (Agent page) | ❌ | 🎛 (More → Queue) | Desktop agent | The web client already allows `list_queue`, `remove_queued_task` and `clear_queue`; add a small queue panel on web "Needs you". |
-| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 (Inbox, one at a time: Next after each decision) | Rust core gating | Keep. Phone: approvals moved to the Inbox, one card at a time. The gating stays in the Rust core; web and phone only send the request. |
+| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 (Inbox, one at a time: Next after each decision) | Rust core gating | Keep. The gating stays in the Rust core; web and phone only send the request. Keep. Phone: approvals moved to the Inbox, one card at a time. The gating stays in the Rust core; web and phone only send the request. |
 | Answer an application's questions | ✅ | 🎛 | 🎛 (in place in the Inbox) | Rust core gating | Keep. |
-| Auto-apply (approves matches ≥ score itself, daily cap) | ✅ | ❌ | ❌ | Desktop settings only (CLAUDE.md) | Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. |
+| Auto-apply (approves matches ≥ score itself, daily cap) | ✅ | 👀 (rules view only on the review queue, "Change them in the desktop app") | ❌ | Desktop settings only (CLAUDE.md) | Must stay desktop-only. The desktop reports its rules read-only in `get_agent_status` (`autoApply`); there is still no settings request. Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. |
 | Apply runs in Chrome (stops on unknown questions, assessments, accounts, payment) | ✅ | 🎛 (Apply now) | 🎛 (Apply now) | Claude CLI, Chrome | Keep. |
 | Email applications: review and edit the email, then "Approve & Send" | ✅ | ❌ (broken: see Surprises) | 🎛 (approve as prepared, no edit) | Gmail in Chrome | Fix the web: its client doesn't fill the email draft, so the button stays disabled. Then allow editing on the phone too. Email applications are never auto-approved. |
 | Mark a manual step done, set an application's status | ✅ | 🎛 | 🎛 | Desktop store | Keep. |
-| Application notes | ✅ | ❌ (button fails) | ❌ | Desktop store | Add `add_application_note` to the desktop requests, or hide it on the web. |
+| Application notes | ✅ | ❌ (not shown) | ❌ | Desktop store | No web page offers it; `HuntClient.can` says no if one does. |
 | Resumes and cover letters: view | ✅ | 👀 | 👀 | Synced data | Keep. |
-| Resumes and cover letters: edit, restore files | ✅ | ❌ (buttons fail) | ❌ | Local files | Hide editing on the web; it needs the desktop's files. |
+| Resumes and cover letters: edit, restore files | ✅ | ❌ ("Edit on the desktop" / "Desktop only" in place of the buttons) | ❌ | Local files | Done (2026-12-29). |
 | Master resume import, candidate profile, experiences, projects | ✅ | ❌ | ❌ | Local files, desktop store | Editing stays on the desktop. A read-only profile view on the web would help the portfolio work. |
 | Saved answers (reused on application forms) | ✅ (Candidate → Additional details) | ❌ | 🎛 | Desktop store | The web client already allows `list_answers` / `save_answer`; add a page. |
 | Inbox tracking (Gmail check: replies, interview invites) | ✅ | 🎛 (Check inbox) | 🎛 | Chrome, Claude CLI | Keep. |
@@ -81,8 +84,9 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
+| Calendar: week time grid (default), month, agenda (interviews, preps, own events); the picked event beside it, interviews linked to their workspace | ✅ | ✅ | ❌ | Account | Redesigned on desktop and web (2026-12-29). Add a phone agenda view (`GET /calendar/events`); the API is ready. |
+| Add / edit own events with reminders | ✅ | ✅ | ✅ (add a reminder, delete own events) | Account | Add to the phone with the agenda. Done on the phone (redesign, 2026-12-28). Editing an event stays on desktop and web. |
 | Calendar: month, week, agenda (interviews, preps, own events) | ✅ | ✅ | ✅ (More → Calendar: four-week agenda) | Account | Done on the phone (redesign, 2026-12-28). |
-| Add / edit own events with reminders | ✅ | ✅ | ✅ (add a reminder, delete own events) | Account | Done on the phone (redesign, 2026-12-28). Editing an event stays on desktop and web. |
 | Link Google Calendar (secret iCal address) | ✅ | ✅ | ❌ | Account | Keep linking on desktop and web (copying the address needs a computer). |
 | Add to Google Calendar | ✅ | ✅ | ❌ | Browser link | Add to the phone. |
 | System notification before an interview | ✅ (a day before, an hour before) | ❌ | ✅ (push, when Firebase is set up) | Desktop running / FCM | Keep. |
@@ -215,7 +219,8 @@ Most useful first:
 4. ~~**Phone: calendar agenda and own events.**~~ Done 2026-12-28 (More → Calendar). The API is ready (`/calendar/events`, `/calendar/reminders`); the phone shows only interviews on Today.
 5. ~~**Phone: reviews of practice calls, practice rooms and voice mocks, in one Past practice list.**~~ Done 2026-12-28 (Interviews → Past practice). The web already shows practice call reviews; the phone shows none.
 6. **Web: queue, saved answers and job sites.** The web client already allows these desktop requests (`list_queue`, `list_answers`, `sync_platform_profile`…); only the pages are missing.
-7. **Web: hide the hunt buttons it can't do** (save, analyse, delete a job; notes; editing resumes and cover letters; restoring files). Today they show and then fail.
+7. ~~**Web: hide the hunt buttons it can't do** (save, analyse, delete a job; notes; editing resumes and cover letters; restoring files).~~ Done 2026-12-29: `HuntClient.can`; hidden or "Desktop only".
+13. **Queue hunt requests while the desktop is offline** (approve, apply, record an interview), shown in "Waiting for your desktop" with Cancel like the AI work. Today they fail at once.
 8. **Phone: plugin library and path.** Install / remove plugins and see the path for the next interview, so the phone plans the day too.
 9. **Record an interview while the desktop is off.** Queue it on the server so the prep starts at once.
 10. ~~**Mission medals synced to the account,** so desktop and web count as one.~~ Done 2026-12-28: medals are kept with step progress on the server.
@@ -226,7 +231,7 @@ Most useful first:
 
 - **The web can't approve email applications.** The review page takes the email draft from `detail.email`. The desktop builds that, but the web client (`apps/web/src/hunt-client.ts`, `get_application`) doesn't, so the page says "The email is still being prepared." and "Approve & Send email" stays disabled. The phone is fine: it approves and the desktop builds the email.
 - **Practice rooms can't be made anywhere yet.** `PRACTICE_ROOM_PUBLIC_URL` (HTTPS) isn't set up (`docs/deploy.md`), so the create screen refuses, on the desktop too, though the Practice hub offers "Send a call link".
-- **The web shows buttons it can't do.** It reuses the desktop's hunt pages, so save / analyse / delete a job, notes, editing resumes and cover letters and restoring files appear and then fail with "That can only be done in the desktop app". Its `get_settings` call fails quietly the same way (Applications, Application review).
+- ~~**The web shows buttons it can't do.**~~ Fixed 2026-12-29: the hunt pages ask `useCan(command)` and hide or replace what the web can't run; `get_settings` is no longer asked for on the web.
 - **The web has no notifications at all.** No bell and no list, though the client reads the synced `notifications`.
 - **The web client allows requests no web page uses:** `list_queue`, `remove_queued_task`, `clear_queue`, `list_answers`, `save_answer`, `list_platform_profiles`, `sync_platform_profile`, `queue_profile_updates`, `answer_platform_questions`.
 - **Three nav entries for interviews** on desktop and web: Interviews (classic), Interview prep, Interview practice.

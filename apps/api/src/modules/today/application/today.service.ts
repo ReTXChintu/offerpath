@@ -2,12 +2,20 @@ import { Inject, Injectable } from '@nestjs/common';
 
 import type { AppConfig } from '@offerpath/config';
 import { type Prisma } from '@offerpath/database';
+import {
+  buildDayPlan,
+  readDayProgress,
+  type DayInterview,
+  type DayPlan,
+  type DayProgress,
+} from '@offerpath/playgrounds';
 import { learningDate } from '@offerpath/shared';
 
 import { Problems } from '../../../common/http/problem-details.js';
 import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import { HubService } from '../../hub/application/hub.service.js';
+import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
 import { RoutinesService, type RoutineView } from '../../routines/application/routines.service.js';
 import {
   HuntViewsService,
@@ -61,6 +69,15 @@ export interface TodayView {
   desktopOnline: boolean;
 }
 
+/** "Start my day": today's plan and the user's place in it. */
+export interface DayPlanView {
+  date: string;
+  startedAt: string | null;
+  plan: DayPlan;
+  progress: DayProgress;
+  desktopOnline: boolean;
+}
+
 const DAY_MS = 24 * 60 * 60 * 1000;
 /** Interviews this close get a prep track on the plan. */
 const PREP_WINDOW_DAYS = 14;
@@ -84,6 +101,7 @@ export class TodayService {
     private readonly technologies: TechnologiesService,
     private readonly hub: HubService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    private readonly playgrounds: PlaygroundsService,
   ) {}
 
   learningToday(now = new Date()): Date {
@@ -185,6 +203,97 @@ export class TodayService {
       update: { startedAt: new Date() },
     });
     return this.today(userId);
+  }
+
+  // -- Start my day ------------------------------------------------------------
+
+  /**
+   * Today's plan for "Start my day" (`buildDayPlan`): what needs the user,
+   * due review cards, the next interview's weak answers and Learn, with the
+   * user's place in it. Approvals are only linked, never done from here.
+   */
+  async dayPlan(userId: string, tz?: string | null, now = new Date()): Promise<DayPlanView> {
+    const date = this.learningToday(now);
+    const [todos, learn, interview, row] = await Promise.all([
+      this.huntTodos(userId),
+      this.playgrounds.today(userId, tz, now),
+      this.nextInterview(userId, now),
+      this.prisma.dailyPlan.upsert({
+        where: { userId_date: { userId, date } },
+        create: { userId, date },
+        update: {},
+      }),
+    ]);
+    const plan = buildDayPlan({
+      todos,
+      reviews: learn.review,
+      interview,
+      learn: learn.routine.items,
+      now,
+      timeZone: validZone(tz) ?? this.config.env.APP_TIMEZONE,
+    });
+    return {
+      date: date.toISOString().slice(0, 10),
+      startedAt: row.startedAt?.toISOString() ?? null,
+      plan,
+      progress: readDayProgress(row.progress),
+      desktopOnline: this.hub.isDesktopOnline(userId),
+    };
+  }
+
+  /**
+   * Saves the user's place in today's plan. Playing a step starts the day
+   * (it counts for the streak, as "Start my day" always did). Never starts
+   * anything by itself: only the user's own Start does.
+   */
+  async saveDayProgress(
+    userId: string,
+    progress: DayProgress,
+    tz?: string | null,
+  ): Promise<DayPlanView> {
+    const date = this.learningToday();
+    const clean = readDayProgress(progress);
+    const starting = clean.current !== null || clean.done.length > 0;
+    const existing = await this.prisma.dailyPlan.findUnique({
+      where: { userId_date: { userId, date } },
+      select: { startedAt: true },
+    });
+    const startedAt = existing?.startedAt ?? (starting ? new Date() : null);
+    await this.prisma.dailyPlan.upsert({
+      where: { userId_date: { userId, date } },
+      create: { userId, date, startedAt, progress: clean as unknown as Prisma.InputJsonObject },
+      update: { startedAt, progress: clean as unknown as Prisma.InputJsonObject },
+    });
+    return this.dayPlan(userId, tz);
+  }
+
+  /** The next interview with a prep (from now on), with its questions. */
+  private async nextInterview(userId: string, now: Date): Promise<DayInterview | null> {
+    const prep = await this.prisma.interviewPrep.findFirst({
+      where: { userId, scheduledAt: { gt: now } },
+      orderBy: { scheduledAt: 'asc' },
+      select: {
+        id: true,
+        company: true,
+        role: true,
+        scheduledAt: true,
+        questions: {
+          orderBy: { order: 'asc' },
+          select: { id: true, topic: true, question: true, score: true, answeredAt: true },
+        },
+      },
+    });
+    if (!prep) return null;
+    return {
+      prepId: prep.id,
+      company: prep.company,
+      role: prep.role,
+      scheduledAt: prep.scheduledAt.toISOString(),
+      questions: prep.questions.map((q) => ({
+        ...q,
+        answeredAt: q.answeredAt?.toISOString() ?? null,
+      })),
+    };
   }
 
   /**
@@ -326,5 +435,16 @@ export class TodayService {
       frequency: 'FREQUENT',
       existingKnowledge: null,
     });
+  }
+}
+
+/** A time zone the runtime knows, or null. */
+function validZone(tz?: string | null): string | null {
+  if (!tz) return null;
+  try {
+    new Intl.DateTimeFormat('en-GB', { timeZone: tz });
+    return tz;
+  } catch {
+    return null;
   }
 }

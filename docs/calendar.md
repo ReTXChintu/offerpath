@@ -12,9 +12,14 @@ app) shows four things together:
   minutes, an hour or a day before).
 - **Your Google Calendar**, if it's linked (below). Offerpath only reads it.
 
-There are month, week and agenda views. Clicking an item shows its details,
-links to its application or prep, and **Add to Google Calendar**, which opens
-Google Calendar's "new event" page filled in with that interview or event.
+It opens on the **week**: an hour grid across the full width (08:00 to 20:00,
+stretched to hold the week's events), with month and agenda views too.
+Interviews are gold, your own events blue, Google Calendar grey. Clicking an
+item shows it in the side panel (with nothing picked, the panel shows the next
+interview): its details, **Open the workspace** for an interview (or "Make a
+workspace for it"), its application, and **Add to Google Calendar**, which
+opens Google Calendar's "new event" page filled in with that interview or
+event. Your own events are edited and deleted there too.
 
 ## Linking Google Calendar
 

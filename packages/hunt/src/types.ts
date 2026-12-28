@@ -578,6 +578,12 @@ export interface AgentStatus {
   paused: boolean;
   /** Tasks waiting for the agent to be free. */
   queued: number;
+  /**
+   * Auto-apply's rules as the desktop has them (read-only on the web and the
+   * phone; only the desktop's settings screen changes them). Absent from
+   * older desktops.
+   */
+  autoApply?: { on: boolean; minScore: number; dailyCap: number };
 }
 
 /** One unit of agent work, as the start commands take it. */

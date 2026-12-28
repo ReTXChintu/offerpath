@@ -79,7 +79,7 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 | `CountBadge` | A gold (needs you) or grey count. |
 | `StepProgress` | "Step 3 of 5" as segments. |
 | `CorrectionRows` | An answer corrected line by line: ✓ / ~ / ✗, the line (struck, with the better one), a note. |
-| `StepPlayer` | Plays steps one after another ("Start my day"): progress, the current step's content, Next / Skip / Back, the list of steps beside it. Controlled (`current`, `done`). |
+| `StepPlayer` | Plays steps one after another ("Start my day"): progress, the current step's content, Next / Skip / Back, the list of steps beside it. Controlled (`current`, `done`); `exitLabel` names the exit ("Stop for now"). |
 | `SurfaceNotice` | "Open in the desktop app", "Needs HTTPS" or "Waits for your desktop", as a dashed card or a `compact` pill. |
 | `OfflineStrip` | The strip under the web menu while the desktop is away. |
 | `SettingsLayout` | Settings as one page: "Find a setting", the section list, every section (`desktopOnly` adds the "Desktop only" badge; `aliases` keep old `?tab=` links). |
@@ -95,6 +95,25 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 **Ask Offerpath** is a side panel (`AssistantProvider` in `@offerpath/learn`): it knows the page (`useAssistantScreen`) and every change it proposes waits for Confirm (`docs/assistant.md`). The shell gives up `--ask-panel-w` while it is open.
 
 **Command palette** (Ctrl+K): groups Go to, Hunt, Interviews, Learn, You, Do, Appearance, More; the last row asks Offerpath about what was typed (`ask` prop).
+
+## Screen patterns
+
+**Today and "Start my day"** (`@offerpath/learn`, `features/today/`). The page title is the day's most pressing fact, plain (`DayPlan.heading`: "Interview today at 16:00", "3 things need you"), with the date and time as the eyebrow. The main column starts with the plan card: "Your day · 35 min", a numbered row per step (gold number for Needs you), and the gold `highlight` button "Start my day" (later "Continue my day"). Pressing it swaps the card for the `StepPlayer` in place: each step lists its items with Open, the step's own main button, Done / Skip / Back and "Stop for now". The side column holds the next interview (`SidePanel tone="focus"`, gold eyebrow, readiness bar, Open workspace) and per-surface panels (the web's "Waiting for your desktop", the desktop's morning reminder time). Under the plan: Coming up, Goal and streak (a gold ring for today's minutes), the agent (desktop) or the hunt's count (web), then Learn's card.
+
+- The plan comes from the API (`GET /today/plan`, `buildDayPlan` in `@offerpath/playgrounds`), the same on every device; the place in it is saved per day (`PUT /today/plan/progress`), so stopping on the desktop and continuing on the web works.
+- **`DayBar`**: while the day plays, every other page shows a slim blue bar under the menu ("Your day · step 2 of 4: Review", Back to my day). Shells put it in `AppShell`'s `banner` and hide it on Today.
+- Approvals are only linked from the plan (each opens its own page); nothing is approved from Today.
+- The morning notification (desktop, Today → Morning reminder, default 08:30) brings the app to `/?day=open`, which focuses Start my day. It never starts the day.
+
+**Calendar** (`features/calendar/CalendarPage.tsx`). The title is the range ("21 – 27 December"); the actions are previous / Today / next, the view switch (Week first, then Month and Agenda) and Add event. The week is an hour grid across the full width (`calendar-grid`: 08:00–20:00, stretched to fit; `layoutDay` puts overlapping events side by side; today's column tinted gold). Colours: **gold** interviews and preps, **blue** the user's own events, **grey** Google Calendar (shown, never edited), always with a legend. A picked event opens in the side panel (not a dialog); with nothing picked the panel shows the next interview. Interviews lead to their workspace ("Open the workspace", or "Make a workspace for it").
+
+**Desktop-only actions on the web.** Pages ask the surface before showing an action: the hunt pages use `useCan(command)` (`HuntClient.can`, the web client answers from what it can actually run). An action the web can't do is hidden when the page still makes sense without it (Save, Analyze, "I know this"), or replaced by `SurfaceNotice kind="desktop" compact` where the user would look for it ("Edit on the desktop"). Never show a button that fails with "only in the desktop app".
+
+**Waiting for your desktop** (web). The offline strip's action is "N tasks waiting", opening a dialog; web Today lists the same in a side panel. Each row: what waits, since when, Open and Cancel (`GET /desktop/waiting`, `POST /desktop/waiting/:kind/:id/cancel`).
+
+**View-only settings.** A desktop-only setting shown elsewhere is a `SidePanel` with the eyebrow "View only", one plain sentence of what it does, and `SurfaceNotice compact` "Change them in the desktop app"; no switches, no inputs (auto-apply on the web's review queue).
+
+**Portfolio.** `PageLayout` (eyebrow You), the counts as a stat strip of seven tiles, the overview's panels in a two-column grid; a Messages button with the gold unread count.
 
 ## Names and addresses
 

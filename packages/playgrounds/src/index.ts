@@ -19,4 +19,5 @@ export * from './loop/routine';
 export * from './loop/path';
 export * from './registry';
 export * from './loop/today';
+export * from './loop/day-plan';
 export * from './phone';

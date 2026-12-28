@@ -12,6 +12,8 @@ import {
 } from '@offerpath/hunt';
 import { Button, EmptyState, PageHeader, Panel, StatusPill } from '@offerpath/ui';
 
+import { AutoApplyRules } from '../components/AutoApplyRules';
+
 const GROUPS: { status: ApplicationStatus; title: string; action: string; hint: string }[] = [
   {
     status: 'READY_FOR_REVIEW',
@@ -88,7 +90,10 @@ export function NeedsYouPage() {
               ))
           )}
         </div>
-        <DesktopActions />
+        <div className="col g5" style={{ minWidth: 0 }}>
+          <DesktopActions />
+          <AutoApplyRules />
+        </div>
       </div>
     </div>
   );

@@ -11,6 +11,7 @@ import { CompanyScansModule } from './modules/company-scans/company-scans.module
 import { ChallengesModule } from './modules/challenges/challenges.module.js';
 import { ConceptsModule } from './modules/concepts/concepts.module.js';
 import { CurriculumModule } from './modules/curriculum/curriculum.module.js';
+import { DesktopWaitingModule } from './modules/desktop-waiting/desktop-waiting.module.js';
 import { DevicesModule } from './modules/devices/devices.module.js';
 import { DownloadsModule } from './modules/downloads/downloads.module.js';
 import { ExercisesModule } from './modules/exercises/exercises.module.js';
@@ -79,6 +80,7 @@ import { TodayModule } from './modules/today/today.module.js';
 
     // The goal and the daily plan across both
     TodayModule,
+    DesktopWaitingModule,
     CalendarModule,
     CompanyScansModule,
     AssistantModule,

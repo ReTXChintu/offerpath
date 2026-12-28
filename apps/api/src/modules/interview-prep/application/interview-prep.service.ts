@@ -25,6 +25,7 @@ import { Prisma, type InterviewPrepQuestion } from '@offerpath/database';
 
 import { Problems } from '../../../common/http/problem-details.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+import { CANCELLED_WAITING } from '../../desktop-waiting/domain/waiting.js';
 import { HubService } from '../../hub/application/hub.service.js';
 import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { PushService } from '../../sync/application/push.service.js';
@@ -1065,6 +1066,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         status: 'FAILED',
         questions: { none: {} },
         scheduledAt: { gt: new Date() },
+        // Not one the user cancelled on the web ("Waiting for your desktop").
+        OR: [{ error: null }, { error: { not: CANCELLED_WAITING } }],
       },
       select: { id: true },
     });

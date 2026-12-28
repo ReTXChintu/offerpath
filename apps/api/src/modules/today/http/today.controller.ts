@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, HttpStatus, Post, Put, UseGuards } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  HttpStatus,
+  Post,
+  Put,
+  Query,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiOperation, ApiTags } from '@nestjs/swagger';
 import { z } from 'zod';
 
@@ -10,6 +20,7 @@ import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js'
 import { JwtAuthGuard } from '../../auth/infrastructure/jwt-auth.guard.js';
 import {
   TodayService,
+  type DayPlanView,
   type GoalView,
   type InterviewPrep,
   type TodayView,
@@ -27,6 +38,15 @@ const goalSchema = z.object({
     .nullable()
     .optional(),
 });
+
+const stepId = z.enum(['needs-you', 'review', 'interview', 'learn']);
+const progressSchema = z.object({
+  done: z.array(stepId).max(4),
+  skipped: z.array(stepId).max(4),
+  current: stepId.nullable(),
+  finished: z.boolean(),
+});
+const tzSchema = z.object({ tz: z.string().max(60).optional() });
 
 const addGapSchema = z.object({ technologyId: z.string().min(1).max(40) });
 
@@ -47,6 +67,28 @@ export class TodayController {
   @ApiOperation({ summary: 'Start my day' })
   start(@CurrentUser() user: AuthenticatedUser): Promise<TodayView> {
     return this.today.start(user.userId);
+  }
+
+  @Get('today/plan')
+  @ApiOperation({
+    summary:
+      '"Start my day": one plan of about 35 minutes (needs you, review, weak answers, Learn) and the place in it',
+  })
+  dayPlan(
+    @CurrentUser() user: AuthenticatedUser,
+    @Query(new ZodValidationPipe(tzSchema)) query: z.infer<typeof tzSchema>,
+  ): Promise<DayPlanView> {
+    return this.today.dayPlan(user.userId, query.tz);
+  }
+
+  @Put('today/plan/progress')
+  @ApiOperation({ summary: 'Save the place in today’s plan (done, skipped, the step playing)' })
+  saveDayProgress(
+    @CurrentUser() user: AuthenticatedUser,
+    @Body(new ZodValidationPipe(progressSchema)) body: z.infer<typeof progressSchema>,
+    @Query(new ZodValidationPipe(tzSchema)) query: z.infer<typeof tzSchema>,
+  ): Promise<DayPlanView> {
+    return this.today.saveDayProgress(user.userId, body, query.tz);
   }
 
   @Get('goal')
