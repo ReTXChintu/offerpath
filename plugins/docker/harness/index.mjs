@@ -218,7 +218,8 @@ export async function check({ step, code, workDir, root }) {
   writeFileSync(join(workDir, 'checks.mjs'), step.checks ?? 'export default () => {};');
   let spec;
   try {
-    spec = await import(pathToFileURL(join(workDir, 'checks.mjs')).href);
+    // A fresh URL each time: one process may check several times (tests, a warm helper).
+    spec = await import(`${pathToFileURL(join(workDir, 'checks.mjs')).href}?t=${Date.now()}-${Math.random()}`);
   } catch (err) {
     return {
       checks: [{ id: 'checks', label: 'The step’s checks load', ok: false, message: String(err?.message ?? err) }],

@@ -66,4 +66,5 @@ fs.writeFileSync(
     '',
   ].join('\n'),
 );
+// eslint-disable-next-line no-console -- a build script
 console.log(`[docker pack] schemas in pack-data/schemas: ${FILES.map((f) => f.name).join(', ')}`);

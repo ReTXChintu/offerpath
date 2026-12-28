@@ -101,6 +101,7 @@ async function validator(kind, root) {
     draft === 2020 ? (await import('ajv/dist/2020.js')).default : (await import('ajv')).default;
   const ajv = new Ajv({ allErrors: true, strict: false, validateFormats: false, verbose: true });
   const validate = ajv.compile(schema);
+  validate.rootSchema = schema;
   compiled.set(key, validate);
   return validate;
 }
@@ -116,12 +117,36 @@ const segments = (instancePath) =>
 const where = (path) =>
   path.length ? path.map((p) => (typeof p === 'number' ? `[${p}]` : p)).join('.').replace(/\.\[/g, '[') : 'the top level';
 
+/** The keys a schema allows: its properties, also through allOf/anyOf/oneOf and local $refs. */
+function knownKeys(schema, root, seen = new Set()) {
+  if (!schema || typeof schema !== 'object' || seen.has(schema)) return [];
+  seen.add(schema);
+  let keys = Object.keys(schema.properties ?? {});
+  if (typeof schema.$ref === 'string' && schema.$ref.startsWith('#/') && root) {
+    const target = schema.$ref
+      .slice(2)
+      .split('/')
+      .reduce((o, k) => o?.[k.replace(/~1/g, '/').replace(/~0/g, '~')], root);
+    keys = keys.concat(knownKeys(target, root, seen));
+  }
+  for (const k of ['allOf', 'anyOf', 'oneOf'])
+    for (const sub of schema[k] ?? []) keys = keys.concat(knownKeys(sub, root, seen));
+  return [...new Set(keys)];
+}
+
 /**
  * One friendly message for a list of Ajv errors: the deepest problem, an unknown
  * key with "did you mean", a wrong value with the allowed ones, a missing key.
  */
-export function explainSchemaErrors(errors, y) {
-  const real = errors.filter((e) => !COMBINATORS.has(e.keyword));
+export function explainSchemaErrors(errors, y, rootSchema = null) {
+  const extraKey = (e) => e.params?.additionalProperty ?? e.params?.unevaluatedProperty;
+  const all = errors.filter((e) => !COMBINATORS.has(e.keyword));
+  // A key whose own value failed is also reported as "unevaluated": keep the real error.
+  const real = all.filter(
+    (e) =>
+      e.keyword !== 'unevaluatedProperties' ||
+      !all.some((o) => o !== e && o.instancePath.startsWith(`${e.instancePath}/${String(extraKey(e)).replace(/~/g, '~0').replace(/\//g, '~1')}`)),
+  );
   if (!real.length) return null;
   const depth = (e) => segments(e.instancePath).length + (e.params?.additionalProperty || e.params?.unevaluatedProperty ? 1 : 0);
   const max = Math.max(...real.map(depth));
@@ -138,7 +163,7 @@ export function explainSchemaErrors(errors, y) {
     const [key] = [...count].sort((a, b) => b[1] - a[1])[0];
     const e = unknown.find((u) => (u.params.additionalProperty ?? u.params.unevaluatedProperty) === key);
     const path = segments(e.instancePath);
-    const known = Object.keys(e.parentSchema?.properties ?? {});
+    const known = knownKeys(e.parentSchema, rootSchema);
     const guess = closest(key, known, 3);
     return {
       line: y ? y.line([...path, key]) : null,
@@ -177,5 +202,5 @@ export function explainSchemaErrors(errors, y) {
 export async function validateSchema(kind, data, y, root) {
   const validate = await validator(kind, root);
   if (validate(data)) return null;
-  return explainSchemaErrors(validate.errors ?? [], y) ?? { line: null, path: [], message: 'It does not match the schema.' };
+  return explainSchemaErrors(validate.errors ?? [], y, validate.rootSchema) ?? { line: null, path: [], message: 'It does not match the schema.' };
 }

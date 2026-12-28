@@ -32,7 +32,7 @@ export function dependsOn(service) {
 /** Ports as `{ published, target, host, quoted }`, from the short or the long form. */
 export function portsOf(service, y, path) {
   return (service?.ports ?? []).map((p, i) => {
-    if (typeof p === 'object' && p) return { published: p.published != null ? String(p.published) : null, target: String(p.target), long: true };
+    if (typeof p === 'object' && p) return { published: p.published !== undefined && p.published !== null ? String(p.published) : null, target: String(p.target), long: true };
     const s = String(p);
     const parts = s.split(':');
     const target = parts.at(-1).split('/')[0];
@@ -65,7 +65,8 @@ export function interpolations(value) {
 export const SECRET_NAME = /(PASSWORD|PASSWD|SECRET|TOKEN|API_?KEY|PRIVATE_?KEY|ACCESS_?KEY|CREDENTIALS?)/i;
 
 /** True when a value is written out in the file (not taken from the environment or a file). */
-export const literal = (value) => value != null && value !== '' && !interpolations(value).length;
+export const literal = (value) =>
+  value !== undefined && value !== null && value !== '' && !interpolations(value).length;
 
 // ---- GitHub Actions -----------------------------------------------------------
 
