@@ -170,12 +170,6 @@ export function ensureWorkspace({ root, template, workspace }) {
   return copied;
 }
 
-/** The exercise folder (or shared file) a path belongs to. */
-export function scopeOf(path) {
-  const m = /^((?:cache-lab\/)?app\/exercises\/[^/]+)\//.exec(path);
-  return m ? m[1] : path;
-}
-
 /** Removes empty folders up to (not including) `stop`. */
 function pruneEmpty(dir, stop) {
   let d = dir;
@@ -196,59 +190,75 @@ const RESTORED = /^(app\/|lib\/|data\/|cache-lab\/app\/|proxy\.ts$)/;
 const EXERCISES = /^(cache-lab\/)?app\/exercises\//;
 
 /**
- * Makes the workspace's source the template plus the step's own files
- * (`keep`, the paths in the editor's buffer): template files that differ are
- * restored, files the template doesn't have in the exercise folders are
- * removed. Why the whole project and not only the step's folder: `next dev`
- * reports a build error (a syntax error, a server error.tsx) for EVERY page
- * once it has compiled the broken file, so one step's broken file would
- * break every other step's checks. The learner's work for each step lives
- * in that step's editor buffer, which the app writes back before its check.
- * Files outside the exercise folders that the template doesn't know (the
- * learner's own) are left alone. Returns the paths it changed.
+ * What it takes to make the workspace's source the template plus the step's
+ * own files: `[{ path, text }]` to write and `[{ path, remove: true }]` to
+ * delete, only where something differs. Template files that differ are
+ * restored (except the step's own), files the template doesn't have in the
+ * exercise folders are removed, and the step's files are written.
+ *
+ * Why the whole project and not only the step's folder: `next dev` reports a
+ * build error (a syntax error, a server error.tsx) for EVERY page once it
+ * has compiled the broken file, so one step's broken file would break every
+ * other step's checks. The learner's work for each step lives in that
+ * step's editor buffer, which the app writes back before its check. Files
+ * outside the exercise folders that the template doesn't know (the
+ * learner's own) are left alone.
  */
-export function syncWorkspace({ template, workspace, keep }) {
-  const changed = [];
+export function planWorkspace({ template, workspace, files }) {
+  const ops = [];
+  const keep = new Map(files.map((f) => [f.path, f.text]));
   const tFiles = listFiles(template).filter((rel) => RESTORED.test(rel));
   const tSet = new Set(tFiles);
   for (const rel of listFiles(join(workspace, 'app', 'exercises'), workspace).concat(
     listFiles(join(workspace, 'cache-lab', 'app', 'exercises'), workspace),
   )) {
     if (!EXERCISES.test(rel) || keep.has(rel) || tSet.has(rel) || isAsset(rel)) continue;
-    rmSync(join(workspace, rel), { force: true });
-    pruneEmpty(dirname(join(workspace, rel)), workspace);
-    changed.push(rel);
+    ops.push({ path: rel, remove: true });
   }
   for (const rel of tFiles) {
     if (keep.has(rel)) continue;
-    if (writeIfChanged(join(workspace, rel), readFileSync(join(template, rel), 'utf8'))) changed.push(rel);
+    const text = readFileSync(join(template, rel), 'utf8');
+    if (readText(join(workspace, rel)) !== text) ops.push({ path: rel, text });
   }
-  return changed;
+  for (const [rel, text] of keep) if (readText(join(workspace, rel)) !== text) ops.push({ path: rel, text });
+  return ops;
+}
+
+/** Applies planWorkspace's operations. */
+export function applyOps(workspace, ops) {
+  for (const op of ops) {
+    const file = join(workspace, op.path);
+    if (op.remove) {
+      rmSync(file, { force: true });
+      pruneEmpty(dirname(file), workspace);
+    } else writeIfChanged(file, op.text);
+  }
+}
+
+/** planWorkspace and applyOps in one go; returns the paths it changed. */
+export function syncWorkspace({ template, workspace, files }) {
+  const ops = planWorkspace({ template, workspace, files });
+  applyOps(workspace, ops);
+  return ops.map((o) => o.path);
 }
 
 /** Binary files the plugin adds itself (never removed by a reset). */
 const isAsset = (rel) => /\.(png|woff2)$/.test(rel);
-
-/** Writes the step's files; returns the paths it changed. */
-export function writeFiles(workspace, files) {
-  const changed = [];
-  for (const { path, text } of files) if (writeIfChanged(join(workspace, path), text)) changed.push(path);
-  return changed;
-}
 
 /** A short hash, for the sync route's nonce. */
 export const nonce = () =>
   createHash('sha1').update(`${process.pid}-${Date.now()}-${Math.random()}`).digest('hex').slice(0, 16);
 
 /**
- * The route the harness rewrites before each check and polls until the dev
- * server serves the new nonce: by then the files written before it were seen.
+ * The page the harness rewrites before each check and polls until the dev
+ * server serves the new nonce: by then it has seen the files written before
+ * it. (A page, not a route handler: a route handler changed together with
+ * proxy.ts can stay stale in Next 16.5's dev server.)
  */
-export const syncRoute = (value) => `// Written by Offerpath before each check, so it knows the dev server has seen your files.
+export const syncPage = (value) => `// Written by Offerpath before each check, so it knows the dev server has seen your files.
 // You can ignore this folder.
-export function GET(request: Request) {
-  void request.url;
-  return new Response("${value}");
+export default function OfferpathSync() {
+  return <p id="offerpath-sync">${value}</p>;
 }
 `;
 export const SYNC_PATH = 'offerpath-sync';

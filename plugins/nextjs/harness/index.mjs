@@ -29,7 +29,7 @@
 // id), items(html, id) (the <li> texts in that list), loc(response), uid(), code(text) (comments removed), file(path) (the
 // buffer's file, else the workspace's), has(path, rules) (regex rules on a
 // file's code), down(response). t: ok, pass, fail, info, equal / eq, verdict.
-import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspect, isDeepStrictEqual } from 'node:util';
@@ -37,12 +37,12 @@ import { inspect, isDeepStrictEqual } from 'node:util';
 import {
   BufferError,
   SYNC_PATH,
+  applyOps,
   nonce,
+  planWorkspace,
   splitFiles,
-  syncRoute,
-  syncWorkspace,
+  syncPage,
   writeIfChanged,
-  writeFiles,
 } from './workspace.mjs';
 
 const REQUEST_TIMEOUT_MS = 60_000;
@@ -140,21 +140,23 @@ async function control(services, path, body = {}, timeoutMs = 200_000) {
 }
 
 /**
- * Rewrites the sync route and waits until the dev server serves the new
+ * Rewrites the sync page and waits until the dev server serves the new
  * value: by then it has seen the files written before it. A build error in
- * the learner's files makes every page answer 500 (the sync route too), so
- * a steady 500 after a short grace counts as seen as well.
+ * the learner's files makes every page answer 500 (the sync page too), so a
+ * steady 500 after a short grace counts as seen as well.
  */
 async function sync(workspace, appDir, url) {
   const value = nonce();
-  writeIfChanged(join(workspace, appDir, SYNC_PATH, 'route.ts'), syncRoute(value));
+  // An older version of this harness wrote a route handler there; a folder can't have both.
+  rmSync(join(workspace, appDir, SYNC_PATH, 'route.ts'), { force: true });
+  writeIfChanged(join(workspace, appDir, SYNC_PATH, 'page.tsx'), syncPage(value));
   const started = Date.now();
   let errors = 0;
   while (Date.now() - started < SYNC_LIMIT_MS) {
     try {
       const res = await fetch(`${url}/${SYNC_PATH}`, { signal: AbortSignal.timeout(20_000) });
       const text = await res.text();
-      if (text === value) return true;
+      if (text.includes(value)) return true;
       errors = res.status >= 500 ? errors + 1 : 0;
       if (errors >= 4 && Date.now() - started > 1500) return true;
     } catch {
@@ -221,10 +223,18 @@ export async function check({ step, code, content, services, workDir }) {
     if (!cacheLab.ok) return one('server', 'The cache-lab dev server runs', hide(cacheLab.message));
   }
 
-  // The project back to the template, then the buffer's files.
-  syncWorkspace({ template, workspace, keep: new Set(files.map((f) => f.path)) });
-  writeFiles(workspace, files);
-  const synced = await sync(workspace, 'app', main.url);
+  // The project back to the template plus the buffer's files. A changed
+  // proxy.ts goes first, on its own: route handlers changed in the same
+  // moment can stay stale in the dev server.
+  const ops = planWorkspace({ template, workspace, files });
+  const proxyOps = ops.filter((o) => o.path === 'proxy.ts');
+  let synced = true;
+  if (proxyOps.length) {
+    applyOps(workspace, proxyOps);
+    synced = await sync(workspace, 'app', main.url);
+  }
+  applyOps(workspace, ops.filter((o) => o.path !== 'proxy.ts'));
+  synced = (await sync(workspace, 'app', main.url)) && synced;
   const cacheSynced = cacheLab ? await sync(workspace, 'cache-lab/app', cacheLab.url) : true;
 
   const t = makeTester();
