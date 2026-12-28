@@ -29,6 +29,7 @@ export {
 export { copyText, randomId } from './lib/browser';
 export * from './lib/queries';
 export * from './lib/plan';
+export * from './lib/day';
 export * from './lib/interview-prep';
 export * from './lib/calendar';
 export * from './lib/assistant';
@@ -149,7 +150,17 @@ export {
 } from './lib/practice-room/api';
 export { MissionCard } from './features/mission/MissionCard';
 export { MissionRedirect } from './features/mission/MissionRedirect';
-export { TodayPage } from './features/today/TodayPage';
+export { TodayPage, MorningSetting } from './features/today/TodayPage';
+export { StartMyDay } from './features/today/StartMyDay';
+export { DayBar } from './features/today/DayBar';
+export {
+  useMorningReminder,
+  morningDue,
+  morningMessage,
+  readMorningTime,
+  MORNING_TIMES,
+  type MorningTime,
+} from './features/today/morning';
 export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
 // The new Learn: playground plugins (docs/learn.md).
 export { LearnHome } from './features/learn/LearnHome';
