@@ -476,7 +476,7 @@ describe('LearnPathPage', () => {
           company: 'Gravity',
           role: 'Engineer',
           scheduledAt: tomorrow,
-          technologies: ['PostgreSQL', 'GraphQL', 'AWS'],
+          technologies: ['PostgreSQL', 'GraphQL', 'Terraform'],
           lessons: [],
         },
       ]),
@@ -484,9 +484,9 @@ describe('LearnPathPage', () => {
     expect(
       await screen.findByRole('button', { name: /By goal: Gravity interview/ }),
     ).toBeInTheDocument();
-    expect(screen.getByText(/Skills from the job: PostgreSQL, GraphQL, AWS/)).toBeInTheDocument();
+    expect(screen.getByText(/Skills from the job: PostgreSQL, GraphQL, Terraform/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Core for this job' })).toBeInTheDocument();
-    expect(screen.getByText(/No plugin covers AWS yet/)).toBeInTheDocument();
+    expect(screen.getByText(/No plugin covers Terraform yet/)).toBeInTheDocument();
   });
 });
 

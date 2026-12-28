@@ -1,0 +1,38 @@
+[
+  {
+    "id": "lpa-multiplier",
+    "find": "return amount * 100_000m;",
+    "replace": "return amount * 10_000m;",
+    "message": "\"12 LPA\" was read as 1,20,000 instead of 12,00,000 (1 lakh = 100,000)"
+  },
+  {
+    "id": "month-times-10",
+    "find": "return amount * 12;",
+    "replace": "return amount * 10;",
+    "message": "a monthly salary was multiplied by 10 instead of 12"
+  },
+  {
+    "id": "commas",
+    "find": ".Replace(\",\", \"\")",
+    "replace": ".Replace(\",\", \".\")",
+    "message": "commas like \"50,000/month\" were read as a decimal point"
+  },
+  {
+    "id": "case",
+    "find": "text.Trim().ToLowerInvariant()",
+    "replace": "text.Trim()",
+    "message": "upper-case \"LPA\" was not recognised (only \"lpa\")"
+  },
+  {
+    "id": "empty-zero",
+    "find": "throw new FormatException(\"Salary is empty\");",
+    "replace": "return 0;",
+    "message": "an empty salary returned 0 instead of throwing FormatException"
+  },
+  {
+    "id": "budget-boundary",
+    "find": "<= maxAnnual",
+    "replace": "< maxAnnual",
+    "message": "a salary exactly equal to the budget was said to be over budget"
+  }
+]

@@ -1,0 +1,1 @@
+`IUserApi.GetNameAsync(id, ct)` is a slow call. `NamesAsync(api, ids, ct)` returns the user names **in the same order as the ids**, fetching them **in parallel**. (The check's fake API takes 300 ms per call: five calls one after another take 1.5 s, and the check allows about 0.9 s.)

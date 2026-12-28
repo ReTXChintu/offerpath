@@ -1,0 +1,1 @@
+[ { "pattern": "switch\\s*\\{", "label": "Uses a switch expression", "message": "Write Describe as value switch { ... }, not with if statements." } ]

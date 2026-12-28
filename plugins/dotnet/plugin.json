@@ -1,0 +1,40 @@
+{
+  "id": "dotnet",
+  "version": "1.0.0",
+  "format": 1,
+  "title": ".NET and C# for interviews",
+  "summary": "C# 12 on .NET 8 for a TypeScript developer: types, null safety, records, generics, LINQ, async/await, pattern matching, SOLID and patterns, ASP.NET Core minimal APIs and controllers, middleware, DI lifetimes, options, JWT, EF Core and xUnit, with a jobs tracker project.",
+  "topics": [
+    ".net",
+    "dotnet",
+    "c#",
+    "csharp",
+    "asp.net core",
+    "web api",
+    "entity framework",
+    "ef core",
+    "linq",
+    "xunit",
+    "moq"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + a long-running .NET 8 runner (Roslyn, C# 12)",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 60000,
+    "memoryMb": 128
+  },
+  "offline": false,
+  "requires": ["dotnet-sdk-8"],
+  "phone": "read-and-predict",
+  "project": "a jobs tracker API (status rules, endpoint, EF Core query)",
+  "dependsOn": [],
+  "recommends": ["typescript", "rest", "sql"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal",
+  "source": "interview-lab/playgrounds/dotnet"
+}

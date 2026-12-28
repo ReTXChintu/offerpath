@@ -1,0 +1,17 @@
+[
+  {
+    "pattern": "\\[Theory\\]",
+    "label": "Use at least one [Theory]",
+    "message": "Use at least one [Theory]."
+  },
+  {
+    "pattern": "\\[InlineData\\(",
+    "label": "Give the theory data with [InlineData(...)]",
+    "message": "Give the theory data with [InlineData(...)]."
+  },
+  {
+    "pattern": "Assert\\.Throws(Async)?<",
+    "label": "Check an error with Assert.Throws<...>(...)",
+    "message": "Check an error with Assert.Throws<...>(...)."
+  }
+]
