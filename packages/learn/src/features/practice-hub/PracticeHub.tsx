@@ -4,9 +4,11 @@ import {
   Button,
   Field,
   Icon,
-  PageHeader,
-  Panel,
+  PageLayout,
+  ScoreChip,
+  SegmentedControl,
   Select,
+  SidePanel,
   type IconName,
 } from '@offerpath/ui';
 import { useMemo, useState, type ReactNode } from 'react';
@@ -18,13 +20,13 @@ import {
   useLearnNavigate,
   useSurface,
   type PracticeChoice,
+  type PracticeMinutes,
 } from '../../context';
 import { useInterviewPreps, useMockInterviews } from '../../lib/interview-prep';
 import { useLivePractices } from '../../lib/live-practice';
 import { usePracticeCalls } from '../../lib/practice-call';
-import { useRooms } from '../../lib/practice-room/api';
+import { useRoomReady, useRooms } from '../../lib/practice-room/api';
 import { formatWhen } from '../../lib/when';
-import { formatScore, scoreVariant } from '../interview-prep/shared';
 import { LivePracticeSetup } from '../live-practice/LivePracticeList';
 import { PracticeCallSetup } from '../practice-call/PracticeCallList';
 import { PractiseRoomButton } from '../practice-room/PractiseRoomButton';
@@ -35,6 +37,8 @@ export interface PastPractice {
   id: string;
   kind: 'ai-voice' | 'ai-typed' | 'call' | 'link' | 'room';
   title: string;
+  /** The interview prep it was for, when there was one. */
+  prepId: string | null;
   at: string;
   /** Out of 10. */
   score: number | null;
@@ -43,187 +47,255 @@ export interface PastPractice {
 }
 
 const KIND_LABEL: Record<PastPractice['kind'], string> = {
-  'ai-voice': 'AI interview · voice',
-  'ai-typed': 'AI interview · typed',
-  call: 'Call with a partner',
-  link: 'Offerpath call link',
+  'ai-voice': 'AI · voice',
+  'ai-typed': 'AI · typed',
+  call: 'WhatsApp or Teams call',
+  link: 'Friend by link',
   room: 'Same room',
 };
 
 const PAGE = 20;
 
+/** Who asks the questions: the hub's first question, one card per way to practise. */
+type Who = 'ai' | 'call' | 'link' | 'room';
+
+const LENGTHS: readonly { value: `${PracticeMinutes}`; label: string }[] = [
+  { value: '5', label: '5 min' },
+  { value: '15', label: '15 min' },
+  { value: '30', label: '30 min' },
+];
+
+/** About how many questions a friend asks in each length (they set the pace). */
+const FRIEND_QUESTIONS: Record<PracticeMinutes, number> = { 5: 3, 15: 8, 30: 15 };
+
 /**
- * Learn → Practice (docs/mock-interview.md, "The Practice hub"): every way
- * to practise an interview in one place. With Offerpath AI (a voice
- * interview), or with a partner: monitor a WhatsApp or Teams call, send a
- * call link from Offerpath (the practice room, once it ships), or practise
- * in the same room. An optional prep at the top goes into whichever starts.
- * Past practice of every kind below.
+ * Interviews → Practice (docs/mock-interview.md, "The Practice hub"): two
+ * questions, then talk. **Who asks** (Offerpath AI with voice and camera, a
+ * WhatsApp or Teams call, a friend by link, or a friend in the same room)
+ * and **how long** (5, 15 or 30 minutes). Every way ends in the same report,
+ * and answers under 6 go to Review. Recent reports of every kind below.
  */
 export function PracticeHub({
   initialPrepId = null,
   initialWith = null,
+  initialMinutes = null,
   practiceRoom = false,
 }: {
   initialPrepId?: string | null;
   initialWith?: string | null;
+  initialMinutes?: string | number | null;
   /** Whether this app has the practice room (`/practice-room`) yet. */
   practiceRoom?: boolean;
+}) {
+  return (
+    <PageLayout
+      className="practice-hub"
+      eyebrow="Interviews"
+      title="Practise speaking"
+      subtitle="Two choices, then talk. Every way ends with the same report, and answers under 6 go to Review. Everything here is for practice, never for a real interview."
+    >
+      <PracticeStart
+        initialPrepId={initialPrepId}
+        initialWith={initialWith}
+        initialMinutes={initialMinutes}
+        practiceRoom={practiceRoom}
+      />
+      <div className="practice-hub-bottom">
+        <PastPracticeList />
+      </div>
+    </PageLayout>
+  );
+}
+
+/**
+ * The two-question start, shared by the hub and the interview workspace's
+ * Practice tab (which fixes the interview: `fixedPrepId`). The address keeps
+ * the choices (`?with=`, `?minutes=`, `?prepId=`) on the hub.
+ */
+export function PracticeStart({
+  initialPrepId = null,
+  initialWith = null,
+  initialMinutes = null,
+  practiceRoom = false,
+  fixedPrepId = null,
+}: {
+  initialPrepId?: string | null;
+  initialWith?: string | null;
+  initialMinutes?: string | number | null;
+  practiceRoom?: boolean;
+  /** The workspace's own interview: no picker, and the address is the workspace's. */
+  fixedPrepId?: string | null;
 }) {
   const preps = useInterviewPreps();
   const surface = useSurface();
   const navigate = useLearnNavigate();
-  const [prepId, setPrepId] = useState<string>(initialPrepId ?? '');
-  const [choice, setChoice] = useState<PracticeChoice | null>(parseChoice(initialWith));
-  // A link to the hub while it's open (an old entry point, the prep's
+  const room = useRoomReady();
+  const [prepId, setPrepId] = useState<string>(fixedPrepId ?? initialPrepId ?? '');
+  const [who, setWho] = useState<Who | null>(parseWho(initialWith));
+  const [minutes, setMinutes] = useState<PracticeMinutes>(parseMinutes(initialMinutes));
+  // A link to the hub while it's open (an old entry point, a workspace's
   // "Practise") changes the address: follow it.
   const [seen, setSeen] = useState({ prepId: initialPrepId, with: initialWith });
-  if (seen.prepId !== initialPrepId || seen.with !== initialWith) {
+  if (!fixedPrepId && (seen.prepId !== initialPrepId || seen.with !== initialWith)) {
     setSeen({ prepId: initialPrepId, with: initialWith });
     setPrepId(initialPrepId ?? '');
-    setChoice(parseChoice(initialWith));
+    setWho(parseWho(initialWith));
   }
   const readyPreps = (preps.data ?? []).filter((p) => p.status === 'READY');
-  const partner =
-    choice === 'partner' || choice === 'call' || choice === 'link' || choice === 'room';
+  const chosenPrep = prepId || null;
+  // A room link needs the server's HTTPS join page (PRACTICE_ROOM_PUBLIC_URL).
+  const linkReady = practiceRoom && room.data?.publicUrl === true;
+  const linkNote = !practiceRoom
+    ? 'Coming in the next update'
+    : room.isLoading
+      ? 'Checking…'
+      : linkReady
+        ? undefined
+        : 'Needs the HTTPS address';
 
-  const choose = (next: PracticeChoice) => {
-    setChoice(next);
-    // The address keeps the choice, so Back and a reload come back to it.
-    navigate(learnPaths.practiceHubFor({ prepId: prepId || null, with: next }), { replace: true });
+  const remember = (next: { prepId?: string; who?: Who | null; minutes?: PracticeMinutes }) => {
+    if (fixedPrepId) return;
+    // The address keeps the choices, so Back and a reload come back to them.
+    navigate(
+      learnPaths.practiceHubFor({
+        prepId: (next.prepId ?? prepId) || null,
+        with: next.who === undefined ? who : next.who,
+        minutes: next.minutes ?? minutes,
+      }),
+      { replace: true },
+    );
+  };
+  const choose = (next: Who) => {
+    setWho(next);
+    remember({ who: next });
   };
 
   return (
-    <div className="practice-hub">
-      <PageHeader
-        eyebrow="Grow"
-        title="Practice"
-        subtitle="Practise an interview out loud: with Offerpath’s AI interviewer, or with a friend. Everything is for practice, never for a real interview."
-      />
+    <div className="practice-start">
+      <section className="practice-step" aria-labelledby="practice-who">
+        <h2 id="practice-who" className="t-h2">
+          1. Who asks the questions?
+        </h2>
+        <div className="practice-who" role="group" aria-label="Who asks the questions">
+          <WhoCard
+            icon="bot"
+            title="Offerpath AI"
+            line="A voice interview with your camera on. It follows up on weak answers and coaches pace and eye contact."
+            needs={
+              surface === 'desktop'
+                ? 'This PC · microphone, camera, your OpenAI key'
+                : 'Microphone and camera (HTTPS), your OpenAI key'
+            }
+            selected={who === 'ai'}
+            onClick={() => choose('ai')}
+          />
+          <WhoCard
+            icon="volume"
+            title="A WhatsApp or Teams call"
+            line="A friend calls and asks. Offerpath listens and gives feedback after each of your answers, never before."
+            needs={
+              surface === 'desktop'
+                ? 'Windows, headphones, your OpenAI key'
+                : 'The Offerpath desktop app on Windows'
+            }
+            selected={who === 'call'}
+            onClick={() => choose('call')}
+          />
+          <WhoCard
+            icon="link"
+            title="A friend, by link"
+            line="Your friend joins from a browser link and asks the questions. Hints only while they are in the room."
+            needs="A camera and microphone; your friend needs only a browser"
+            selected={who === 'link'}
+            disabled={!linkReady}
+            badge={linkNote}
+            onClick={() => (linkReady ? choose('link') : undefined)}
+          />
+          <WhoCard
+            icon="mic"
+            title="The same room"
+            line="A friend asks in person, the laptop or phone between you. Answers from your CV appear for you to practise with."
+            needs="Your OpenAI key"
+            selected={who === 'room'}
+            onClick={() => choose('room')}
+          />
+        </div>
+      </section>
 
-      <div className="practice-hub-top">
-        <Field
-          label="Interview prep (optional)"
-          hint="Its job description and your CV guide the questions and the feedback."
-        >
-          <Select
-            aria-label="Interview prep"
-            value={prepId}
-            onChange={(e) => {
-              setPrepId(e.target.value);
-              navigate(
-                learnPaths.practiceHubFor({ prepId: e.target.value || null, with: choice }),
-                { replace: true },
-              );
+      <section className="practice-step" aria-labelledby="practice-how">
+        <div className="practice-how-row">
+          <h2 id="practice-how" className="t-h2">
+            2. How long?
+          </h2>
+          <SegmentedControl
+            label="How long"
+            value={`${minutes}`}
+            options={LENGTHS}
+            onChange={(v) => {
+              const next = Number(v) as PracticeMinutes;
+              setMinutes(next);
+              remember({ minutes: next });
             }}
-          >
-            <option value="">No prep</option>
-            {readyPreps.map((p) => (
-              <option key={p.id} value={p.id}>
-                {[p.role, p.company].filter(Boolean).join(' at ') || 'Interview prep'}
-              </option>
-            ))}
-          </Select>
-        </Field>
-      </div>
+          />
+          {fixedPrepId ? null : (
+            <Field label="Questions from" className="practice-from">
+              <Select
+                aria-label="Interview prep"
+                value={prepId}
+                onChange={(e) => {
+                  setPrepId(e.target.value);
+                  remember({ prepId: e.target.value });
+                }}
+              >
+                <option value="">General practice (no interview)</option>
+                {readyPreps.map((p) => (
+                  <option key={p.id} value={p.id}>
+                    {[p.company, p.role].filter(Boolean).join(' · ') || 'Interview'}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          )}
+        </div>
+        {who && who !== 'ai' ? (
+          <p className="t-small" style={{ margin: 0 }}>
+            Your friend sets the pace: about {FRIEND_QUESTIONS[minutes]} questions in {minutes}{' '}
+            minutes.
+          </p>
+        ) : null}
+      </section>
 
-      <div className="practice-choices" role="group" aria-label="How to practise">
-        <ChoiceCard
-          icon="bot"
-          title="With Offerpath AI"
-          line="A voice interview: the AI interviewer asks, you answer out loud with your camera on. A report at the end, with how you came across."
-          needs="Microphone, your OpenAI key; a camera for coaching."
-          selected={choice === 'ai'}
-          onClick={() => choose('ai')}
-          big
-        />
-        <ChoiceCard
-          icon="userPlus"
-          title="With a partner"
-          line="A friend asks the questions. Offerpath listens and gives feedback on your own answers."
-          needs="A friend, on a call or in the same room."
-          selected={partner}
-          onClick={() => choose('partner')}
-          big
-        />
-      </div>
-
-      {choice === 'ai' ? <VoiceInterviewSetup prepId={prepId || null} /> : null}
-
-      {partner ? (
-        <section className="col g4" aria-label="With a partner">
-          <div
-            className="practice-partner"
-            role="group"
-            aria-label="Ways to practise with a partner"
-          >
-            <ChoiceCard
-              icon="volume"
-              title="Monitor a WhatsApp or Teams call"
-              line="Offerpath hears your call and shows feedback after each of your answers, never before."
-              needs={
-                surface === 'desktop'
-                  ? 'Windows, headphones, your OpenAI key.'
-                  : 'The Offerpath desktop app on Windows, headphones, your OpenAI key.'
-              }
-              selected={choice === 'call'}
-              onClick={() => choose('call')}
-            />
-            <ChoiceCard
-              icon="link"
-              title="Send a call link from Offerpath"
-              line="Your friend joins from a browser link: no WhatsApp or Teams needed."
-              needs="A camera and microphone; your friend needs only a browser."
-              selected={choice === 'link'}
-              disabled={!practiceRoom}
-              badge={practiceRoom ? undefined : 'Coming in the next update'}
-              onClick={() => (practiceRoom ? choose('link') : undefined)}
-            />
-            <ChoiceCard
-              icon="mic"
-              title="In the same room (phone on the table)"
-              line="Your partner asks; answers from your CV appear for you to practise with."
-              needs="Your OpenAI key; the laptop or phone between you."
-              selected={choice === 'room'}
-              onClick={() => choose('room')}
-              small
-            />
-          </div>
-          {choice === 'call' ? <PracticeCallSetup prepId={prepId || null} /> : null}
-          {choice === 'link' && practiceRoom ? (
-            <div className="row g3 wrap items-center">
-              {prepId ? (
-                <PractiseRoomButton prepId={prepId} />
-              ) : (
-                <Button icon="userPlus" onClick={() => navigate(learnPaths.practiceRooms)}>
-                  Open a room
-                </Button>
-              )}
-              <LearnLink to={learnPaths.practiceRooms} className="t-small">
-                Past rooms
-              </LearnLink>
-            </div>
-          ) : null}
-          {choice === 'room' ? <LivePracticeSetup prepId={prepId || null} /> : null}
-        </section>
+      {who === 'ai' ? <VoiceInterviewSetup prepId={chosenPrep} minutes={minutes} /> : null}
+      {who === 'call' ? <PracticeCallSetup prepId={chosenPrep} /> : null}
+      {who === 'link' && linkReady ? (
+        <div className="row g3 wrap items-center">
+          {chosenPrep ? (
+            <PractiseRoomButton prepId={chosenPrep} />
+          ) : (
+            <Button icon="userPlus" onClick={() => navigate(learnPaths.practiceRooms)}>
+              Open a room
+            </Button>
+          )}
+          <LearnLink to={learnPaths.practiceRooms} className="t-small">
+            Past rooms
+          </LearnLink>
+        </div>
       ) : null}
-
-      <PastPracticeList />
+      {who === 'room' ? <LivePracticeSetup prepId={chosenPrep} /> : null}
     </div>
   );
 }
 
-function parseChoice(value: string | null | undefined): PracticeChoice | null {
-  return value === 'ai' ||
-    value === 'partner' ||
-    value === 'call' ||
-    value === 'link' ||
-    value === 'room'
-    ? value
-    : null;
+function parseWho(value: string | null | undefined): Who | null {
+  return value === 'ai' || value === 'call' || value === 'link' || value === 'room' ? value : null;
 }
 
-function ChoiceCard({
+function parseMinutes(value: string | number | null | undefined): PracticeMinutes {
+  const n = Number(value);
+  return n === 5 || n === 30 ? n : 15;
+}
+
+function WhoCard({
   icon,
   title,
   line,
@@ -232,8 +304,6 @@ function ChoiceCard({
   onClick,
   disabled,
   badge,
-  big,
-  small,
 }: {
   icon: IconName;
   title: string;
@@ -243,38 +313,33 @@ function ChoiceCard({
   onClick: () => void;
   disabled?: boolean;
   badge?: string;
-  big?: boolean;
-  small?: boolean;
 }) {
   return (
     <button
       type="button"
-      className={`card practice-choice${selected ? ' is-selected' : ''}${big ? ' is-big' : ''}${small ? ' is-small' : ''}`}
+      className={`practice-who-card${selected ? ' is-selected' : ''}`}
       aria-pressed={selected}
       disabled={disabled}
       onClick={onClick}
     >
-      <span className="row items-center g3">
-        <span className="practice-choice-icon" aria-hidden>
-          <Icon name={icon} size={big ? 22 : 18} />
-        </span>
-        <span className={big ? 't-h3' : 't-h4'}>{title}</span>
-        {badge ? (
-          <Badge size="sm" variant="neutral">
-            {badge}
-          </Badge>
-        ) : null}
-      </span>
+      <Icon name={icon} size={22} />
+      <strong className="t-h3">{title}</strong>
       <span className="t-small">{line}</span>
-      <span className="t-caption">Needs: {needs}</span>
+      <span className="t-caption">{needs}</span>
+      {badge ? (
+        <Badge size="sm" variant="neutral">
+          {badge}
+        </Badge>
+      ) : null}
     </button>
   );
 }
 
-/** Every past practice, newest first: AI interviews, calls and same-room sessions. */
+/** Every past practice, newest first: AI interviews, calls, rooms and same-room sessions. */
 export function mergePastPractice(input: {
   interviews: {
     id: string;
+    prepId?: string | null;
     mode?: string;
     prepTitle: string;
     startedAt: string;
@@ -284,16 +349,24 @@ export function mergePastPractice(input: {
   }[];
   calls: {
     id: string;
+    prepId?: string | null;
     title: string;
     startedAt: string;
     averageScore: number | null;
     answered: number;
     questions: number;
   }[];
-  rooms: { id: string; title: string; createdAt: string; exchanges: number }[];
-  /** Practice rooms (a call link from Offerpath); optional for callers that have none. */
+  rooms: {
+    id: string;
+    prepId?: string | null;
+    title: string;
+    createdAt: string;
+    exchanges: number;
+  }[];
+  /** Practice rooms (a friend by link); optional for callers that have none. */
   linkRooms?: {
     id: string;
+    prepId?: string | null;
     title: string;
     createdAt: string;
     exchanges: number;
@@ -305,6 +378,7 @@ export function mergePastPractice(input: {
       id: `mock-${m.id}`,
       kind: (m.mode === 'VOICE' ? 'ai-voice' : 'ai-typed') as PastPractice['kind'],
       title: m.prepTitle,
+      prepId: m.prepId ?? null,
       at: m.startedAt,
       score: m.overallScore,
       detail:
@@ -317,6 +391,7 @@ export function mergePastPractice(input: {
       id: `call-${c.id}`,
       kind: 'call' as const,
       title: c.title,
+      prepId: c.prepId ?? null,
       at: c.startedAt,
       score: c.averageScore,
       detail: `${c.answered}/${c.questions} answered`,
@@ -326,6 +401,7 @@ export function mergePastPractice(input: {
       id: `room-${r.id}`,
       kind: 'room' as const,
       title: r.title,
+      prepId: r.prepId ?? null,
       at: r.createdAt,
       score: null,
       detail: `${r.exchanges} ${r.exchanges === 1 ? 'question' : 'questions'}`,
@@ -335,6 +411,7 @@ export function mergePastPractice(input: {
       id: `link-${r.id}`,
       kind: 'link' as const,
       title: r.title,
+      prepId: r.prepId ?? null,
       at: r.createdAt,
       score: r.averageScore,
       detail: `${r.exchanges} ${r.exchanges === 1 ? 'question' : 'questions'}`,
@@ -344,7 +421,14 @@ export function mergePastPractice(input: {
   return items.sort((a, b) => b.at.localeCompare(a.at));
 }
 
-function PastPracticeList() {
+/** Past practice of every kind, as a table; `prepId` keeps one interview's (the workspace). */
+export function PastPracticeList({
+  prepId = null,
+  title = 'Recent reports',
+}: {
+  prepId?: string | null;
+  title?: string;
+}) {
   const interviews = useMockInterviews();
   const calls = usePracticeCalls();
   const rooms = useLivePractices();
@@ -357,48 +441,56 @@ function PastPracticeList() {
         calls: calls.data ?? [],
         rooms: rooms.data ?? [],
         linkRooms: linkRooms.data ?? [],
-      }),
-    [interviews.data, calls.data, rooms.data, linkRooms.data],
+      }).filter((item) => !prepId || item.prepId === prepId),
+    [interviews.data, calls.data, rooms.data, linkRooms.data, prepId],
   );
   const loading = interviews.isLoading || calls.isLoading || rooms.isLoading;
-  const failed = [interviews, calls, rooms, linkRooms].filter((q) => q.error);
+  const failed = [interviews, calls, rooms].filter((q) => q.error);
 
   let body: ReactNode;
   if (loading && items.length === 0) body = <Spinner label="Loading your practice" />;
   else if (items.length === 0)
-    body = <div className="t-small">Nothing yet. Pick a way to practise above.</div>;
+    body = <div className="t-small">Nothing yet. Pick who asks, and how long, above.</div>;
   else
     body = (
       <>
-        <ul className="practice-past" aria-label="Past practice">
-          {items.slice(0, shown).map((item) => (
-            <li key={item.id}>
-              <LearnLink to={item.path} className="practice-past-row">
-                <span className="practice-past-kind">
-                  <Badge size="sm" variant={item.kind.startsWith('ai') ? 'info' : 'neutral'}>
-                    {KIND_LABEL[item.kind]}
-                  </Badge>
-                </span>
-                <span className="practice-past-main">
-                  <span className="t-small truncate" style={{ fontWeight: 600 }}>
-                    {item.title}
-                  </span>
-                  <span className="t-caption">
-                    {formatWhen(item.at)} · {item.detail}
-                  </span>
-                </span>
-                {item.score !== null ? (
-                  <Badge variant={scoreVariant(item.score)} size="sm" title="Score out of 10">
-                    {formatScore(item.score)}
-                  </Badge>
-                ) : (
-                  <span className="t-caption">No score</span>
-                )}
-                <Icon name="chevronRight" size={14} />
-              </LearnLink>
-            </li>
-          ))}
-        </ul>
+        <table className="practice-reports" aria-label="Past practice">
+          <thead>
+            <tr>
+              <th scope="col">When</th>
+              <th scope="col">Who asked</th>
+              <th scope="col">For</th>
+              <th scope="col">Score</th>
+              <th scope="col">
+                <span className="sr-only">Open</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {items.slice(0, shown).map((item) => (
+              <tr key={item.id}>
+                <td>
+                  <div className="t-small">{formatWhen(item.at)}</div>
+                  <div className="t-caption">{item.detail}</div>
+                </td>
+                <td>{KIND_LABEL[item.kind]}</td>
+                <td className="truncate">{item.title}</td>
+                <td>
+                  {item.score !== null ? (
+                    <ScoreChip score={item.score} size="sm" />
+                  ) : (
+                    <span className="t-caption">No score</span>
+                  )}
+                </td>
+                <td>
+                  <LearnLink to={item.path} aria-label={`Open the report: ${item.title}`}>
+                    Report <Icon name="chevronRight" size={14} />
+                  </LearnLink>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
         {items.length > shown ? (
           <div className="mt3">
             <Button size="sm" variant="ghost" onClick={() => setShown((n) => n + PAGE)}>
@@ -410,18 +502,18 @@ function PastPracticeList() {
     );
 
   return (
-    <Panel title="Past practice">
+    <SidePanel title={title}>
       {failed.length > 0 ? (
         <Alert status="warning" className="mb3">
           Some of your practice didn’t load. Refresh the page to try again.
         </Alert>
       ) : null}
       {body}
-    </Panel>
+    </SidePanel>
   );
 }
 
-/** "Practise" on a prep: the Practice hub with this prep chosen. */
+/** "Practise" on an interview: its workspace's Practice tab. */
 export function PractiseButton({
   prepId,
   size,
@@ -437,9 +529,11 @@ export function PractiseButton({
       variant={variant}
       size={size}
       icon="mic"
-      onClick={() => navigate(learnPaths.practiceHubFor({ prepId }))}
+      onClick={() => navigate(learnPaths.interviewPrep(prepId, 'practice'))}
     >
       Practise
     </Button>
   );
 }
+
+export type { PracticeChoice };

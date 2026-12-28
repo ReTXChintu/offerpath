@@ -14,7 +14,7 @@ import { countdown, localDateTimeToIso } from '../../lib/when';
 import { UpcomingPreps } from './UpcomingPreps';
 import { PrepCreate, validatePrepDraft, type PrepDraft } from './PrepCreate';
 import { INTERVIEWER_UNAVAILABLE, MockInterviewPage } from './MockInterview';
-import { PrepDetail } from './PrepDetail';
+import { PrepDetail } from '../interview-workspace/InterviewWorkspace';
 import { InterviewPrepList } from './PrepList';
 import { GRADING_UNAVAILABLE } from './PrepQuestion';
 import { AI_SOURCE_MESSAGE } from './shared';

@@ -152,7 +152,7 @@ export function useInterviewRows(enabled: boolean) {
       const name = prep.company ?? prep.role ?? 'Interview';
       return {
         id: prep.id,
-        path: `/interview-prep/${encodeURIComponent(prep.id)}`,
+        path: `/interview/${encodeURIComponent(prep.id)}`,
         label: `${name} · ${when(at, now)}`,
         readiness,
         soon,

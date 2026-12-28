@@ -4,27 +4,19 @@ import {
   Button,
   ConfirmDialog,
   Dialog,
-  PageHeader,
   Panel,
   ProgressBar,
   Spinner as UiSpinner,
-  Stat,
   type BadgeVariant,
 } from '@offerpath/ui';
 import { useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
-import { useAssistantScreen } from '../../components/OfferpathAssistant';
-import { LearnFirst } from './LearnFirst';
-import { Spinner } from '../../components/ui';
 import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import {
   basicsPending,
   fitPending,
-  useDeletePrep,
-  useInterviewPrep,
   usePrepAiSource,
-  useRegeneratePrep,
   useRewriteBasics,
   useRewriteFit,
   useUpdatePrep,
@@ -39,15 +31,7 @@ import {
   type PrepUpdate,
   type PrepView,
 } from '../../lib/interview-prep';
-import {
-  countdown,
-  formatDay,
-  formatWhen,
-  isoToLocalInputs,
-  isPast,
-  sameDay,
-  startOfDay,
-} from '../../lib/when';
+import { formatDay, formatWhen, isoToLocalInputs, sameDay, startOfDay } from '../../lib/when';
 
 import {
   cvDraftFrom,
@@ -57,195 +41,20 @@ import {
   type PrepDraft,
   type PrepErrors,
 } from './PrepCreate';
-import { PractiseButton } from '../practice-hub/PracticeHub';
 
-import { PrepQuestionCard } from './PrepQuestion';
 import {
   AiSourceNotice,
   formatScore,
-  generatedByLabel,
   kindLabel,
   MockStatusBadge,
-  PrepStatusBadge,
   prepTitle,
   scoreVariant,
   stageLabel,
   VerdictBadge,
 } from './shared';
 
-/**
- * One interview's prep: while AI writes it, a progress state that polls;
- * then the plan (summary, focus areas, a day-by-day schedule) beside the
- * questions to practise, grouped by kind.
- */
-export function PrepDetail({ prepId }: { prepId: string }) {
-  const navigate = useLearnNavigate();
-  const { data: prep, isLoading, error, refetch } = useInterviewPrep(prepId);
-  const regenerate = useRegeneratePrep(prepId);
-  const remove = useDeletePrep();
-  const [editing, setEditing] = useState(false);
-  const [confirmDelete, setConfirmDelete] = useState(false);
-  const [confirmRegenerate, setConfirmRegenerate] = useState(false);
-
-  if (isLoading) return <Spinner label="Loading the interview prep" />;
-  if (!prep) {
-    return (
-      <div>
-        <PageHeader title="Interview prep" />
-        <Alert
-          status="error"
-          title="This prep did not load"
-          actions={
-            <>
-              <Button size="sm" onClick={() => void refetch()}>
-                Try again
-              </Button>
-              <Button size="sm" variant="ghost" onClick={() => navigate(learnPaths.interviewPreps)}>
-                All preps
-              </Button>
-            </>
-          }
-        >
-          {describeError(error)}
-        </Alert>
-      </div>
-    );
-  }
-
-  const passed = isPast(prep.scheduledAt);
-  const by = generatedByLabel(prep.generatedBy);
-
-  return (
-    <div>
-      <PageHeader
-        eyebrow="Interview prep"
-        title={prepTitle(prep)}
-        subtitle={
-          <span className="row items-center g2 wrap">
-            <span>{formatWhen(prep.scheduledAt)}</span>
-            <Badge variant={passed ? 'neutral' : 'primary'} size="sm">
-              {passed ? 'Passed' : countdown(prep.scheduledAt)}
-            </Badge>
-            <PrepStatusBadge status={prep.status} />
-            {by && prep.status !== 'GENERATING' ? (
-              <Badge variant="neutral" size="sm" icon="sparkles">
-                {by}
-              </Badge>
-            ) : null}
-            {prep.jdSource ? (
-              <Badge variant="neutral" size="sm">
-                {prep.jdSource === 'email'
-                  ? 'Job description from the invite email'
-                  : 'Job description from your application'}
-              </Badge>
-            ) : null}
-          </span>
-        }
-        actions={
-          <>
-            <Button
-              variant="ghost"
-              icon="arrowLeft"
-              onClick={() => navigate(learnPaths.interviewPreps)}
-            >
-              All preps
-            </Button>
-            {prep.status === 'READY' && prep.lessons.length > 0 ? (
-              <Button
-                onClick={() =>
-                  document
-                    .getElementById('learn-first')
-                    ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
-                }
-              >
-                Learn first · {prep.lessons.filter((l) => l.learnedAt).length}/{prep.lessons.length}
-              </Button>
-            ) : null}
-            {prep.status === 'READY' ? <PractiseButton prepId={prep.id} /> : null}
-            {prep.status === 'READY' ? <ContinueMockButton prep={prep} /> : null}
-            <Button icon="pencil" onClick={() => setEditing(true)}>
-              Edit
-            </Button>
-            {prep.status === 'READY' ? (
-              <Button icon="refresh" onClick={() => setConfirmRegenerate(true)}>
-                Write it again
-              </Button>
-            ) : null}
-            <Button variant="danger" icon="trash" onClick={() => setConfirmDelete(true)}>
-              Delete
-            </Button>
-          </>
-        }
-      />
-
-      {regenerate.error ? (
-        <Alert status="error" className="mb4">
-          {describeError(regenerate.error)}
-        </Alert>
-      ) : null}
-      {remove.error ? (
-        <Alert status="error" className="mb4">
-          {describeError(remove.error)}
-        </Alert>
-      ) : null}
-
-      {prep.status === 'GENERATING' ? (
-        <Generating />
-      ) : prep.status === 'FAILED' ? (
-        <Alert
-          status="error"
-          title="The prep did not finish"
-          actions={
-            <Button
-              size="sm"
-              variant="primary"
-              icon="refresh"
-              loading={regenerate.isPending}
-              onClick={() => regenerate.mutate()}
-            >
-              Try again
-            </Button>
-          }
-        >
-          {prep.error ?? 'Something went wrong while writing it.'}
-        </Alert>
-      ) : (
-        <Ready prep={prep} />
-      )}
-
-      {editing ? <EditDialog prep={prep} onClose={() => setEditing(false)} /> : null}
-
-      <ConfirmDialog
-        open={confirmDelete}
-        onOpenChange={setConfirmDelete}
-        title="Delete this interview prep?"
-        description="Its plan, questions and your practice answers go with it."
-        confirmLabel="Delete"
-        destructive
-        loading={remove.isPending}
-        onConfirm={() =>
-          remove.mutate(prep.id, {
-            onSuccess: () => navigate(learnPaths.interviewPreps, { replace: true }),
-            onSettled: () => setConfirmDelete(false),
-          })
-        }
-      />
-      <ConfirmDialog
-        open={confirmRegenerate}
-        onOpenChange={setConfirmRegenerate}
-        title="Write the plan and questions again?"
-        description="AI writes a fresh plan and new questions for the time left. Your practice answers here are replaced."
-        confirmLabel="Write it again"
-        loading={regenerate.isPending}
-        onConfirm={() =>
-          regenerate.mutate(undefined, { onSettled: () => setConfirmRegenerate(false) })
-        }
-      />
-    </div>
-  );
-}
-
-function Generating() {
+/** While AI writes the prep: a progress state; the query polls. */
+export function Generating() {
   const ai = usePrepAiSource();
   return (
     <div className="prep-layout">
@@ -289,78 +98,6 @@ export function prepScreen(prep: PrepView): string {
     }),
   ];
   return lines.filter(Boolean).join('\n').slice(0, 6_000);
-}
-
-/**
- * A ready prep, top to bottom: "Learn first" (a lesson per skill, so the
- * user learns before answering), what to expect and your progress, how you
- * fit the job, the company, the plan, then the practice questions across
- * the whole width, last.
- */
-function Ready({ prep }: { prep: PrepView }) {
-  const { answered, total, averageScore } = prep.progress;
-  useAssistantScreen('Interview prep', prepScreen(prep));
-  return (
-    <div className="col g4">
-      <div id="learn-first">
-        <LearnFirst prep={prep} />
-      </div>
-      <div className="prep-top">
-        {prep.plan ? (
-          <Panel title="What to expect">
-            <p className="t-body" style={{ margin: 0 }}>
-              {prep.plan.summary}
-            </p>
-          </Panel>
-        ) : (
-          <span />
-        )}
-        <div className="col g4" style={{ minWidth: 0 }}>
-          <Panel title="Your practice">
-            <div className="grid grid-2 g3">
-              <Stat label="Answered" value={`${answered}/${total}`} />
-              <Stat
-                label="Average score"
-                value={formatScore(averageScore)}
-                tone={
-                  averageScore === null
-                    ? 'default'
-                    : averageScore >= 7
-                      ? 'success'
-                      : averageScore >= 4
-                        ? 'warning'
-                        : 'error'
-                }
-              />
-            </div>
-            <div className="mt3">
-              <ProgressBar
-                pct={total > 0 ? (answered / total) * 100 : 0}
-                thin
-                label={`${answered} of ${total} questions answered`}
-              />
-            </div>
-          </Panel>
-          <MockInterviewsPanel prep={prep} />
-        </div>
-      </div>
-      {prep.jobDescription ? <FitPanel prep={prep} /> : null}
-      <CompanyPanel prep={prep} />
-      {prep.plan ? <PlanPanels plan={prep.plan} scheduledAt={prep.scheduledAt} /> : null}
-      {prep.technologies.length > 0 ? (
-        <Panel title="Technologies">
-          <div className="row g2 wrap">
-            {prep.technologies.map((t) => (
-              <span key={t} className="chip chip-sm">
-                {t}
-              </span>
-            ))}
-          </div>
-        </Panel>
-      ) : null}
-      <Questions prep={prep} />
-    </div>
-  );
 }
 
 const LEVEL: Record<FitLevel, { label: string; variant: BadgeVariant }> = {
@@ -565,7 +302,7 @@ const PRIORITY: Record<number, { label: string; variant: BadgeVariant }> = {
   3: { label: 'Worth a look', variant: 'neutral' },
 };
 
-function PlanPanels({ plan, scheduledAt }: { plan: PrepPlan; scheduledAt: string }) {
+export function PlanPanels({ plan, scheduledAt }: { plan: PrepPlan; scheduledAt: string }) {
   const focus = [...plan.focusAreas].sort((a, b) => a.priority - b.priority);
   const schedule = [...plan.schedule].sort((a, b) => a.day - b.day);
   // The last day is the day before the interview; count back from there.
@@ -679,94 +416,24 @@ export function questionSections(prep: PrepView): QuestionSection[] {
   return sections.filter((s) => s.lesson !== null || s.questions.length > 0);
 }
 
-function Questions({ prep }: { prep: PrepView }) {
-  const sections = questionSections(prep);
-  let number = 0;
-
-  return (
-    <section className="col g5 mt2" style={{ minWidth: 0 }} aria-label="Practise the questions">
-      <div>
-        <h2 className="t-h3">Practise the questions</h2>
-        <div className="t-small mt1">
-          One section per topic, in the same order as Learn first: read a lesson, then practise its
-          section. Answer out loud with Speak, or type; AI scores it out of 10. &quot;Show the
-          answer&quot; shows what a strong answer covers.
-        </div>
-      </div>
-      {sections.map((section) => {
-        const answered = section.questions.filter((q) => q.answeredAt !== null);
-        const avg =
-          answered.length > 0
-            ? answered.reduce((sum, q) => sum + (q.score ?? 0), 0) / answered.length
-            : null;
-        return (
-          <section
-            key={section.key}
-            id={section.lesson ? `practice-${section.lesson.id}` : undefined}
-            aria-label={section.title}
-            className="col g3"
-          >
-            <div className="row items-center justify-between g2 wrap">
-              <h3 className="t-h4 row items-center g2 wrap" style={{ margin: 0 }}>
-                {section.title}
-                <span className="t-caption">
-                  {answered.length}/{section.questions.length}
-                </span>
-                {section.lesson?.learnedAt ? (
-                  <Badge size="sm" variant="success" icon="check">
-                    Learned
-                  </Badge>
-                ) : null}
-              </h3>
-              <div className="row items-center g2 wrap">
-                {avg !== null ? (
-                  <Badge variant={scoreVariant(avg)} size="sm">
-                    Average {formatScore(avg)}
-                  </Badge>
-                ) : null}
-                {section.lesson ? (
-                  <SectionActions
-                    prepId={prep.id}
-                    lesson={section.lesson}
-                    count={section.questions.length}
-                  />
-                ) : null}
-              </div>
-            </div>
-            {section.questions.length > 0 ? (
-              <div className="prep-question-grid">
-                {section.questions.map((question) => (
-                  <PrepQuestionCard
-                    key={question.id}
-                    prepId={prep.id}
-                    question={question}
-                    number={++number}
-                  />
-                ))}
-              </div>
-            ) : null}
-          </section>
-        );
-      })}
-    </section>
-  );
-}
-
 /** A lesson's section: read the lesson, and write (more) questions, up to ten. */
-function SectionActions({
+export function SectionActions({
   prepId,
   lesson,
   count,
+  onRead,
 }: {
   prepId: string;
   lesson: PrepLesson;
   count: number;
+  /** Opens the lesson in the workspace's Learn first tab. */
+  onRead: (lessonId: string) => void;
 }) {
   const write = useWriteLessonQuestions(prepId);
   const writing = lesson.questionsStatus === 'WRITING' || write.isPending;
   return (
     <>
-      <Button size="sm" variant="ghost" onClick={() => openLesson(lesson.id)}>
+      <Button size="sm" variant="ghost" onClick={() => onRead(lesson.id)}>
         Read the lesson
       </Button>
       {writing ? (
@@ -798,12 +465,6 @@ function SectionActions({
   );
 }
 
-/** Opens a lesson in Learn first and scrolls to it. */
-export function openLesson(lessonId: string) {
-  window.dispatchEvent(new CustomEvent('offerpath:open-lesson', { detail: lessonId }));
-  document.getElementById('learn-first')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
-}
-
 /** Back to a mock interview still in progress on this prep; nothing when there is none. */
 export function ContinueMockButton({
   prep,
@@ -823,14 +484,14 @@ export function ContinueMockButton({
 }
 
 /** The mock interviews so far, newest first, each linking to its transcript and report. */
-function MockInterviewsPanel({ prep }: { prep: PrepView }) {
+export function MockInterviewsPanel({ prep }: { prep: PrepView }) {
   const interviews = prep.mockInterviews ?? [];
   return (
-    <Panel title="Mock interview">
+    <Panel title="Mock interviews">
       <div className="t-small">
-        A live interview with an AI interviewer who has read your CV and the job: an intro,
-        technical questions, coding, then a wrap-up, spoken or typed. Start one from Practise. The
-        report at the end covers every answer, and for a voice interview how you came across.
+        An AI interviewer who has read your CV and the job: an intro, technical questions, coding,
+        then a wrap-up, spoken or typed. The report covers every answer, and for a voice interview
+        how you came across.
       </div>
       {interviews.length > 0 ? (
         <ul className="prep-mock-list mt3" aria-label="Past mock interviews">
@@ -901,7 +562,7 @@ export function rewriteChange(prep: PrepView, draft: PrepDraft): Partial<PrepUpd
  * description, technologies, DSA or the CV rewrites the plan and questions,
  * so that asks first.
  */
-function EditDialog({ prep, onClose }: { prep: PrepView; onClose: () => void }) {
+export function EditDialog({ prep, onClose }: { prep: PrepView; onClose: () => void }) {
   const update = useUpdatePrep(prep.id);
   const [draft, setDraft] = useState<PrepDraft>(() => {
     const initial = isoToLocalInputs(prep.scheduledAt);
