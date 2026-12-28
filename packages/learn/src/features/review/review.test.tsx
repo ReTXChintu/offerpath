@@ -42,6 +42,13 @@ const MOCK = card({
     sourceLabel: 'From your mock · Gravity · 3/10',
     prepId: 'gravity',
     link: { kind: 'mock', interviewId: 'm1' },
+    // A plugin lesson teaches the topic: extra context on the card.
+    lesson: {
+      pluginId: 'sql',
+      lessonId: 'indexes',
+      stepId: 'explain-basics',
+      name: 'SQL · Indexes',
+    },
   },
 });
 const STEP = card({
@@ -127,6 +134,9 @@ describe('the Review queue', () => {
       'href',
       '#/mock-interview/m1',
     );
+    expect(
+      within(first).getByRole('link', { name: 'Practise it in Learn: SQL · Indexes' }),
+    ).toHaveAttribute('href', '#/learn/sql/indexes/explain-basics');
     await user.click(within(first).getByRole('button', { name: 'Show the answer' }));
     const answer = within(first).getByRole('region', { name: 'Answer' });
     expect(answer).toHaveTextContent('They all hit the database together.');

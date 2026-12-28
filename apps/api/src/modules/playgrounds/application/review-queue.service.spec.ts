@@ -1,5 +1,11 @@
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 
+import {
+  WeakAnswersService,
+  type InterviewAnswer,
+} from '../../interview-prep/application/weak-answers.service.js';
+
+import type { PlaygroundsService } from './playgrounds.service.js';
 import { ReviewQueueService, shortTitle } from './review-queue.service.js';
 
 type Row = Record<string, unknown>;
@@ -114,17 +120,35 @@ const question = {
 };
 
 describe('ReviewQueueService', () => {
-  it('makes a card from a low prep answer, with where to retry it', async () => {
-    const { prisma } = fakePrisma({ preps: [prep] });
+  // Interview answers reach the queue through one path: WeakAnswersService.
+  const weakPath = (prisma: PrismaService) => {
     const service = new ReviewQueueService(prisma);
-    await service.fromPrepAnswer(
-      USER,
-      prep,
-      question,
-      'The cache always has the right data.',
-      { score: 4, missed: ['cache stampede'], improvedAnswer: 'They all hit the database.' },
-      NOW,
-    );
+    const playgrounds = {
+      lessonFor: (topic: string) =>
+        /cache/i.test(topic)
+          ? { pluginId: 'sql', lessonId: 'indexes', name: 'SQL (PostgreSQL) · Indexes' }
+          : null,
+    } as unknown as PlaygroundsService;
+    return { service, weak: new WeakAnswersService(service, playgrounds) };
+  };
+  const prepAnswer = (score: number, said: string): InterviewAnswer => ({
+    source: 'prep',
+    refId: question.id,
+    topic: question.topic,
+    question: question.question,
+    score,
+    said,
+    better: 'They all hit the database.',
+    note: 'You missed: cache stampede.',
+    label: 'From the prep · Gravity',
+    prepId: prep.id,
+    link: { kind: 'prep-question', prepId: prep.id, questionId: question.id },
+  });
+
+  it('makes a card from a low prep answer, with where to retry it and the lesson that teaches it', async () => {
+    const { prisma } = fakePrisma({ preps: [prep] });
+    const { service, weak } = weakPath(prisma);
+    await weak.send(USER, [prepAnswer(4, 'The cache always has the right data.')], NOW);
     const queue = await service.queue(USER, new Date(NOW.getTime() + DAY));
     expect(queue.due).toBe(1);
     expect(queue.bySource.prep).toBe(1);
@@ -139,71 +163,68 @@ describe('ReviewQueueService', () => {
       sourceLabel: 'From the prep · Gravity · 4/10',
       prepId: 'gravity',
       link: { kind: 'prep-question', prepId: 'gravity', questionId: 'q-cache' },
+      lesson: { pluginId: 'sql', lessonId: 'indexes', name: 'SQL (PostgreSQL) · Indexes' },
     });
     // Due tomorrow, the first step of SM-2.
     expect(card.dueAt).toBe(new Date(NOW.getTime() + DAY).toISOString());
   });
 
-  it('a good prep answer adds nothing, and reviews a due card', async () => {
+  it('a good prep answer adds nothing, a retry is the same card, and a good one reviews it', async () => {
     const { prisma, items } = fakePrisma();
-    const service = new ReviewQueueService(prisma);
-    const grade = { score: 8, missed: [] };
-    await service.fromPrepAnswer(USER, prep, question, 'good', grade, NOW);
+    const { weak } = weakPath(prisma);
+    await weak.send(USER, [prepAnswer(8, 'good')], NOW);
     expect(items.size).toBe(0);
-    await service.fromPrepAnswer(USER, prep, question, 'bad', { score: 3, missed: [] }, NOW);
+    await weak.send(USER, [prepAnswer(3, 'bad')], NOW);
+    await weak.send(USER, [prepAnswer(2, 'worse')], NOW);
+    expect(items.size).toBe(1);
     const later = new Date(NOW.getTime() + 2 * DAY);
-    await service.fromPrepAnswer(USER, prep, question, 'good', grade, later);
+    await weak.send(USER, [prepAnswer(8, 'good')], later);
     const row = [...items.values()][0]!;
     expect(row.repetitions).toBe(2);
     expect((row.dueAt as Date).getTime()).toBe(later.getTime() + 6 * DAY);
   });
 
-  it("makes a card for each weak answer of a mock interview's report", async () => {
-    const { prisma } = fakePrisma();
-    const service = new ReviewQueueService(prisma);
-    const added = await service.fromMockReport(
-      USER,
-      { id: 'mock-1', prep },
-      [
-        {
-          turnOrder: 2,
-          question: 'What is a cache stampede?',
-          answerSummary: 'Said the cache is always right.',
-          score: 3,
-          couldBeBetter: 'Name the stampede and the lock.',
-          strongerAnswer: 'Many requests rebuild one key at once; let one rebuild behind a lock.',
-        },
-        {
-          turnOrder: 4,
-          question: 'Tell me about yourself.',
-          answerSummary: 'Fine.',
-          score: 8,
-          couldBeBetter: '',
-          strongerAnswer: '',
-        },
-      ],
-      NOW,
-    );
-    expect(added).toBe(1);
+  it('mock reports, practice calls and rooms each make their own cards, once', async () => {
+    const { prisma, items } = fakePrisma();
+    const { service, weak } = weakPath(prisma);
+    const mock: InterviewAnswer = {
+      source: 'mock',
+      refId: 'mock-1:2',
+      topic: null,
+      question: 'What is a cache stampede?',
+      score: 3,
+      said: 'Said the cache is always right.',
+      better: 'Many requests rebuild one key at once; let one rebuild behind a lock.',
+      note: 'Name the stampede and the lock.',
+      label: 'From your mock · Gravity',
+      prepId: 'gravity',
+      link: { kind: 'mock', interviewId: 'mock-1' },
+    };
+    const call: InterviewAnswer = {
+      ...mock,
+      source: 'practice',
+      refId: 'call:x1',
+      question: 'Tell me about a hard bug.',
+      label: 'From a practice call',
+      link: { kind: 'path', path: '/practice-call/c1' },
+    };
+    const room: InterviewAnswer = { ...call, refId: 'room:y1', label: 'From a practice room' };
+    const strong: InterviewAnswer = { ...mock, refId: 'mock-1:4', score: 8 };
+    await weak.send(USER, [mock, strong, call, room], NOW);
+    // The same report written again refreshes the cards instead of adding more.
+    await weak.send(USER, [mock, strong, call, room], NOW);
+    expect(items.size).toBe(3);
     const queue = await service.queue(USER, new Date(NOW.getTime() + DAY));
-    expect(queue.cards.map((c) => c.stepId)).toEqual(['mock-1:2']);
-    expect(queue.cards[0]!.card).toMatchObject({
+    expect(queue.cards.map((c) => c.stepId).sort()).toEqual(['call:x1', 'mock-1:2', 'room:y1']);
+    expect(queue.bySource).toMatchObject({ mock: 1, practice: 2 });
+    const m = queue.cards.find((c) => c.stepId === 'mock-1:2')!;
+    expect(m.card).toMatchObject({
       sourceLabel: 'From your mock · Gravity · 3/10',
       link: { kind: 'mock', interviewId: 'mock-1' },
+      lesson: { pluginId: 'sql' },
     });
-    // The same report again refreshes the card instead of adding another.
-    expect(
-      await service.fromMockReport(USER, { id: 'mock-1', prep }, [
-        {
-          turnOrder: 2,
-          question: 'What is a cache stampede?',
-          answerSummary: 'x',
-          score: 2,
-          couldBeBetter: 'y',
-          strongerAnswer: 'z',
-        },
-      ]),
-    ).toBe(0);
+    // No plugin lesson teaches "a hard bug": the card is there, without a lesson.
+    expect(queue.cards.find((c) => c.stepId === 'call:x1')!.card?.lesson).toBeNull();
   });
 
   it('a weak "Practise saying it" makes an explain card that opens the step', async () => {

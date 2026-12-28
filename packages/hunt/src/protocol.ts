@@ -214,6 +214,8 @@ export interface Commands {
   update_resume_content: { args: { id: string; content: ResumeDocument }; result: Resume };
   update_cover_letter: { args: { id: string; text: string }; result: CoverLetter };
   read_text_file: { args: { path: string }; result: string };
+  /** An application's receipt screenshot as a `data:` URL (desktop only). */
+  read_receipt_image: { args: { path: string }; result: string };
 
   list_answers: { args: NoArgs; result: AnswerRecord[] };
   save_answer: { args: { record: AnswerRecord }; result: AnswerRecord };

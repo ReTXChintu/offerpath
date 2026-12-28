@@ -47,7 +47,21 @@ export function Overview({ view }: { view: PortfolioView }) {
 
   return (
     <div className="col g5">
-      <div className="grid grid-main-side g5">
+      <section className="pf-stats" aria-label="On your site">
+        <Stat label="Published" value={publishedCount(view.counts)} tone="success" />
+        <Stat label="Drafts" value={view.counts.drafts} tone="warning" />
+        <Stat
+          label="Unread messages"
+          value={view.counts.unreadMessages}
+          tone={view.counts.unreadMessages ? 'primary' : 'default'}
+        />
+        <Stat label="Projects" value={view.counts.projects} />
+        <Stat label="Skill groups" value={view.counts.skills} />
+        <Stat label="Experience" value={view.counts.experience} />
+        <Stat label="Developer tools" value={view.counts.developerTools} />
+      </section>
+
+      <div className="pf-overview-grid">
         <Panel title="Your portfolio's API">
           <div className="t-small mb3">
             Your site reads everything it shows from this address. Only published items appear on
@@ -75,34 +89,19 @@ export function Overview({ view }: { view: PortfolioView }) {
         </Panel>
 
         <Panel
-          title="On your site"
+          title="From your profile"
           action={
             <Button size="sm" icon="refresh" loading={importProfile.isPending} onClick={runImport}>
               Import from profile now
             </Button>
           }
         >
-          <div className="grid grid-3 g4">
-            <Stat label="Published" value={publishedCount(view.counts)} tone="success" />
-            <Stat label="Drafts" value={view.counts.drafts} tone="warning" />
-            <Stat
-              label="Unread messages"
-              value={view.counts.unreadMessages}
-              tone={view.counts.unreadMessages ? 'primary' : 'default'}
-            />
-            <Stat label="Projects" value={view.counts.projects} />
-            <Stat label="Skill groups" value={view.counts.skills} />
-            <Stat label="Experience" value={view.counts.experience} />
-            <Stat label="Developer tools" value={view.counts.developerTools} />
-          </div>
-          <div className="t-caption mt4">
+          <div className="t-small">
             New projects, experience and skills from your profile arrive as drafts by themselves
-            whenever your profile syncs.
+            whenever your profile syncs. Publish a draft to show it on your site.
           </div>
         </Panel>
-      </div>
 
-      <div className="grid grid-halves g5">
         <CloudinaryPanel status={view.cloudinary} />
         <Panel title="Connect your site" action={<CopyButton text={snippet} label="Copy" />}>
           <div className="t-small mb3">

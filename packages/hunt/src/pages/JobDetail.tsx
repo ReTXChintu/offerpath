@@ -11,10 +11,11 @@ import {
   TabsContent,
   TabsList,
   TabsTrigger,
+  SurfaceNotice,
 } from '@offerpath/ui';
 import { useState } from 'react';
 
-import { useAppName, useHuntNavigator } from '../client';
+import { useAppName, useCan, useHuntNavigator } from '../client';
 import { ErrorBanner, HuntStatusBadge, InfoBanner, Loading } from '../components/common';
 import { FileLinks, HtmlPreview } from '../components/DocumentPreview';
 import { MissingSkills } from '../components/MissingSkills';
@@ -36,6 +37,9 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
   const approve = useApproveApplication();
   const reject = useRejectJob();
   const save = useSetJobSaved();
+  // The web's remote control can't save or analyse a job (the desktop's store and Claude).
+  const canSave = useCan('set_job_saved');
+  const canAnalyze = useCan('analyze_job');
   const openUrl = useOpenUrl();
   const nav = useHuntNavigator();
   const appName = useAppName();
@@ -65,13 +69,15 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
           <Button size="sm" icon="externalLink" onClick={() => openUrl.mutate(job.url)}>
             Open Original Job
           </Button>
-          <Button
-            size="sm"
-            icon={job.saved ? 'bookmarkCheck' : 'bookmark'}
-            onClick={() => save.mutate({ id: job.id, saved: !job.saved })}
-          >
-            {job.saved ? 'Saved' : 'Save'}
-          </Button>
+          {canSave ? (
+            <Button
+              size="sm"
+              icon={job.saved ? 'bookmarkCheck' : 'bookmark'}
+              onClick={() => save.mutate({ id: job.id, saved: !job.saved })}
+            >
+              {job.saved ? 'Saved' : 'Save'}
+            </Button>
+          ) : null}
           {job.status !== 'REJECTED' && job.status !== 'APPLIED' ? (
             <Button
               size="sm"
@@ -236,15 +242,19 @@ export function JobDetailPage({ jobId }: { jobId: string }) {
           <Panel
             title="Match analysis"
             action={
-              <Button
-                size="xs"
-                variant="ghost"
-                icon="refresh"
-                onClick={() => analyze.mutate(job.id)}
-                loading={analyze.isPending}
-              >
-                {analysis ? 'Re-analyze' : 'Analyze'}
-              </Button>
+              canAnalyze ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  icon="refresh"
+                  onClick={() => analyze.mutate(job.id)}
+                  loading={analyze.isPending}
+                >
+                  {analysis ? 'Re-analyze' : 'Analyze'}
+                </Button>
+              ) : (
+                <SurfaceNotice kind="desktop" compact />
+              )
             }
           >
             {!analysis ? (

@@ -2,24 +2,39 @@ import { Alert, Button, Checkbox, Panel } from '@offerpath/ui';
 import { useEffect, useRef, useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
-import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
+import { learnPaths, LearnLink, useLearnNavigate, type PracticeMinutes } from '../../context';
 import { useSpeechAvailable, useStartMockInterview } from '../../lib/interview-prep';
 import { DEFAULT_MOCK_OPTIONS, type MockOptions } from '../../lib/voice-interview/types';
 
 import { useVoiceInterviewDeps } from './deps';
 import { CAMERA_PRIVACY, VOICE_NEEDS } from './shared';
 
+/** How many questions the interviewer asks for each length (`mock-pacing.ts` on the API). */
+export const MINUTES_LINE: Record<PracticeMinutes, string> = {
+  5: 'About 5 questions: an introduction, two technical questions and a wrap-up. No coding.',
+  15: 'About 10 questions: an introduction, three technical questions, one coding task, a wrap-up.',
+  30: 'The full interview: about 20 questions, with follow-ups and coding.',
+};
+
 /**
- * The Practice hub's "With Offerpath AI": the setup for a voice mock
- * interview on the chosen prep. The interviewer reads the prep's job
- * description and the CV, speaks its questions, and listens for spoken
- * answers; the camera coaches body language on this computer.
+ * The Practice hub's "Offerpath AI": the setup for a voice mock interview
+ * on the chosen prep. The interviewer reads the prep's job description and
+ * the CV, speaks its questions, and listens for spoken answers; the camera
+ * coaches body language on this computer. `minutes` (the hub's "How long?")
+ * sets how many questions it asks.
  */
-export function VoiceInterviewSetup({ prepId }: { prepId: string | null }) {
+export function VoiceInterviewSetup({
+  prepId,
+  minutes = null,
+}: {
+  prepId: string | null;
+  minutes?: PracticeMinutes | null;
+}) {
   const deps = useVoiceInterviewDeps();
   const media = deps.canUseMedia();
   const speech = useSpeechAvailable(media);
-  const [options, setOptions] = useState<MockOptions>(DEFAULT_MOCK_OPTIONS);
+  const [chosen, setOptions] = useState<MockOptions>(DEFAULT_MOCK_OPTIONS);
+  const options: MockOptions = { ...chosen, minutes };
   const set = (patch: Partial<MockOptions>) => setOptions((o) => ({ ...o, ...patch }));
   const noKey = speech.data === false;
 
@@ -31,6 +46,7 @@ export function VoiceInterviewSetup({ prepId }: { prepId: string | null }) {
           video interview. No feedback until the end, unless you ask for it. Then a full report:
           every question, a stronger answer, and how you came across.
         </div>
+        {minutes ? <div className="t-small">{MINUTES_LINE[minutes]}</div> : null}
         <div className="t-caption">{VOICE_NEEDS}</div>
 
         {!media ? (

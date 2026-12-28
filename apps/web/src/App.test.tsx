@@ -193,6 +193,9 @@ describe('the signed-in web app', () => {
     await waitFor(() => expect(history.location.pathname).toBe('/learn'));
     history.push('/recall');
     await waitFor(() => expect(history.location.pathname).toBe('/review'));
+    // An interview's Learn track is its workspace's Learn first tab.
+    history.push('/learn/track/p1');
+    await waitFor(() => expect(history.location.pathname).toBe('/interview/p1/learn'));
   });
 
   it('redirects the renamed pages, keeping the query', async () => {
@@ -209,13 +212,27 @@ describe('the signed-in web app', () => {
     expect(history.location.search).toContain('prepId=p1');
   });
 
+  it("sends an old prep page to the interview's workspace, under Interviews", async () => {
+    signedIn();
+    const { history } = renderApp('/interview-prep/p1?from=email');
+    await waitFor(() => expect(history.location.pathname).toBe('/interview/p1'));
+    expect(history.location.search).toContain('from=email');
+    const menu = await screen.findByRole('navigation', { name: 'Interviews' });
+    expect(within(menu).getByRole('link', { name: 'Interviews' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    history.push('/interview/p1/cheat-sheet');
+    await waitFor(() => expect(history.location.pathname).toBe('/interview/p1/cheat-sheet'));
+  });
+
   it('has one Practice page under Interviews, and sends the old ones to it', async () => {
     signedIn();
     const { history } = renderApp('/practice-call?prepId=p1');
     await waitFor(() => expect(history.location.pathname).toBe('/interviews/practice'));
     expect(history.location.search).toContain('with=call');
     expect(history.location.search).toContain('prepId=p1');
-    expect(await screen.findByRole('heading', { name: 'Practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Practise speaking' })).toBeInTheDocument();
     const interviews = screen.getByRole('navigation', { name: 'Interviews' });
     expect(within(interviews).getByRole('link', { name: 'Practice' })).toHaveAttribute(
       'aria-current',
@@ -231,6 +248,100 @@ describe('the signed-in web app', () => {
     renderApp('/');
     expect(await screen.findByText('Your desktop is offline.')).toBeInTheDocument();
     expect(screen.getByText(/Learning, review and approvals work here/)).toBeInTheDocument();
+  });
+
+  it('lists what waits for the desktop from the strip, and cancels one', async () => {
+    signedIn();
+    const user = userEvent.setup();
+    let items = [
+      {
+        kind: 'prep',
+        id: 'p1',
+        title: 'Write the interview prep for Gravity',
+        since: '2026-10-16T05:00:00Z',
+        link: { page: 'interview-prep', id: 'p1' },
+      },
+    ];
+    const { fetchImpl } = renderApp('/learn', (path, init) => {
+      if (path === '/desktop/waiting/prep/p1/cancel' && init?.method === 'POST') {
+        items = [];
+        return json(200, { desktopOnline: false, items });
+      }
+      if (path === '/desktop/waiting') return json(200, { desktopOnline: false, items });
+      return undefined;
+    });
+    await user.click(await screen.findByRole('button', { name: '1 task waiting' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Waiting for your desktop' });
+    expect(within(dialog).getByText('Write the interview prep for Gravity')).toBeInTheDocument();
+    await user.click(
+      within(dialog).getByRole('button', { name: 'Cancel: Write the interview prep for Gravity' }),
+    );
+    await waitFor(() =>
+      expect(
+        fetchImpl.mock.calls.some(([url]) => url === `${BASE}/desktop/waiting/prep/p1/cancel`),
+      ).toBe(true),
+    );
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: '1 task waiting' })).toBeNull(),
+    );
+  });
+
+  it('shows auto-apply rules view only on the review queue', async () => {
+    signedIn();
+    renderApp('/review-queue', (path, init) => {
+      if (path !== '/desktop/request') return undefined;
+      const body = JSON.parse(String(init?.body)) as { type: string };
+      if (body.type === 'get_agent_status') {
+        return json(200, {
+          data: {
+            state: 'IDLE',
+            paused: false,
+            queued: 0,
+            autoApply: { on: true, minScore: 75, dailyCap: 25 },
+          },
+        });
+      }
+      return undefined;
+    });
+    const rules = (await screen.findByRole('heading', { name: 'Auto-apply rules' })).closest(
+      'section',
+    )!;
+    expect(
+      await within(rules).findByText(/matches of 75 or more are approved by your desktop/),
+    ).toBeInTheDocument();
+    expect(within(rules).getByText('Change them in the desktop app')).toBeInTheDocument();
+    expect(within(rules).queryByRole('switch')).toBeNull();
+    expect(within(rules).queryByRole('button')).toBeNull();
+  });
+
+  it('hides the job actions the web cannot do, instead of failing', async () => {
+    signedIn();
+    renderApp('/jobs/j1', (path) => {
+      if (path === '/jobs')
+        return json(200, {
+          jobs: [
+            {
+              id: 'j1',
+              title: 'Frontend engineer',
+              company: 'Acme',
+              url: 'https://example.com/j1',
+              status: 'NEW',
+              saved: false,
+              skills: [],
+              requirements: [],
+              responsibilities: [],
+              sources: [],
+              description: 'A job',
+            },
+          ],
+        });
+      if (path.startsWith('/data/')) return json(200, { documents: [] });
+      return undefined;
+    });
+    expect(await screen.findByRole('button', { name: 'Open Original Job' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Analyze' })).toBeNull();
+    expect(screen.getByText('Desktop only')).toBeInTheDocument();
   });
 
   it('says plainly when a page needs the desktop app', async () => {
@@ -257,15 +368,56 @@ describe('the signed-in web app', () => {
     await user.click(within(appearance).getByRole('radio', { name: 'Normal text' }));
   });
 
-  it('lists what needs you and approves through the desktop', async () => {
+  it('shows the review queue and approves through the desktop', async () => {
     signedIn();
     const user = userEvent.setup();
-    const { history } = renderApp('/review-queue');
-    expect(await screen.findByText('Frontend engineer')).toBeInTheDocument();
-    expect(screen.getByText('Ready to approve · 1')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Review' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/applications/a1'));
-  });
+    const { fetchImpl } = renderApp('/review-queue', (path, init) => {
+      if (path === '/applications/a1') return json(200, READY);
+      if (path.startsWith('/data/')) return json(200, { documents: [] });
+      if (path !== '/desktop/request') return undefined;
+      const body = JSON.parse(String(init?.body)) as { type: string };
+      if (body.type === 'approve_application') {
+        return json(200, { data: { ...READY.application, status: 'APPROVED' } });
+      }
+      return json(503, { error: { code: 'DESKTOP_OFFLINE', message: 'offline' } });
+    });
+    expect(await screen.findByRole('heading', { name: 'Review queue' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Frontend engineer' })).toBeInTheDocument();
+    // What only the desktop does says so here.
+    expect(screen.getByText('Auto-apply rules · view only')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Approve and apply/ }));
+    await waitFor(
+      () => {
+        const sent = fetchImpl.mock.calls
+          .filter(([url]) => url === `${BASE}/desktop/request`)
+          .map(([, init]) => JSON.parse(String(init?.body)));
+        expect(sent).toContainEqual({
+          type: 'approve_application',
+          payload: { id: 'a1', applyNow: true },
+        });
+      },
+      { timeout: 8000 },
+    );
+  }, 15000);
+
+  it('keeps the card when the desktop is offline and says why', async () => {
+    signedIn();
+    const user = userEvent.setup();
+    renderApp('/review-queue', (path) => {
+      if (path === '/applications/a1') return json(200, READY);
+      if (path.startsWith('/data/')) return json(200, { documents: [] });
+      if (path === '/desktop/request') {
+        return json(503, { error: { code: 'DESKTOP_OFFLINE', message: 'offline' } });
+      }
+      return undefined;
+    });
+    await screen.findByRole('heading', { name: 'Frontend engineer' });
+    await user.click(within(screen.getByRole('article')).getByRole('button', { name: /Reject/ }));
+    expect(
+      (await screen.findAllByText(/Your desktop is offline/, undefined, { timeout: 8000 })).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Frontend engineer' })).toBeInTheDocument();
+  }, 15000);
 
   it('starts a job hunt on the desktop and explains when it is offline', async () => {
     signedIn();

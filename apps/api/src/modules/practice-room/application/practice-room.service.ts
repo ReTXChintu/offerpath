@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 
-import { Inject, Injectable } from '@nestjs/common';
+import { Inject, Injectable, Optional } from '@nestjs/common';
 
 import {
   describeAIFailure,
@@ -24,6 +24,7 @@ import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js'
 import { RecordingAIProvider } from '../../ai/infrastructure/recording-ai.provider.js';
 import { CvService } from '../../interview-prep/application/cv.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
+import { WeakAnswersService } from '../../interview-prep/application/weak-answers.service.js';
 import { NoUserAiError, UserAiRouter } from '../../ai/application/user-ai.router.js';
 import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import {
@@ -175,6 +176,8 @@ export class PracticeRoomService {
     private readonly cv: CvService,
     private readonly signal: RoomSignalGateway,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    // Answers under 6 go to Learn's Review, as in every way to practise.
+    @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
   private get env() {
@@ -590,23 +593,38 @@ export class PracticeRoomService {
       throw Problems.aiUnavailable(describeAIFailure(error));
     }
 
-    return toExchangeView(
-      await this.prisma.practiceRoomExchange.update({
-        where: { id: exchange.id },
-        data: {
-          topic,
-          keyPoints,
-          score: grade.score,
-          corrections: (grade.corrections ?? []) as Prisma.InputJsonArray,
-          mistakes: grade.mistakes ?? [],
-          covered: grade.covered,
-          missed: grade.missed,
-          feedback: grade.feedback,
-          improvedAnswer: grade.improvedAnswer || null,
-          gradedAt: new Date(),
-        },
-      }),
-    );
+    const saved = await this.prisma.practiceRoomExchange.update({
+      where: { id: exchange.id },
+      data: {
+        topic,
+        keyPoints,
+        score: grade.score,
+        corrections: (grade.corrections ?? []) as Prisma.InputJsonArray,
+        mistakes: grade.mistakes ?? [],
+        covered: grade.covered,
+        missed: grade.missed,
+        feedback: grade.feedback,
+        improvedAnswer: grade.improvedAnswer || null,
+        gradedAt: new Date(),
+      },
+    });
+    // Under 6: a card in Learn's Review queue (docs/learn.md).
+    await this.weak?.send(userId, [
+      {
+        source: 'practice',
+        refId: `room:${saved.id}`,
+        topic: saved.topic || null,
+        question: saved.question,
+        score: saved.score,
+        said: saved.answer,
+        better: saved.improvedAnswer,
+        note: saved.missed.length ? `You missed: ${saved.missed.join('; ')}.` : null,
+        label: 'From a practice room',
+        prepId: room.prepId,
+        link: { kind: 'path', path: `/practice-room/${room.id}`, label: 'Open the room review' },
+      },
+    ]);
+    return toExchangeView(saved);
   }
 
   /** Adds the question to the linked prep's practice questions (once). */

@@ -33,23 +33,36 @@ import { useLearnDark } from './theme';
 export function LearnTrackPanel({
   prep,
   title = 'Learn track',
+  initialOpenId = null,
+  onPractise,
 }: {
   prep: PrepView;
   /** The panel's title; the Learn page passes none of its own. */
   title?: string;
+  /** One of the prep's own lessons to open at once ("Read the lesson" from the Questions tab). */
+  initialOpenId?: string | null;
+  /** "Practise this topic": the workspace's Questions tab, on this lesson's section. */
+  onPractise?: (lessonId: string) => void;
 }) {
   const track = useLearnTrack(prep);
   const lessons = prep.lessons ?? [];
   const rewrite = useRewriteLessons(prep.id);
   const write = useWriteLesson(prep.id);
   const pending = lessonsPending(prep);
-  const [openId, setOpenId] = useState<string | null>(null);
+  const [openId, setOpenId] = useState<string | null>(initialOpenId);
   const open = lessons.find((l) => l.id === openId) ?? null;
 
   const openLesson = (lesson: PrepLesson) => {
     setOpenId(lesson.id);
     if (lesson.status === 'PENDING') write.mutate(lesson.id);
   };
+
+  // A lesson opened from the Questions tab is written if it isn't yet.
+  const initial = lessons.find((l) => l.id === initialOpenId);
+  useEffect(() => {
+    if (initial?.status === 'PENDING') write.mutate(initial.id);
+    // Only when the workspace opens it.
+  }, [initialOpenId]);
 
   // "Read the lesson" from a practice section opens it here.
   useEffect(() => {
@@ -219,6 +232,7 @@ export function LearnTrackPanel({
               writing={write.isPending}
               writeError={write.error}
               onWrite={() => write.mutate(open.id)}
+              onPractise={onPractise}
               onNext={() => {
                 const next = writtenLessons[writtenLessons.indexOf(open) + 1];
                 if (next) openLesson(next);

@@ -1,10 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../services/hub_client.dart';
+import '../logic/morning.dart';
+import '../state/appearance_controller.dart';
 import '../state/auth_controller.dart';
 import '../state/connection_controller.dart';
 import '../state/update_controller.dart';
+import '../widgets/op.dart';
 import 'about_screen.dart';
 
 /// Connection status and sign-out. This phone never manages other paired
@@ -29,6 +33,9 @@ class SettingsScreen extends StatelessWidget {
       body: ListView(
         children: [
           const SizedBox(height: 8),
+          const _Appearance(),
+          const _MorningReminder(),
+          const Divider(height: 24),
           ListTile(
             leading: const Icon(Icons.cloud_outlined),
             title: const Text('Server'),
@@ -89,6 +96,81 @@ class SettingsScreen extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+}
+
+/// Settings → Appearance: Dark (the default), Light or Match the system, and
+/// large text. Kept on this phone.
+class _Appearance extends StatelessWidget {
+  const _Appearance();
+
+  @override
+  Widget build(BuildContext context) {
+    final look = Provider.of<AppearanceController?>(context);
+    if (look == null) return const SizedBox.shrink();
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Eyebrow('Appearance'),
+          const SizedBox(height: 10),
+          SegmentedButton<ThemeMode>(
+            segments: const [
+              ButtonSegment(value: ThemeMode.dark, label: Text('Dark')),
+              ButtonSegment(value: ThemeMode.light, label: Text('Light')),
+              ButtonSegment(value: ThemeMode.system, label: Text('System')),
+            ],
+            selected: {look.mode},
+            showSelectedIcon: false,
+            onSelectionChanged: (s) => look.setMode(s.first),
+          ),
+          SwitchListTile(
+            contentPadding: EdgeInsets.zero,
+            title: const Text('Large text'),
+            subtitle: const Text('Every text 15% bigger, on top of your phone\'s own size'),
+            value: look.largeText,
+            onChanged: look.setLargeText,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The morning notification that offers Start my day.
+class _MorningReminder extends StatefulWidget {
+  const _MorningReminder();
+
+  @override
+  State<_MorningReminder> createState() => _MorningReminderState();
+}
+
+class _MorningReminderState extends State<_MorningReminder> {
+  bool? _on;
+
+  @override
+  void initState() {
+    super.initState();
+    SharedPreferences.getInstance().then((p) {
+      if (mounted) setState(() => _on = p.getBool(morningEnabledKey) ?? true);
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return SwitchListTile(
+      contentPadding: const EdgeInsets.symmetric(horizontal: 16),
+      title: const Text('Morning reminder'),
+      subtitle: const Text('Once a day between 7 and 11: your 10-minute plan. Tapping it opens the plan; it never starts by itself.'),
+      value: _on ?? true,
+      onChanged: _on == null
+          ? null
+          : (v) async {
+              setState(() => _on = v);
+              await (await SharedPreferences.getInstance()).setBool(morningEnabledKey, v);
+            },
     );
   }
 }

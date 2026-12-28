@@ -5,21 +5,22 @@ import {
   Chips,
   Field,
   Icon,
+  EmptyState,
   Input,
-  MatchScore,
-  PageHeader,
-  Panel,
+  PageLayout,
   SegmentedControl,
+  SidePanel,
   StatusBadge,
   TagInput,
   Textarea,
   toast,
   type Tone,
 } from '@offerpath/ui';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 
 import { useHuntClient, useHuntNavigator } from '../client';
 import { ErrorBanner, Loading } from '../components/common';
+import { MatchCell } from '../components/MatchCell';
 import { formatDate, formatDateTime } from '../logic';
 import {
   useChooseScanJobs,
@@ -66,10 +67,23 @@ const STATUS: Record<ScanStatus, { label: string; tone: Tone }> = {
   FAILED: { label: 'Failed', tone: 'danger' },
 };
 
-const REQUIREMENT: Record<RequirementCheck['status'], { label: string; className: string }> = {
-  MET: { label: 'Met', className: 'text-success' },
-  PARTLY: { label: 'Partly', className: 'text-warning' },
-  NOT_MET: { label: 'Not met', className: 'text-error' },
+const REQUIREMENT: Record<
+  RequirementCheck['status'],
+  { label: string; mark: string; className: string }
+> = {
+  MET: { label: 'Met', mark: '✓', className: 'text-success' },
+  PARTLY: { label: 'Partly', mark: '~', className: 'text-warning' },
+  NOT_MET: { label: 'Not met', mark: '✗', className: 'text-error' },
+};
+
+/** Two columns that drop to one below 1100 px (the page layout's own grid). */
+const columns = (cols: string) => ({ '--page-cols': cols }) as CSSProperties;
+
+/** A card inside a panel: the canvas's job card (surface-2, 14 px radius). */
+const CARD: CSSProperties = {
+  background: 'var(--surface-2)',
+  border: '1px solid var(--border)',
+  borderRadius: 14,
 };
 
 export function CompanyScanPage({
@@ -86,67 +100,69 @@ export function CompanyScanPage({
   const list = scans.data ?? [];
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Hunt"
-        title="Company scan"
-        subtitle="Paste a company's careers link. Offerpath finds the roles that fit you, scores each one honestly against your profile, and prepares a referral pack for a friend who works there. It never applies to anything."
-        actions={
-          scanId ? (
-            <Button
-              variant="subtle"
-              icon="plus"
-              onClick={() => nav.navigate({ to: 'company-scan' })}
-            >
-              New scan
-            </Button>
-          ) : undefined
-        }
-      />
+    <PageLayout
+      eyebrow="Hunt"
+      title="Company scan"
+      subtitle="Paste a company's careers link. Offerpath finds the roles that fit you, scores each one honestly against your profile, and prepares a referral pack for a friend who works there. It never applies to anything."
+      actions={
+        scanId ? (
+          <Button variant="subtle" icon="plus" onClick={() => nav.navigate({ to: 'company-scan' })}>
+            New scan
+          </Button>
+        ) : undefined
+      }
+    >
       <ErrorBanner error={scans.error} onRetry={() => void scans.refetch()} />
-      <div className="grid g6" style={{ gridTemplateColumns: 'minmax(240px, 1fr) minmax(0, 3fr)' }}>
-        <Panel title="Your scans" flush>
-          {list.length === 0 ? (
-            <p className="t-caption p4">No scans yet.</p>
-          ) : (
-            <ul className="col" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
-              {list.map((s) => (
-                <li key={s.id}>
-                  <button
-                    type="button"
-                    className="col g1 p3"
-                    aria-current={s.id === scanId ? 'page' : undefined}
-                    style={{
-                      width: '100%',
-                      textAlign: 'left',
-                      background: s.id === scanId ? 'var(--surface-2, transparent)' : 'none',
-                      border: 0,
-                      borderBottom: '1px solid var(--border, transparent)',
-                      cursor: 'pointer',
-                      color: 'inherit',
-                    }}
-                    onClick={() => nav.navigate({ to: 'company-scan', scanId: s.id })}
-                  >
-                    <span className="row g2 items-center justify-between">
-                      <span className="cell-title">{s.company || 'Company'}</span>
-                      <StatusBadge
-                        size="sm"
-                        label={STATUS[s.status].label}
-                        tone={STATUS[s.status].tone}
-                      />
-                    </span>
-                    <span className="t-caption">
-                      {fitCount(s)} fit · {formatDate(s.createdAt)}
-                    </span>
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
-        </Panel>
-        <div>{scanId ? <ScanDetail id={scanId} onOpenPlugin={onOpenPlugin} /> : <NewScan />}</div>
+      <div className="page-body has-side" style={columns('minmax(220px, 1fr) minmax(0, 4fr)')}>
+        <div className="page-side">
+          <SidePanel eyebrow="Your scans" title={`${list.length} scanned`}>
+            {list.length === 0 ? (
+              <p className="t-caption" style={{ margin: 0 }}>
+                No scans yet.
+              </p>
+            ) : (
+              <ul className="col g2" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+                {list.map((s) => (
+                  <li key={s.id}>
+                    <button
+                      type="button"
+                      className="col g1 p3"
+                      aria-current={s.id === scanId ? 'page' : undefined}
+                      style={{
+                        width: '100%',
+                        textAlign: 'left',
+                        background: s.id === scanId ? 'var(--primary-subtle)' : 'var(--surface-2)',
+                        border: `1px solid ${s.id === scanId ? 'var(--primary-border)' : 'var(--border)'}`,
+                        borderRadius: 12,
+                        cursor: 'pointer',
+                        color: 'inherit',
+                        font: 'inherit',
+                      }}
+                      onClick={() => nav.navigate({ to: 'company-scan', scanId: s.id })}
+                    >
+                      <span className="row g2 items-center justify-between">
+                        <span className="cell-title">{s.company || 'Company'}</span>
+                        <StatusBadge
+                          size="sm"
+                          label={STATUS[s.status].label}
+                          tone={STATUS[s.status].tone}
+                        />
+                      </span>
+                      <span className="t-caption">
+                        {fitCount(s)} fit · {formatDate(s.createdAt)}
+                      </span>
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </SidePanel>
+        </div>
+        <div className="page-main">
+          {scanId ? <ScanDetail id={scanId} onOpenPlugin={onOpenPlugin} /> : <NewScan />}
+        </div>
       </div>
-    </div>
+    </PageLayout>
   );
 }
 
@@ -170,7 +186,7 @@ function NewScan() {
     );
 
   return (
-    <Panel title="Scan a company">
+    <SidePanel eyebrow="New scan" title="Scan a company" tone="focus">
       <ErrorBanner error={start.error} title="Couldn't start the scan" />
       <div className="col g4">
         <Field
@@ -231,7 +247,7 @@ function NewScan() {
           </span>
         </div>
       </div>
-    </Panel>
+    </SidePanel>
   );
 }
 
@@ -277,118 +293,130 @@ function ScanDetail({
   const busy = s.status === 'RUNNING' || s.status === 'PACKING';
 
   return (
-    <div className="col g5">
-      <Panel
-        title={
-          <span className="row g2 items-center">
-            {s.company || 'Company'}
-            <StatusBadge label={STATUS[s.status].label} tone={STATUS[s.status].tone} />
-          </span>
-        }
-        action={
-          <div className="row g2">
-            <Button
-              size="xs"
-              variant="ghost"
-              icon="externalLink"
-              onClick={() => openUrl.mutate(s.url)}
-            >
-              Careers site
-            </Button>
-            {desktop ? (
+    <div className="page-body has-side" style={columns('minmax(0, 1.7fr) minmax(320px, 1fr)')}>
+      <div className="page-main">
+        <SidePanel
+          eyebrow={SYSTEM_LABELS[s.system]}
+          title={
+            <span className="row g2 items-center">
+              {s.company || 'Company'}
+              <StatusBadge label={STATUS[s.status].label} tone={STATUS[s.status].tone} />
+            </span>
+          }
+          action={
+            <div className="row g2">
               <Button
                 size="xs"
                 variant="ghost"
-                icon="trash"
-                disabled={busy}
-                onClick={() =>
-                  remove.mutate(s.id, { onSuccess: () => nav.navigate({ to: 'company-scan' }) })
-                }
+                icon="externalLink"
+                onClick={() => openUrl.mutate(s.url)}
               >
-                Delete
+                Careers site
               </Button>
-            ) : null}
+              {desktop ? (
+                <Button
+                  size="xs"
+                  variant="ghost"
+                  icon="trash"
+                  disabled={busy}
+                  onClick={() =>
+                    remove.mutate(s.id, { onSuccess: () => nav.navigate({ to: 'company-scan' }) })
+                  }
+                >
+                  Delete
+                </Button>
+              ) : null}
+            </div>
+          }
+        >
+          <div className="grid grid-halves g4">
+            <Metric label="Careers system" value={SYSTEM_LABELS[s.system]} />
+            <Metric label="Jobs listed" value={String(s.jobsFound)} />
+            <Metric label="Fit you" value={String(groups.fit.length)} />
+            <Metric
+              label="Left out"
+              value={`${groups.notAFit.length} not a fit · ${s.outsideLocations} elsewhere`}
+            />
           </div>
-        }
-      >
-        <div className="grid grid-4 g4">
-          <Metric label="Careers system" value={SYSTEM_LABELS[s.system]} />
-          <Metric label="Jobs listed" value={String(s.jobsFound)} />
-          <Metric label="Fit you" value={String(groups.fit.length)} />
-          <Metric
-            label="Left out"
-            value={`${groups.notAFit.length} not a fit · ${s.outsideLocations} elsewhere`}
-          />
-        </div>
-        <p className="t-caption mt3">
-          Places: {s.filters.locations.join(', ') || 'anywhere'}
-          {s.filters.keywords.length ? ` · Keywords: ${s.filters.keywords.join(', ')}` : ''} ·{' '}
-          {formatDateTime(s.createdAt)}
-        </p>
-        {s.status === 'RUNNING' ? (
-          <div className="mt3">
-            <Alert status="info" title="Scanning">
-              Listing, reading and scoring the jobs. Results appear here as they are scored.
-            </Alert>
-          </div>
-        ) : null}
-        {s.error ? (
-          <div className="mt3">
-            <Alert status="error" title="The scan stopped">
-              {s.error}
-            </Alert>
-          </div>
-        ) : null}
-      </Panel>
-
-      <Panel
-        title={`Roles that fit (${groups.fit.length})`}
-        action={
-          changed ? (
-            <Button size="xs" variant="primary" onClick={saveChoice} loading={choose.isPending}>
-              Save my choice ({chosen.length})
-            </Button>
-          ) : undefined
-        }
-      >
-        <ErrorBanner error={choose.error} title="Couldn't save your choice" />
-        {groups.fit.length === 0 ? (
-          <p className="t-caption">
-            {busy ? 'Nothing scored yet.' : 'No role here matches your profile well enough yet.'}
+          <p className="t-caption mt3">
+            Places: {s.filters.locations.join(', ') || 'anywhere'}
+            {s.filters.keywords.length
+              ? ` · Keywords: ${s.filters.keywords.join(', ')}`
+              : ''} · {formatDateTime(s.createdAt)}
           </p>
-        ) : (
-          <div className="col g4">
-            {groups.fit.map((job) => (
-              <JobCard
-                key={job.id}
-                job={job}
-                chosen={chosen.includes(job.id)}
-                onChoose={(on) => toggle(job.id, on)}
-                onOpen={() => openUrl.mutate(job.url)}
-              />
-            ))}
-          </div>
-        )}
-      </Panel>
+          {s.status === 'RUNNING' ? (
+            <div className="mt3">
+              <Alert status="info" title="Scanning">
+                Listing, reading and scoring the jobs. Results appear here as they are scored.
+              </Alert>
+            </div>
+          ) : null}
+          {s.error ? (
+            <div className="mt3">
+              <Alert status="error" title="The scan stopped">
+                {s.error}
+              </Alert>
+            </div>
+          ) : null}
+        </SidePanel>
 
-      {s.status !== 'RUNNING' && s.status !== 'FAILED' ? (
-        <ReferralPanel scan={s} unsaved={changed} onOpenPlugin={onOpenPlugin} desktop={desktop} />
-      ) : null}
+        <SidePanel
+          eyebrow="Fit you"
+          title={`Roles that fit (${groups.fit.length})`}
+          action={
+            changed ? (
+              <Button size="xs" variant="primary" onClick={saveChoice} loading={choose.isPending}>
+                Save my choice ({chosen.length})
+              </Button>
+            ) : undefined
+          }
+        >
+          <ErrorBanner error={choose.error} title="Couldn't save your choice" />
+          {groups.fit.length === 0 ? (
+            <EmptyState
+              icon="search"
+              title={busy ? 'Nothing scored yet' : 'No role fits yet'}
+              description={
+                busy
+                  ? 'Results appear here as they are scored.'
+                  : 'No role here matches your profile well enough yet.'
+              }
+            />
+          ) : (
+            <div className="col g4">
+              {groups.fit.map((job) => (
+                <JobCard
+                  key={job.id}
+                  job={job}
+                  chosen={chosen.includes(job.id)}
+                  onChoose={(on) => toggle(job.id, on)}
+                  onOpen={() => openUrl.mutate(job.url)}
+                />
+              ))}
+            </div>
+          )}
+        </SidePanel>
+        <p className="t-caption">
+          Company scan never applies. Give the job IDs to your friend, or apply yourself from each
+          posting.
+        </p>
+      </div>
+      <aside className="page-side">
+        {s.status !== 'RUNNING' && s.status !== 'FAILED' ? (
+          <ReferralPanel scan={s} unsaved={changed} onOpenPlugin={onOpenPlugin} desktop={desktop} />
+        ) : null}
 
-      {groups.notAFit.length > 0 ? (
-        <Panel title={`Not a fit (${groups.notAFit.length})`}>
-          <ShortList jobs={groups.notAFit} onOpen={(u) => openUrl.mutate(u)} />
-        </Panel>
-      ) : null}
-      {groups.unscored.length > 0 && !busy ? (
-        <Panel title={`Not scored (${groups.unscored.length})`}>
-          <ShortList jobs={groups.unscored} onOpen={(u) => openUrl.mutate(u)} />
-        </Panel>
-      ) : null}
-      <p className="t-caption">
-        Company scan never applies. Give the job IDs to your friend, or apply yourself from each
-        posting.
-      </p>
+        {groups.notAFit.length > 0 ? (
+          <SidePanel eyebrow="Left out" title={`Not a fit (${groups.notAFit.length})`}>
+            <ShortList jobs={groups.notAFit} onOpen={(u) => openUrl.mutate(u)} />
+          </SidePanel>
+        ) : null}
+        {groups.unscored.length > 0 && !busy ? (
+          <SidePanel eyebrow="Left out" title={`Not scored (${groups.unscored.length})`}>
+            <ShortList jobs={groups.unscored} onOpen={(u) => openUrl.mutate(u)} />
+          </SidePanel>
+        ) : null}
+      </aside>
     </div>
   );
 }
@@ -418,7 +446,7 @@ function JobCard({
     <article
       aria-label={job.title}
       className="col g3 p4"
-      style={{ border: '1px solid var(--border, #333)', borderRadius: 10 }}
+      style={{ ...CARD, borderColor: chosen ? 'var(--primary-border)' : 'var(--border)' }}
     >
       <div className="row g4 items-start justify-between">
         <div className="col g1 flex-1">
@@ -437,7 +465,7 @@ function JobCard({
           </span>
         </div>
         <div className="row g3 items-center">
-          <MatchScore score={job.score} compact />
+          <MatchCell score={job.score} />
           <Button size="xs" variant="ghost" icon="externalLink" onClick={onOpen}>
             Posting
           </Button>
@@ -446,11 +474,11 @@ function JobCard({
       {job.abroad ? <p className="t-small text-warning">{job.abroad}</p> : null}
       <div className="grid grid-3 g4">
         <div>
-          <div className="t-eyebrow mb1">Pulls it up</div>
+          <div className="t-eyebrow mb1 text-success">✓ Pulls it up</div>
           <Chips items={job.pullsUp} tone="success" empty="—" />
         </div>
         <div>
-          <div className="t-eyebrow mb1">Pulls it down</div>
+          <div className="t-eyebrow mb1 text-warning">~ Pulls it down</div>
           <Chips items={job.pullsDown} tone="warning" empty="—" />
         </div>
         <div>
@@ -476,32 +504,45 @@ function JobCard({
 
 function Requirements({ items }: { items: RequirementCheck[] }) {
   return (
-    <table className="mt2" style={{ width: '100%', borderCollapse: 'collapse' }}>
-      <thead>
-        <tr className="t-eyebrow" style={{ textAlign: 'left' }}>
-          <th>Requirement</th>
-          <th>Status</th>
-          <th>From your profile</th>
-        </tr>
-      </thead>
-      <tbody>
-        {items.map((r, i) => (
-          <tr key={i} className="t-small" style={{ verticalAlign: 'top' }}>
-            <td className="p1">
-              {r.text}
-              {r.mustHave ? <span className="t-caption"> (must have)</span> : null}
-            </td>
-            <td className={`p1 ${REQUIREMENT[r.status].className}`}>
-              {REQUIREMENT[r.status].label}
-            </td>
-            <td className="p1">
-              {r.evidence ? <q>{r.evidence}</q> : null}
-              {r.note ? <div className="t-caption">{r.note}</div> : null}
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
+    <ul className="col g2 mt2" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
+      {items.map((r, i) => {
+        const st = REQUIREMENT[r.status];
+        return (
+          <li
+            key={i}
+            className="t-small"
+            style={{
+              display: 'grid',
+              gridTemplateColumns: '18px minmax(0, 1fr)',
+              gap: 10,
+              alignItems: 'start',
+            }}
+          >
+            <span className={st.className} style={{ fontWeight: 700 }} aria-hidden>
+              {st.mark}
+            </span>
+            <span className="col g1" style={{ minWidth: 0 }}>
+              <span>
+                {r.text}
+                {r.mustHave ? <span className="t-caption"> (must have)</span> : null}
+                <span className={st.className}> · {st.label}</span>
+              </span>
+              {r.evidence || r.note ? (
+                <span className="t-caption">
+                  {r.evidence ? (
+                    <>
+                      From your profile: <q>{r.evidence}</q>
+                      {r.note ? '. ' : ''}
+                    </>
+                  ) : null}
+                  {r.note}
+                </span>
+              ) : null}
+            </span>
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
@@ -509,7 +550,7 @@ function ShortList({ jobs, onOpen }: { jobs: ScannedJob[]; onOpen: (url: string)
   return (
     <ul className="col g2" style={{ listStyle: 'none', margin: 0, padding: 0 }}>
       {jobs.map((j) => (
-        <li key={j.id} className="row g3 items-center justify-between">
+        <li key={j.id} className="row g3 items-center justify-between p3" style={CARD}>
           <span className="col">
             <span>
               {j.title} <span className="t-caption">· {j.id}</span>
@@ -562,7 +603,11 @@ function ReferralPanel({
   };
 
   return (
-    <Panel title="Referral pack">
+    <SidePanel
+      eyebrow="For your friend"
+      title="Referral pack"
+      tone={chosen.length > 0 && !pack ? 'focus' : 'default'}
+    >
       <ErrorBanner error={make.error} title="Couldn't make the pack" />
       {chosen.length === 0 ? (
         <p className="t-caption">
@@ -583,7 +628,7 @@ function ReferralPanel({
               ))}
             </ul>
           </div>
-          <div className="grid grid-3 g4 items-end">
+          <div className="col g4">
             <Field label="Friend's first name" hint="Optional, for the greeting.">
               <Input value={friend} onChange={(e) => setFriend(e.target.value)} />
             </Field>
@@ -619,7 +664,7 @@ function ReferralPanel({
       )}
 
       {pack ? (
-        <div className="grid grid-halves g6 mt5">
+        <div className="col g5 mt4">
           <div className="col g3">
             <Field label="Note for your friend" hint="Read it, change anything, then copy it.">
               <Textarea rows={12} value={noteText} onChange={(e) => setNote(e.target.value)} />
@@ -720,6 +765,6 @@ function ReferralPanel({
           Made {formatDateTime(pack.createdAt)}. Nothing was sent or applied.
         </p>
       )}
-    </Panel>
+    </SidePanel>
   );
 }

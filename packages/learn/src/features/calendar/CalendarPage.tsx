@@ -3,22 +3,27 @@ import {
   Badge,
   Button,
   ConfirmDialog,
-  Dialog,
   Icon,
-  PageHeader,
+  IconButton,
+  PageLayout,
   SegmentedControl,
+  SidePanel,
   type BadgeVariant,
 } from '@offerpath/ui';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type CSSProperties } from 'react';
 
 import { describeError } from '../../components/AiOffline';
 import { Spinner } from '../../components/ui';
-import { learnPaths, LearnLink } from '../../context';
+import { learnPaths, LearnLink, useLearnNavigate } from '../../context';
 import {
   addDays,
   dayKey,
   googleCalendarUrl,
   groupByDay,
+  hourRange,
+  isInterview,
+  itemTone,
+  layoutDay,
   monthGrid,
   startOfDay,
   startOfWeek,
@@ -34,8 +39,8 @@ import { GoogleCalendarCard } from './GoogleCalendarCard';
 type View = 'month' | 'week' | 'agenda';
 
 const VIEWS = [
-  { value: 'month', label: 'Month' },
   { value: 'week', label: 'Week' },
+  { value: 'month', label: 'Month' },
   { value: 'agenda', label: 'Agenda' },
 ] as const;
 
@@ -81,11 +86,12 @@ function heading(view: View, anchor: Date): string {
   }
   const { from, to } = rangeFor(view, anchor);
   const last = addDays(to, -1);
-  const opts: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short' };
-  return `${from.toLocaleDateString(undefined, opts)} – ${last.toLocaleDateString(undefined, {
-    ...opts,
-    year: 'numeric',
-  })}`;
+  const sameMonth = from.getMonth() === last.getMonth();
+  const first = from.toLocaleDateString(
+    'en-GB',
+    sameMonth ? { day: 'numeric' } : { day: 'numeric', month: 'long' },
+  );
+  return `${first} – ${last.toLocaleDateString('en-GB', { day: 'numeric', month: 'long' })}`;
 }
 
 export function timeLabel(item: CalendarItem): string {
@@ -97,26 +103,57 @@ export function timeLabel(item: CalendarItem): string {
 }
 
 /**
- * The calendar: Google Calendar, interviews recorded on applications,
+ * The calendar (the redesign): the week as a time grid across the full
+ * width, with the selected event in a side panel; interviews link to their
+ * workspace. Month and Agenda views stay. Google Calendar, interviews,
  * interview preps and the user's own events in one place (docs/calendar.md).
  */
 export function CalendarPage() {
-  const [view, setView] = useState<View>('month');
+  const [view, setView] = useState<View>('week');
   const [anchor, setAnchor] = useState(() => startOfDay(new Date()));
-  const [open, setOpen] = useState<CalendarItem | null>(null);
+  const [selectedId, setSelectedId] = useState<string | null>(null);
   const [editing, setEditing] = useState<{ item: CalendarItem | null; day: Date } | null>(null);
   const { from, to } = useMemo(() => rangeFor(view, anchor), [view, anchor]);
   const events = useCalendarEvents(from, to);
-  const byDay = useMemo(() => groupByDay(events.data?.items ?? []), [events.data]);
+  const items = useMemo(() => events.data?.items ?? [], [events.data]);
+  const byDay = useMemo(() => groupByDay(items), [items]);
   const google = events.data?.google;
 
+  // Nothing picked yet: the next interview in view is shown.
+  const nextInterview = useMemo(() => {
+    const now = Date.now();
+    return items.find((i) => isInterview(i) && Date.parse(i.startsAt) >= now) ?? null;
+  }, [items]);
+  const selected = items.find((i) => i.id === selectedId) ?? nextInterview;
+  useEffect(() => {
+    if (selectedId && !items.some((i) => i.id === selectedId) && !events.isLoading) {
+      setSelectedId(null);
+    }
+  }, [items, selectedId, events.isLoading]);
+
   return (
-    <div>
-      <PageHeader
-        eyebrow="Plan"
-        title="Calendar"
-        subtitle="Your interviews, interview preps, your own events and your Google Calendar, in one place."
-        actions={
+    <PageLayout
+      className="calendar-page"
+      eyebrow="Calendar"
+      title={<span aria-live="polite">{heading(view, anchor)}</span>}
+      actions={
+        <>
+          <IconButton
+            icon="chevronLeft"
+            label="Previous"
+            variant="ghost"
+            onClick={() => setAnchor((a) => move(view, a, -1))}
+          />
+          <Button size="sm" onClick={() => setAnchor(startOfDay(new Date()))}>
+            Today
+          </Button>
+          <IconButton
+            icon="chevronRight"
+            label="Next"
+            variant="ghost"
+            onClick={() => setAnchor((a) => move(view, a, 1))}
+          />
+          <SegmentedControl label="View" value={view} onChange={setView} options={VIEWS} />
           <Button
             variant="primary"
             icon="plus"
@@ -124,113 +161,93 @@ export function CalendarPage() {
           >
             Add event
           </Button>
-        }
-      />
-
-      <div className="calendar-layout">
-        <section aria-label="Calendar" className="col g4" style={{ minWidth: 0 }}>
-          <div className="row items-center justify-between g3 wrap">
-            <div className="row items-center g2">
-              <Button
-                size="sm"
-                variant="ghost"
-                icon="chevronLeft"
-                aria-label="Previous"
-                onClick={() => setAnchor((a) => move(view, a, -1))}
-              />
-              <Button size="sm" onClick={() => setAnchor(startOfDay(new Date()))}>
-                Today
-              </Button>
-              <Button
-                size="sm"
-                variant="ghost"
-                icon="chevronRight"
-                aria-label="Next"
-                onClick={() => setAnchor((a) => move(view, a, 1))}
-              />
-              <h2 className="t-h3" aria-live="polite">
-                {heading(view, anchor)}
-              </h2>
-            </div>
-            <SegmentedControl label="View" value={view} onChange={setView} options={VIEWS} />
-          </div>
-
-          {google?.error ? (
-            <Alert status="warning" title="Google Calendar could not be read">
-              {google.error}
-            </Alert>
-          ) : null}
-
-          {events.isLoading ? (
-            <Spinner label="Loading your calendar" />
-          ) : events.error ? (
-            <Alert
-              status="error"
-              title="Your calendar did not load"
-              actions={
-                <Button size="sm" onClick={() => void events.refetch()}>
-                  Try again
-                </Button>
-              }
-            >
-              {describeError(events.error)}
-            </Alert>
-          ) : view === 'month' ? (
-            <MonthView
-              anchor={anchor}
-              byDay={byDay}
-              onOpen={setOpen}
-              onAdd={(day) => setEditing({ item: null, day })}
-            />
-          ) : view === 'week' ? (
-            <WeekView from={from} byDay={byDay} onOpen={setOpen} />
-          ) : (
-            <AgendaView from={from} byDay={byDay} onOpen={setOpen} />
-          )}
-        </section>
-
-        <aside className="col g4" aria-label="Calendar settings">
+        </>
+      }
+      sideWidth="minmax(280px, 340px)"
+      mainWidth="minmax(0, 1fr)"
+      side={
+        <>
+          <EventPanel
+            item={selected}
+            picked={selectedId !== null}
+            onEdit={(item) => setEditing({ item, day: new Date(item.startsAt) })}
+            onClose={() => setSelectedId(null)}
+          />
           <GoogleCalendarCard />
-          <Legend />
-        </aside>
-      </div>
-
-      {open ? (
-        <ItemDialog
-          item={open}
-          onClose={() => setOpen(null)}
-          onEdit={() => {
-            setEditing({ item: open, day: new Date(open.startsAt) });
-            setOpen(null);
-          }}
-        />
+        </>
+      }
+    >
+      <Legend />
+      {google?.error ? (
+        <Alert status="warning" title="Google Calendar could not be read">
+          {google.error}
+        </Alert>
       ) : null}
+
+      {events.isLoading ? (
+        <Spinner label="Loading your calendar" />
+      ) : events.error ? (
+        <Alert
+          status="error"
+          title="Your calendar did not load"
+          actions={
+            <Button size="sm" onClick={() => void events.refetch()}>
+              Try again
+            </Button>
+          }
+        >
+          {describeError(events.error)}
+        </Alert>
+      ) : view === 'month' ? (
+        <MonthView
+          anchor={anchor}
+          byDay={byDay}
+          onOpen={(i) => setSelectedId(i.id)}
+          onAdd={(day) => setEditing({ item: null, day })}
+        />
+      ) : view === 'week' ? (
+        <WeekGrid
+          from={from}
+          items={items}
+          byDay={byDay}
+          selectedId={selected?.id ?? null}
+          onOpen={(i) => setSelectedId(i.id)}
+        />
+      ) : (
+        <AgendaView from={from} byDay={byDay} onOpen={(i) => setSelectedId(i.id)} />
+      )}
+
       {editing ? (
         <EventDialog item={editing.item} day={editing.day} onClose={() => setEditing(null)} />
       ) : null}
-    </div>
+    </PageLayout>
   );
 }
 
 function Legend() {
   return (
-    <div className="card col g2" aria-label="Colours">
-      {(['INTERVIEW', 'EVENT', 'GOOGLE'] as const).map((source) => (
-        <div key={source} className="row items-center g2 t-small">
-          <span className={`calendar-dot calendar-${source.toLowerCase()}`} aria-hidden />
-          {source === 'INTERVIEW' ? 'Interviews and preps' : SOURCE_LABEL[source]}
-        </div>
+    <div className="calendar-legend" aria-label="Colours">
+      {(
+        [
+          ['interview', 'Interviews'],
+          ['event', 'Your events'],
+          ['google', 'Google Calendar'],
+        ] as const
+      ).map(([tone, label]) => (
+        <span key={tone} className="row items-center g2">
+          <span className={`calendar-dot calendar-${tone}`} aria-hidden />
+          {label}
+        </span>
       ))}
     </div>
   );
 }
 
 function Chip({ item, onOpen }: { item: CalendarItem; onOpen: (item: CalendarItem) => void }) {
-  const source = item.source === 'PREP' ? 'interview' : item.source.toLowerCase();
   return (
     <button
       type="button"
-      className={`calendar-chip calendar-${source}`}
+      className={`calendar-chip calendar-${itemTone(item)}`}
       onClick={() => onOpen(item)}
       title={`${timeLabel(item)} · ${item.title}`}
     >
@@ -298,42 +315,106 @@ function MonthView({
   );
 }
 
-function WeekView({
+/** One hour's height in the week grid, in pixels. */
+const HOUR_PX = 48;
+
+function WeekGrid({
   from,
+  items,
   byDay,
+  selectedId,
   onOpen,
 }: {
   from: Date;
+  items: CalendarItem[];
   byDay: Map<string, CalendarItem[]>;
+  selectedId: string | null;
   onOpen: (item: CalendarItem) => void;
 }) {
   const today = dayKey(new Date());
+  const days = Array.from({ length: 7 }, (_, i) => addDays(from, i));
+  const { start, end } = hourRange(items);
+  const hours = Array.from({ length: end - start }, (_, i) => start + i);
+  const allDay = days.map((d) => (byDay.get(dayKey(d)) ?? []).filter((i) => i.allDay));
+  const style = { '--hour-px': `${HOUR_PX}px`, '--hours': end - start } as CSSProperties;
   return (
-    <div className="calendar-week">
-      {Array.from({ length: 7 }, (_, i) => addDays(from, i)).map((day) => {
-        const key = dayKey(day);
-        const items = byDay.get(key) ?? [];
-        return (
-          <section
-            key={key}
-            className={`calendar-week-day card${key === today ? ' today' : ''}`}
-            aria-label={day.toLocaleDateString()}
-          >
-            <div className="t-h4 mb2">
-              {day.toLocaleDateString(undefined, { weekday: 'short', day: 'numeric' })}
+    <div className="calendar-grid" style={style} role="grid" aria-label="Week">
+      <div className="calendar-grid-head" role="row">
+        <span />
+        {days.map((day) => {
+          const key = dayKey(day);
+          return (
+            <span
+              key={key}
+              role="columnheader"
+              className={`calendar-grid-day${key === today ? ' is-today' : ''}`}
+              aria-current={key === today ? 'date' : undefined}
+            >
+              {day.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric' })}
+              {key === today ? ' · today' : ''}
+            </span>
+          );
+        })}
+      </div>
+      {allDay.some((list) => list.length > 0) ? (
+        <div className="calendar-grid-allday" role="row">
+          <span className="calendar-grid-hour">All day</span>
+          {allDay.map((list, i) => (
+            <div key={i} className="col g1" role="gridcell">
+              {list.map((item) => (
+                <Chip key={item.id} item={item} onOpen={onOpen} />
+              ))}
             </div>
-            {items.length === 0 ? (
-              <div className="t-caption">Free</div>
-            ) : (
-              <div className="col g1">
-                {items.map((item) => (
-                  <Chip key={item.id} item={item} onOpen={onOpen} />
-                ))}
-              </div>
-            )}
-          </section>
-        );
-      })}
+          ))}
+        </div>
+      ) : null}
+      <div className="calendar-grid-body" role="row">
+        <div className="calendar-grid-hours" aria-hidden>
+          {hours.map((h) => (
+            <span key={h} className="calendar-grid-hour">
+              {String(h).padStart(2, '0')}:00
+            </span>
+          ))}
+        </div>
+        {days.map((day) => {
+          const key = dayKey(day);
+          return (
+            <div
+              key={key}
+              role="gridcell"
+              aria-label={day.toLocaleDateString('en-GB', {
+                weekday: 'long',
+                day: 'numeric',
+                month: 'long',
+              })}
+              className={`calendar-grid-col${key === today ? ' is-today' : ''}`}
+            >
+              {layoutDay(byDay.get(key) ?? [], start).map((p) => (
+                <button
+                  key={p.item.id}
+                  type="button"
+                  className={`calendar-block calendar-${itemTone(p.item)}${p.item.id === selectedId ? ' is-selected' : ''}`}
+                  style={{
+                    top: `${(p.top / 60) * HOUR_PX}px`,
+                    height: `${(p.height / 60) * HOUR_PX - 4}px`,
+                    left: `calc(${(p.lane / p.lanes) * 100}% + 2px)`,
+                    width: `calc(${100 / p.lanes}% - 4px)`,
+                  }}
+                  aria-pressed={p.item.id === selectedId}
+                  onClick={() => onOpen(p.item)}
+                >
+                  <strong className="calendar-block-title">
+                    {timeLabel(p.item)} {p.item.title}
+                  </strong>
+                  {p.item.location ? (
+                    <span className="calendar-block-meta">{p.item.location}</span>
+                  ) : null}
+                </button>
+              ))}
+            </div>
+          );
+        })}
+      </div>
     </div>
   );
 }
@@ -384,104 +465,125 @@ function AgendaView({
   );
 }
 
-function ItemDialog({
+/** The selected event in the side panel: its details and where it leads. */
+function EventPanel({
   item,
-  onClose,
+  picked,
   onEdit,
+  onClose,
 }: {
-  item: CalendarItem;
+  item: CalendarItem | null;
+  picked: boolean;
+  onEdit: (item: CalendarItem) => void;
   onClose: () => void;
-  onEdit: () => void;
 }) {
+  const navigate = useLearnNavigate();
   const remove = useDeleteCalendarEvent();
   const [confirm, setConfirm] = useState(false);
+  if (!item) {
+    return (
+      <SidePanel title="Pick an event" tone="dashed" labelledBy="event-h">
+        <div className="t-small text-secondary">
+          Its details show here: when, where, and the interview workspace it belongs to.
+        </div>
+      </SidePanel>
+    );
+  }
   const when = item.allDay
-    ? new Date(item.startsAt).toLocaleDateString(undefined, {
+    ? new Date(item.startsAt).toLocaleDateString('en-GB', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
         timeZone: 'UTC',
       })
-    : new Date(item.startsAt).toLocaleString(undefined, {
+    : new Date(item.startsAt).toLocaleString('en-GB', {
         weekday: 'long',
         day: 'numeric',
         month: 'long',
         hour: '2-digit',
         minute: '2-digit',
       });
-
+  const interview = isInterview(item);
   return (
-    <Dialog
-      open
-      onOpenChange={(o) => (o ? null : onClose())}
+    <SidePanel
+      tone={interview ? 'focus' : 'default'}
+      eyebrow={picked ? SOURCE_LABEL[item.source] : `Next interview · ${SOURCE_LABEL[item.source]}`}
+      eyebrowTone={interview ? 'needs-you' : 'muted'}
       title={item.title}
-      description={when}
-      footer={
-        <>
-          {item.source !== 'GOOGLE' && !item.inGoogle ? (
-            <a
-              className="btn btn-sm"
-              href={googleCalendarUrl(item)}
-              target="_blank"
-              rel="noreferrer"
-            >
-              <Icon name="externalLink" size={14} /> Add to Google Calendar
-            </a>
-          ) : null}
-          {item.eventId ? (
-            <>
-              <Button size="sm" icon="pencil" onClick={onEdit}>
-                Edit
-              </Button>
-              <Button size="sm" variant="danger" icon="trash" onClick={() => setConfirm(true)}>
-                Delete
-              </Button>
-            </>
-          ) : null}
-        </>
+      labelledBy="event-h"
+      action={
+        picked ? <IconButton icon="x" label="Close" variant="ghost" onClick={onClose} /> : null
       }
     >
-      <div className="col g3">
-        <div className="row g2 wrap">
-          <Badge variant={SOURCE_BADGE[item.source]}>{SOURCE_LABEL[item.source]}</Badge>
-          {item.kind && item.kind !== 'EVENT' ? (
-            <Badge>{item.kind === 'FOLLOW_UP' ? 'Follow-up' : 'Reminder'}</Badge>
-          ) : null}
-          {item.mode ? <Badge>{item.mode.toLowerCase()}</Badge> : null}
+      <div className="t-small">{when}</div>
+      <div className="row g2 wrap">
+        {item.kind && item.kind !== 'EVENT' ? (
+          <Badge>{item.kind === 'FOLLOW_UP' ? 'Follow-up' : 'Reminder'}</Badge>
+        ) : null}
+        {item.mode ? <Badge>{item.mode.toLowerCase()}</Badge> : null}
+        {item.round ? <Badge variant={SOURCE_BADGE[item.source]}>{item.round}</Badge> : null}
+      </div>
+      {item.role && item.company ? (
+        <div className="t-small">
+          {item.role} at {item.company}
         </div>
-        {item.role && item.company ? (
-          <div className="t-small">
-            {item.role} at {item.company}
-          </div>
-        ) : null}
-        {item.contact ? <div className="t-small">With {item.contact}</div> : null}
-        {item.location ? (
-          <div className="t-small row items-center g1">
-            <Icon name="mapPin" size={12} /> {item.location}
-          </div>
-        ) : null}
-        {item.notes ? <div className="t-small calendar-notes">{item.notes}</div> : null}
-        {item.remindMinutesBefore !== null ? (
-          <div className="t-caption row items-center g1">
-            <Icon name="bell" size={12} /> Reminder {reminderText(item.remindMinutesBefore)}
-          </div>
-        ) : null}
-        <div className="row g3 wrap">
-          {item.applicationId ? (
-            <LearnLink to={learnPaths.application(item.applicationId)} className="text-primary-c">
-              Open the application
-            </LearnLink>
-          ) : null}
-          {item.prepId ? (
-            <LearnLink to={learnPaths.interviewPrep(item.prepId)} className="text-primary-c">
-              Open the interview prep
-            </LearnLink>
-          ) : item.source === 'INTERVIEW' ? (
-            <LearnLink to={learnPaths.interviewPrepNew} className="text-primary-c">
-              Prepare for this interview
-            </LearnLink>
-          ) : null}
+      ) : null}
+      {item.contact ? <div className="t-small">With {item.contact}</div> : null}
+      {item.location ? (
+        <div className="t-small row items-center g1">
+          <Icon name="mapPin" size={12} /> {item.location}
         </div>
+      ) : null}
+      {item.notes ? <div className="t-small calendar-notes">{item.notes}</div> : null}
+      {item.remindMinutesBefore !== null ? (
+        <div className="t-caption row items-center g1">
+          <Icon name="bell" size={12} /> Reminder {reminderText(item.remindMinutesBefore)}
+        </div>
+      ) : null}
+      <div className="row g2 wrap">
+        {item.prepId ? (
+          <Button
+            size="sm"
+            variant="primary"
+            onClick={() => navigate(learnPaths.interviewPrep(item.prepId!))}
+          >
+            Open the workspace
+          </Button>
+        ) : item.source === 'INTERVIEW' ? (
+          <Button size="sm" variant="primary" onClick={() => navigate(learnPaths.interviewPrepNew)}>
+            Make a workspace for it
+          </Button>
+        ) : null}
+        {item.applicationId ? (
+          <LearnLink
+            to={learnPaths.application(item.applicationId)}
+            className="btn btn-sm btn-ghost"
+          >
+            Open the application
+          </LearnLink>
+        ) : null}
+      </div>
+      <div className="row g2 wrap">
+        {item.source !== 'GOOGLE' && !item.inGoogle ? (
+          <a className="btn btn-sm" href={googleCalendarUrl(item)} target="_blank" rel="noreferrer">
+            <Icon name="externalLink" size={14} /> Add to Google Calendar
+          </a>
+        ) : null}
+        {item.eventId ? (
+          <>
+            <Button size="sm" icon="pencil" onClick={() => onEdit(item)}>
+              Edit
+            </Button>
+            <Button size="sm" variant="danger" icon="trash" onClick={() => setConfirm(true)}>
+              Delete
+            </Button>
+          </>
+        ) : null}
+        {item.source === 'GOOGLE' ? (
+          <span className="t-caption text-secondary">
+            From Google Calendar: shown, never edited.
+          </span>
+        ) : null}
       </div>
       <ConfirmDialog
         open={confirm}
@@ -499,7 +601,7 @@ function ItemDialog({
           })
         }
       />
-    </Dialog>
+    </SidePanel>
   );
 }
 

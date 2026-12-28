@@ -7,6 +7,7 @@ import {
 } from '@offerpath/hunt';
 import {
   CalendarPage,
+  DesktopWaitingPanel,
   ChallengeWorkspace,
   ExerciseWorkspace,
   InterviewGuide,
@@ -18,7 +19,6 @@ import {
   LearnPathPage,
   LearnPluginsPage,
   LearnStepPage,
-  LearnTrackPage,
   LivePracticeSession,
   PRACTICE_REDIRECTS,
   PracticeCallPage,
@@ -30,7 +30,7 @@ import {
   PracticeRoomList,
   PracticeRoomPage,
   PrepCreate,
-  PrepDetail,
+  InterviewWorkspace,
   ProjectWorkspace,
   ReviewPage,
   TodayPage,
@@ -131,20 +131,59 @@ const desktopOnly = (path: string) =>
  * practice room's route (`/practice-room`).
  */
 function PracticeHubRoute() {
-  const search = useSearch({ strict: false }) as { prepId?: unknown; with?: unknown };
+  const search = useSearch({ strict: false }) as {
+    prepId?: unknown;
+    with?: unknown;
+    minutes?: unknown;
+  };
   const router = useRouter();
   const practiceRoom = '/practice-room' in (router.routesByPath as Record<string, unknown>);
   return (
     <PracticeHub
       initialPrepId={typeof search.prepId === 'string' ? search.prepId : null}
       initialWith={typeof search.with === 'string' ? search.with : null}
+      initialMinutes={
+        typeof search.minutes === 'string' || typeof search.minutes === 'number'
+          ? search.minutes
+          : null
+      }
       practiceRoom={practiceRoom}
     />
   );
 }
 
+/** One interview's workspace, on the tab its address names (`/interview/:id/:tab`). */
+function WorkspaceRoute() {
+  const { prepId, tab } = useParams({ strict: false }) as { prepId?: string; tab?: string };
+  const router = useRouter();
+  const practiceRoom = '/practice-room' in (router.routesByPath as Record<string, unknown>);
+  return (
+    <InterviewWorkspace
+      key={prepId}
+      prepId={prepId ?? ''}
+      tab={tab ?? null}
+      practiceRoom={practiceRoom}
+    />
+  );
+}
+
+/** The old prep page's address: the interview's workspace now (keeping the query). */
+const oldPrepPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/interview-prep/$prepId',
+  beforeLoad: ({ params, search }) => {
+    throw redirect({
+      to: '/interview/$prepId',
+      params: { prepId: (params as { prepId: string }).prepId },
+      search: search as never,
+      replace: true,
+    });
+  },
+});
+
 const routeTree = rootRoute.addChildren([
-  page('/', () => <TodayPage />),
+  // Today with what waits for the desktop beside Start my day (change 8).
+  page('/', () => <TodayPage side={<DesktopWaitingPanel />} />),
   // The learning side: the same @offerpath/learn pages as the desktop.
   page('/calendar', CalendarPage),
   // Roadmap merged into Path (docs/surfaces.md).
@@ -155,10 +194,18 @@ const routeTree = rootRoute.addChildren([
   page('/learn/path', LearnPathPage),
   // Learn's progress is part of the one Progress page.
   renamed('/learn/progress'),
-  page(
-    '/learn/track/$prepId',
-    withParam('prepId', (id) => <LearnTrackPage key={id} prepId={id} />),
-  ),
+  // An interview's Learn track is the workspace's Learn first tab.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/track/$prepId',
+    beforeLoad: ({ params }) => {
+      throw redirect({
+        to: '/interview/$prepId/$tab',
+        params: { prepId: (params as { prepId: string }).prepId, tab: 'learn' },
+        replace: true,
+      });
+    },
+  }),
   page(
     '/learn/$pluginId',
     withParam('pluginId', (id) => <LearnPluginPage key={id} pluginId={id} />),
@@ -198,10 +245,10 @@ const routeTree = rootRoute.addChildren([
   ),
   page('/interview-prep', InterviewPrepList),
   page('/interview-prep/new', PrepCreate),
-  page(
-    '/interview-prep/$prepId',
-    withParam('prepId', (id) => <PrepDetail key={id} prepId={id} />),
-  ),
+  oldPrepPage,
+  // One real interview's workspace (docs/interview-prep.md).
+  page('/interview/$prepId', WorkspaceRoute),
+  page('/interview/$prepId/$tab', WorkspaceRoute),
   // A prep's mock interview, by the interview's id (the phone's linkPage 'mock-interview').
   page(
     '/mock-interview/$interviewId',
@@ -243,7 +290,9 @@ const routeTree = rootRoute.addChildren([
   page('/applications', ApplicationsPage),
   page(
     '/applications/$applicationId',
-    withParam('applicationId', (id) => <ApplicationReviewPage key={id} applicationId={id} />),
+    withParam('applicationId', (id) => (
+      <ApplicationReviewPage key={id} applicationId={id} surface="web" />
+    )),
   ),
   // Hunt → Company scan (docs/company-scan.md): results synced, actions ask the desktop.
   page('/company-scan', CompanyScanWebRoute),

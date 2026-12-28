@@ -2,8 +2,8 @@ import {
   Badge,
   BulletList,
   Button,
-  PageHeader,
-  Panel,
+  PageLayout,
+  SidePanel,
   Switch,
   Tag,
   type BadgeVariant,
@@ -58,18 +58,10 @@ export function JobSitesPage() {
   const update = (platform: string) =>
     confirmed ? sync.mutate({ platform }) : setPicker({ open: true, platform });
 
-  return (
-    <div>
-      <PageHeader
-        eyebrow="Hunt"
-        title="Job sites"
-        subtitle="Fill in your own LinkedIn, Naukri, Indeed and Wellfound profiles from this app, so applications don't stop to ask for details and every site says the same thing."
-      />
-      <ErrorBanner error={sync.error ?? platforms.error ?? plan.error} />
-
-      {platforms.data ? <AutoUpdatePanel views={platforms.data} busy={busy} /> : null}
-
-      <Panel
+  const side = (
+    <>
+      <SidePanel
+        eyebrow="Your projects"
         title="Projects on your profiles"
         action={
           <Button
@@ -101,12 +93,26 @@ export function JobSitesPage() {
             update a profile, and you decide before anything is published.
           </p>
         )}
-      </Panel>
+      </SidePanel>
+      {platforms.data ? <AutoUpdatePanel views={platforms.data} busy={busy} /> : null}
+    </>
+  );
+
+  return (
+    <PageLayout
+      eyebrow="Hunt"
+      title="Job sites"
+      subtitle="Fill in your own LinkedIn, Naukri, Indeed and Wellfound profiles from this app, so applications don't stop to ask for details and every site says the same thing."
+      side={side}
+      mainWidth="minmax(0, 2.2fr)"
+      sideWidth="minmax(280px, 1fr)"
+    >
+      <ErrorBanner error={sync.error ?? platforms.error ?? plan.error} />
 
       {platforms.isLoading ? (
         <Loading label="Loading job-site profiles" />
       ) : (
-        <div className="grid grid-halves g4 mt4">
+        <div className="grid grid-halves g4">
           {platforms.data?.map((view) => (
             <PlatformCard
               key={view.profile.id}
@@ -128,7 +134,7 @@ export function JobSitesPage() {
           if (platform) sync.mutate({ platform });
         }}
       />
-    </div>
+    </PageLayout>
   );
 }
 
@@ -185,11 +191,14 @@ function PlatformCard({
     (q) => q.required && !(answers[q.id] ?? '').trim(),
   );
 
+  const needsYou = profile.status === 'NEEDS_INPUT' || profile.status === 'MANUAL_ACTION_REQUIRED';
+
   return (
-    <Panel>
+    <SidePanel tone={needsYou ? 'focus' : 'default'}>
       <div className="col g3">
         <div className="row justify-between items-start g3">
           <div>
+            {needsYou ? <div className="t-eyebrow text-needs-you">Needs you</div> : null}
             <h3 className="t-h3">{profile.platform}</h3>
             <div className="t-caption">
               {profile.lastSyncedAt
@@ -316,6 +325,6 @@ function PlatformCard({
           </div>
         </div>
       </div>
-    </Panel>
+    </SidePanel>
   );
 }

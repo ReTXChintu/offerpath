@@ -401,6 +401,11 @@ export interface Application {
   appliedAt: string | null;
   failureReason: string | null;
   evidence: string | null;
+  /**
+   * The receipt: a screenshot of the page that showed the confirmation, on
+   * the desktop (`read_receipt_image` shows it). Absent before the run sent it.
+   */
+  evidenceScreenshot?: string | null;
   claudeSessionId: string | null;
   runId: string | null;
   manualCompleted: boolean;
@@ -578,6 +583,12 @@ export interface AgentStatus {
   paused: boolean;
   /** Tasks waiting for the agent to be free. */
   queued: number;
+  /**
+   * Auto-apply's rules as the desktop has them (read-only on the web and the
+   * phone; only the desktop's settings screen changes them). Absent from
+   * older desktops.
+   */
+  autoApply?: { on: boolean; minScore: number; dailyCap: number };
 }
 
 /** One unit of agent work, as the start commands take it. */

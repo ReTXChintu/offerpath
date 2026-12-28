@@ -13,7 +13,7 @@ The old Learn's pages are gone (2026-12-29, the redesign): `/learn-classic`, `/l
 | A step | `/learn/:pluginId/:lessonId/:stepId` | Full width: the lesson list, the step (idea, "Say this in the interview", task, help) and the editor with live checks |
 | Plugins | `/learn/plugins` | The library: install, update and remove, "Works offline" and "Desktop helper" badges, download sizes, a details panel |
 | Path | `/learn/path` | One path across your plugins, built from a goal (your next interview's skills, or skills you pick), by interview (each upcoming interview's track), or plugin by plugin. The old Roadmap is merged here |
-| A Learn track | `/learn/track/:prepId` | An interview's "Learn first" as Learn lessons, with its progress and what it adds to the interview's readiness |
+| A Learn track | `/interview/:prepId/learn` | An interview's "Learn first" as Learn lessons, with its progress and what it adds to the interview's readiness: the workspace's Learn first tab (`/learn/track/:prepId` redirects there) |
 | Review | `/review` | One queue for every mistake: lesson steps, prep answers, mock interviews, explain it back, practice and the old Recall cards |
 | Progress | `/progress` | One page (Learn's progress and the old Progress merged): totals, each interview's readiness, readiness by the goal's skills, weak spots, the last 5 weeks, a table per plugin, then the hunt's funnel |
 
@@ -35,10 +35,10 @@ The old Learn's pages are gone (2026-12-29, the redesign): `/learn-classic`, `/l
 | Source | Made when | The card | Retry |
 |---|---|---|---|
 | `plugin` | A pass that was hard (red runs, a hint or AI rung, the solution), an update, a low explain-back | The step; for a low explain-back also what was missed | Opens the step: passing it moves the card (no self-grade) |
-| `prep` | A prep practice answer scored under 6/10 (`InterviewPrepService.answer`) | The question, the stronger answer (or the key points), what you said, what you missed | The prep; a later good answer (6+) to a due card counts as reviewing it |
-| `mock` | A mock interview's report: each answer scored under 6/10 (`MockInterviewService.writeReport`) | The question, the stronger answer, a summary of your answer, "could be better" | The mock report |
+| `prep` | A prep practice answer scored under 6/10 (`InterviewPrepService.answer` → `WeakAnswersService`) | The question, the stronger answer (or the key points), what you said, what you missed; the plugin lesson that teaches the topic, if one does | The workspace's Questions tab; a later good answer (6+) to a due card counts as reviewing it |
+| `mock` | A mock interview's report: each answer scored under 6/10 (`MockInterviewService.writeReport` → `WeakAnswersService`) | The question, the stronger answer, a summary of your answer, "could be better"; the teaching lesson, if any | The mock report |
 | `explain` | "Practise saying it" scored under 6/10 | The prompt, the stronger answer, your words, what to say too | The step |
-| `practice` | The Interviews side sends a weak practice answer (`POST /review/cards`, below) | What it sends | The `link` it sends |
+| `practice` | A practice call's or practice room's answer scored under 6/10 (`WeakAnswersService`), or any client's `POST /review/cards` (below) | The question, the stronger answer, your answer, what was missed; the teaching lesson, if any | The call's or room's review |
 | `recall` | The old Recall flashcards, moved once per account | The concept, one multiple-choice question copied onto the card, its explanation | – (the choice grades it) |
 
 - **Grading.** After "Show the answer" (say it out loud or in your head first), the user picks **Missed** (tomorrow), **Almost** or **Got it**; each button says when the card comes back (`gradePreview`). SM-2 grades 1, 3 and 5; four clean reviews in a row take a card out (`GRADUATE_AFTER`). A recall card with choices grades itself (right is Got it). Space shows the answer; 1, 2 and 3 grade.
@@ -47,7 +47,9 @@ The old Learn's pages are gone (2026-12-29, the redesign): `/learn-classic`, `/l
 - **The old Recall.** The first time the queue (or the old `/recall/*`) is read, every `ReviewSchedule` row of the account becomes a `recall` card with its SM-2 state (`ReviewQueueService.moveRecall`, marked by `UserPreferences.recallMovedAt`); a frozen schedule comes back due now. Later, a concept the classic exercises schedule again is moved the same way. `/recall/due` and `/recall/answer` stay for the phone's Recall tab until phase 8, reading and grading the recall cards; Recall no longer writes the separate schedule.
 - **The data** (migration `20261229500000_review_queue`): `review_items.source`, `card` (`ReviewCardContent`: title, prompt, answer, said, note, options, sourceLabel, prepId, link) and `prepId`. A plugin card has its plugin and `lessonId/stepId`; any other card has `@<source>` and its own id (`@prep` + the question, `@mock` + `interviewId:turnOrder`, `@explain` + `pluginId/lessonId/stepId`, `@recall` + the concept), so the same mistake is always one card. `GET /playgrounds/summary`'s `review` still lists plugin cards only (the routine and the phone use it).
 
-**For the Interviews side (practice answers).** Send a weak answer with `POST /review/cards`:
+**Interview answers: one path.** On the API, every graded interview answer (prep questions, mock reports, practice calls, practice rooms) goes through `WeakAnswersService.send` (`modules/interview-prep`), which calls `ReviewQueueService.add` for each answer under 6 and `reviewedAgain` for the others. There is no other path, so an answer is never two cards: one card per answer, refreshed when it is graded again. Where a plugin lesson teaches the topic, the card carries it as `card.lesson` (`{pluginId, lessonId, stepId, name}`), shown as "Practise it in Learn". (The earlier route, adding the plugin lesson's step itself to Review, is gone.)
+
+**Other clients.** A client can add a card with `POST /review/cards`:
 
 ```json
 {
@@ -74,9 +76,9 @@ The old Learn's pages are gone (2026-12-29, the redesign): `/learn-classic`, `/l
 - **Progress**: each lesson counts the same, a plugin lesson by its share of steps passed (`track.percent`); a lesson is done when every step passes (or the prep lesson is marked learned).
 - **Readiness** (the % beside each interview in the side menu, and on Progress): the practice questions (answered, weighted by score: `prepReadiness`) and the track count half each; with only one of them, that one (`trackReadiness`). Passing a step updates Learn's summary, so the track and the readiness move at once.
 - **Every lesson shows which interview it helps**: "Helps: Gravity interview" (gold background) on the step page's top bar and on each lesson of a plugin page (`HelpsChip`, `trackIndex`).
-- Where it shows: Learn home's Track card (the next interview), Path → "By interview", `/learn/track/:prepId`, Progress, and the interview's "Learn first".
+- Where it shows: the interview workspace's **Learn first** tab (`/interview/:id/learn`; `learnPaths.learnTrack(id)` and `/learn/track/:id` lead there), Learn home's Track card (the next interview), Path → "By interview", and Progress.
 
-**For the Interviews side (the workspace's "Learn first" tab).** The tab's content is `LearnTrackPanel` from `@offerpath/learn`:
+**The workspace's "Learn first" tab** (`features/interview-workspace/`) shows `LearnTrackPanel` (through `LearnFirst`, which passes the workspace's `initialOpenId` and `onPractise`):
 
 ```tsx
 import { LearnTrackPanel, useLearnTrack, interviewReadiness } from '@offerpath/learn';
@@ -86,11 +88,11 @@ const track = useLearnTrack(prep);                     // LearnTrack | null
 const readiness = interviewReadiness(prep, track);     // 0-100 | null
 ```
 
-It lists the plugin lessons (Start, Continue or Open; "Add <plugin>" when not installed), the prep's own lessons grouped by area (opened in place; "Read the lesson" from a practice section opens one through the `offerpath:open-lesson` event, as before), the readiness and "List again". `useInterviewReadiness()` gives every upcoming interview's readiness by prep id; `LearnTrackPage` is the full page. The prep page's `LearnFirst` renders the panel today. For other clients (the phone): `GET /playgrounds/tracks` (every upcoming interview, soonest first) and `GET /playgrounds/tracks/:prepId` give the same `LearnTrack` from the server.
+It lists the plugin lessons (Start, Continue or Open; "Add <plugin>" when not installed), the prep's own lessons grouped by area (opened in place; "Read the lesson" from a practice section opens one through the `offerpath:open-lesson` event, as before), the readiness and "List again". **One readiness formula** everywhere: the side menu (`useInterviewReadiness()`, by prep id), the workspace header and Overview (`useReadiness(prep)`) and Today's next interview all use `interviewReadiness(prep, track)`. `LearnTrackPage` is a standalone page, kept for embedding elsewhere. For other clients (the phone): `GET /playgrounds/tracks` (every upcoming interview, soonest first) and `GET /playgrounds/tracks/:prepId` give the same `LearnTrack` from the server.
 
 ### On the phone
 
-The phone's Learn tab starts with the new Learn and its Review (plan phase 7; `apps/mobile/lib/learn/play/`), dark by default like the desktop. The old Routine, Recall and Read tabs come last until phase 8.
+The phone's **Study** tab (the redesign, 2026-12-28; `apps/mobile/lib/learn/study_screen.dart`, pages in `apps/mobile/lib/learn/play/`) holds the new Learn: Review cards and Explain it back side by side (it picks an idea from the review cards, the routine, or the step before a plugin's next one: `lib/logic/study.dart`), today's mission, Keep reading, the track for the next interview, the plugins' interview questions and the plugins. It is dark by default like the desktop. The old Routine, Recall and Read tabs are gone from the phone; interview prep and practice moved to the Interviews tab. Today's **Start my day** plays Review and a short lesson from the same `GET /playgrounds/today`.
 
 - **Today's Learn card**: minutes against the goal, the streak with its free day, the next interview, and the routine from `GET /playgrounds/today` (the same order as the desktop's, the daily mission first: read and predicted here, passed on the desktop or the web app). Then Continue, the review count, the installed plugins and Progress (totals, streak, first tries, readiness for the next interview, the last five weeks, each plugin).
 - **Steps**: reading steps are read and marked done (PASS); a plugin's predict steps are answered (PASS when right). Code steps are **read and predicted**, because the checks run on the desktop: "Which line is wrong?" when the starter is a full attempt one line away from the solution, and "Which line fills the gap?" (the solution with its key line blanked out, among lines from the plugin's other solutions). Both are made when the plugins are built (`packages/playgrounds/src/phone.ts`), with no runner and no AI. A code step is passed only on the desktop.

@@ -125,7 +125,10 @@ function retryOf(link: NonNullable<ReviewCardView['card']>['link']): ShownCard['
         label: 'Open the lesson',
       };
     case 'prep-question':
-      return { path: learnPaths.interviewPrep(link.prepId), label: 'Answer it in the prep' };
+      return {
+        path: learnPaths.interviewPrep(link.prepId, 'questions'),
+        label: 'Answer it again in the interview',
+      };
     case 'mock':
       return { path: learnPaths.mockInterview(link.interviewId), label: 'Open the mock report' };
     case 'path':

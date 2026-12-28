@@ -86,6 +86,42 @@ pub struct ClaudeResponse {
     /// action worked after that: nothing was done in the browser.
     #[serde(default)]
     pub chrome_disconnected: bool,
+    /// The last picture of the page a Claude in Chrome tool returned (its
+    /// screenshot), kept for an application's receipt. Never serialized.
+    #[serde(skip)]
+    pub screenshot: Option<Screenshot>,
+}
+
+/// A screenshot as Claude in Chrome returned it: an image type and its
+/// base64 bytes.
+#[derive(Debug, Clone, PartialEq)]
+pub struct Screenshot {
+    pub media_type: String,
+    pub data: String,
+}
+
+/// The image a tool result carries, if any (`{"type":"image","source":
+/// {"type":"base64","media_type":…,"data":…}}`).
+fn tool_result_image(block: &Value) -> Option<Screenshot> {
+    let items = block.get("content")?.as_array()?;
+    items.iter().rev().find_map(|item| {
+        if item.get("type").and_then(|t| t.as_str()) != Some("image") {
+            return None;
+        }
+        let source = item.get("source")?;
+        if source.get("type").and_then(|t| t.as_str()) != Some("base64") {
+            return None;
+        }
+        let data = source.get("data")?.as_str()?.trim();
+        let media_type = source
+            .get("media_type")
+            .and_then(|m| m.as_str())
+            .unwrap_or("image/png");
+        (!data.is_empty() && media_type.starts_with("image/")).then(|| Screenshot {
+            media_type: media_type.to_string(),
+            data: data.to_string(),
+        })
+    })
 }
 
 /// Live events surfaced while Claude works, shown in the Agent Activity feed.
@@ -115,6 +151,8 @@ pub struct StreamParser {
     /// Ids of Claude in Chrome tool calls that act on a tab.
     chrome_calls: std::collections::HashSet<String>,
     chrome_disconnected: bool,
+    /// The latest screenshot a Claude in Chrome tool returned.
+    screenshot: Option<Screenshot>,
 }
 
 /// What Claude in Chrome answers when its extension isn't connected.
@@ -134,6 +172,7 @@ impl StreamParser {
             last_text: String::new(),
             chrome_calls: Default::default(),
             chrome_disconnected: false,
+            screenshot: None,
         }
     }
 
@@ -225,6 +264,11 @@ impl StreamParser {
                                 // It connected after all.
                                 self.chrome_disconnected = false;
                             }
+                            if chrome_call && !is_error {
+                                if let Some(shot) = tool_result_image(block) {
+                                    self.screenshot = Some(shot);
+                                }
+                            }
                             events.push(ClaudeEvent::ToolResult {
                                 ok: !is_error,
                                 summary: crate::util::truncate(&text, 160),
@@ -259,6 +303,7 @@ impl StreamParser {
                 is_error: true,
                 text: self.last_text,
                 chrome_disconnected: self.chrome_disconnected,
+                screenshot: self.screenshot,
                 ..Default::default()
             };
         };
@@ -312,6 +357,7 @@ impl StreamParser {
             raw_log_path: None,
             duration_ms: r.get("duration_ms").and_then(|n| n.as_u64()).unwrap_or(0),
             chrome_disconnected: self.chrome_disconnected,
+            screenshot: self.screenshot,
         }
     }
 }
@@ -439,6 +485,23 @@ mod tests {
         ]);
         assert!(!resp.chrome_disconnected);
         assert!(!chrome_stream(&[]).chrome_disconnected);
+    }
+
+    #[test]
+    fn keeps_the_last_chrome_screenshot() {
+        let r = chrome_stream(&[
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s1","name":"mcp__claude-in-chrome__computer","input":{"action":"screenshot"}}]}}"#,
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s1","content":[{"type":"text","text":"Took a screenshot"},{"type":"image","source":{"type":"base64","media_type":"image/jpeg","data":"AAAA"}}]}]}}"#,
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"s2","name":"mcp__claude-in-chrome__computer","input":{"action":"screenshot"}}]}}"#,
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"s2","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"BBBB"}}]}]}}"#,
+            // Another tool's picture is not the page's.
+            r#"{"type":"assistant","message":{"content":[{"type":"tool_use","id":"r1","name":"Read","input":{"file_path":"x.png"}}]}}"#,
+            r#"{"type":"user","message":{"content":[{"type":"tool_result","tool_use_id":"r1","content":[{"type":"image","source":{"type":"base64","media_type":"image/png","data":"CCCC"}}]}]}}"#,
+            r#"{"type":"result","subtype":"success","is_error":false,"result":"done"}"#,
+        ]);
+        let shot = r.screenshot.expect("a screenshot");
+        assert_eq!(shot.media_type, "image/png");
+        assert_eq!(shot.data, "BBBB");
     }
 
     #[test]

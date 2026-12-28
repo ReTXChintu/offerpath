@@ -193,33 +193,56 @@ Stages only move forward. After 30 answers the interview closes regardless.
 
 ## The Practice hub
 
-**Learn → Interview practice** (`/interview-practice` on the desktop and the
-web) is the one place to practise an interview; **Practise** on a ready prep
-(and on Today's upcoming preps) opens it with that prep chosen. It replaced
-the separate Live practice and Practice call entries and the prep's "Start
-mock interview", "Practise live with a partner" and "Practise on a call".
+**Interviews → Practice** (`/interviews/practice` on the desktop and the web;
+`/interview-practice` redirects) is the one place to practise speaking. An
+interview's workspace has the same start on its **Practice** tab, with the
+interview fixed. Two questions, then talk:
 
-- An optional **prep picker** at the top. The choice goes into whichever mode
-  starts (the AI interviewer needs one; the partner modes don't).
-- Two big choices, each with one line on what it does and what it needs:
-  - **With Offerpath AI**: the voice mock interview below, with its setup.
-  - **With a partner**, which offers:
-    - **Monitor a WhatsApp or Teams call**: practice call's own setup
-      (`docs/practice-call.md`, Windows desktop only, its hard rule
-      unchanged: feedback only after the user's own answer);
-    - **Send a call link from Offerpath**: the practice room, built on
-      another branch. Until this app has a `/practice-room` route it shows
-      "Coming in the next update"; the route wrappers switch it on by
-      themselves once the route exists (`router.routesByPath`);
-    - **In the same room (phone on the table)**: live practice's voice card
-      and new session (`docs/live-practice.md`), smaller.
-- **Past practice**: every mock interview (voice or typed), practice call and
-  live-practice session in one list, newest first, with its type, date and
-  score (out of 10; live practice has none).
-- The address keeps the state: `?prepId=` and `?with=ai|partner|call|link|room`.
-  The old `/live-practice` and `/practice-call` addresses redirect to the hub
-  with `with=room` and `with=call` (and their `prepId`). A session, a call,
-  "Your voice" and a mock interview keep their own addresses.
+1. **Who asks the questions?** Four cards, each saying what it needs:
+   - **Offerpath AI**: the voice mock interview below, with the camera.
+   - **A WhatsApp or Teams call**: practice call (`docs/practice-call.md`,
+     Windows desktop only); its hard rule is unchanged: feedback only after
+     your own answer.
+   - **A friend, by link**: the practice room (`docs/practice-room.md`). It
+     is disabled with "Needs the HTTPS address" while the server has no
+     `PRACTICE_ROOM_PUBLIC_URL` (`GET /practice-rooms/ready` → `publicUrl`),
+     and "Coming in the next update" in an app without the room route.
+   - **The same room**: live practice (`docs/live-practice.md`).
+2. **How long?** 5, 15 or 30 minutes (15 by default), and **Questions from**
+   (an interview prep, or general practice). The length goes to the voice mock
+   interview as `options.minutes`, which sets how many questions it asks
+   (`mock-pacing.ts`): 5 minutes is an introduction, two technical questions
+   with one follow-up, no coding, and a wrap-up (closes after 6 answers); 15 is
+   three technical questions and one coding task (15 answers); 30 is the full
+   interview (30 answers). The session shows the time left. A friend sets the
+   pace in the other ways, so they only say "about N questions".
+
+The address keeps the choices: `?prepId=`, `?with=ai|call|link|room` and
+`?minutes=5|15|30`. `/live-practice` and `/practice-call` redirect with
+`with=room` and `with=call`.
+
+**Recent reports**: every mock interview, practice call, practice room and
+live-practice session in one table, newest first (when, who asked, for what,
+the score), each opening its report.
+
+### One report shape
+
+Every way to practise ends in the same report
+(`packages/learn/src/features/practice-report/`): for each question, your
+own answer, the score out of 10 (`ScoreChip`), the answer corrected line by
+line (`CorrectionRows`: ✓ covered, ~ said better, ✗ missed), the stronger
+answer behind **Show a stronger answer**, and for voice answers how it came
+across (pace, filler words, the pause before answering, length, eye
+contact). An answer under 6 says Review brings its topic back
+(`docs/interview-prep.md`, "Weak answers go to Review"). Mock interviews,
+practice call and practice room reviews and the workspace's graded questions
+all use it. The practice call's report shows only after the call, as before:
+nothing about a question appears before the user has answered it.
+
+A session, a call, "Your voice" and a mock interview keep their own
+addresses. A mock interview's "Back to the interview" opens its workspace's
+Practice tab. `?with=partner` (the old "With a partner") opens the hub with
+nothing chosen.
 
 The phone is unchanged: it shows mock interviews (a voice one as its
 transcript and report) and live practice as before. Voice mode is desktop and
@@ -238,6 +261,7 @@ interface MockOptions {
   nudges: boolean;            // default false: a quiet "Look at the camera", at most one every 30 s
   naturalVoice: boolean;      // default false: OpenAI's voice on the user's key instead of the system's
   camera: boolean;            // default true: body-language coaching on the device
+  minutes: 5 | 15 | 30 | null; // default null (the full interview): the hub's "How long?" 
   recording: boolean;         // default false: a recording kept on this computer only
 }
 ```
@@ -370,6 +394,11 @@ Migration `20261224300000_voice_mock_interview`.
 - Pages: `packages/learn/src/features/practice-hub/`,
   `features/voice-interview/` (setup, the live page, the report section);
   logic in `lib/voice-interview/`.
+- The hub and the shared report: `features/practice-hub/PracticeHub.tsx`
+  (`PracticeHub`, `PracticeStart`, `PastPracticeList`),
+  `features/practice-report/` (`report.ts` maps each mode, `PracticeReport`);
+  the workspace in `features/interview-workspace/`. API:
+  `domain/mock-pacing.ts` (lengths), `application/weak-answers.service.ts`.
 - Hosts: `apps/desktop` and `apps/web` route `/interview-practice` and the
   redirects, and serve MediaPipe's WebAssembly (`src/vision.ts`). The
   desktop's webview may use the camera on the app's own pages (`lib.rs`), and

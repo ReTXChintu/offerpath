@@ -8,6 +8,8 @@ import { draftToInput } from '../features/calendar/EventDialog';
 import {
   googleCalendarUrl,
   groupByDay,
+  hourRange,
+  layoutDay,
   monthGrid,
   type CalendarItem,
   type CalendarView,
@@ -80,6 +82,27 @@ describe('calendar helpers', () => {
     expect([...grouped.keys()]).toEqual(['2026-12-25']);
   });
 
+  it('places a day in the week grid, side by side when items overlap', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 24, h, m).toISOString();
+    const a = { ...base, id: 'a', startsAt: at(9), endsAt: at(10) };
+    const b = { ...base, id: 'b', startsAt: at(9, 30), endsAt: at(11) };
+    const c = { ...base, id: 'c', startsAt: at(14), endsAt: null };
+    const whole = { ...base, id: 'd', allDay: true, startsAt: '2026-12-24T00:00:00.000Z' };
+    const placed = layoutDay([c, b, a, whole], 8);
+    expect(placed.map((p) => [p.item.id, p.top, p.height, p.lane, p.lanes])).toEqual([
+      ['a', 60, 60, 0, 2],
+      ['b', 90, 90, 1, 2],
+      ['c', 360, 60, 0, 1],
+    ]);
+    expect(hourRange([a, c])).toEqual({ start: 8, end: 20 });
+    expect(
+      hourRange([
+        { ...base, startsAt: at(6, 30), endsAt: at(7) },
+        { ...base, startsAt: at(21), endsAt: at(22, 30) },
+      ]),
+    ).toEqual({ start: 6, end: 23 });
+  });
+
   it('turns the event form into the API input, or says what is missing', () => {
     const draft = {
       title: ' Follow up ',
@@ -136,9 +159,9 @@ function api(view: CalendarView, extra: Record<string, unknown> = {}): RequestMo
 }
 
 describe('CalendarPage', () => {
-  it('shows interviews, own and Google events, and their details', async () => {
-    const today = new Date();
-    today.setHours(10, 0, 0, 0);
+  it('shows the week as a time grid, the next interview in the side panel, and a picked event', async () => {
+    // A minute ago: on the grid, but no longer the next interview.
+    const today = new Date(Date.now() - 60_000);
     const view: CalendarView = {
       items: [
         { ...interview, startsAt: today.toISOString() },
@@ -149,21 +172,45 @@ describe('CalendarPage', () => {
           title: 'Dentist',
           startsAt: today.toISOString(),
         },
+        {
+          ...interview,
+          id: 'prep:p9',
+          source: 'PREP',
+          title: 'Zeta · recruiter call',
+          startsAt: new Date(Date.now() + 2 * 86_400_000).toISOString(),
+          applicationId: null,
+          prepId: 'p9',
+          contact: null,
+        },
       ],
       google: { linked: true, error: null },
     };
     const user = userEvent.setup();
-    renderLearn(<CalendarPage />, { request: api(view) });
+    const { navigator } = renderLearn(<CalendarPage />, { request: api(view) });
 
-    expect(await screen.findByRole('button', { name: /Dentist/ })).toBeInTheDocument();
-    await user.click(await screen.findByRole('button', { name: /Technical R1 · Gravity/ }));
-    const dialog = await screen.findByRole('dialog');
-    expect(within(dialog).getByText('With Aarushi')).toBeInTheDocument();
-    expect(within(dialog).getByRole('link', { name: /Add to Google Calendar/ })).toHaveAttribute(
+    // The week grid by default, today marked.
+    expect(await screen.findByRole('grid', { name: 'Week' })).toBeInTheDocument();
+    expect(screen.getByRole('columnheader', { current: 'date' })).toHaveTextContent('today');
+    expect(screen.getByRole('button', { name: /Dentist/ })).toBeInTheDocument();
+    // Nothing picked: the next interview is in the side panel, linked to its workspace.
+    const panel = () =>
+      screen.getByRole('heading', { level: 2, name: 'Zeta · recruiter call' }).closest('section')!;
+    expect(within(panel()).getByText(/Next interview/)).toBeInTheDocument();
+    await user.click(within(panel()).getByRole('button', { name: 'Open the workspace' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p9', undefined);
+
+    // Picking an event shows it beside the grid, not in a dialog.
+    await user.click(screen.getByRole('button', { name: /Technical R1 · Gravity/ }));
+    const picked = screen
+      .getByRole('heading', { level: 2, name: 'Technical R1 · Gravity' })
+      .closest('section')!;
+    expect(within(picked).getByText('With Aarushi')).toBeInTheDocument();
+    expect(within(picked).getByRole('link', { name: /Add to Google Calendar/ })).toHaveAttribute(
       'href',
       expect.stringContaining('calendar.google.com/calendar/render'),
     );
-    expect(within(dialog).getByRole('link', { name: 'Open the application' })).toBeInTheDocument();
+    expect(within(picked).getByRole('link', { name: 'Open the application' })).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
   });
 
   it('links Google Calendar with the secret address in a hidden field', async () => {

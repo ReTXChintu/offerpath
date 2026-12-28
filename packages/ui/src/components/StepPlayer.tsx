@@ -37,6 +37,7 @@ export function StepPlayer({
   onSkip,
   onBack,
   onExit,
+  exitLabel = 'Exit',
   finished,
   busy = false,
 }: {
@@ -49,6 +50,8 @@ export function StepPlayer({
   onSkip?: () => void;
   onBack?: () => void;
   onExit?: () => void;
+  /** The exit button's label, e.g. "Stop for now" (default "Exit"). */
+  exitLabel?: string;
   /** Shown when every step is through. */
   finished?: ReactNode;
   /** The current step's work is saving: Next waits. */
@@ -70,7 +73,7 @@ export function StepPlayer({
           </span>
           {onExit ? (
             <Button size="sm" variant="ghost" onClick={onExit}>
-              Exit
+              {exitLabel}
             </Button>
           ) : null}
         </div>

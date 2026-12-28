@@ -23,7 +23,6 @@ import { Problems } from '../../../common/http/problem-details.js';
 import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import { HubService } from '../../hub/application/hub.service.js';
-import { ReviewQueueService } from '../../playgrounds/application/review-queue.service.js';
 import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import {
@@ -34,7 +33,9 @@ import {
   type DeliverySummary,
   type MockOptions,
 } from '../domain/delivery.js';
-import { STAGES, pace, settle, type Stage } from '../domain/mock-pacing.js';
+import { pace, settle, stagesFor, type Stage } from '../domain/mock-pacing.js';
+
+import { WeakAnswersService } from './weak-answers.service.js';
 
 import {
   NoUserAiError,
@@ -174,7 +175,8 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
     private readonly push: PushService,
     private readonly fallback: AiFallbackService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
-    @Optional() private readonly reviews?: ReviewQueueService,
+    // A report's answers under 6 go to Learn's Review (docs/mock-interview.md).
+    @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -439,6 +441,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
         })),
         stage,
         prep.includeDsa,
+        interview.mode === 'VOICE' ? optionsOf(interview.options).minutes : null,
       );
 
       let output;
@@ -595,13 +598,25 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       this.logger.log(
         `Mock interview ${id} report ready (${cleaned.overallScore}/10 via ${source})`,
       );
-      // Weak answers come back in the Review queue (docs/learn.md).
-      await this.reviews
-        ?.fromMockReport(userId, { id, prep: interview.prep }, cleaned.questions)
-        .catch((error: unknown) =>
-          this.logger.warn(`Mock interview ${id}: review cards not saved: ${String(error)}`),
-        );
       this.announce(userId, id, cleaned);
+      // Answers under 6 become cards in Learn's Review queue (docs/learn.md).
+      const who = interview.prep.company ?? interview.prep.role;
+      await this.weak?.send(
+        userId,
+        cleaned.questions.map((q) => ({
+          source: 'mock' as const,
+          refId: `${id}:${q.turnOrder}`,
+          topic: null,
+          question: q.question,
+          score: q.score,
+          said: q.answerSummary,
+          better: q.strongerAnswer,
+          note: q.couldBeBetter,
+          label: `From your mock${who ? ` · ${who}` : ''}`,
+          prepId: interview.prepId,
+          link: { kind: 'mock' as const, interviewId: id },
+        })),
+      );
     } catch (error) {
       const message =
         error instanceof NoUserAiError ? error.message : describeAIFailure(error).slice(0, 500);
@@ -683,7 +698,7 @@ export class MockInterviewService implements OnApplicationBootstrap, OnModuleDes
       options,
       status: interview.status,
       stage: interview.stage as Stage,
-      stages: [...STAGES],
+      stages: stagesFor(options?.minutes ?? null),
       awaitingReply: interview.status === 'IN_PROGRESS' && last?.speaker === 'CANDIDATE',
       replying: this.replying.has(interview.id),
       aiSource: (interview.aiSource as UserAiSource | null) ?? null,

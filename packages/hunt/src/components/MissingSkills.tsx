@@ -1,6 +1,7 @@
-import { Button, Icon, Select } from '@offerpath/ui';
+import { Button, Chips, Icon, Select } from '@offerpath/ui';
 import { useEffect, useState } from 'react';
 
+import { useCan } from '../client';
 import { guessSkillGroup, SKILL_GROUPS, type SkillGroupKey } from '../logic';
 import { useMarkSkillsKnown } from '../queries';
 import { ErrorBanner } from './common';
@@ -20,6 +21,8 @@ export function MissingSkills({
   onMarked?: (skills: string[]) => void;
 }) {
   const mark = useMarkSkillsKnown();
+  // Marking skills writes the desktop's profile: elsewhere it is a plain list.
+  const canMark = useCan('mark_skills_known');
   const [selected, setSelected] = useState<string[]>([]);
   const [group, setGroup] = useState<SkillGroupKey>('other');
 
@@ -27,6 +30,7 @@ export function MissingSkills({
   useEffect(() => setSelected((sel) => sel.filter((s) => skills.includes(s))), [skills]);
 
   if (!skills.length) return <span className="t-small text-muted">None</span>;
+  if (!canMark) return <Chips items={skills} tone="warning" max={max} />;
 
   const toggle = (skill: string) => {
     const next = selected.includes(skill)

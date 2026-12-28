@@ -139,6 +139,30 @@ const TODAY = {
   desktopOnline: true,
 };
 
+/** "Start my day": today's plan, nothing played yet. */
+const DAY = {
+  date: '2026-10-16',
+  startedAt: null,
+  plan: {
+    heading: '1 thing to do today',
+    note: null,
+    minutes: 12,
+    budget: 35,
+    steps: [
+      {
+        id: 'learn',
+        title: 'Learn: Joins',
+        detail: 'SQL · Joins, step 1 of 4',
+        minutes: 12,
+        items: [],
+        target: { kind: 'learn-step', pluginId: 'sql', lessonId: 'joins', stepId: 's1' },
+      },
+    ],
+  },
+  progress: { done: [], skipped: [], current: null, finished: false },
+  desktopOnline: true,
+};
+
 /** The learning side's API, answered by path. */
 function fakeLearn(routes: Record<string, unknown> = {}) {
   const request = vi.fn(async (path: string) => {
@@ -147,6 +171,7 @@ function fakeLearn(routes: Record<string, unknown> = {}) {
     if (path.startsWith('/playgrounds/summary?') && '/playgrounds/summary' in routes)
       return routes['/playgrounds/summary'];
     if (path === '/today') return TODAY;
+    if (path.startsWith('/today/plan')) return DAY;
     if (path === '/recall/due') return [];
     return null;
   });
@@ -265,6 +290,9 @@ describe('desktop shell', () => {
               role: 'Full Stack Developer',
               scheduledAt: soon,
               progress: { answered: 18, total: 24, averageScore: 9.6 },
+              technologies: [],
+              lessons: [],
+              mockInterviews: [],
             },
           ],
         },
@@ -273,7 +301,7 @@ describe('desktop shell', () => {
     const group = await screen.findByRole('group', { name: 'Interviews' });
     await waitFor(() => {
       const row = within(group).getByRole('link', { name: /Gravity/ });
-      expect(row).toHaveAttribute('href', '#/interview-prep/p1');
+      expect(row).toHaveAttribute('href', '#/interview/p1');
       expect(row).toHaveTextContent('72%');
       expect(row).toHaveAttribute('title', 'Gravity: 72% ready');
     });
@@ -292,6 +320,9 @@ describe('desktop shell', () => {
     await waitFor(() => expect(app.history.location.pathname).toBe('/learn'));
     app.history.push('/recall');
     await waitFor(() => expect(app.history.location.pathname).toBe('/review'));
+    // An interview's Learn track is its workspace's Learn first tab.
+    app.history.push('/learn/track/p1');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview/p1/learn'));
   });
 
   it("adds the interview's Learn track to its readiness in the side menu", async () => {
@@ -374,16 +405,29 @@ describe('desktop shell', () => {
     expect(app.history.location.search).toContain('prepId=p1');
   });
 
+  it("sends an old prep page to the interview's workspace, keeping the query", async () => {
+    const app = renderApp('/interview-prep/p1?from=calendar');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview/p1'));
+    expect(app.history.location.search).toContain('from=calendar');
+    // The prep list and the new-prep form keep their addresses.
+    app.history.push('/interview-prep/new');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview-prep/new'));
+    // A tab has its own address.
+    app.history.push('/interview/p1/questions');
+    await waitFor(() => expect(app.history.location.pathname).toBe('/interview/p1/questions'));
+  });
+
   it('opens the Practice hub under Interviews, and sends the old entry points there', async () => {
     const hub = renderApp('/interviews/practice?prepId=p1');
-    expect(await screen.findByRole('heading', { name: 'Practice' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Practise speaking' })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Practice' })).toHaveAttribute('aria-current', 'page');
     hub.history.push('/practice-call');
     await waitFor(() => expect(hub.history.location.pathname).toBe('/interviews/practice'));
     expect(hub.history.location.search).toContain('with=call');
-    expect(
-      await screen.findByRole('button', { name: /Monitor a WhatsApp or Teams call/ }),
-    ).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: /A WhatsApp or Teams call/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
     hub.history.push('/live-practice');
     await waitFor(() => expect(hub.history.location.search).toContain('with=room'));
   });
@@ -399,8 +443,10 @@ describe('desktop shell', () => {
 
   it('opens on Today, the daily plan, with the local agent beside it', async () => {
     renderApp('/');
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
+    // The heading says the day's fact; Start my day plays the plan.
+    expect(await screen.findByRole('heading', { name: '1 thing to do today' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start my day' })).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Morning reminder time' })).toHaveValue('08:30');
     expect(screen.getByText('Agent on this desktop')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Start a job hunt' })).toBeInTheDocument();
   });
@@ -428,6 +474,14 @@ describe('desktop shell', () => {
     await waitFor(() => expect(document.querySelector('main.app-content')).toHaveClass('no-pad'));
   });
 
+  it('opens the review queue: one card at a time, worked by keys', async () => {
+    const { invoke } = renderApp('/review-queue', { list_applications: [] });
+    expect(await screen.findByRole('heading', { name: 'Review queue' })).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waits for you')).toBeInTheDocument();
+    expect(screen.getByText(/approve · edit · reject/)).toBeInTheDocument();
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('list_applications', undefined));
+  });
+
   it('renders the hunt pages through the client', async () => {
     const user = userEvent.setup();
     const { invoke } = renderApp('/');
@@ -450,7 +504,7 @@ describe('desktop shell', () => {
   it('opens the command palette with Ctrl+K and jumps to a page', async () => {
     const user = userEvent.setup();
     const { history } = renderApp('/');
-    await screen.findByRole('heading', { name: 'Today' });
+    await screen.findByRole('heading', { name: '1 thing to do today' });
     await user.keyboard('{Control>}k{/Control}');
     const input = await screen.findByRole('combobox', { name: 'Search pages and actions' });
     await user.type(input, 'job sites');
@@ -462,7 +516,7 @@ describe('desktop shell', () => {
   it('the palette offers to ask Offerpath about what was typed, in the Ask panel', async () => {
     const user = userEvent.setup();
     const { learnRequest } = renderApp('/', {}, { '/assistant/messages': { messages: [] } });
-    await screen.findByRole('heading', { name: 'Today' });
+    await screen.findByRole('heading', { name: '1 thing to do today' });
     await user.keyboard('{Control>}k{/Control}');
     await user.type(
       await screen.findByRole('combobox', { name: 'Search pages and actions' }),
@@ -484,7 +538,7 @@ describe('desktop shell', () => {
   it('opens Ask Offerpath beside the page from the side menu and with Ctrl+J', async () => {
     const user = userEvent.setup();
     renderApp('/', {}, { '/assistant/messages': { messages: [] } });
-    await screen.findByRole('heading', { name: 'Today' });
+    await screen.findByRole('heading', { name: '1 thing to do today' });
     await user.click(screen.getByRole('button', { name: /Ask Offerpath/ }));
     expect(await screen.findByRole('complementary', { name: 'Ask Offerpath' })).toBeInTheDocument();
     expect(document.documentElement.dataset.assistant).toBe('open');

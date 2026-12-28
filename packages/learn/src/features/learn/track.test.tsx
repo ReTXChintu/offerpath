@@ -132,7 +132,7 @@ describe('Learn tracks', () => {
     const lessonCard = await screen.findByRole('region', { name: /Window functions/ });
     expect(
       await within(lessonCard).findByRole('link', { name: 'Helps: Gravity interview' }),
-    ).toHaveAttribute('href', '#/learn/track/gravity');
+    ).toHaveAttribute('href', '#/interview/gravity/learn');
     expect(
       within(screen.getByRole('region', { name: /Lesson 1: Basics/ })).queryByText(/Helps:/),
     ).toBeNull();

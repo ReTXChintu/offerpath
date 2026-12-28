@@ -1,4 +1,4 @@
-import { Badge, Button, PageHeader, Panel } from '@offerpath/ui';
+import { Button, PageHeader, Panel } from '@offerpath/ui';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { learnPaths, LearnLink } from '../../context';
@@ -13,7 +13,10 @@ import {
 } from '../../lib/practice-room/api';
 import { formatWhen } from '../../lib/when';
 
-import { FeedbackBody, HintShownBadge, ScoreBadge } from './parts';
+import { PracticeReport } from '../practice-report/PracticeReport';
+import { fromRoomExchanges } from '../practice-report/report';
+
+import { HintShownBadge } from './parts';
 
 /**
  * The after-call review: every question with the user's answer, its score,
@@ -91,13 +94,20 @@ export function RoomReview({ room }: { room: RoomView }) {
           {room.exchanges.length === 0 ? (
             <div className="t-small">No questions were asked in this room.</div>
           ) : (
-            <ol className="room-cards">
-              {room.exchanges.map((e) => (
-                <li key={e.id}>
-                  <ReviewCard room={room} exchange={e} />
-                </li>
-              ))}
-            </ol>
+            <PracticeReport
+              items={fromRoomExchanges(room.exchanges)}
+              label="Questions and answers"
+              actions={(item) => {
+                const exchange = room.exchanges.find((e) => `room-${e.id}` === item.id);
+                if (!exchange) return null;
+                return (
+                  <>
+                    <HintShownBadge shown={exchange.hintShown} />
+                    {room.prepId ? <AddToPrep room={room} exchange={exchange} /> : null}
+                  </>
+                );
+              }}
+            />
           )}
         </Panel>
       </div>
@@ -105,7 +115,8 @@ export function RoomReview({ room }: { room: RoomView }) {
   );
 }
 
-function ReviewCard({ room, exchange }: { room: RoomView; exchange: RoomExchange }) {
+/** "Add to prep questions": the question joins the linked prep's practice questions. */
+function AddToPrep({ room, exchange }: { room: RoomView; exchange: RoomExchange }) {
   const api = useRoomApi();
   const qc = useQueryClient();
   const add = useMutation({
@@ -113,50 +124,22 @@ function ReviewCard({ room, exchange }: { room: RoomView; exchange: RoomExchange
     onSuccess: () => void qc.invalidateQueries({ queryKey: roomKeys.room(room.id) }),
   });
   const added = !!exchange.prepQuestionId || add.isSuccess;
-
   return (
-    <article className="room-card">
-      <div className="row items-center g2 justify-between wrap">
-        <div className="t-h4">{exchange.question}</div>
-        <div className="row items-center g2">
-          {exchange.topic ? (
-            <Badge size="sm" variant="neutral">
-              {exchange.topic}
-            </Badge>
-          ) : null}
-          <HintShownBadge shown={exchange.hintShown} />
-          <ScoreBadge score={exchange.score} />
-        </div>
-      </div>
-      <div className="mt2">
-        <div className="t-eyebrow mb1">Your answer</div>
-        <p className="t-small room-flush">{exchange.answer || 'No answer was recorded.'}</p>
-      </div>
-      {exchange.score !== null ? (
-        <div className="mt3">
-          <FeedbackBody exchange={exchange} />
-        </div>
-      ) : exchange.answer ? (
-        <div className="t-caption mt2">Being graded…</div>
+    <>
+      <Button
+        size="sm"
+        icon={added ? 'check' : 'plus'}
+        disabled={added || exchange.keyPoints.length === 0}
+        loading={add.isPending}
+        onClick={() => add.mutate()}
+      >
+        {added ? 'Added to the prep' : 'Add to prep questions'}
+      </Button>
+      {add.error ? (
+        <span className="t-caption text-error" role="alert">
+          {roomErrorMessage(add.error)}
+        </span>
       ) : null}
-      {room.prepId ? (
-        <div className="row items-center g2 mt3">
-          <Button
-            size="sm"
-            icon={added ? 'check' : 'plus'}
-            disabled={added || exchange.keyPoints.length === 0}
-            loading={add.isPending}
-            onClick={() => add.mutate()}
-          >
-            {added ? 'Added to the prep' : 'Add to prep questions'}
-          </Button>
-          {add.error ? (
-            <span className="t-caption text-error" role="alert">
-              {roomErrorMessage(add.error)}
-            </span>
-          ) : null}
-        </div>
-      ) : null}
-    </article>
+    </>
   );
 }

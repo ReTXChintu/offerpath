@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { buildDayPlan, type DayProgress } from '@offerpath/playgrounds';
 import { describe, expect, it, vi } from 'vitest';
 
 import { AI_OFFLINE_MESSAGE } from '../components/AiOffline';
@@ -8,6 +9,7 @@ import { ExerciseWorkspace } from '../features/exercise/ExerciseWorkspace';
 import { LearningSettings } from '../features/settings/Settings';
 import { DesktopOfflineStrip } from '../features/today/DesktopOfflineStrip';
 import { TodayPage } from '../features/today/TodayPage';
+import { morningDue, morningMessage } from '../features/today/morning';
 import type { TodayPlanView } from '../lib/plan';
 
 import { problem, renderLearn, type RequestMock } from './harness';
@@ -121,21 +123,80 @@ const PLAN: TodayPlanView = {
   desktopOnline: true,
 };
 
+const DAY_PLAN = buildDayPlan({
+  todos: [
+    {
+      applicationId: 'a1',
+      company: 'Acme',
+      title: 'Frontend engineer',
+      action: 'APPROVE',
+      questions: 0,
+    },
+    {
+      applicationId: 'a2',
+      company: 'Globex',
+      title: 'React developer',
+      action: 'ANSWER',
+      questions: 3,
+    },
+  ],
+  reviews: [{ pluginId: 'sql', lessonId: 'joins', stepId: 's1', title: 'SQL · Inner joins' }],
+  interview: {
+    prepId: 'p1',
+    company: 'Initech',
+    role: 'Full-stack engineer',
+    scheduledAt: '2099-10-21T10:00:00Z',
+    questions: [
+      { id: 'q1', topic: 'Caching', question: 'How do you cache?', score: 5, answeredAt: 'x' },
+    ],
+  },
+  learn: [
+    {
+      kind: 'next',
+      key: 'sql/x',
+      title: 'SQL · Indexes, step 1 of 3',
+      minutes: 6,
+      target: { pluginId: 'sql', lessonId: 'indexes', stepId: 'x' },
+    },
+  ],
+  now: new Date('2099-10-16T07:00:00Z'),
+  timeZone: 'UTC',
+});
+
 describe('Today', () => {
-  function todayRoutes(overrides: Partial<TodayPlanView> = {}) {
+  function todayRoutes(
+    overrides: Partial<TodayPlanView> = {},
+    day: { progress?: DayProgress; desktopOnline?: boolean } = {},
+  ) {
+    let progress: DayProgress = day.progress ?? {
+      done: [],
+      skipped: [],
+      current: null,
+      finished: false,
+    };
+    const view = () => ({
+      date: '2099-10-16',
+      startedAt: null,
+      plan: DAY_PLAN,
+      progress,
+      desktopOnline: day.desktopOnline ?? true,
+    });
     return router((path, options) => {
       if (path === '/today') return { ...PLAN, ...overrides };
-      if (path === '/today/start')
-        return { ...PLAN, ...overrides, startedAt: '2026-10-16T07:00:00Z' };
+      if (path.startsWith('/today/plan/progress')) {
+        progress = options?.body as DayProgress;
+        return view();
+      }
+      if (path.startsWith('/today/plan')) return view();
       if (path === '/goal/skill-gaps/add') return undefined;
       if (path === '/recall/due') return [];
       if (path.startsWith('/playgrounds/summary')) {
-        const day = { date: '2026-10-16', minutes: 2, steps: 1, goalMet: false };
+        const d = { date: '2026-10-16', minutes: 2, steps: 1, goalMet: false };
         return {
           goalMinutes: 20,
-          today: day,
+          today: d,
           streak: { current: 9, freeDaysLeft: 1, metToday: false },
-          days: [day],
+          days: [d],
           progress: [],
           installed: null,
           review: [],
@@ -143,57 +204,109 @@ describe('Today', () => {
         };
       }
       if (path === '/interview-preps') return { preps: [] };
-      if (path === '/interviews' && options?.method === 'POST') {
-        return {
-          id: 'iv1',
-          mode: 'TECHNICAL',
-          targetLevel: 'MID',
-          status: 'IN_PROGRESS',
-          turns: [],
-        };
-      }
+      if (path.startsWith('/calendar/reminders'))
+        return { items: [], google: { linked: false, error: null } };
       return null;
     });
   }
 
-  it('shows the goal, the routine, the hunt to-dos, interviews ahead and skill gaps', async () => {
+  it('says the most pressing fact, shows the plan, the goal and skill gaps', async () => {
     renderLearn(<TodayPage />, { request: todayRoutes() });
 
-    expect(await screen.findByRole('heading', { name: 'Today' })).toBeInTheDocument();
-    // Goal with days left, and the streak.
-    const goal = screen.getByRole('heading', { name: 'Your goal' }).closest('section')!;
-    expect(within(goal).getByText('Frontend engineer')).toBeInTheDocument();
-    expect(screen.getByText('76')).toBeInTheDocument();
-    expect(screen.getByText('4 days')).toBeInTheDocument();
-    // Learn's routine: the goal and streak, then the mission first and the next lessons.
+    expect(await screen.findByRole('heading', { name: '2 things need you' })).toBeInTheDocument();
+    const day = screen.getByRole('list', { name: 'Your day' });
+    expect(
+      within(day)
+        .getAllByRole('listitem')
+        .map((li) => li.textContent),
+    ).toEqual([
+      expect.stringContaining('Needs you'),
+      expect.stringContaining('Review'),
+      expect.stringContaining('Initech: 1 weak answer'),
+      expect.stringContaining('Learn: Indexes'),
+    ]);
+    expect(screen.getByRole('button', { name: 'Start my day' })).toBeInTheDocument();
+    // Goal and streak; Learn's card with its routine.
+    expect(screen.getByRole('heading', { name: 'Goal: Frontend engineer' })).toBeInTheDocument();
+    expect(await screen.findByText('9-day streak')).toBeInTheDocument();
     expect(
       await screen.findByText('2 / 20 min today · streak 9 days (1 free day left this week)'),
     ).toBeInTheDocument();
-    const learn = screen.getByRole('heading', { name: 'Learn' }).closest('section')!;
-    expect(within(learn).getByText('Daily mission · always first')).toBeInTheDocument();
-    expect(within(learn).getByText('Every button plays the last episode')).toBeInTheDocument();
-    // The mission card on top: today's mission from the missions plugin.
-    expect(
-      await screen.findByRole('heading', { name: 'Every button plays the last episode' }),
-    ).toBeInTheDocument();
-    expect(within(learn).getAllByText('Next on your path').length).toBeGreaterThan(0);
-    // Hunt to-dos.
-    expect(screen.getByText('Acme · Ready to approve')).toBeInTheDocument();
-    expect(screen.getByText('Globex · Questions to answer (3)')).toBeInTheDocument();
-    // Interviews ahead, with what to practise.
-    expect(screen.getByText('Initech · Full-stack engineer')).toBeInTheDocument();
-    expect(screen.getByText('Technical round · in 5 days')).toBeInTheDocument();
     // Skill gaps.
     expect(screen.getByText('12 jobs')).toBeInTheDocument();
     expect(screen.getByText('4 jobs · not in the catalogue yet')).toBeInTheDocument();
   });
 
-  it('starts the day', async () => {
+  it('plays the day: start, open a step’s page, done, skip, stop for now', async () => {
     const user = userEvent.setup();
-    const { request } = renderLearn(<TodayPage />, { request: todayRoutes() });
+    const { request, navigator } = renderLearn(<TodayPage />, { request: todayRoutes() });
     await user.click(await screen.findByRole('button', { name: 'Start my day' }));
-    await waitFor(() => expect(request).toHaveBeenCalledWith('/today/start', { method: 'POST' }));
-    expect(await screen.findByText('Day started')).toBeInTheDocument();
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(expect.stringContaining('/today/plan/progress'), {
+        method: 'PUT',
+        body: { done: [], skipped: [], current: 'needs-you', finished: false },
+      }),
+    );
+    expect(await screen.findByText('Step 1 of 4')).toBeInTheDocument();
+    // Approvals are only linked: each one opens its own page.
+    expect(screen.getByText(/Nothing is sent from here/)).toBeInTheDocument();
+    const items = screen.getByRole('list', { name: 'Needs you: what is in it' });
+    await user.click(within(items).getAllByRole('button', { name: 'Open' })[0]!);
+    expect(navigator.navigate).toHaveBeenCalledWith('/applications/a1', undefined);
+    expect(screen.queryByRole('button', { name: /approve/i })).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Done, next' }));
+    expect(await screen.findByText('Step 2 of 4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Skip' }));
+    expect(await screen.findByText('Step 3 of 4')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open the workspace' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/interview/p1', undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Stop for now' }));
+    await waitFor(() =>
+      expect(request).toHaveBeenCalledWith(expect.stringContaining('/today/plan/progress'), {
+        method: 'PUT',
+        body: { done: ['needs-you'], skipped: ['review'], current: null, finished: false },
+      }),
+    );
+    expect(await screen.findByRole('button', { name: 'Continue my day' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Your day · 2 of 4 done' })).toBeInTheDocument();
+  });
+
+  it('picks up later the same day where it stopped', async () => {
+    const user = userEvent.setup();
+    renderLearn(<TodayPage />, {
+      request: todayRoutes(
+        {},
+        {
+          progress: { done: ['needs-you', 'review'], skipped: [], current: null, finished: false },
+        },
+      ),
+    });
+    await user.click(await screen.findByRole('button', { name: 'Continue my day' }));
+    expect(await screen.findByText('Step 3 of 4')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Initech: 1 weak answer' })).toBeInTheDocument();
+  });
+
+  it('says on the web what waits for the desktop while it is offline', async () => {
+    renderLearn(<TodayPage />, {
+      request: todayRoutes(
+        {},
+        {
+          desktopOnline: false,
+          progress: { done: [], skipped: [], current: 'interview', finished: false },
+        },
+      ),
+    });
+    expect(await screen.findByText(/Grading waits for your desktop/)).toBeInTheDocument();
+  });
+
+  it('shows the desktop slot and the side panels', async () => {
+    renderLearn(<TodayPage agent={<div>Agent is idle</div>} side={<div>Morning</div>} />, {
+      request: todayRoutes({ desktopOnline: false }),
+    });
+    expect(await screen.findByText('Agent is idle')).toBeInTheDocument();
+    expect(screen.getByText('Morning')).toBeInTheDocument();
   });
 
   it('puts a skill gap on the roadmap', async () => {
@@ -207,25 +320,31 @@ describe('Today', () => {
       }),
     );
   });
+});
 
-  it('opens an application from a hunt to-do and starts a mock interview for a call', async () => {
-    const user = userEvent.setup();
-    const { navigator } = renderLearn(<TodayPage />, { request: todayRoutes() });
-    await user.click(await screen.findByRole('button', { name: 'Review' }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/applications/a1', undefined);
-
-    await user.click(screen.getByRole('button', { name: 'Start a mock interview' }));
-    await waitFor(() =>
-      expect(navigator.navigate).toHaveBeenCalledWith('/interviews/iv1', undefined),
-    );
+describe('the morning notification', () => {
+  it('is due once a day at its time, never hours late, and never when off', () => {
+    const at = (h: number, m = 0) => new Date(2026, 11, 24, h, m);
+    expect(morningDue(at(8, 29), '08:30', null)).toBe(false);
+    expect(morningDue(at(8, 30), '08:30', null)).toBe(true);
+    expect(morningDue(at(9, 0), '08:30', '2026-12-24')).toBe(false);
+    expect(morningDue(at(9, 0), '08:30', '2026-12-23')).toBe(true);
+    expect(morningDue(at(13, 0), '08:30', null)).toBe(false);
+    expect(morningDue(at(8, 30), 'off', null)).toBe(false);
   });
 
-  it('shows the desktop slot and says when the hunt waits for the desktop', async () => {
-    renderLearn(<TodayPage agent={<div>Agent is idle</div>} />, {
-      request: todayRoutes({ desktopOnline: false }),
+  it('says what the day holds and asks for the press', () => {
+    const view = {
+      date: '2099-10-16',
+      startedAt: null,
+      plan: DAY_PLAN,
+      progress: { done: [], skipped: [], current: null, finished: false },
+      desktopOnline: true,
+    };
+    expect(morningMessage(view)).toEqual({
+      title: `Your day is ready · ${DAY_PLAN.minutes} min`,
+      body: '2 things need you. Open Offerpath and press Start my day.',
     });
-    expect(await screen.findByText('Agent is idle')).toBeInTheDocument();
-    expect(screen.getByText(/Your desktop is offline: the hunt waits for it/)).toBeInTheDocument();
   });
 });
 

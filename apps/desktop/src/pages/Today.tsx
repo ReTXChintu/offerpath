@@ -5,8 +5,8 @@ import {
   useStartJobHunt,
   useStopJobHunt,
 } from '@offerpath/hunt';
-import { TodayPage } from '@offerpath/learn';
-import { Button, Panel, StatusPill } from '@offerpath/ui';
+import { MorningSetting, TodayPage } from '@offerpath/learn';
+import { Button, SidePanel, StatusPill } from '@offerpath/ui';
 
 import { RequireAccount } from '../learn';
 import { NavLink } from '../shell/NavLink';
@@ -20,7 +20,7 @@ function AgentPanel() {
   const running = s ? isAgentRunning(s.state) : false;
 
   return (
-    <Panel
+    <SidePanel
       title="Agent on this desktop"
       action={
         <StatusPill tone={running ? 'success' : 'neutral'}>
@@ -58,14 +58,14 @@ function AgentPanel() {
           Activity
         </NavLink>
       </div>
-    </Panel>
+    </SidePanel>
   );
 }
 
 export function DesktopToday() {
   return (
     <RequireAccount>
-      <TodayPage agent={<AgentPanel />} />
+      <TodayPage agent={<AgentPanel />} side={<MorningSetting />} />
     </RequireAccount>
   );
 }

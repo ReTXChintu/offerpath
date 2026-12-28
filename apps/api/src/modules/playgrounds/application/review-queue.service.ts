@@ -11,6 +11,7 @@ import {
   type ReviewCardContent,
   type ReviewCardView,
   type ReviewGradeChoice,
+  type ReviewLessonLink,
   type ReviewLink,
   type ReviewQueueView,
   type ReviewSource,
@@ -41,6 +42,8 @@ export interface NewCard {
   sourceLabel?: string | null;
   prepId?: string | null;
   link?: ReviewLink | null;
+  /** The plugin lesson step that teaches the topic, when a plugin does. */
+  lesson?: ReviewLessonLink | null;
 }
 
 export interface GradeReply {
@@ -110,9 +113,6 @@ export function cardView(r: Row): ReviewCardView {
   };
 }
 
-const interviewName = (prep: { company: string | null; role: string | null } | null) =>
-  prep ? (prep.company ?? prep.role ?? null) : null;
-
 /**
  * One Review queue for every mistake (docs/learn.md "The Review queue"):
  * plugin steps that were hard, low prep answers, weak mock interview
@@ -166,6 +166,7 @@ export class ReviewQueueService {
       sourceLabel: clip(input.sourceLabel, 80) ?? defaultLabel(input.source),
       prepId: input.prepId ?? null,
       link: input.link ?? null,
+      lesson: input.lesson ?? null,
     };
     const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
     const existing = await this.prisma.reviewItem.findUnique({ where });
@@ -260,83 +261,8 @@ export class ReviewQueueService {
 
   // -- Sources ------------------------------------------------------------------
 
-  /**
-   * A graded prep practice answer: a low score makes a card; a good answer
-   * to a question whose card is due counts as reviewing it.
-   */
-  async fromPrepAnswer(
-    userId: string,
-    prep: { id: string; company: string | null; role: string | null },
-    question: { id: string; topic: string; question: string; keyPoints: string[] },
-    answer: string,
-    grade: { score: number; missed: string[]; improvedAnswer?: string | null },
-    now = new Date(),
-  ): Promise<void> {
-    if (grade.score < LOW_ANSWER_SCORE) {
-      const name = interviewName(prep);
-      await this.add(
-        userId,
-        {
-          source: 'prep',
-          refId: question.id,
-          reason: 'LOW_SCORE',
-          title: question.topic ? `${question.topic}: ${shortTitle(question.question)}` : null,
-          prompt: question.question,
-          answer: grade.improvedAnswer || question.keyPoints.map((p) => `- ${p}`).join('\n'),
-          said: answer,
-          note: grade.missed.length ? `You missed: ${grade.missed.join('; ')}.` : null,
-          sourceLabel: `From the prep${name ? ` · ${name}` : ''} · ${grade.score}/10`,
-          prepId: prep.id,
-          link: { kind: 'prep-question', prepId: prep.id, questionId: question.id },
-        },
-        now,
-      );
-      return;
-    }
-    await this.passIfDue(userId, sourceKey('prep'), question.id, now);
-  }
-
-  /** A mock interview's report: every weak answer becomes a card. */
-  async fromMockReport(
-    userId: string,
-    interview: {
-      id: string;
-      prep: { id: string; company: string | null; role: string | null } | null;
-    },
-    questions: {
-      turnOrder: number;
-      question: string;
-      answerSummary: string;
-      score: number;
-      couldBeBetter: string;
-      strongerAnswer: string;
-    }[],
-    now = new Date(),
-  ): Promise<number> {
-    const name = interviewName(interview.prep);
-    let added = 0;
-    for (const q of questions) {
-      if (q.score >= LOW_ANSWER_SCORE) continue;
-      const { added: isNew } = await this.add(
-        userId,
-        {
-          source: 'mock',
-          refId: `${interview.id}:${q.turnOrder}`,
-          reason: 'CORRECTION',
-          prompt: q.question,
-          answer: q.strongerAnswer,
-          said: q.answerSummary,
-          note: q.couldBeBetter,
-          sourceLabel: `From your mock${name ? ` · ${name}` : ''} · ${q.score}/10`,
-          prepId: interview.prep?.id ?? null,
-          link: { kind: 'mock', interviewId: interview.id },
-        },
-        now,
-      );
-      if (isNew) added++;
-    }
-    return added;
-  }
+  // Interview answers (prep, mock, practice calls and rooms) come in through
+  // the interview side's `WeakAnswersService`, the one path to this queue.
 
   /** "Practise saying it" that went badly: a card to say it again. */
   async fromSayIt(
@@ -368,9 +294,16 @@ export class ReviewQueueService {
     return added;
   }
 
-  /** A good retry somewhere else counts as reviewing the card, when it is due. */
-  private async passIfDue(userId: string, pluginId: string, stepId: string, now: Date) {
-    const where = { userId_pluginId_stepId: { userId, pluginId, stepId } };
+  /** A good answer to the same question counts as reviewing its card, when it is due. */
+  async reviewedAgain(
+    userId: string,
+    source: CardSource,
+    refId: string,
+    now = new Date(),
+  ): Promise<void> {
+    const where = {
+      userId_pluginId_stepId: { userId, pluginId: sourceKey(source), stepId: refId.slice(0, 200) },
+    };
     const row = (await this.prisma.reviewItem.findUnique({ where })) as Row | null;
     if (!row || row.dueAt > now) return;
     await this.schedule(row, 'got-it', now);

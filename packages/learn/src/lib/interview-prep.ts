@@ -689,17 +689,33 @@ export function useDeletePrep() {
   });
 }
 
-/** Answer a practice question; AI grades it and the key points become visible. */
+/**
+ * A weak answer sent to Learn's Review queue (`WeakAnswersService`): its
+ * card, and the plugin lesson that teaches the topic when one does.
+ */
+export interface SentToReview {
+  cardId?: string;
+  /** The lesson's name, or the card's title. */
+  name: string;
+  pluginId: string | null;
+  stepId: string | null;
+}
+
+/**
+ * Answer a practice question; AI grades it and the key points become
+ * visible. An answer under 6 sends its topic's Learn lesson to Review
+ * (`review`, empty when none matched or the score was 6 or more).
+ */
 export function useAnswerPrepQuestion(prepId: string) {
   const api = useApi();
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: ({ questionId, answer }: { questionId: string; answer: string }) =>
-      api<PrepQuestionView>(
+      api<PrepQuestionView & { review?: SentToReview[] }>(
         `${prepPath(prepId)}/questions/${encodeURIComponent(questionId)}/answer`,
         { method: 'POST', body: { answer } },
       ),
-    onSuccess: (question) => {
+    onSuccess: ({ review: _review, ...question }) => {
       queryClient.setQueryData<PrepView>(prepKeys.detail(prepId), (prep) =>
         prep
           ? {

@@ -5,12 +5,12 @@ import 'app.dart';
 import 'services/notification_service.dart';
 import 'services/push_service.dart';
 import 'state/agent_controller.dart';
+import 'state/appearance_controller.dart';
 import 'state/applications_controller.dart';
 import 'state/auth_controller.dart';
 import 'state/connection_controller.dart';
 import 'state/interview_prep_controller.dart';
-import 'state/jobs_controller.dart';
-import 'state/learning_controller.dart';
+import 'state/learn_hub.dart';
 import 'state/nav_controller.dart';
 import 'state/notifications_controller.dart';
 import 'state/portfolio_controller.dart';
@@ -36,14 +36,17 @@ Future<void> main() async {
   }
   final auth = AuthController();
   await auth.loadPersisted();
+  final appearance = AppearanceController();
+  await appearance.load();
 
   runApp(
     MultiProvider(
       providers: [
         ChangeNotifierProvider.value(value: auth),
+        ChangeNotifierProvider.value(value: appearance),
         ChangeNotifierProvider(create: (_) => NavController()),
         ChangeNotifierProvider(create: (_) => UpdateController(auth), lazy: false),
-        ChangeNotifierProvider(create: (_) => LearningController(auth)),
+        ChangeNotifierProvider(create: (_) => LearnHub(auth)),
         ChangeNotifierProxyProvider<AuthController, ConnectionController>(
           create: (_) => ConnectionController(auth),
           update: (_, auth, previous) => previous ?? ConnectionController(auth),
@@ -65,10 +68,6 @@ Future<void> main() async {
         ChangeNotifierProxyProvider<ConnectionController, ApplicationsController>(
           create: (context) => ApplicationsController(context.read<ConnectionController>()),
           update: (_, connection, previous) => previous ?? ApplicationsController(connection),
-        ),
-        ChangeNotifierProxyProvider<ConnectionController, JobsController>(
-          create: (context) => JobsController(context.read<ConnectionController>()),
-          update: (_, connection, previous) => previous ?? JobsController(connection),
         ),
         ChangeNotifierProxyProvider<ConnectionController, AgentController>(
           create: (context) => AgentController(context.read<ConnectionController>()),

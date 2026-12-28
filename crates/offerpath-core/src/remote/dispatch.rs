@@ -274,9 +274,19 @@ pub async fn dispatch(app: &Arc<AppContext>, kind: &str, payload: Value) -> Core
         // ---- the agent ---------------------------------------------------
         "get_agent_status" => {
             let s = app.agent.status().await;
+            // Auto-apply's rules, read-only: the web and the phone show them
+            // with "Open in the desktop app"; only the desktop's own settings
+            // screen changes them (there is no settings request).
+            let settings = app.settings().await;
+            let rules = settings.auto_apply.clamped();
             Ok(json!({
                 "state": s.state, "paused": s.paused, "runKind": s.run_kind, "progress": s.progress,
                 "queued": s.queued,
+                "autoApply": {
+                    "on": settings.approval_mode == crate::settings::ApprovalMode::AutoAboveScore,
+                    "minScore": rules.min_score,
+                    "dailyCap": rules.daily_cap,
+                },
             }))
         }
         "start_job_hunt" => {
@@ -609,6 +619,21 @@ mod tests {
     async fn unknown_request_type_is_a_validation_error_not_a_panic() {
         let app = ctx().await;
         let err = dispatch(&app, "delete_everything", json!({}))
+            .await
+            .unwrap_err();
+        assert!(matches!(err, CoreError::Validation(_)));
+    }
+
+    #[tokio::test]
+    async fn agent_status_shows_auto_apply_rules_read_only() {
+        let app = ctx().await;
+        let status = dispatch(&app, "get_agent_status", json!({})).await.unwrap();
+        let rules = status.get("autoApply").unwrap();
+        assert_eq!(rules.get("on"), Some(&json!(false)));
+        assert_eq!(rules.get("minScore"), Some(&json!(75)));
+        assert_eq!(rules.get("dailyCap"), Some(&json!(25)));
+        // There is still no request that changes settings.
+        let err = dispatch(&app, "save_settings", json!({}))
             .await
             .unwrap_err();
         assert!(matches!(err, CoreError::Validation(_)));

@@ -23,6 +23,7 @@ export function PrepLessonView({
   writeError,
   onWrite,
   onNext,
+  onPractise,
 }: {
   prep: PrepView;
   lesson: PrepLesson;
@@ -30,6 +31,8 @@ export function PrepLessonView({
   writeError: unknown;
   onWrite: () => void;
   onNext: () => void;
+  /** "Practise this topic": the workspace's Questions tab; else scroll to its section. */
+  onPractise?: (lessonId: string) => void;
 }) {
   const mark = useMarkLesson(prep.id);
   const assistant = useAssistant();
@@ -72,9 +75,11 @@ export function PrepLessonView({
               size="sm"
               variant="ghost"
               onClick={() =>
-                document
-                  .getElementById(`practice-${lesson.id}`)
-                  ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
+                onPractise
+                  ? onPractise(lesson.id)
+                  : document
+                      .getElementById(`practice-${lesson.id}`)
+                      ?.scrollIntoView?.({ behavior: 'smooth', block: 'start' })
               }
             >
               Practise this topic

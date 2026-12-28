@@ -11,6 +11,10 @@ export {
   LearnProvider,
   exercisePath,
   learnPaths,
+  workspaceTab,
+  WORKSPACE_TABS,
+  type PracticeMinutes,
+  type WorkspaceTab,
   useApi,
   useLearnNavigate,
   useLearnNavigator,
@@ -29,6 +33,7 @@ export {
 export { copyText, randomId } from './lib/browser';
 export * from './lib/queries';
 export * from './lib/plan';
+export * from './lib/day';
 export * from './lib/interview-prep';
 export * from './lib/calendar';
 export * from './lib/assistant';
@@ -84,7 +89,12 @@ export {
   type CvDraft,
   type PrepDraft,
 } from './features/interview-prep/PrepCreate';
-export { PrepDetail } from './features/interview-prep/PrepDetail';
+// One real interview's workspace (docs/interview-prep.md); PrepDetail is its old name.
+export {
+  InterviewWorkspace,
+  PrepDetail,
+  bestAnswers,
+} from './features/interview-workspace/InterviewWorkspace';
 export {
   MockInterviewPage,
   INTERVIEWER_UNAVAILABLE,
@@ -115,11 +125,16 @@ export {
 export type { CallSide } from './lib/practice-call/turns';
 // Practice: every way to practise an interview (docs/mock-interview.md).
 export {
+  PastPracticeList,
   PracticeHub,
+  PracticeStart,
   PractiseButton,
   mergePastPractice,
   type PastPractice,
 } from './features/practice-hub/PracticeHub';
+// Every way to practise ends in the same report (docs/mock-interview.md).
+export { PracticeReport, ReportItem } from './features/practice-report/PracticeReport';
+export * from './features/practice-report/report';
 export { hubSearch, PRACTICE_REDIRECTS } from './features/practice-hub/routes';
 export { PracticeCallSetup } from './features/practice-call/PracticeCallList';
 export { LivePracticeSetup } from './features/live-practice/LivePracticeList';
@@ -148,7 +163,25 @@ export {
 } from './lib/practice-room/api';
 export { MissionCard } from './features/mission/MissionCard';
 export { MissionRedirect } from './features/mission/MissionRedirect';
-export { TodayPage } from './features/today/TodayPage';
+export { TodayPage, MorningSetting } from './features/today/TodayPage';
+export { StartMyDay } from './features/today/StartMyDay';
+export { DayBar } from './features/today/DayBar';
+export {
+  DesktopWaitingPanel,
+  DesktopWaitingButton,
+  useDesktopWaiting,
+  useCancelWaiting,
+  type WaitingItem,
+  type WaitingView,
+} from './features/today/DesktopWaiting';
+export {
+  useMorningReminder,
+  morningDue,
+  morningMessage,
+  readMorningTime,
+  MORNING_TIMES,
+  type MorningTime,
+} from './features/today/morning';
 export { DesktopOfflineStrip } from './features/today/DesktopOfflineStrip';
 // The new Learn: playground plugins (docs/learn.md).
 export { LearnHome } from './features/learn/LearnHome';

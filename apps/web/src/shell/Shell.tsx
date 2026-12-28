@@ -2,7 +2,9 @@ import { useApplications } from '@offerpath/hunt';
 import {
   AssistantProvider,
   ComingUp,
+  DayBar,
   DesktopOfflineStrip,
+  DesktopWaitingButton,
   useAssistant,
   useDesktopStatus,
   useOnboardingStatus,
@@ -103,13 +105,8 @@ export function Shell() {
         banner={
           <>
             <PlacePages path={path} />
-            <DesktopOfflineStrip
-              action={
-                <NavLink href="/review-queue" className="link">
-                  What waits for it
-                </NavLink>
-              }
-            />
+            <DesktopOfflineStrip action={<DesktopWaitingButton />} />
+            <DayBar hidden={path === '/'} />
           </>
         }
         flush={isFullBleed(path)}

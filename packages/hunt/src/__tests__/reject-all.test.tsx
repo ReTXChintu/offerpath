@@ -176,3 +176,21 @@ describe('Jobs: Reject all', () => {
     expect(callsTo('reject_application')).toHaveLength(0);
   });
 });
+
+describe('Applications: a list to browse', () => {
+  it('marks what waits for the user and sends approving to the review queue', async () => {
+    const user = userEvent.setup();
+    const { navigated, callsTo } = renderApplications();
+    await screen.findAllByRole('button', { name: 'Open in the review queue' });
+    // Two ready for review and one waiting for answers: each says "Needs you".
+    const badges = new Set(screen.getAllByText('Needs you').map((el) => el.closest('.badge')));
+    badges.delete(null);
+    expect(badges.size).toBe(3);
+    const links = screen.getAllByRole('button', { name: 'Open in the review queue' });
+    expect(links).toHaveLength(3);
+    await user.click(links[0]!);
+    expect(navigated).toEqual([{ to: 'review-queue' }]);
+    // The list itself never approves.
+    expect(callsTo('approve_application')).toHaveLength(0);
+  });
+});

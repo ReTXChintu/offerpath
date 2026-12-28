@@ -17,6 +17,8 @@ import {
 import {
   AssistantProvider,
   ComingUp,
+  DayBar,
+  useMorningReminder,
   upcomingPreps,
   useAssistant,
   useInterviewPreps,
@@ -92,12 +94,18 @@ export function Shell() {
       <AppShell
         sidebar={<SideMenu path={path} />}
         topbar={<AppTopBar path={path} onOpenPalette={() => setPaletteOpen(true)} />}
-        banner={<UpdateBanner />}
+        banner={
+          <>
+            <UpdateBanner />
+            <DesktopDayBar path={path} />
+          </>
+        }
         flush={isFullBleed(path)}
       >
         <Outlet />
         <AppCommandPalette open={paletteOpen} onOpenChange={setPaletteOpen} />
         <DesktopComingUp />
+        <DesktopMorning />
       </AppShell>
     </AssistantProvider>
   );
@@ -154,7 +162,7 @@ export function useInterviewRows(enabled: boolean) {
       const name = prep.company ?? prep.role ?? 'Interview';
       return {
         id: prep.id,
-        path: `/interview-prep/${encodeURIComponent(prep.id)}`,
+        path: `/interview/${encodeURIComponent(prep.id)}`,
         label: `${name} · ${when(at, now)}`,
         readiness,
         soon,
@@ -440,6 +448,28 @@ function AppCommandPalette({
 function notifyDesktop(title: string, body: string) {
   if (!isTauri()) return;
   void invoke('show_notification', { title, body }).catch(() => undefined);
+}
+
+/** "Start my day" playing: the bar back to it on every other page. */
+function DesktopDayBar({ path }: { path: string }) {
+  const sync = useSyncStatus();
+  return <DayBar enabled={!!sync.data?.configured} hidden={path === '/'} />;
+}
+
+/**
+ * The morning notification: "Your day is ready". Clicking it brings the app
+ * forward on Today with Start my day ready; it never starts by itself.
+ */
+function DesktopMorning() {
+  const sync = useSyncStatus();
+  const router = useRouter();
+  const open = useCallback((to: string) => router.history.push(to), [router]);
+  useMorningReminder({
+    enabled: !!sync.data?.configured && isTauri(),
+    notify: notifyDesktop,
+    open,
+  });
+  return null;
 }
 
 /** The calendar's "Coming up", once this desktop is signed in to an account. */

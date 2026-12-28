@@ -94,6 +94,15 @@ export function interviewReadiness(prep: PrepView, track: LearnTrack | null): nu
   return trackReadiness(prepReadiness(prep), track);
 }
 
+/**
+ * One interview's readiness (the workspace header, Today, the side menu's
+ * rows use the same formula): practice questions and its Learn track.
+ */
+export function useReadiness(prep: PrepView | null | undefined): number | null {
+  const track = useLearnTrack(prep);
+  return prep ? interviewReadiness(prep, track) : null;
+}
+
 /** Readiness by prep id, for every upcoming interview. */
 export function useInterviewReadiness(
   options: { enabled?: boolean } = {},

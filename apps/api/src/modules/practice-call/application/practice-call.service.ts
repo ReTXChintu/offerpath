@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger } from '@nestjs/common';
+import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
 import {
   describeAIFailure,
@@ -19,6 +19,7 @@ import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 import { CvService } from '../../interview-prep/application/cv.service.js';
 import { InterviewPrepService } from '../../interview-prep/application/interview-prep.service.js';
+import { WeakAnswersService } from '../../interview-prep/application/weak-answers.service.js';
 import { NoUserAiError, UserAiRouter } from '../../ai/application/user-ai.router.js';
 import { AiFallbackService } from '../../settings/application/ai-fallback.service.js';
 import {
@@ -138,6 +139,8 @@ export class PracticeCallService {
     private readonly cv: CvService,
     private readonly preps: InterviewPrepService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
+    // Answers under 6 go to Learn's Review, as in every way to practise.
+    @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
   /** Transcription runs on the user's OpenAI key; grading on the desktop or that key. */
@@ -416,10 +419,29 @@ export class PracticeCallService {
         { userId },
       ),
     );
-    return this.prisma.practiceCallExchange.update({
+    const saved = await this.prisma.practiceCallExchange.update({
       where: { id: exchange.id },
       data: gradeData(result),
     });
+    // Under 6: a card in Learn's Review queue (docs/learn.md); only after the
+    // user's own answer, like everything else about a question here.
+    const fb = (saved.feedback ?? {}) as { missed?: string[]; feedback?: string };
+    await this.weak?.send(userId, [
+      {
+        source: 'practice',
+        refId: `call:${saved.id}`,
+        topic: saved.topic,
+        question: saved.question,
+        score: saved.score,
+        said: saved.answer,
+        better: saved.improvedAnswer,
+        note: fb.missed?.length ? `You missed: ${fb.missed.join('; ')}.` : (fb.feedback ?? null),
+        label: 'From a practice call',
+        prepId: call.prepId,
+        link: { kind: 'path', path: `/practice-call/${call.id}`, label: 'Open the call review' },
+      },
+    ]);
+    return saved;
   }
 
   /** The after-call review: only ever for an ended call. */

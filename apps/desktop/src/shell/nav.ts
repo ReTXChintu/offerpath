@@ -190,6 +190,8 @@ const ALSO: Record<string, string[]> = {
   '/learn': [],
   '/exercises': ['/exercise', '/project', '/challenge', '/mission'],
   '/interviews/practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
+  // An interview's workspace (/interview/:id/:tab) is under Interviews.
+  '/interview-prep': ['/interview'],
   '/review-queue': [],
 };
 
@@ -228,7 +230,7 @@ export function crumbFor(path: string): string {
     (a, b) => b.path.length - a.path.length,
   )[0];
   if (owner) return owner.label;
-  if (path.startsWith('/interview-prep/')) return 'Interview';
+  if (path.startsWith('/interview-prep/') || path.startsWith('/interview/')) return 'Interview';
   return '';
 }
 

@@ -12,9 +12,8 @@ import {
   MockInterviewPage,
   PracticeCallPage,
   PracticeRoomPage,
-  PrepDetail,
+  InterviewWorkspace,
   LearnProgressPage,
-  LearnTrackPage,
   ProjectWorkspace,
   untagChunk,
   type CallAudioCapture,
@@ -27,7 +26,7 @@ import {
   type RequestOptions,
 } from '@offerpath/learn';
 import { EmptyState } from '@offerpath/ui';
-import { useParams } from '@tanstack/react-router';
+import { useParams, useRouter } from '@tanstack/react-router';
 import { Channel, invoke } from '@tauri-apps/api/core';
 import type { ReactNode } from 'react';
 
@@ -279,9 +278,19 @@ export function InterviewRoute() {
   return <InterviewSession key={interviewId} interviewId={interviewId ?? ''} />;
 }
 
+/** One interview's workspace, on the tab its address names (`/interview/:id/:tab`). */
 export function InterviewPrepRoute() {
-  const { prepId } = useParams({ strict: false }) as { prepId?: string };
-  return <PrepDetail key={prepId} prepId={prepId ?? ''} />;
+  const { prepId, tab } = useParams({ strict: false }) as { prepId?: string; tab?: string };
+  const router = useRouter();
+  const practiceRoom = '/practice-room' in (router.routesByPath as Record<string, unknown>);
+  return (
+    <InterviewWorkspace
+      key={prepId}
+      prepId={prepId ?? ''}
+      tab={tab ?? null}
+      practiceRoom={practiceRoom}
+    />
+  );
 }
 
 export function LivePracticeRoute() {
@@ -321,10 +330,4 @@ export function funnelFrom(d: Dashboard | undefined) {
 export function DesktopProgress() {
   const dashboard = useDashboard();
   return <LearnProgressPage hunt={<FunnelPanel counts={funnelFrom(dashboard.data)} />} />;
-}
-
-/** `/learn/track/:prepId`: an interview's Learn track. */
-export function LearnTrackRoute() {
-  const { prepId } = useParams({ strict: false }) as { prepId?: string };
-  return <LearnTrackPage key={prepId} prepId={prepId ?? ''} />;
 }

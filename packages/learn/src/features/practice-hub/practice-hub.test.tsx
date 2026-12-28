@@ -20,6 +20,8 @@ const readyPrep = {
   mockInterviews: [],
 };
 
+const ROOM_READY = { ready: true, reasons: [], openai: true, publicUrl: true, turn: false };
+
 function api(over: Record<string, unknown> = {}): RequestMock {
   return vi.fn(async (path: string, options?: RequestOptions) => {
     if (path in over) return over[path];
@@ -76,6 +78,8 @@ function api(over: Record<string, unknown> = {}): RequestMock {
       };
     }
     if (path === '/interview-preps/speech') return { available: true };
+    if (path === '/practice-rooms') return { rooms: [] };
+    if (path === '/practice-rooms/ready') return ROOM_READY;
     if (path === '/practice-calls/ready') return { ready: true, reason: null };
     if (path === '/live-practice/ready') return { ready: true, reason: null };
     if (path === '/live-practice/voice') return null;
@@ -92,7 +96,9 @@ function renderHub(
   props: Parameters<typeof PracticeHub>[0] = {},
   request: RequestMock = api(),
   surface: 'web' | 'desktop' = 'desktop',
+  practiceRoom?: boolean,
 ) {
+  if (practiceRoom !== undefined) props = { ...props, practiceRoom };
   return renderLearn(
     <VoiceInterviewDepsProvider deps={media}>
       <PracticeCallDepsProvider deps={{ audio: new FakeCallAudio() }}>
@@ -104,24 +110,43 @@ function renderHub(
 }
 
 describe('Practice hub', () => {
-  it('offers two big choices, each saying what it does and needs', async () => {
+  it('asks two questions: who asks (four ways, each saying what it needs) and how long', async () => {
     renderHub();
-    const group = await screen.findByRole('group', { name: 'How to practise' });
-    const ai = within(group).getByRole('button', { name: /With Offerpath AI/ });
-    const partner = within(group).getByRole('button', { name: /With a partner/ });
-    expect(ai).toHaveTextContent('answer out loud');
-    expect(ai).toHaveTextContent('Needs: Microphone, your OpenAI key; a camera for coaching.');
-    expect(partner).toHaveTextContent('Needs:');
-    expect(ai).toHaveAttribute('aria-pressed', 'false');
+    const who = await screen.findByRole('group', { name: 'Who asks the questions' });
+    const cards = within(who).getAllByRole('button');
+    expect(cards.map((c) => c.querySelector('strong')?.textContent)).toEqual([
+      'Offerpath AI',
+      'A WhatsApp or Teams call',
+      'A friend, by link',
+      'The same room',
+    ]);
+    expect(cards[0]).toHaveTextContent('microphone, camera, your OpenAI key');
+    expect(cards[1]).toHaveTextContent('feedback after each of your answers, never before');
+    expect(cards[0]).toHaveAttribute('aria-pressed', 'false');
+    const length = screen.getByRole('radiogroup', { name: 'How long' });
+    expect(within(length).getByRole('radio', { name: '15 min' })).toHaveAttribute(
+      'aria-checked',
+      'true',
+    );
+    expect(
+      screen.getByText(/Every way ends with the same report, and answers under 6 go to Review/),
+    ).toBeInTheDocument();
   });
 
-  it('starts a voice interview on the chosen prep, with the setup choices', async () => {
+  it('passes the length to the voice interview as its number of questions', async () => {
     const user = userEvent.setup();
     const { request, navigator } = renderHub({ initialPrepId: 'p1' });
-    await user.click(await screen.findByRole('button', { name: /With Offerpath AI/ }));
-    expect(navigator.navigate).toHaveBeenCalledWith('/interviews/practice?prepId=p1&with=ai', {
-      replace: true,
-    });
+    await user.click(await screen.findByRole('radio', { name: '5 min' }));
+    expect(navigator.navigate).toHaveBeenLastCalledWith(
+      '/interviews/practice?prepId=p1&minutes=5',
+      { replace: true },
+    );
+    await user.click(screen.getByRole('button', { name: /Offerpath AI/ }));
+    expect(navigator.navigate).toHaveBeenLastCalledWith(
+      '/interviews/practice?prepId=p1&with=ai&minutes=5',
+      { replace: true },
+    );
+    expect(screen.getByText(/About 5 questions/)).toBeInTheDocument();
     expect(screen.getByText(/Your video never leaves this computer/)).toBeInTheDocument();
 
     await user.click(screen.getByRole('checkbox', { name: /Feedback after each answer/ }));
@@ -137,6 +162,7 @@ describe('Practice hub', () => {
             naturalVoice: false,
             camera: true,
             recording: false,
+            minutes: 5,
           },
         },
       }),
@@ -146,64 +172,74 @@ describe('Practice hub', () => {
     );
   });
 
-  it('lists the ready preps in the picker', async () => {
+  it('keeps the choices from the address', async () => {
+    renderHub({ initialPrepId: 'p1', initialWith: 'ai', initialMinutes: '30' });
+    expect(await screen.findByRole('button', { name: /Offerpath AI/ })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    expect(screen.getByRole('radio', { name: '30 min' })).toHaveAttribute('aria-checked', 'true');
+    expect(screen.getByText(/The full interview/)).toBeInTheDocument();
+  });
+
+  it('lists the ready preps under "Questions from"', async () => {
     renderHub();
     const picker = await screen.findByRole('combobox', { name: 'Interview prep' });
     await waitFor(() =>
       expect(
-        within(picker).getByRole('option', { name: 'Frontend Developer at Acme' }),
+        within(picker).getByRole('option', { name: 'Acme · Frontend Developer' }),
       ).toBeInTheDocument(),
     );
+    expect(within(picker).getByRole('option', { name: /General practice/ })).toBeInTheDocument();
   });
 
   it('asks for a prep before the AI interview', async () => {
     const user = userEvent.setup();
     renderHub();
-    await user.click(await screen.findByRole('button', { name: /With Offerpath AI/ }));
+    await user.click(await screen.findByRole('button', { name: /Offerpath AI/ }));
     expect(screen.getByText('Pick an interview prep above')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Start the voice interview' })).toBeNull();
   });
 
-  it('shows the partner options, the call link as coming soon', async () => {
-    const user = userEvent.setup();
-    renderHub();
-    await user.click(await screen.findByRole('button', { name: /With a partner/ }));
-    const options = screen.getByRole('group', { name: 'Ways to practise with a partner' });
-    const call = within(options).getByRole('button', { name: /Monitor a WhatsApp or Teams call/ });
-    const link = within(options).getByRole('button', { name: /Send a call link from Offerpath/ });
-    const room = within(options).getByRole('button', { name: /In the same room/ });
-    expect(call).toHaveTextContent('Needs: Windows, headphones, your OpenAI key.');
+  it('marks "A friend, by link" as needing the HTTPS address while the server has none', async () => {
+    renderHub(
+      {},
+      api({ '/practice-rooms/ready': { ...ROOM_READY, publicUrl: false } }),
+      'desktop',
+      true,
+    );
+    const link = await screen.findByRole('button', { name: /A friend, by link/ });
+    await waitFor(() => expect(link).toHaveTextContent('Needs the HTTPS address'));
     expect(link).toBeDisabled();
-    expect(link).toHaveTextContent('Coming in the next update');
-    expect(room).toHaveTextContent('Needs: Your OpenAI key');
   });
 
-  it('opens the practice room when this app has it', async () => {
+  it('says the link is coming when this app has no practice room yet', async () => {
+    renderHub();
+    const link = await screen.findByRole('button', { name: /A friend, by link/ });
+    expect(link).toHaveTextContent('Coming in the next update');
+    expect(link).toBeDisabled();
+  });
+
+  it('opens the practice room when the server has its HTTPS address', async () => {
     const user = userEvent.setup();
-    const { navigator } = renderHub({
-      initialPrepId: 'p1',
-      initialWith: 'partner',
-      practiceRoom: true,
-    });
-    const link = await screen.findByRole('button', { name: /Send a call link from Offerpath/ });
-    expect(link).toBeEnabled();
-    expect(link).not.toHaveTextContent('Coming in the next update');
+    const { navigator } = renderHub({ initialPrepId: 'p1', practiceRoom: true });
+    const link = await screen.findByRole('button', { name: /A friend, by link/ });
+    await waitFor(() => expect(link).toBeEnabled());
+    expect(link).not.toHaveTextContent('Needs the HTTPS address');
     await user.click(link);
     // With a prep: the room for that prep opens from here, and past rooms are a link away.
     expect(
       screen.getByRole('button', { name: 'Practise with a friend (room)' }),
     ).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Past rooms' })).toBeInTheDocument();
+    expect(screen.getByText(/about 8 questions in 15/)).toBeInTheDocument();
     expect(navigator.navigate).not.toHaveBeenCalledWith('/practice-room', undefined);
   });
 
   it('without a prep, goes to the practice room page to open one', async () => {
     const user = userEvent.setup();
-    const { navigator } = renderHub({ initialWith: 'partner', practiceRoom: true });
-    await user.click(
-      await screen.findByRole('button', { name: /Send a call link from Offerpath/ }),
-    );
-    await user.click(screen.getByRole('button', { name: 'Open a room' }));
+    const { navigator } = renderHub({ initialWith: 'link', practiceRoom: true });
+    await user.click(await screen.findByRole('button', { name: 'Open a room' }));
     expect(navigator.navigate).toHaveBeenCalledWith('/practice-room', undefined);
   });
 
@@ -243,22 +279,22 @@ describe('Practice hub', () => {
     await waitFor(() => expect(calls).toEqual([{ prepId: 'p1' }]));
   });
 
-  it('lists past practice of every kind, newest first, with type, date and score', async () => {
+  it('lists recent reports of every kind, newest first, with who asked, date and score', async () => {
     renderHub();
-    const list = await screen.findByRole('list', { name: 'Past practice' });
-    await waitFor(() => expect(within(list).getAllByRole('link')).toHaveLength(3));
-    const links = within(list).getAllByRole('link');
-    expect(links.map((l) => l.getAttribute('href'))).toEqual([
+    const table = await screen.findByRole('table', { name: 'Past practice' });
+    await waitFor(() => expect(within(table).getAllByRole('link')).toHaveLength(3));
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((r) => within(r).getByRole('link').getAttribute('href'))).toEqual([
       '#/practice-call/c1',
       '#/mock-interview/m1',
       '#/live-practice/l1',
     ]);
-    expect(links[0]).toHaveTextContent('Call with a partner');
-    expect(links[0]).toHaveTextContent('6/10');
-    expect(links[1]).toHaveTextContent('AI interview · voice');
-    expect(links[1]).toHaveTextContent('7.5/10');
-    expect(links[2]).toHaveTextContent('Same room');
-    expect(links[2]).toHaveTextContent('No score');
+    expect(rows[0]).toHaveTextContent('WhatsApp or Teams call');
+    expect(rows[0]).toHaveTextContent('6/10');
+    expect(rows[1]).toHaveTextContent('AI · voice');
+    expect(rows[1]).toHaveTextContent('7.5/10');
+    expect(rows[2]).toHaveTextContent('Same room');
+    expect(rows[2]).toHaveTextContent('No score');
   });
 });
 

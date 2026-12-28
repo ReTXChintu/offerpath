@@ -11,5 +11,5 @@ pub mod runner;
 
 pub use discover::{ClaudeCli, ClaudeStatus};
 pub use mock::MockClaudeRunner;
-pub use protocol::{ClaudeEvent, ClaudeRequest, ClaudeResponse, EventSink};
+pub use protocol::{ClaudeEvent, ClaudeRequest, ClaudeResponse, EventSink, Screenshot};
 pub use runner::{ClaudeRunner, CliClaudeRunner};

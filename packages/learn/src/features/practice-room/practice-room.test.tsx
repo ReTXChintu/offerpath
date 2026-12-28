@@ -133,7 +133,10 @@ describe('Practice room review', () => {
     renderLearn(<PracticeRoomPage roomId="r1" />, { request });
     expect(await screen.findByText('Practice room review')).toBeInTheDocument();
     expect(screen.getAllByText('6/10').length).toBeGreaterThan(0);
-    expect(screen.getByText('“indexes never slow anything”')).toBeInTheDocument();
+    expect(screen.getByText('indexes never slow anything')).toBeInTheDocument();
+    for (const button of screen.getAllByRole('button', { name: 'Show a stronger answer' })) {
+      await userEvent.click(button);
+    }
     expect(
       screen.getByText(/Indexes speed up reads but cost a little on every write/),
     ).toBeInTheDocument();

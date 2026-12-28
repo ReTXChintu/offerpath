@@ -6,6 +6,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 
 import '../config.dart';
 import '../models/assistant.dart';
+import '../models/calendar.dart';
+import '../models/practice_review.dart';
 import '../models/envelope.dart';
 import '../models/interview_prep.dart';
 import '../models/json.dart';
@@ -235,9 +237,64 @@ class ApiClient {
 
   /// Asks; returns the question and the answer. [page] and [screen] say what
   /// the user is looking at (context for the answer, never instructions).
-  Future<List<AssistantMessage>> askAssistant(String message, {String? page, String? screen}) async {
-    final j = await post('/assistant/messages', body: {'message': message.trim(), 'page': ?page, 'screen': ?screen}, timeout: aiTimeout);
+  /// With [confirm] (the phone's assistant, as the desktop's) every action
+  /// the answer proposes waits for [decideAssistantAction]; nothing runs.
+  Future<List<AssistantMessage>> askAssistant(String message, {String? page, String? screen, bool confirm = false}) async {
+    final j = await post('/assistant/messages', body: {'message': message.trim(), 'page': ?page, 'screen': ?screen, if (confirm) 'confirm': true}, timeout: aiTimeout);
     return mapList(j is Map ? j['messages'] : null).map(AssistantMessage.fromJson).toList();
+  }
+
+  /// Confirms (runs) or cancels one proposed action of a message; each is
+  /// decided once (409 when it already was). Returns the updated message.
+  Future<AssistantMessage> decideAssistantAction(String messageId, int index, {required bool confirm}) async {
+    final j = await post('/assistant/messages/${Uri.encodeComponent(messageId)}/actions/$index', body: {'decision': confirm ? 'confirm' : 'cancel'}, timeout: aiTimeout);
+    final m = j is Map ? asMap(j['message']) : null;
+    if (m == null) throw const ApiException(status: 0, type: 'bad-reply', title: 'Unexpected reply from the server.');
+    return AssistantMessage.fromJson(m);
+  }
+
+  // -- Calendar ---------------------------------------------------------------
+
+  /// Interviews, preps, Google events and own events between [from] and [to].
+  Future<CalendarAgenda> calendarEvents(DateTime from, DateTime to) async {
+    final j = await get('/calendar/events', query: {'from': from.toUtc().toIso8601String(), 'to': to.toUtc().toIso8601String()});
+    return CalendarAgenda.fromJson(mapOrEmpty(j));
+  }
+
+  /// Adds an own event (a reminder when [remindMinutesBefore] is set).
+  Future<CalendarItem> addCalendarEvent({required String title, required DateTime startsAt, String? notes, int? remindMinutesBefore}) async {
+    final j = await post('/calendar/events', body: {
+      'title': title.trim(),
+      'startsAt': startsAt.toUtc().toIso8601String(),
+      if (notes != null && notes.trim().isNotEmpty) 'notes': notes.trim(),
+      'remindMinutesBefore': ?remindMinutesBefore,
+    });
+    return CalendarItem.fromJson(mapOrEmpty(j));
+  }
+
+  Future<void> deleteCalendarEvent(String eventId) => delete('/calendar/events/${Uri.encodeComponent(eventId)}');
+
+  // -- Practice calls and rooms: reviews only ---------------------------------
+
+  /// Practice calls with a friend (captured on the desktop), newest first.
+  Future<List<PracticeSummary>> listPracticeCalls() async {
+    final j = await get('/practice-calls');
+    return mapList(j is Map ? j['calls'] : null).map((m) => PracticeSummary.fromJson(m, PracticeKind.call)).toList();
+  }
+
+  /// Practice rooms, newest first.
+  Future<List<PracticeSummary>> listPracticeRooms() async {
+    final j = await get('/practice-rooms');
+    return mapList(j is Map ? j['rooms'] : null).map((m) => PracticeSummary.fromJson(m, PracticeKind.room)).toList();
+  }
+
+  /// One call's or room's review: its questions, the user's answers, grades.
+  Future<PracticeReview> practiceReview(PracticeKind kind, String id) async {
+    final j = await get('${kind == PracticeKind.call ? '/practice-calls' : '/practice-rooms'}/${Uri.encodeComponent(id)}');
+    final map = asMap(j);
+    if (map == null) throw const ApiException(status: 0, type: 'bad-reply', title: 'Unexpected reply from the server.');
+    // A room's GET wraps nothing; tolerate `{room: …}` too.
+    return PracticeReview.fromJson(asMap(map['room']) ?? map, kind);
   }
 
   Future<void> clearAssistant() => delete('/assistant/messages');

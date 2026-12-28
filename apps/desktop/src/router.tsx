@@ -7,6 +7,7 @@ import {
   JobSitesPage,
   JobsPage,
   ResumesPage,
+  ReviewQueuePage,
 } from '@offerpath/hunt';
 import {
   CalendarPage,
@@ -43,7 +44,6 @@ import {
   InterviewRoute,
   LearnPluginRoute,
   LearnStepRoute,
-  LearnTrackRoute,
   LivePracticeRoute,
   PracticeCallRoute,
   MissionRoute,
@@ -107,6 +107,19 @@ const toLearn = (path: string) =>
       throw redirect({ to: '/learn', replace: true });
     },
   });
+/** The old prep page's address: the interview's workspace now (keeping the query). */
+const oldPrepPage = createRoute({
+  getParentRoute: () => rootRoute,
+  path: '/interview-prep/$prepId',
+  beforeLoad: ({ params, search }) => {
+    throw redirect({
+      to: '/interview/$prepId',
+      params: { prepId: (params as { prepId: string }).prepId },
+      search: search as never,
+      replace: true,
+    });
+  },
+});
 
 /** A learning page: it needs this desktop signed in to an account. */
 const learn = (path: string, Component: ComponentType) =>
@@ -128,7 +141,18 @@ const routeTree = rootRoute.addChildren([
   learn('/learn/path', LearnPathPage),
   // Learn's progress is part of the one Progress page.
   renamed('/learn/progress'),
-  learn('/learn/track/$prepId', LearnTrackRoute),
+  // An interview's Learn track is the workspace's Learn first tab.
+  createRoute({
+    getParentRoute: () => rootRoute,
+    path: '/learn/track/$prepId',
+    beforeLoad: ({ params }) => {
+      throw redirect({
+        to: '/interview/$prepId/$tab',
+        params: { prepId: (params as { prepId: string }).prepId, tab: 'learn' },
+        replace: true,
+      });
+    },
+  }),
   learn('/learn/$pluginId', LearnPluginRoute),
   learn('/learn/$pluginId/$lessonId', LearnStepRoute),
   learn('/learn/$pluginId/$lessonId/$stepId', LearnStepRoute),
@@ -150,7 +174,10 @@ const routeTree = rootRoute.addChildren([
   learn('/interviews/$interviewId', InterviewRoute),
   learn('/interview-prep', InterviewPrepList),
   learn('/interview-prep/new', PrepCreate),
-  learn('/interview-prep/$prepId', InterviewPrepRoute),
+  oldPrepPage,
+  // One real interview's workspace (docs/interview-prep.md).
+  learn('/interview/$prepId', InterviewPrepRoute),
+  learn('/interview/$prepId/$tab', InterviewPrepRoute),
   learn('/mock-interview/$interviewId', MockInterviewRoute),
   // Interviews → Practice: every way to practise an interview (docs/mock-interview.md).
   page('/interviews/practice', PracticeHubRoute),
@@ -184,7 +211,7 @@ const routeTree = rootRoute.addChildren([
   page('/jobs', JobsPage),
   createRoute({ getParentRoute: () => rootRoute, path: '/jobs/$jobId', component: JobDetailRoute }),
   // Hunt → Review queue: what waits for the user's approval, one at a time.
-  page('/review-queue', ApplicationsPage),
+  page('/review-queue', () => <ReviewQueuePage />),
   page('/applications', ApplicationsPage),
   createRoute({
     getParentRoute: () => rootRoute,

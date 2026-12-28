@@ -25,17 +25,18 @@ import { Prisma, type InterviewPrepQuestion } from '@offerpath/database';
 
 import { Problems } from '../../../common/http/problem-details.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+import { CANCELLED_WAITING } from '../../desktop-waiting/domain/waiting.js';
 import { HubService } from '../../hub/application/hub.service.js';
 import { HuntViewsService } from '../../sync/application/hunt-views.service.js';
 import { PushService } from '../../sync/application/push.service.js';
 import { SyncService } from '../../sync/application/sync.service.js';
 import { PlaygroundsService } from '../../playgrounds/application/playgrounds.service.js';
-import { ReviewQueueService } from '../../playgrounds/application/review-queue.service.js';
 import { TechnologiesService } from '../../technologies/application/technologies.service.js';
 import { planLessonMerge } from '../domain/lesson-merge.js';
 import { matchTechnologies } from '../domain/lesson-technologies.js';
 
 import { MockInterviewService, type MockInterviewSummary } from './mock-interview.service.js';
+import { WeakAnswersService, type SentToReview } from './weak-answers.service.js';
 import {
   NoUserAiError,
   UserAiRouter,
@@ -199,8 +200,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     private readonly technologies: TechnologiesService,
     // Learn's plugins: "Read in depth" opens a matching plugin lesson (docs/learn.md).
     @Optional() private readonly playgrounds?: PlaygroundsService,
-    // The Review queue: low practice answers become cards (docs/learn.md).
-    @Optional() private readonly reviews?: ReviewQueueService,
+    // Weak answers go to Learn's one Review queue (docs/learn.md).
+    @Optional() private readonly weak?: WeakAnswersService,
   ) {}
 
   onApplicationBootstrap(): void {
@@ -1068,6 +1069,8 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         status: 'FAILED',
         questions: { none: {} },
         scheduledAt: { gt: new Date() },
+        // Not one the user cancelled on the web ("Waiting for your desktop").
+        OR: [{ error: null }, { error: { not: CANCELLED_WAITING } }],
       },
       select: { id: true },
     });
@@ -1154,7 +1157,7 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
     prepId: string,
     questionId: string,
     answer: string,
-  ): Promise<PrepQuestionView> {
+  ): Promise<PrepQuestionView & { review: SentToReview[] }> {
     const prep = await this.prisma.interviewPrep.findFirst({ where: { id: prepId, userId } });
     if (!prep) throw Problems.notFound('Interview prep');
     const question = await this.prisma.interviewPrepQuestion.findFirst({
@@ -1198,13 +1201,25 @@ export class InterviewPrepService implements OnApplicationBootstrap, OnModuleDes
         answeredAt: new Date(),
       },
     });
-    // A low score comes back in the Review queue; a good retry reviews its card.
-    await this.reviews
-      ?.fromPrepAnswer(userId, prep, question, answer, grade)
-      .catch((error: unknown) =>
-        this.logger.warn(`Review card for question ${questionId} not saved: ${String(error)}`),
-      );
-    return toQuestionView(saved);
+    // Under 6: a card in Learn's Review queue (with the plugin lesson that
+    // teaches the topic, if any); 6 or more reviews a due card.
+    const review =
+      (await this.weak?.send(userId, [
+        {
+          source: 'prep',
+          refId: question.id,
+          topic: question.topic,
+          question: question.question,
+          score: grade.score,
+          said: answer,
+          better: grade.improvedAnswer || question.keyPoints.map((p) => `- ${p}`).join('\n'),
+          note: grade.missed.length ? `You missed: ${grade.missed.join('; ')}.` : null,
+          label: `From the prep${(prep.company ?? prep.role) ? ` · ${prep.company ?? prep.role}` : ''}`,
+          prepId: prep.id,
+          link: { kind: 'prep-question', prepId: prep.id, questionId: question.id },
+        },
+      ])) ?? [];
+    return { ...toQuestionView(saved), review };
   }
 }
 

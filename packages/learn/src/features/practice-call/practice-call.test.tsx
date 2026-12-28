@@ -165,14 +165,18 @@ describe('Practice call pages', () => {
       }),
     });
     renderLearn(<PracticeCallPage callId="c1" />, { request });
-    const first = (await screen.findByText('What is a closure?')).closest('.card') as HTMLElement;
+    // The same report shape as every way to practise.
+    const first = (await screen.findByText('What is a closure?')).closest('article') as HTMLElement;
     const text = first.textContent ?? '';
     expect(text.indexOf('A function that keeps its scope.')).toBeLessThan(
       text.indexOf('It keeps its lexical scope.'),
     );
     expect(within(first).getByText('5/10')).toBeInTheDocument();
-    const second = screen.getByText('Have you used Kafka?').closest('.card') as HTMLElement;
-    expect(within(second).getByText("You didn't answer this.")).toBeInTheDocument();
+    const second = screen.getByText('Have you used Kafka?').closest('article') as HTMLElement;
+    expect(within(second).getByText('You didn’t answer this.')).toBeInTheDocument();
+    // Even after the call, the stronger answer waits behind a button.
+    expect(within(second).queryByText(/I haven't used Kafka yet/)).toBeNull();
+    await userEvent.click(within(second).getByRole('button', { name: 'Show a stronger answer' }));
     expect(within(second).getByText(/I haven't used Kafka yet/)).toBeInTheDocument();
     expect(screen.getByLabelText('Weakest topics')).toHaveTextContent('JavaScript');
     await userEvent.click(within(first).getByRole('button', { name: 'Add to the prep' }));

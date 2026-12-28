@@ -1,6 +1,6 @@
 # Design system
 
-Offerpath's look for the desktop and web apps: "night ink, one blue, a little gold". The approved design is the "Offerpath redesign" canvas (claude.ai artifact `LU5rRhdnxmDZaZo2rJ38c7`: Foundations, Components, the shared parts and each screen). Everything here lives in `packages/ui` (`src/styles.css` and `src/components/`). The phone (Flutter) has its own copy of the tokens.
+Offerpath's look for the desktop and web apps: "night ink, one blue, a little gold". The approved design is the "Offerpath redesign" canvas (claude.ai artifact `LU5rRhdnxmDZaZo2rJ38c7`: Foundations, Components, the shared parts and each screen). Everything here lives in `packages/ui` (`src/styles.css` and `src/components/`). The phone (Flutter) has its own copy of the tokens (see **Phone** below).
 
 ## Rules
 
@@ -79,7 +79,7 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 | `CountBadge` | A gold (needs you) or grey count. |
 | `StepProgress` | "Step 3 of 5" as segments. |
 | `CorrectionRows` | An answer corrected line by line: ✓ / ~ / ✗, the line (struck, with the better one), a note. |
-| `StepPlayer` | Plays steps one after another ("Start my day"): progress, the current step's content, Next / Skip / Back, the list of steps beside it. Controlled (`current`, `done`). |
+| `StepPlayer` | Plays steps one after another ("Start my day"): progress, the current step's content, Next / Skip / Back, the list of steps beside it. Controlled (`current`, `done`); `exitLabel` names the exit ("Stop for now"). |
 | `SurfaceNotice` | "Open in the desktop app", "Needs HTTPS" or "Waits for your desktop", as a dashed card or a `compact` pill. |
 | `OfflineStrip` | The strip under the web menu while the desktop is away. |
 | `SettingsLayout` | Settings as one page: "Find a setting", the section list, every section (`desktopOnly` adds the "Desktop only" badge; `aliases` keep old `?tab=` links). |
@@ -96,6 +96,55 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 
 **Command palette** (Ctrl+K): groups Go to, Hunt, Interviews, Learn, You, Do, Appearance, More; the last row asks Offerpath about what was typed (`ask` prop).
 
+## Screen patterns
+
+**Today and "Start my day"** (`@offerpath/learn`, `features/today/`). The page title is the day's most pressing fact, plain (`DayPlan.heading`: "Interview today at 16:00", "3 things need you"), with the date and time as the eyebrow. The main column starts with the plan card: "Your day · 35 min", a numbered row per step (gold number for Needs you), and the gold `highlight` button "Start my day" (later "Continue my day"). Pressing it swaps the card for the `StepPlayer` in place: each step lists its items with Open, the step's own main button, Done / Skip / Back and "Stop for now". The side column holds the next interview (`SidePanel tone="focus"`, gold eyebrow, readiness bar, Open workspace) and per-surface panels (the web's "Waiting for your desktop", the desktop's morning reminder time). Under the plan: Coming up, Goal and streak (a gold ring for today's minutes), the agent (desktop) or the hunt's count (web), then Learn's card.
+
+- The plan comes from the API (`GET /today/plan`, `buildDayPlan` in `@offerpath/playgrounds`), the same on every device; the place in it is saved per day (`PUT /today/plan/progress`), so stopping on the desktop and continuing on the web works.
+- **`DayBar`**: while the day plays, every other page shows a slim blue bar under the menu ("Your day · step 2 of 4: Review", Back to my day). Shells put it in `AppShell`'s `banner` and hide it on Today.
+- Approvals are only linked from the plan (each opens its own page); nothing is approved from Today.
+- The morning notification (desktop, Today → Morning reminder, default 08:30) brings the app to `/?day=open`, which focuses Start my day. It never starts the day.
+
+**Calendar** (`features/calendar/CalendarPage.tsx`). The title is the range ("21 – 27 December"); the actions are previous / Today / next, the view switch (Week first, then Month and Agenda) and Add event. The week is an hour grid across the full width (`calendar-grid`: 08:00–20:00, stretched to fit; `layoutDay` puts overlapping events side by side; today's column tinted gold). Colours: **gold** interviews and preps, **blue** the user's own events, **grey** Google Calendar (shown, never edited), always with a legend. A picked event opens in the side panel (not a dialog); with nothing picked the panel shows the next interview. Interviews lead to their workspace ("Open the workspace", or "Make a workspace for it").
+
+**Desktop-only actions on the web.** Pages ask the surface before showing an action: the hunt pages use `useCan(command)` (`HuntClient.can`, the web client answers from what it can actually run). An action the web can't do is hidden when the page still makes sense without it (Save, Analyze, "I know this"), or replaced by `SurfaceNotice kind="desktop" compact` where the user would look for it ("Edit on the desktop"). Never show a button that fails with "only in the desktop app".
+
+**Waiting for your desktop** (web). The offline strip's action is "N tasks waiting", opening a dialog; web Today lists the same in a side panel. Each row: what waits, since when, Open and Cancel (`GET /desktop/waiting`, `POST /desktop/waiting/:kind/:id/cancel`).
+
+**View-only settings.** A desktop-only setting shown elsewhere is a `SidePanel` with the eyebrow "View only", one plain sentence of what it does, and `SurfaceNotice compact` "Change them in the desktop app"; no switches, no inputs (auto-apply on the web's review queue).
+
+**Portfolio.** `PageLayout` (eyebrow You), the counts as a stat strip of seven tiles, the overview's panels in a two-column grid; a Messages button with the gold unread count.
+
 ## Names and addresses
 
-The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`; one queue for every mistake); Roadmap → **Path** (`/learn/path`, was `/roadmap`); Learn's progress → the one **Progress** (`/progress`, was also `/learn/progress`); classic Learn (`/learn-classic`, `/concept/:id`) → **Learn**; Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
+The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`; one queue for every mistake); Roadmap → **Path** (`/learn/path`, was `/roadmap`); Learn's progress → the one **Progress** (`/progress`, was also `/learn/progress`); classic Learn (`/learn-classic`, `/concept/:id`) → **Learn**; Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). A prep's page → the interview **workspace** (`/interview/:id/:tab`, was `/interview-prep/:id`); an interview's Learn track is its Learn first tab (`/learn/track/:id` redirects there). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
+
+## Phone
+
+The Flutter app (`apps/mobile`) mirrors the tokens in `lib/theme/theme.dart` and the parts in `lib/widgets/op.dart`.
+
+- **Tokens:** `OpColors` (a `ThemeExtension`, read with `OpColors.of(context)`) has every colour above for dark and light (`OpColors.dark`, `OpColors.light`), including `needsYouText`, the `-subtle` backgrounds and `onHighlight`. `buildTheme(brightness)` maps them onto Material's `ColorScheme`, buttons, inputs, chips, the navigation bar and dialogs. Learn's `LearnTone` reads the same tokens.
+- **Dark first.** `AppearanceController` (`lib/state/appearance_controller.dart`) keeps Dark (default), Light or "Match the system" and large text on the phone (`offerpath.theme`, `offerpath.textSize`), set in More → Settings → Appearance. Learn pages stay dark unless the user picked Light.
+- **Large text** multiplies the phone's own text scale by 1.15 (`LargeText` in `lib/app.dart`), like the web's `--text-scale`.
+- **Fonts** are bundled in `assets/fonts` (Space Grotesk 500–700 for titles and numbers, Inter 400–700 for reading, JetBrains Mono 400 and 700 for code; SIL Open Font License, the texts beside them), so the app looks the same offline. Text styles: `headlineSmall` is the page title (26, Space Grotesk), `titleLarge` a section (20), `titleMedium` a card title (16 Inter 600), `bodyMedium` reading (15), `bodySmall` secondary (13), `labelSmall` the eyebrow (12, caps).
+- **Touch targets** are 44 px at least: buttons' `minimumSize`, `IconButton`, list rows, `MaterialTapTargetSize.padded`.
+- **Gold** is `highlight`: the "Start my day" button (`HighlightButton`), needs-you outlines and the Inbox badge. As text it is `needsYouText` (ink in light). The theme test checks that no light text style is gold.
+- **Never colour alone:** `ScoreChip` shows "7/10 Almost" (`scoreLevel()` / `scoreWord()` as on the desktop).
+
+| Part (`lib/widgets/op.dart`) | What it is |
+|---|---|
+| `OpCard` | The card: surface, 1 px line, 18 px corners; `tone` plain, `focus` (blue line) or `needsYou` (gold line); optional `onTap`. |
+| `Eyebrow` | The small caps label over a card; `needsYou` uses `needsYouText`. |
+| `PageHeader` | A tab's header: optional line above ("Mon, 28 Dec · 09:40"), the title, a muted line beside it, an action (usually `AskButton`). |
+| `AskButton` | The 44 px sparkle button that opens Ask Offerpath; on every tab's header. |
+| `HighlightButton` | The gold button ("Start my day"). |
+| `ProgressLine`, `StepSegments` | A 6 px bar; "Block 2 of 4" as segments (done green, current blue). |
+| `ScoreChip`, `CountBadge`, `MetricTile` | "6/10 Almost"; a gold or grey count; a number over a label. |
+| `LineRow`, `EndLabel` | A list row with a line under it and an end label. |
+
+**Phone shell** (`lib/screens/shell_screen.dart`): five tabs, **Today · Study · Interviews · Inbox · More** (the redesign's change 7: the phone approves, studies and practises). The Inbox tab's gold badge counts approvals, form questions, manual steps and unread updates. Pages use 16 px side padding and the full width.
+
+
+## The review queue
+
+`ReviewQueuePage` (`@offerpath/hunt`): three columns, full width. Left: the `CardList` of what waits (new form questions first, then by match), "A step for you" and "Done today" (each opens its `Receipt`). Middle: the selected card: header with Reject · R, Edit · E, Approve · A; the match ring with ✓ / ~ lines; "CV that will be sent" and "Cover letter" side by side; an email application's exact email; the form answers table (on the form, needs you in gold, saved answers). Right: auto-apply rules (view only on the web), "After you approve", and the host's `aside` (the web's agent controls). A and R wait `undoMs` (4 s) with Undo in a toast, then run the core's command; one decision at a time. `surface="web"` swaps desktop-only actions for `SurfaceNotice`. `learnPaths` in `@offerpath/learn` has the new ones.

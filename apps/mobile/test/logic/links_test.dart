@@ -15,9 +15,9 @@ void main() {
   });
 
   test('each link lands on its tab', () {
-    expect(tabFor(const AppLink(LinkKind.application, 'a')), tabHunt);
-    expect(tabFor(const AppLink(LinkKind.applications)), tabHunt);
-    expect(tabFor(const AppLink(LinkKind.jobs)), tabHunt);
+    expect(tabFor(const AppLink(LinkKind.application, 'a')), tabInbox);
+    expect(tabFor(const AppLink(LinkKind.applications)), tabInbox);
+    expect(tabFor(const AppLink(LinkKind.jobs)), tabInbox);
     expect(tabFor(const AppLink(LinkKind.jobSites)), tabMore);
     expect(tabFor(const AppLink(LinkKind.home)), tabToday);
   });

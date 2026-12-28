@@ -206,6 +206,8 @@ const ALSO: Record<string, string[]> = {
   '/learn': [],
   '/exercises': ['/exercise', '/project', '/challenge', '/mission'],
   '/interviews/practice': ['/mock-interview', '/live-practice', '/practice-call', '/practice-room'],
+  // An interview's workspace (/interview/:id/:tab) is under Interviews.
+  '/interview-prep': ['/interview'],
 };
 
 /** Whether a menu entry is the current page (sub-pages count: /jobs/42 → Jobs). */

@@ -1,7 +1,8 @@
 # Interview prep
 
-A prep gets you ready for one real interview (Grow → Interview prep, on the
-desktop, the web app and the phone). It holds:
+A prep gets you ready for one real interview. On the desktop and the web app
+each interview has its own **workspace** (below); the phone shows the same
+prep in its own screens. It holds:
 
 - **How you fit this job**: six short parts, each under 100 words, written by
   AI from the job description and your CV:
@@ -91,6 +92,58 @@ desktop, the web app and the phone). It holds:
   `mock-interview.md`, `live-practice.md` and `practice-call.md`). "Practise on
   a call" opens a practice call for this prep: a friend asks on WhatsApp or
   Teams, and you get feedback on your own answers after you give them.
+
+## The interview workspace
+
+One place per real interview, at `/interview/:prepId` and
+`/interview/:prepId/:tab` (`learnPaths.interviewPrep(id, tab)`). It merged the
+prep page, the Practice hub's entry point for a prep, and the list of its mock
+interview reports. Each upcoming interview has a row in the desktop's side
+menu (with its readiness %) that opens it; the old prep address
+`/interview-prep/:id` redirects here, keeping the query. The list of every
+interview stays at `/interview-prep`, and a new one at `/interview-prep/new`.
+
+The header says when it is ("Today 16:00 · in 6 h", gold within a day), the
+company and role, the readiness % (answered share × average score), and
+**Practise aloud**, Edit, Write it again and Delete. The tabs:
+
+- **Overview**: what to expect, how you fit the job, the company brief, the
+  focus areas and the day-by-day plan; beside them readiness (answered,
+  average, lessons learned, mock interviews), the date (it is in Calendar, as
+  every prep is) and the technologies.
+- **Learn first**: the prep's lessons. "Read in depth" opens the Learn plugin
+  lesson that teaches the topic; "Practise this topic" opens its questions.
+- **Questions**: every question in its section (introduction and HR, one per
+  lesson, the mixed round) in a list on the left with its score; the open
+  question in the middle; how you fit, Learn first and "Ask them" on the
+  right. Answer by typing or Speak, then **Grade my answer**. The grade is the
+  same report as every way to practise: the score ("5/10 Almost"), your answer
+  corrected line by line (✓ covered, ~ said better, ✗ missed), **Show a
+  stronger answer**, then Answer again or Next question. "Show the answer"
+  (what a strong answer covers) stays behind a tap before you answer.
+- **Practice**: the Practice hub's two questions (who asks, how long) for this
+  interview, the reports of every practice for it, and its mock interviews.
+- **Cheat sheet**: the key points (plan summary, focus areas, what you have),
+  why this company and what to check, the interview lines (each lesson's "your
+  angle"), your best answers (7/10 or more, the stronger version when there
+  is one) and the questions to ask. **Print** prints it without the menus.
+
+### Weak answers go to Review
+
+An answer graded under 6 (prep questions, mock interviews, practice calls and
+practice rooms) becomes a card in Learn's one Review queue (`docs/learn.md`,
+"The Review queue"). `WeakAnswersService` is the only path: each answer is
+its own card (`@prep` + the question, `@mock` + `interviewId:turnOrder`,
+`@practice` + `call:<exchange>` or `room:<exchange>`), with the question, the
+stronger answer, what was said, what was missed, the interview it helps and a
+link back to where it was asked. When a Learn plugin lesson teaches the topic
+(`lessonFor`, as Read in depth), the card also links to that lesson's explain
+step (else its first step), as "Practise it in Learn"; a topic no plugin
+teaches is still a card. Grading the same question again refreshes its card,
+and an answer of 6 or more to a question whose card is due counts as
+reviewing it. Grading a prep question answers with
+`review: [{ cardId, name, pluginId, stepId }]`, and the page says
+"Sent to Review: …".
 
 AI runs on your laptop's Claude when Offerpath is open there, otherwise on your
 own OpenAI key if you saved one (Settings → AI). Without either, the prep waits

@@ -355,6 +355,13 @@ export function ReviewCardPlayer({
         {card.retry && !card.byStep ? (
           <LearnLink to={card.retry.path}>{card.retry.label}</LearnLink>
         ) : null}
+        {c?.lesson && !card.byStep ? (
+          <LearnLink
+            to={learnPaths.learnLesson(c.lesson.pluginId, c.lesson.lessonId, c.lesson.stepId)}
+          >
+            Practise it in Learn: {c.lesson.name}
+          </LearnLink>
+        ) : null}
         <Button
           size="sm"
           variant="ghost"

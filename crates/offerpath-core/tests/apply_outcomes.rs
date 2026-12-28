@@ -216,3 +216,27 @@ async fn the_job_named_in_the_query_keeps_two_forms_apart() {
     .await;
     assert_eq!(other.status, ApplicationStatus::ManualActionRequired);
 }
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_sent_application_keeps_a_receipt_screenshot_of_the_confirmation() {
+    let (ctx, _dir, ready) = prepared().await;
+    let a = apply(&ctx, &ready[0].id, "SUBMITTED").await;
+    assert_eq!(a.status, ApplicationStatus::Applied);
+    assert!(a.evidence.as_deref().is_some_and(|e| !e.is_empty()));
+    let shot = a.evidence_screenshot.expect("a receipt screenshot");
+    let path = std::path::Path::new(&shot);
+    assert!(path.starts_with(ctx.paths.receipts_dir()));
+    let bytes = std::fs::read(path).unwrap();
+    assert!(
+        bytes.starts_with(b"\x89PNG"),
+        "the picture Claude in Chrome took"
+    );
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn a_run_that_stops_has_no_receipt() {
+    let (ctx, _dir, ready) = prepared().await;
+    let a = apply(&ctx, &ready[0].id, "MANUAL_ACTION_REQUIRED").await;
+    assert_eq!(a.status, ApplicationStatus::ManualActionRequired);
+    assert!(a.evidence_screenshot.is_none());
+}

@@ -14,17 +14,19 @@ import {
   TabsTrigger,
   Textarea,
   type BadgeVariant,
+  SurfaceNotice,
 } from '@offerpath/ui';
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useActivity } from '../activity';
-import { useAppName, useHuntNavigator } from '../client';
+import { useAppName, useCan, useHuntNavigator } from '../client';
 import { ActivityFeed } from '../components/ActivityFeed';
 import { ErrorBanner, HuntStatusBadge, InfoBanner, Loading } from '../components/common';
 import { FileLinks, HtmlPreview } from '../components/DocumentPreview';
 import { InterviewDialog } from '../components/InterviewDialog';
 import { MissingSkills } from '../components/MissingSkills';
 import { QuestionField } from '../components/QuestionField';
+import { Receipt } from '../components/Receipt';
 import { ResumeEditor } from '../components/ResumeEditor';
 import { applicationActions, formatDateTime, interviewLine, isAgentRunning } from '../logic';
 import {
@@ -87,7 +89,14 @@ function Section({
  * the user can answer, approval, manual completion, interviews and replies.
  * Nothing is submitted without the user's explicit approval here.
  */
-export function ApplicationReviewPage({ applicationId }: { applicationId: string }) {
+export function ApplicationReviewPage({
+  applicationId,
+  surface = 'desktop',
+}: {
+  applicationId: string;
+  /** On the web the receipt's screenshot stays on the desktop. */
+  surface?: 'desktop' | 'web';
+}) {
   const detail = useApplication(applicationId);
   const agent = useAgentStatus();
   const settings = useSettings();
@@ -102,6 +111,10 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
   const updateCover = useUpdateCoverLetter();
   const openUrl = useOpenUrl();
   const restoreFiles = useRestoreApplicationFiles();
+  // Editing and re-creating files need the desktop's own files: the web says so instead.
+  const canEditResume = useCan('update_resume_content');
+  const canEditCover = useCan('update_cover_letter');
+  const canRestore = useCan('restore_application_files');
   const nav = useHuntNavigator();
   const appName = useAppName();
   const activity = useActivity();
@@ -336,9 +349,6 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
               {application.status === 'APPLIED' && application.manualCompleted
                 ? ' (completed manually)'
                 : ''}
-              {application.status === 'APPLIED' && application.evidence
-                ? ` · Evidence: ${application.evidence}`
-                : ''}
             </p>
             <div className="row g2 wrap items-center mt3">
               {application.status !== 'OFFER' ? (
@@ -369,6 +379,12 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
                   </Button>
                 ))}
             </div>
+          </Section>
+        ) : null}
+
+        {sent ? (
+          <Section py={16}>
+            <Receipt detail={detail.data} surface={surface} />
           </Section>
         ) : null}
 
@@ -615,14 +631,18 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
                               The resume and cover letter were sent, so their files were removed.
                               Everything is still here and can be re-created.
                             </span>
-                            <Button
-                              size="xs"
-                              icon="refresh"
-                              onClick={() => restoreFiles.mutate(application.id)}
-                              loading={restoreFiles.isPending}
-                            >
-                              Re-create files
-                            </Button>
+                            {canRestore ? (
+                              <Button
+                                size="xs"
+                                icon="refresh"
+                                onClick={() => restoreFiles.mutate(application.id)}
+                                loading={restoreFiles.isPending}
+                              >
+                                Re-create files
+                              </Button>
+                            ) : (
+                              <SurfaceNotice kind="desktop" compact />
+                            )}
                           </div>
                         </InfoBanner>
                       ) : null}
@@ -679,14 +699,18 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
                         </InfoBanner>
                       ) : null}
                       <div className="row g2 items-center">
-                        <Button
-                          size="xs"
-                          icon="pencil"
-                          onClick={() => setEditingResume(true)}
-                          disabled={!resume.content || application.status === 'APPLIED'}
-                        >
-                          Edit Resume
-                        </Button>
+                        {canEditResume ? (
+                          <Button
+                            size="xs"
+                            icon="pencil"
+                            onClick={() => setEditingResume(true)}
+                            disabled={!resume.content || application.status === 'APPLIED'}
+                          >
+                            Edit Resume
+                          </Button>
+                        ) : (
+                          <SurfaceNotice kind="desktop" compact title="Edit on the desktop" />
+                        )}
                         <span className="t-caption">
                           {resume.label}
                           {resume.userEdited ? ' · edited by you' : ''}
@@ -738,14 +762,18 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
                   ) : (
                     <div className="col g2">
                       <div className="row g2 items-center">
-                        <Button
-                          size="xs"
-                          icon="pencil"
-                          onClick={() => setEditingCover(true)}
-                          disabled={application.status === 'APPLIED'}
-                        >
-                          Edit Cover Letter
-                        </Button>
+                        {canEditCover ? (
+                          <Button
+                            size="xs"
+                            icon="pencil"
+                            onClick={() => setEditingCover(true)}
+                            disabled={application.status === 'APPLIED'}
+                          >
+                            Edit Cover Letter
+                          </Button>
+                        ) : (
+                          <SurfaceNotice kind="desktop" compact title="Edit on the desktop" />
+                        )}
                         {coverLetter.userEdited ? (
                           <span className="t-caption">edited by you</span>
                         ) : null}

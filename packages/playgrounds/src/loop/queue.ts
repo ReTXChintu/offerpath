@@ -40,6 +40,15 @@ export type ReviewLink =
   /** Any page of the app, by its path (`/interviews/practice?prepId=…`). */
   | { kind: 'path'; path: string; label?: string };
 
+/** The plugin lesson step that teaches a card's topic (extra context on an interview card). */
+export interface ReviewLessonLink {
+  pluginId: string;
+  lessonId: string;
+  stepId: string;
+  /** "SQL (PostgreSQL) · Joins". */
+  name: string;
+}
+
 /** What a card shows. Every AI-written text in it went through the no-code guard. */
 export interface ReviewCardContent {
   /** Short: "Cache stampede". */
@@ -61,6 +70,8 @@ export interface ReviewCardContent {
   /** The interview this card helps (its prep id), if any. */
   prepId?: string | null;
   link?: ReviewLink | null;
+  /** When a plugin lesson teaches the topic: practise it hands-on there too. */
+  lesson?: ReviewLessonLink | null;
 }
 
 /** A card as the API sends it. */

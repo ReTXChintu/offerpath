@@ -223,11 +223,20 @@ describe('MockInterviewService, voice mode', () => {
       naturalVoice: false,
       camera: true,
       recording: false,
+      minutes: null,
     });
+    expect(voice.stages).toEqual(['INTRO', 'TECHNICAL', 'CODING', 'WRAP_UP']);
     // Starting again returns the one in progress, with the new choices.
     const again = await service.start('u1', 'p1', false, 'VOICE', { nudges: true });
     expect(again.id).toBe(voice.id);
     expect(again.options?.nudges).toBe(true);
+  });
+
+  it("keeps the Practice hub's length: a 5-minute interview has no coding stage", async () => {
+    const { service } = setup();
+    const short = await service.start('u1', 'p1', false, 'VOICE', { minutes: 5 });
+    expect(short.options?.minutes).toBe(5);
+    expect(short.stages).toEqual(['INTRO', 'TECHNICAL', 'WRAP_UP']);
   });
 
   it('tells the interviewer it is spoken, keeps the delivery, and shows feedback when asked', async () => {
