@@ -1,0 +1,34 @@
+[
+  {
+    "name": "2 and 8 in [6, 2, 8, 0, 4, 7, 9]: 6",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(lcaBst(tree([6, 2, 8, 0, 4, 7, 9, null, null, 3, 5]), 2, 8), 6);"
+  },
+  {
+    "name": "A node can be its own ancestor: 2 and 4 give 2",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(lcaBst(tree([6, 2, 8, 0, 4, 7, 9, null, null, 3, 5]), 2, 4), 2);"
+  },
+  {
+    "name": "3 and 5: 4",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(lcaBst(tree([6, 2, 8, 0, 4, 7, 9, null, null, 3, 5]), 3, 5), 4);"
+  },
+  {
+    "name": "p bigger than q works too",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(lcaBst(tree([6, 2, 8, 0, 4, 7, 9, null, null, 3, 5]), 9, 7), 8);"
+  },
+  {
+    "name": "p equals q",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };",
+    "code": "equal(lcaBst(tree([2, 1, 3]), 3, 3), 3);"
+  },
+  {
+    "name": "3,000 questions on a 32,767-node BST, in under 2 seconds.",
+    "setup": "var tree = (a) => {\n  if (!a.length || a[0] === null) return null;\n  const nodes = a.map((v) => (v === null ? null : { val: v, left: null, right: null }));\n  let child = 1;\n  for (const n of nodes) {\n    if (!n) continue;\n    if (child < nodes.length) n.left = nodes[child++];\n    if (child < nodes.length) n.right = nodes[child++];\n  }\n  return nodes[0];\n};\nvar bst = (lo, hi) => { if (lo > hi) return null; const mid = (lo + hi) >> 1; return { val: mid, left: bst(lo, mid - 1), right: bst(mid + 1, hi) }; };\nvar __t = bst(1, 32767);\nvar __pairs = Array.from({ length: 3000 }, (_, i) => [1 + ((i * 7919) % 32767), 1 + ((i * 104729) % 32767)]);",
+    "code": "let sum = 0; for (const [p, q] of __pairs) sum += lcaBst(__t, p, q); equal(sum, 49039185);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

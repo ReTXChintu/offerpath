@@ -54,6 +54,8 @@ coverage/
 .cache/
 plugins/*/pack-data/
 plugins/*/runs/
+plugins/*/workspace/
+plugins/*/settings.json
 
 # Playwright output
 test-results/

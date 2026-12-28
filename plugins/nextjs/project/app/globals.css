@@ -1,0 +1,43 @@
+/* Dark mode everywhere. Starters inherit these styles. */
+:root {
+  color-scheme: dark;
+  --bg: #0f1117;
+  --panel: #161a22;
+  --panel-2: #1c2230;
+  --border: #2a3242;
+  --text: #e6e9ef;
+  --muted: #a3acbd;
+  --accent: #7cb7ff;
+  --accent-2: #b69cff;
+  --ok: #4ade80;
+  --fail: #f87171;
+  --warn: #fbbf24;
+  --code-bg: #0b0e14;
+  --mono: ui-monospace, SFMono-Regular, Consolas, "Cascadia Code", monospace;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--text); }
+body { font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; font-size: 16px; line-height: 1.6; }
+a { color: var(--accent); }
+a:hover { color: #a9d0ff; }
+code { font-family: var(--mono); background: var(--panel-2); border: 1px solid var(--border); border-radius: 4px; padding: 0 5px; font-size: 0.9em; color: #f0c78a; }
+pre { background: var(--code-bg); border: 1px solid var(--border); border-radius: 8px; padding: 14px 16px; overflow-x: auto; font-family: var(--mono); font-size: 14px; line-height: 1.5; color: #d6deeb; }
+pre code { background: none; border: 0; padding: 0; color: inherit; }
+h1, h2, h3 { line-height: 1.25; }
+button, input, select, textarea { font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 12px; }
+button { cursor: pointer; }
+button:hover { border-color: var(--accent); }
+button:disabled { opacity: 0.6; cursor: default; }
+input::placeholder { color: #7d879a; }
+table { border-collapse: collapse; width: 100%; }
+th, td { border: 1px solid var(--border); padding: 8px 10px; text-align: left; vertical-align: top; }
+th { background: var(--panel-2); }
+ul { padding-left: 22px; }
+hr { border: 0; border-top: 1px solid var(--border); }
+
+/* ---------- Exercise area ---------- */
+.ex-bar { display: flex; gap: 16px; align-items: center; padding: 10px 24px; background: var(--panel); border-bottom: 1px solid var(--border); font-size: 14px; }
+.ex-bar strong { color: var(--accent-2); }
+.ex-main { padding: 24px 32px; }
+.ex-list li { margin: 4px 0; }
+.box { background: var(--panel); border: 1px solid var(--border); border-radius: 10px; padding: 14px 16px; margin: 12px 0; }

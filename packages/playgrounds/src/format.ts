@@ -10,6 +10,21 @@ import { z } from 'zod';
  */
 export const PLUGIN_FORMAT = 1;
 
+/** Tools a plugin may need (see `requires`): a fixed list the desktop knows how to look for. */
+export const requirementSchema = z.enum(['dotnet-sdk-8', 'aws-emulator']);
+export type Requirement = z.infer<typeof requirementSchema>;
+
+/** One setting of a plugin, kept on this computer (`requires`, `settings`). */
+export const pluginSettingSchema = z.object({
+  key: z.string().regex(/^[a-zA-Z][a-zA-Z0-9]*$/),
+  label: z.string().min(1).max(80),
+  description: z.string().max(400).optional(),
+  default: z.string(),
+  /** Ready values to pick from (the value is still editable). */
+  options: z.array(z.object({ label: z.string().min(1).max(80), value: z.string() })).default([]),
+});
+export type PluginSetting = z.infer<typeof pluginSettingSchema>;
+
 const id = z
   .string()
   .regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits and dashes.')
@@ -62,6 +77,28 @@ export const manifestSchema = z.object({
     deps: z.string().optional(),
   }),
   offline: z.boolean(),
+  /**
+   * Tools the plugin needs on this computer besides the Node helper (known ids
+   * only, so a plugin can never make the desktop run a command of its choice):
+   * `dotnet-sdk-8` (the .NET 8 SDK on PATH), `aws-emulator` (an AWS emulator
+   * reachable at the plugin's `endpoint` setting). The library shows a missing
+   * one ("Needs the .NET 8 SDK", with a link) and `plugins:verify` skips the
+   * plugin where it is missing.
+   */
+  requires: z.array(requirementSchema).optional(),
+  /**
+   * Settings the learner can change on this computer (e.g. the AWS emulator's
+   * endpoint). The desktop keeps them in `<plugin root>/settings.json`, which
+   * the plugin's harness reads; a missing key means its default.
+   */
+  settings: z.array(pluginSettingSchema).optional(),
+  /**
+   * node: a project folder the learner can open in VS Code (Next.js). Its
+   * template is this folder of the plugin; the desktop and the harness copy it
+   * to `<plugin root>/workspace/` (missing files only), and the harness checks
+   * the step's files there.
+   */
+  workspace: z.string().optional(),
   phone: z.enum(['full', 'read-and-predict', 'none']).default('read-and-predict'),
   /** The mini project the plugin ends with, for the library card. */
   project: z.string().max(80).optional(),

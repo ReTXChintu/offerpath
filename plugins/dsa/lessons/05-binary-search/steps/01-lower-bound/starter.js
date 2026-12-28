@@ -1,0 +1,3 @@
+function lowerBound(sorted, target) {
+
+}

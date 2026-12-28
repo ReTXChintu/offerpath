@@ -1,0 +1,39 @@
+[
+  {
+    "name": "Open 3 × 3 grid: 4 steps",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "equal(shortestPath(['...', '...', '...']), 4);"
+  },
+  {
+    "name": "Around a wall",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "equal(shortestPath(['..#', '#.#', '#..']), 4);"
+  },
+  {
+    "name": "A longer way round",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "equal(shortestPath(['....', '###.', '....', '.###', '....']), 13);"
+  },
+  {
+    "name": "Blocked: -1",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "equal(shortestPath(['.#', '#.']), -1);"
+  },
+  {
+    "name": "The start is a wall: -1",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "equal(shortestPath(['#.', '..']), -1);"
+  },
+  {
+    "name": "One cell: 0 steps",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});",
+    "code": "equal(shortestPath(['.']), 0);"
+  },
+  {
+    "name": "A 101 × 101 snake maze, in under 2.5 seconds.",
+    "setup": "var __snake = (n) => Array.from({ length: n }, (_, r) => {\n  if (r % 2 === 0) return '.'.repeat(n);\n  return r % 4 === 1 ? '#'.repeat(n - 1) + '.' : '.' + '#'.repeat(n - 1);\n});\nvar __g = __snake(101);",
+    "code": "equal(shortestPath(__g), 5200);",
+    "limitMs": 2500,
+    "stretch": true
+  }
+]

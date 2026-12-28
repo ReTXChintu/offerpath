@@ -1,0 +1,28 @@
+[
+  {
+    "name": "[1, 2, 5], amount 11: 3 coins (5 + 5 + 1)",
+    "code": "equal(coinChange([1, 2, 5], 11), 3);"
+  },
+  {
+    "name": "Greedy is wrong: [1, 5, 6, 9], amount 11: 2 coins (5 + 6)",
+    "code": "equal(coinChange([1, 5, 6, 9], 11), 2);"
+  },
+  {
+    "name": "Impossible: [2], amount 3: -1",
+    "code": "equal(coinChange([2], 3), -1);"
+  },
+  {
+    "name": "Amount 0: 0 coins",
+    "code": "equal(coinChange([1], 0), 0);"
+  },
+  {
+    "name": "[3, 7], amount 12: 4 coins",
+    "code": "equal(coinChange([3, 7], 12), 4);"
+  },
+  {
+    "name": "Amount 2,500 with six coins, in under 1.5 seconds.",
+    "code": "equal(coinChange([3, 7, 11, 13, 19, 23], 2500), 110); equal(coinChange([7, 11], 2501), 231);",
+    "limitMs": 1500,
+    "stretch": true
+  }
+]

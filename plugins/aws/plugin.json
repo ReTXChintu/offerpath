@@ -1,0 +1,50 @@
+{
+  "id": "aws",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "AWS for Node developers",
+  "summary": "The AWS SDK for JavaScript v3 against a local AWS emulator: IAM policies and roles, S3 and pre-signed URLs, SQS with DLQs and FIFO, SNS fan-out, DynamoDB keys, GSIs, conditional writes and paging, Lambda handlers, Secrets Manager and CloudWatch.",
+  "topics": [
+    "aws",
+    "amazon web services",
+    "s3",
+    "sqs",
+    "sns",
+    "dynamodb",
+    "lambda",
+    "iam",
+    "serverless",
+    "cloudwatch",
+    "aws sdk"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + AWS SDK v3 against moto (an AWS emulator)",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 40000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "requires": ["aws-emulator"],
+  "settings": [
+    {
+      "key": "endpoint",
+      "label": "AWS emulator endpoint",
+      "description": "Where the AWS emulator (moto) runs. Your code and the checks talk only to this address, with fake keys, never to real AWS. Use the office server over Tailscale, or run moto on this computer with Docker: docker run --rm -p 4566:5000 --name moto motoserver/moto:latest",
+      "default": "http://100.64.0.12:4566",
+      "options": [
+        { "label": "Office server (over Tailscale)", "value": "http://100.64.0.12:4566" },
+        { "label": "Local Docker (motoserver/moto)", "value": "http://127.0.0.1:4566" }
+      ]
+    }
+  ],
+  "phone": "read-and-predict",
+  "project": "an order and payments backend: idempotent, uploads, Lambda API",
+  "dependsOn": [],
+  "recommends": ["node", "rest", "system-design"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

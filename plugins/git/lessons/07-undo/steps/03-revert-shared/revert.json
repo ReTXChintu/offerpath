@@ -1,0 +1,1 @@
+{ "bad": "Switch prices to cents", "file": "price.js", "restored": "export const price = (p) => p;\n", "keep": "history.js" }

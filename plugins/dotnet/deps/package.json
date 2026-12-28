@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-dotnet-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The .NET plugin's dependency pack (scripts/playgrounds/build-packs.mjs). No npm packages: deps/build-pack.mjs publishes the C# runner (runner-src/, with Roslyn, ASP.NET Core TestHost, EF Core, xUnit, NUnit and Moq restored from NuGet at build time) into pack-data/runner/.",
+  "type": "module",
+  "dependencies": {}
+}

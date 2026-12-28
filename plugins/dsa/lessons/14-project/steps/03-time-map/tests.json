@@ -1,0 +1,28 @@
+[
+  {
+    "name": "The classic: foo at 1 and 4",
+    "code": "const m = new TimeMap(); m.set('foo', 'bar', 1); equal(m.get('foo', 1), 'bar'); equal(m.get('foo', 3), 'bar'); m.set('foo', 'bar2', 4); equal(m.get('foo', 4), 'bar2'); equal(m.get('foo', 5), 'bar2');"
+  },
+  {
+    "name": "Before the first timestamp: ''",
+    "code": "const m = new TimeMap(); m.set('a', 'x', 10); equal(m.get('a', 9), '');"
+  },
+  {
+    "name": "Unknown key: ''",
+    "code": "const m = new TimeMap(); equal(m.get('nope', 100), '');"
+  },
+  {
+    "name": "Keys don't mix",
+    "code": "const m = new TimeMap(); m.set('a', 'A1', 1); m.set('b', 'B5', 5); equal(m.get('a', 10), 'A1'); equal(m.get('b', 3), '');"
+  },
+  {
+    "name": "Between two timestamps: the earlier one",
+    "code": "const m = new TimeMap(); m.set('k', 'v10', 10); m.set('k', 'v20', 20); m.set('k', 'v30', 30); equal(m.get('k', 25), 'v20'); equal(m.get('k', 30), 'v30');"
+  },
+  {
+    "name": "20,000 prices and 20,000 lookups, in under 2 seconds.",
+    "code": "const m = new TimeMap(); for (let i = 0; i < 20000; i++) m.set('BTC', 'p' + i, i * 3); let sum = 0; for (let q = 0; q < 20000; q++) { const v = m.get('BTC', (q * 7919) % 60000); sum += Number(v.slice(1)); } equal(sum, 199950000);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

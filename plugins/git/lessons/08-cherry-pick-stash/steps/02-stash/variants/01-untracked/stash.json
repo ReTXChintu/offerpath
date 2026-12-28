@@ -1,0 +1,1 @@
+{ "branch": "feature/cart", "file": "cart.js", "wip": "export const cart = []; export const total = 0;\n", "untracked": { "file": "coupon.js", "text": "export const coupon = (code) => code === 'SAVE10';\n" }, "fix": { "subject": "Bump version to 1.0.1", "file": "VERSION", "text": "1.0.1\n" } }

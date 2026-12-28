@@ -1,0 +1,33 @@
+[
+  {
+    "name": "'abcabcbb': 3 ('abc')",
+    "code": "equal(longestUnique('abcabcbb'), 3);"
+  },
+  {
+    "name": "'bbbbb': 1",
+    "code": "equal(longestUnique('bbbbb'), 1);"
+  },
+  {
+    "name": "'pwwkew': 3 ('wke', not 'pwke')",
+    "code": "equal(longestUnique('pwwkew'), 3);"
+  },
+  {
+    "name": "'abba': the left edge never moves back",
+    "code": "equal(longestUnique('abba'), 2);"
+  },
+  {
+    "name": "Empty string: 0",
+    "code": "equal(longestUnique(''), 0);"
+  },
+  {
+    "name": "Spaces count as characters",
+    "code": "equal(longestUnique('a b c'), 3);"
+  },
+  {
+    "name": "60,000 characters, in under 2 seconds.",
+    "setup": "var __s = Array.from({ length: 60000 }, (_, i) => String.fromCharCode(0x4e00 + (i % 3000))).join('');",
+    "code": "equal(longestUnique(__s), 3000);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

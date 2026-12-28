@@ -1,0 +1,28 @@
+[
+  {
+    "name": "[1, 2, 3]: 6 orders",
+    "code": "const r = permutations([1, 2, 3]); equal(r.length, 6); equal(new Set(r.map((p) => p.join())).size, 6);"
+  },
+  {
+    "name": "Each order uses every number once",
+    "code": "equal(permutations([1, 2, 3]).every((p) => [...p].sort().join() === '1,2,3'), true);"
+  },
+  {
+    "name": "[0, 1]: [0, 1] and [1, 0]",
+    "code": "equal(permutations([0, 1]).map((p) => p.join()).sort(), ['0,1', '1,0']);"
+  },
+  {
+    "name": "One number",
+    "code": "equal(permutations([7]), [[7]]);"
+  },
+  {
+    "name": "No numbers: one empty order",
+    "code": "equal(permutations([]), [[]]);"
+  },
+  {
+    "name": "7 numbers: 5,040 orders, in under 2 seconds.",
+    "code": "const r = permutations([1, 2, 3, 4, 5, 6, 7]); equal(r.length, 5040); equal(new Set(r.map((p) => p.join(''))).size, 5040);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

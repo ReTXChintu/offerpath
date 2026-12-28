@@ -1,0 +1,34 @@
+[
+  {
+    "name": "1 → 2 → 4 and 1 → 3 → 4",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(arr(mergeTwo(list([1, 2, 4]), list([1, 3, 4]))), [1, 1, 2, 3, 4, 4]);"
+  },
+  {
+    "name": "One list empty",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(arr(mergeTwo(null, list([0, 5]))), [0, 5]); equal(arr(mergeTwo(list([2]), null)), [2]);"
+  },
+  {
+    "name": "Both empty: null",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(mergeTwo(null, null), null);"
+  },
+  {
+    "name": "One list is all smaller",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "equal(arr(mergeTwo(list([7, 8, 9]), list([1, 2]))), [1, 2, 7, 8, 9]);"
+  },
+  {
+    "name": "Reuses the nodes (no copies)",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };",
+    "code": "const a = list([1, 3]); const b = list([2]); const m = mergeTwo(a, b); equal(m === a, true); equal(m.next === b, true);"
+  },
+  {
+    "name": "Two lists of 30,000, in under 2 seconds.",
+    "setup": "var list = (a) => { let h = null; for (let i = a.length - 1; i >= 0; i--) h = { val: a[i], next: h }; return h; };\nvar arr = (h) => { const out = []; while (h && out.length < 1000000) { out.push(h.val); h = h.next; } return out; };\nvar __a = list(Array.from({ length: 30000 }, (_, i) => i * 2)); var __b = list(Array.from({ length: 30000 }, (_, i) => i * 2 + 1));",
+    "code": "const m = arr(mergeTwo(__a, __b)); equal(m.length, 60000); equal(m[0], 0); equal(m[59999], 59999); equal(m[31337], 31337);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

@@ -539,7 +539,7 @@ describe('a prep', () => {
     const lesson = {
       id: 'l1',
       order: 0,
-      topic: 'Kubernetes and Helm',
+      topic: 'Terraform and Ansible',
       why: 'The stack.',
       covers: 'charts',
       familiarity: 'REFRESH' as const,
@@ -547,19 +547,19 @@ describe('a prep', () => {
       error: null,
       content: null,
       learnedAt: null,
-      technologies: [{ id: 't-k8s', name: 'Kubernetes' }],
+      technologies: [{ id: 't-tf', name: 'Terraform' }],
     };
     const request = router(() => prep({ lessons: [lesson] }));
     renderLearn(<InterviewWorkspace prepId="p1" tab="learn" />, { request });
 
     const written = await screen.findByRole('region', { name: 'Written for this interview' });
-    await user.click(within(written).getByRole('button', { name: /Kubernetes and Helm/ }));
-    const view = await screen.findByRole('region', { name: 'Lesson: Kubernetes and Helm' });
-    expect(within(view).queryByRole('button', { name: 'Kubernetes' })).toBeNull();
+    await user.click(within(written).getByRole('button', { name: /Terraform and Ansible/ }));
+    const view = await screen.findByRole('region', { name: 'Lesson: Terraform and Ansible' });
+    expect(within(view).queryByRole('button', { name: 'Terraform' })).toBeNull();
     expect(within(view).queryByRole('button', { name: 'Read in depth' })).toBeNull();
-    // The job's technologies (Node.js, PostgreSQL) are plugin lessons; Kubernetes is not.
+    // The job's technologies (Node.js, PostgreSQL) are plugin lessons; Terraform is not.
     const hands = screen.getByRole('group', { name: 'Learn lessons' });
-    expect(within(hands).queryByText(/Kubernetes/)).toBeNull();
+    expect(within(hands).queryByText(/Terraform/)).toBeNull();
   });
 
   it("a topic a plugin teaches is that plugin's lesson in the Learn track", async () => {

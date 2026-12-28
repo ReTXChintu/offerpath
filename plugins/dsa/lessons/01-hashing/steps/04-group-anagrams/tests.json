@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Groups eat, tea, ate and tan, nat; bat alone",
+    "code": "equal(groupAnagrams(['eat', 'tea', 'tan', 'ate', 'nat', 'bat']), [['eat', 'tea', 'ate'], ['tan', 'nat'], ['bat']]);"
+  },
+  {
+    "name": "Groups in order of first appearance",
+    "code": "equal(groupAnagrams(['b', 'a', 'b']), [['b', 'b'], ['a']]);"
+  },
+  {
+    "name": "Same letters, different counts are not anagrams",
+    "code": "equal(groupAnagrams(['aab', 'abb', 'bab']), [['aab'], ['abb', 'bab']]);"
+  },
+  {
+    "name": "An empty word is a word too",
+    "code": "equal(groupAnagrams(['', '']), [['', '']]);"
+  },
+  {
+    "name": "No words",
+    "code": "equal(groupAnagrams([]), []);"
+  },
+  {
+    "name": "8,000 words, in under 2 seconds.",
+    "setup": "var __word = (i) => { let s = ''; for (let k = 0; k < 4; k++) { s += String.fromCharCode(97 + (i % 26)); i = Math.floor(i / 26); } return s; };\nvar __words = [];\nfor (let i = 0; i < 4000; i++) { const w = __word(i * 7); __words.push(w, [...w].reverse().join('')); }\nvar __expected = new Map();\nfor (const w of __words) { const k = [...w].sort().join(''); __expected.set(k, (__expected.get(k) ?? 0) + 1); }",
+    "code": "const r = groupAnagrams(__words);\nequal(r.length, __expected.size);\nequal(r[0], [__words[0], __words[1]]);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

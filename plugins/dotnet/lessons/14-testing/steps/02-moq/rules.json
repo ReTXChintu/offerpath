@@ -1,0 +1,17 @@
+[
+  {
+    "pattern": "new\\s+Mock<",
+    "label": "Create mocks with new Mock<T>()",
+    "message": "Create mocks with new Mock<T>()."
+  },
+  {
+    "pattern": "\\.Verify\\(",
+    "label": "Check calls with .Verify(...)",
+    "message": "Check calls with .Verify(...)."
+  },
+  {
+    "pattern": "Times\\.Never",
+    "label": "Prove something did NOT happen with Times.Never",
+    "message": "Prove something did NOT happen with Times.Never."
+  }
+]

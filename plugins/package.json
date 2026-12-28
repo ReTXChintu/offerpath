@@ -2,7 +2,7 @@
   "name": "@offerpath/plugins",
   "version": "0.10.23",
   "private": true,
-  "description": "Learn's built-in playground plugins (missions, sql, graphql, javascript, typescript and the Node plugins) as plain files, bundled into the desktop and web builds.",
+  "description": "Learn's built-in playground plugins (missions, sql, graphql, javascript, typescript, dsa and the Node plugins) as plain files, bundled into the desktop and web builds.",
   "type": "module",
   "main": "./dist/index.js",
   "module": "./dist/index.js",

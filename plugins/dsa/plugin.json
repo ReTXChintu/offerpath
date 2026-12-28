@@ -1,0 +1,29 @@
+{
+  "id": "dsa",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "DSA for interviews (JavaScript)",
+  "summary": "The coding round's patterns in JavaScript: hashing, two pointers, sliding window, stacks, binary search, lists, trees, graphs, heaps, intervals, DP and backtracking. Bronze when it works, silver when it is fast enough.",
+  "topics": [
+    "data structures",
+    "algorithms",
+    "dsa",
+    "problem solving",
+    "big-o",
+    "leetcode",
+    "coding interview"
+  ],
+  "runtime": {
+    "kind": "wasm-js",
+    "engine": "quickjs",
+    "timeoutMs": 20000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "an LRU cache and a time-based store",
+  "dependsOn": [],
+  "recommends": ["javascript"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

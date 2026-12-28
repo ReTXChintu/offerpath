@@ -1,0 +1,1 @@
+{ "branch": "feature/profile", "file": "profile.js", "wip": "export const profile = { name: '', avatar: null };\n", "fix": { "subject": "Fix typo in README", "file": "README.md", "text": "Install the app with npm install\n" } }

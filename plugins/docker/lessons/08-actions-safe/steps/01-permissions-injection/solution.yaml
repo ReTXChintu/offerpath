@@ -1,0 +1,26 @@
+name: PR checks
+
+on:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - name: Check the title
+        env:
+          TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          if [[ "$TITLE" != feat:* && "$TITLE" != fix:* ]]; then
+            echo "The title must start with feat: or fix:"
+            exit 1
+          fi
+      - name: Upload coverage
+        env:
+          COVERAGE_TOKEN: ${{ secrets.COVERAGE_TOKEN }}
+        run: |
+          curl -fsS -H "Authorization: Bearer $COVERAGE_TOKEN" -F file=@coverage.json https://coverage.example.com/upload

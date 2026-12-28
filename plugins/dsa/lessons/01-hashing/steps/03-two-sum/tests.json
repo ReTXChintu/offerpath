@@ -1,0 +1,29 @@
+[
+  {
+    "name": "Finds the pair: [2, 7, 11, 15], target 9",
+    "code": "equal(twoSum([2, 7, 11, 15], 9), [0, 1]);"
+  },
+  {
+    "name": "The pair is not at the start",
+    "code": "equal(twoSum([3, 2, 4], 6), [1, 2]);"
+  },
+  {
+    "name": "The same value twice: [3, 3], target 6",
+    "code": "equal(twoSum([3, 3], 6), [0, 1]);"
+  },
+  {
+    "name": "Negative numbers",
+    "code": "equal(twoSum([-4, 10, 1, -6], -10), [0, 3]);"
+  },
+  {
+    "name": "Does not use one number twice",
+    "code": "equal(twoSum([5, 1, 4], 10), []);"
+  },
+  {
+    "name": "40,000 numbers, pair at the very end, in under 2 seconds.",
+    "setup": "var __n = 40000; var __nums = Array.from({ length: __n }, (_, i) => i * 2); __nums[__n - 2] = 1000001; __nums[__n - 1] = 1000003;",
+    "code": "equal(twoSum(__nums, 2000004), [__n - 2, __n - 1]);",
+    "limitMs": 2000,
+    "stretch": true
+  }
+]

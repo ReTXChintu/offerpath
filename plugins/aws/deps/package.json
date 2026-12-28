@@ -1,0 +1,21 @@
+{
+  "name": "offerpath-plugin-aws-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The AWS plugin's dependency pack (scripts/playgrounds/build-packs.mjs): the AWS SDK for JavaScript v3 clients the lessons use. The checks talk to an AWS emulator (moto) at the plugin's endpoint setting, never to real AWS.",
+  "type": "module",
+  "dependencies": {
+    "@aws-sdk/client-cloudwatch": "^3.1197.0",
+    "@aws-sdk/client-cloudwatch-logs": "^3.1197.0",
+    "@aws-sdk/client-dynamodb": "^3.1197.0",
+    "@aws-sdk/client-iam": "^3.1197.0",
+    "@aws-sdk/client-s3": "^3.1197.0",
+    "@aws-sdk/client-secrets-manager": "^3.1197.0",
+    "@aws-sdk/client-sns": "^3.1197.0",
+    "@aws-sdk/client-sqs": "^3.1197.0",
+    "@aws-sdk/client-ssm": "^3.1197.0",
+    "@aws-sdk/client-sts": "^3.1197.0",
+    "@aws-sdk/lib-dynamodb": "^3.1197.0",
+    "@aws-sdk/s3-request-presigner": "^3.1197.0"
+  }
+}

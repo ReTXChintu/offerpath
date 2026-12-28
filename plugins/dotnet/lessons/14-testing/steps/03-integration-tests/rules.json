@@ -1,0 +1,12 @@
+[
+  {
+    "pattern": "WebApplicationFactory<Program>",
+    "label": "Use WebApplicationFactory<Program>",
+    "message": "Use WebApplicationFactory<Program>."
+  },
+  {
+    "pattern": "CreateClient\\(",
+    "label": "Get an HttpClient with factory.CreateClient()",
+    "message": "Get an HttpClient with factory.CreateClient()."
+  }
+]

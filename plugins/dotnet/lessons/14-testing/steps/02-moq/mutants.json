@@ -1,0 +1,38 @@
+[
+  {
+    "id": "email-when-closed",
+    "find": "            return ApplyResult.Closed;",
+    "replace": "            _email.Send(candidateEmail, \"Applied: \" + job.Title);\n            return ApplyResult.Closed;",
+    "message": "an email was sent even though the job was closed"
+  },
+  {
+    "id": "closing-day",
+    "find": "if (job.ClosingDate < today)",
+    "replace": "if (job.ClosingDate <= today)",
+    "message": "a job closing TODAY was treated as closed (it is open until the end of the day)"
+  },
+  {
+    "id": "no-duplicate-check",
+    "find": "if (_repo.HasApplied(jobId, candidateEmail))",
+    "replace": "if (false)",
+    "message": "the same person could apply twice"
+  },
+  {
+    "id": "email-twice",
+    "find": "        _email.Send(candidateEmail, $\"Applied: {job.Title}\");",
+    "replace": "        _email.Send(candidateEmail, $\"Applied: {job.Title}\");\n        _email.Send(candidateEmail, $\"Applied: {job.Title}\");",
+    "message": "the confirmation email was sent twice"
+  },
+  {
+    "id": "not-saved",
+    "find": "        _repo.Save(new Application(jobId, candidateEmail, today));",
+    "replace": "",
+    "message": "the application was never saved"
+  },
+  {
+    "id": "missing-job",
+    "find": "?? throw new KeyNotFoundException($\"Job {jobId} not found\");",
+    "replace": "?? new Job(jobId, \"Unknown\", DateOnly.MaxValue);",
+    "message": "applying to a job that doesn't exist did not throw KeyNotFoundException"
+  }
+]

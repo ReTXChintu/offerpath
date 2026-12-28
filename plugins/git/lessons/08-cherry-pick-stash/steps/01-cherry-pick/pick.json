@@ -1,0 +1,1 @@
+{ "branch": "release/1.4", "picks": ["Fix VAT rounding"], "notWanted": ["dark.css", "wishlist.js"], "same": ["vat.js"] }
