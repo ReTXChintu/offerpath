@@ -1,0 +1,1 @@
+{ "branch": "release/3.0", "picks": ["Fix login redirect", "Fix session expiry"], "notWanted": ["chat.js"], "same": ["login.js", "session.js"] }
