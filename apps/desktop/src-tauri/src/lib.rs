@@ -320,6 +320,7 @@ pub fn run() {
             commands::update_resume_content,
             commands::update_cover_letter,
             commands::read_text_file,
+            commands::read_receipt_image,
             commands::list_answers,
             commands::save_answer,
             commands::delete_answer,

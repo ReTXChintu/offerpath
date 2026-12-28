@@ -37,7 +37,9 @@ Do not bypass CAPTCHA.
 5. Check the draft once: recipient, subject, body, attachment. Then click
    **Send**.
 6. Return `SUBMITTED` only when Gmail shows "Message sent" (quote it in
-   `evidence`), with `applicationUrl` set to the posting URL.
+   `evidence`), with `applicationUrl` set to the posting URL. Take one
+   screenshot while "Message sent" (or the sent message) shows, before
+   closing the tab: it is the candidate's receipt.
 7. If the attachment can't be added, don't send without it: close nothing,
    leave the draft (Gmail saves it) and return `MANUAL_ACTION_REQUIRED`
    explaining that the draft is waiting in Gmail Drafts without the resume.

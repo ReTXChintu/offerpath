@@ -210,6 +210,10 @@ pub struct Application {
     /// What Claude saw that proves (or disproves) submission.
     #[serde(default)]
     pub evidence: Option<String>,
+    /// The receipt: a screenshot of the page that showed the confirmation,
+    /// saved in the data directory (`receipts/<application id>.png`).
+    #[serde(default)]
+    pub evidence_screenshot: Option<String>,
     #[serde(default)]
     pub claude_session_id: Option<String>,
     #[serde(default)]
@@ -364,6 +368,7 @@ impl Application {
             applied_at: None,
             failure_reason: None,
             evidence: None,
+            evidence_screenshot: None,
             claude_session_id: None,
             run_id: None,
             manual_completed: false,

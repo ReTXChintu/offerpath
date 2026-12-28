@@ -384,6 +384,14 @@ describe('desktop shell', () => {
     await waitFor(() => expect(document.querySelector('main.app-content')).toHaveClass('no-pad'));
   });
 
+  it('opens the review queue: one card at a time, worked by keys', async () => {
+    const { invoke } = renderApp('/review-queue', { list_applications: [] });
+    expect(await screen.findByRole('heading', { name: 'Review queue' })).toBeInTheDocument();
+    expect(await screen.findByText('Nothing waits for you')).toBeInTheDocument();
+    expect(screen.getByText(/approve · edit · reject/)).toBeInTheDocument();
+    await waitFor(() => expect(invoke).toHaveBeenCalledWith('list_applications', undefined));
+  });
+
   it('renders the hunt pages through the client', async () => {
     const user = userEvent.setup();
     const { invoke } = renderApp('/');

@@ -69,5 +69,7 @@ export { JobDetailPage } from './pages/JobDetail';
 export { JobSitesPage } from './pages/JobSites';
 export { JobsPage } from './pages/Jobs';
 export { ResumesPage } from './pages/Resumes';
+export { QUEUE_STATUSES, queueItems, ReviewQueuePage } from './pages/ReviewQueue';
+export { Receipt } from './components/Receipt';
 export { BackendSignInForm, SettingsPage, type SettingsTab } from './pages/Settings';
 export { LegacyImportPanel, SetupPage, formatBytes } from './pages/Setup';

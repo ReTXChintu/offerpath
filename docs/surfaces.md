@@ -47,17 +47,19 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 |---|---|---|---|---|---|
 | Start / stop a job hunt, find jobs only, prepare applications only | ✅ | 🎛 | 🎛 | Claude CLI, Chrome | Keep the remote control. |
 | Company careers / Telegram / sources in a hunt | ✅ | 🎛 (start only) | 🎛 (start only) | Claude CLI, Chrome | Keep. |
-| Jobs list and filters | ✅ | 👀 | ❌ (removed: job lists left the phone) | Synced data | Keep. Phone: removed in the redesign (change 7). Keep on desktop and web. |
-| Job detail: match analysis, skills | ✅ | 👀 | 👀 (only on an approval card and its Details) | Synced data | Keep. Phone: the approval card shows the match; the job list is gone. |
+| Jobs list and filters | ✅ | 👀 | ❌ (removed: job lists left the phone) | Synced data | Keep. Keep. Phone: removed in the redesign (change 7). Keep on desktop and web. |
+| Job detail: match analysis, skills | ✅ | 👀 | 👀 (only on an approval card and its Details) | Synced data | Keep. Keep. Phone: the approval card shows the match; the job list is gone. |
 | Reject a job, generate a resume for it | ✅ | 🎛 | ❌ (the jobs list left the phone) | Claude CLI | Keep. |
-| Save a job, analyse again, delete a job | ✅ | ❌ (hidden; "Desktop only" beside Match analysis) | ❌ | Desktop store | Done (2026-12-29): hidden on the web (`HuntClient.can`). On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. |
+| Save a job, analyse again, delete a job | ✅ | ❌ (buttons show but fail) | ❌ | Desktop store | On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. Done (2026-12-29): hidden on the web (`HuntClient.can`). On the web the buttons are shown and then refused with "That can only be done in the desktop app". Hide them on the web, or add them to the desktop requests. |
 | Apply from a link / "A job I found" | ✅ | 🎛 | 🎛 (More → Run on your desktop) | Claude CLI, Chrome | Keep. |
 | Queue (what the agent runs next, remove, clear) | ✅ (Agent page) | ❌ | 🎛 (More → Queue) | Desktop agent | The web client already allows `list_queue`, `remove_queued_task` and `clear_queue`; add a small queue panel on web "Needs you". |
-| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 (Inbox, one at a time: Next after each decision) | Rust core gating | Keep. The gating stays in the Rust core; web and phone only send the request. Keep. Phone: approvals moved to the Inbox, one card at a time. The gating stays in the Rust core; web and phone only send the request. |
-| Answer an application's questions | ✅ | 🎛 | 🎛 (in place in the Inbox) | Rust core gating | Keep. |
-| Auto-apply (approves matches ≥ score itself, daily cap) | ✅ | 👀 (rules view only on the review queue, "Change them in the desktop app") | ❌ | Desktop settings only (CLAUDE.md) | Must stay desktop-only. The desktop reports its rules read-only in `get_agent_status` (`autoApply`); there is still no settings request. Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. |
+| **Review queue** (Hunt → Review queue, `/review-queue`; change 2): one card shows everything that will be sent (why it matches, the CV and cover letter, every form answer, an email application's exact email); A approve, E edit, R reject, strictly one at a time, a few seconds to undo | ✅ | 🎛 (same queue as a remote control; editing the CV and cover letter, the receipt's screenshot and auto-apply rules show `SurfaceNotice`) | 🎛 (Inbox) | Rust core gating | Built (`ReviewQueuePage` in `@offerpath/hunt`). It replaces Applications + Answers + Job detail for approving; Applications and Jobs stay lists to browse. It approves only through `approve_application` (with `applyNow`), rejects through `reject_application`: no new path approves anything (test `review-queue.test.tsx`). |
+| Approvals: approve or reject an application | ✅ | 🎛 | 🎛 (Inbox, one at a time: Next after each decision) | Rust core gating | Keep. The gating stays in the Rust core; web and phone only send the request. Keep. The gating stays in the Rust core; web and phone only send the request. Keep. Phone: approvals moved to the Inbox, one card at a time. The gating stays in the Rust core; web and phone only send the request. |
+| Answer an application's questions | ✅ | 🎛 | 🎛 (in place in the Inbox) | Rust core gating | In the review queue: a new form question is asked once on the card and saved to the answers (`answer_application_questions`, `saveForReuse`), reused next time. Keep. |
+| Receipt of a sent application: when, the on-screen evidence, a screenshot of that page, what was sent | ✅ | 👀 (screenshot stays on the desktop: `SurfaceNotice`) | ❌ | Claude in Chrome's screenshot, desktop files (`receipts/<id>.png`) | Built: the apply run's last Claude in Chrome screenshot is saved only for a submission with evidence (`evidenceScreenshot`); shown in the queue's Done today and on the application page. |
+| Auto-apply (approves matches ≥ score itself, daily cap) | ✅ | ❌ | ❌ | Desktop settings only (CLAUDE.md) | Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. Must stay desktop-only. The desktop reports its rules read-only in `get_agent_status` (`autoApply`); there is still no settings request. Must stay desktop-only. Web and phone may show the "auto-approved (match N ≥ T)" label, never the switch. |
 | Apply runs in Chrome (stops on unknown questions, assessments, accounts, payment) | ✅ | 🎛 (Apply now) | 🎛 (Apply now) | Claude CLI, Chrome | Keep. |
-| Email applications: review and edit the email, then "Approve & Send" | ✅ | ❌ (broken: see Surprises) | 🎛 (approve as prepared, no edit) | Gmail in Chrome | Fix the web: its client doesn't fill the email draft, so the button stays disabled. Then allow editing on the phone too. Email applications are never auto-approved. |
+| Email applications: review and edit the email, then "Approve & Send" | ✅ | 🎛 (in the review queue: the exact email from `get_application`, edited with E) | 🎛 (approve as prepared, no edit) | Gmail in Chrome | Fix the web: its client doesn't fill the email draft, so the button stays disabled. Then allow editing on the phone too. Email applications are never auto-approved. |
 | Mark a manual step done, set an application's status | ✅ | 🎛 | 🎛 | Desktop store | Keep. |
 | Application notes | ✅ | ❌ (not shown) | ❌ | Desktop store | No web page offers it; `HuntClient.can` says no if one does. |
 | Resumes and cover letters: view | ✅ | 👀 | 👀 | Synced data | Keep. |
@@ -75,7 +77,7 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 
 | Feature | Desktop | Web | Phone | Needs | Recommended change |
 |---|---|---|---|---|---|
-| Applications list with "needs you" count | ✅ | ✅ (reads synced data) | ❌ (Inbox shows what needs you; the full list is on desktop and web) | Synced data | Phone: replaced by the Inbox in the redesign. |
+| Applications list with "needs you" count | ✅ | ✅ (reads synced data) | ❌ (Inbox shows what needs you; the full list is on desktop and web) | Synced data | A list to browse (new look); rows that wait for the user link to the review queue. Phone: replaced by the Inbox in the redesign. |
 | Application review page | ✅ | 👀 + 🎛 | 👀 + 🎛 (Details from an Inbox card or an update) | Synced data, desktop for actions | Keep. Hide the buttons the web can't do (see Job hunt). |
 | Record an interview ("Got an interview call") | ✅ | 🎛 | 🎛 | Desktop store | It fails while the desktop is offline, though the user may be on the phone right after the call. Queue it on the server and let the desktop pick it up. |
 | Hunt funnel (found → applied → interviews → offers) | ✅ | ✅ | ✅ | Synced data | Keep. |
@@ -218,7 +220,7 @@ Checked against the code on branch `profile-sync-same` (v0.10.25 plus phases 2, 
 Most useful first:
 
 1. **Set up the HTTPS domain.** One Traefik hostname unlocks the practice room on every surface (today no room can be made at all), and on the web: voice mock interviews, live practice, the voiceprint, spoken answers and speaking to the assistant.
-2. **Web: approve email applications.** Today the web can't (see Surprises). Small fix in `apps/web/src/hunt-client.ts`.
+2. **Web: approve email applications.** Done: `get_application` asks the desktop for the exact email, and the review queue shows and edits it.
 3. **Web: notifications bell.** The web shows no alerts at all; the data is already synced.
 4. ~~**Phone: calendar agenda and own events.**~~ Done 2026-12-28 (More → Calendar). The API is ready (`/calendar/events`, `/calendar/reminders`); the phone shows only interviews on Today.
 5. ~~**Phone: reviews of practice calls, practice rooms and voice mocks, in one Past practice list.**~~ Done 2026-12-28 (Interviews → Past practice). The web already shows practice call reviews; the phone shows none.
@@ -233,7 +235,7 @@ Most useful first:
 
 ## Surprises found while checking
 
-- **The web can't approve email applications.** The review page takes the email draft from `detail.email`. The desktop builds that, but the web client (`apps/web/src/hunt-client.ts`, `get_application`) doesn't, so the page says "The email is still being prepared." and "Approve & Send email" stays disabled. The phone is fine: it approves and the desktop builds the email.
+- **(Fixed) The web couldn't approve email applications.** The review page takes the email draft from `detail.email`. The desktop builds that, but the web client (`apps/web/src/hunt-client.ts`, `get_application`) doesn't, so the page says "The email is still being prepared." and "Approve & Send email" stays disabled. The phone is fine: it approves and the desktop builds the email.
 - **Practice rooms can't be made anywhere yet.** `PRACTICE_ROOM_PUBLIC_URL` (HTTPS) isn't set up (`docs/deploy.md`), so the create screen refuses, on the desktop too. ~~The Practice hub offered "Send a call link" anyway.~~ Fixed 2026-12-29: "A friend, by link" says "Needs the HTTPS address" and stays disabled until the server's `/practice-rooms/ready` reports `publicUrl`.
 - ~~**The web shows buttons it can't do.**~~ Fixed 2026-12-29: the hunt pages ask `useCan(command)` and hide or replace what the web can't run; `get_settings` is no longer asked for on the web.
 - **The web has no notifications at all.** No bell and no list, though the client reads the synced `notifications`.

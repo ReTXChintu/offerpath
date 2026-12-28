@@ -7,6 +7,7 @@ import {
   JobSitesPage,
   JobsPage,
   ResumesPage,
+  ReviewQueuePage,
 } from '@offerpath/hunt';
 import {
   CalendarPage,
@@ -190,7 +191,7 @@ const routeTree = rootRoute.addChildren([
   page('/jobs', JobsPage),
   createRoute({ getParentRoute: () => rootRoute, path: '/jobs/$jobId', component: JobDetailRoute }),
   // Hunt → Review queue: what waits for the user's approval, one at a time.
-  page('/review-queue', ApplicationsPage),
+  page('/review-queue', () => <ReviewQueuePage />),
   page('/applications', ApplicationsPage),
   createRoute({
     getParentRoute: () => rootRoute,

@@ -349,15 +349,56 @@ describe('the signed-in web app', () => {
     await user.click(within(appearance).getByRole('radio', { name: 'Normal text' }));
   });
 
-  it('lists what needs you and approves through the desktop', async () => {
+  it('shows the review queue and approves through the desktop', async () => {
     signedIn();
     const user = userEvent.setup();
-    const { history } = renderApp('/review-queue');
-    expect(await screen.findByText('Frontend engineer')).toBeInTheDocument();
-    expect(screen.getByText('Ready to approve · 1')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Review' }));
-    await waitFor(() => expect(history.location.pathname).toBe('/applications/a1'));
-  });
+    const { fetchImpl } = renderApp('/review-queue', (path, init) => {
+      if (path === '/applications/a1') return json(200, READY);
+      if (path.startsWith('/data/')) return json(200, { documents: [] });
+      if (path !== '/desktop/request') return undefined;
+      const body = JSON.parse(String(init?.body)) as { type: string };
+      if (body.type === 'approve_application') {
+        return json(200, { data: { ...READY.application, status: 'APPROVED' } });
+      }
+      return json(503, { error: { code: 'DESKTOP_OFFLINE', message: 'offline' } });
+    });
+    expect(await screen.findByRole('heading', { name: 'Review queue' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Frontend engineer' })).toBeInTheDocument();
+    // What only the desktop does says so here.
+    expect(screen.getByText('Auto-apply rules · view only')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Approve and apply/ }));
+    await waitFor(
+      () => {
+        const sent = fetchImpl.mock.calls
+          .filter(([url]) => url === `${BASE}/desktop/request`)
+          .map(([, init]) => JSON.parse(String(init?.body)));
+        expect(sent).toContainEqual({
+          type: 'approve_application',
+          payload: { id: 'a1', applyNow: true },
+        });
+      },
+      { timeout: 8000 },
+    );
+  }, 15000);
+
+  it('keeps the card when the desktop is offline and says why', async () => {
+    signedIn();
+    const user = userEvent.setup();
+    renderApp('/review-queue', (path) => {
+      if (path === '/applications/a1') return json(200, READY);
+      if (path.startsWith('/data/')) return json(200, { documents: [] });
+      if (path === '/desktop/request') {
+        return json(503, { error: { code: 'DESKTOP_OFFLINE', message: 'offline' } });
+      }
+      return undefined;
+    });
+    await screen.findByRole('heading', { name: 'Frontend engineer' });
+    await user.click(within(screen.getByRole('article')).getByRole('button', { name: /Reject/ }));
+    expect(
+      (await screen.findAllByText(/Your desktop is offline/, undefined, { timeout: 8000 })).length,
+    ).toBeGreaterThan(0);
+    expect(screen.getByRole('heading', { name: 'Frontend engineer' })).toBeInTheDocument();
+  }, 15000);
 
   it('starts a job hunt on the desktop and explains when it is offline', async () => {
     signedIn();

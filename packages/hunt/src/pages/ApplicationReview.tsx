@@ -26,6 +26,7 @@ import { FileLinks, HtmlPreview } from '../components/DocumentPreview';
 import { InterviewDialog } from '../components/InterviewDialog';
 import { MissingSkills } from '../components/MissingSkills';
 import { QuestionField } from '../components/QuestionField';
+import { Receipt } from '../components/Receipt';
 import { ResumeEditor } from '../components/ResumeEditor';
 import { applicationActions, formatDateTime, interviewLine, isAgentRunning } from '../logic';
 import {
@@ -88,7 +89,14 @@ function Section({
  * the user can answer, approval, manual completion, interviews and replies.
  * Nothing is submitted without the user's explicit approval here.
  */
-export function ApplicationReviewPage({ applicationId }: { applicationId: string }) {
+export function ApplicationReviewPage({
+  applicationId,
+  surface = 'desktop',
+}: {
+  applicationId: string;
+  /** On the web the receipt's screenshot stays on the desktop. */
+  surface?: 'desktop' | 'web';
+}) {
   const detail = useApplication(applicationId);
   const agent = useAgentStatus();
   const settings = useSettings();
@@ -341,9 +349,6 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
               {application.status === 'APPLIED' && application.manualCompleted
                 ? ' (completed manually)'
                 : ''}
-              {application.status === 'APPLIED' && application.evidence
-                ? ` · Evidence: ${application.evidence}`
-                : ''}
             </p>
             <div className="row g2 wrap items-center mt3">
               {application.status !== 'OFFER' ? (
@@ -374,6 +379,12 @@ export function ApplicationReviewPage({ applicationId }: { applicationId: string
                   </Button>
                 ))}
             </div>
+          </Section>
+        ) : null}
+
+        {sent ? (
+          <Section py={16}>
+            <Receipt detail={detail.data} surface={surface} />
           </Section>
         ) : null}
 

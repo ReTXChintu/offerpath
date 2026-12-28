@@ -5,8 +5,7 @@ import {
   EmptyState,
   Icon,
   Input,
-  MatchScore,
-  PageHeader,
+  PageLayout,
   SegmentedControl,
   Table,
 } from '@offerpath/ui';
@@ -15,6 +14,7 @@ import { useMemo, useState } from 'react';
 import { useHuntNavigator } from '../client';
 import { ErrorBanner, HuntStatusBadge, LocationFilter } from '../components/common';
 import { JobLinkDialog } from '../components/JobLinkDialog';
+import { MatchCell } from '../components/MatchCell';
 import { isBulkRejectable, RejectAllButton } from '../components/RejectAllButton';
 import { SharedJobDialog } from '../components/SharedJobDialog';
 import {
@@ -66,80 +66,79 @@ export function JobsPage() {
   const huntSource = huntPosts.isPending ? huntPosts.variables?.sources?.[0] : undefined;
 
   return (
-    <div>
-      <PageHeader
-        eyebrow="Hunt"
-        title="Jobs"
-        subtitle={`${jobs.data?.length ?? 0} jobs discovered`}
-        actions={
-          <>
-            <Button
-              variant="primary"
-              icon="link"
-              onClick={() => setLinking(true)}
-              title="Paste a job link and start applying"
-            >
-              Apply from a link
-            </Button>
-            <Button
-              icon="filePlus"
-              onClick={() => setSharing(true)}
-              title="Paste a job post or add screenshots/PDFs; get a resume and a Gmail draft"
-            >
-              Add a job I found
-            </Button>
-            <Button
-              icon="building"
-              onClick={() => huntPosts.mutate({ sources: ['Company careers'] })}
-              loading={huntSource === 'Company careers'}
-              title="Search the careers sites of the companies you picked in Settings > Job sources (Google, Microsoft, ...), then analyze the jobs and prepare applications for your review"
-            >
-              Company careers
-            </Button>
-            <Button
-              icon="send"
-              onClick={() => huntPosts.mutate({ sources: ['Telegram'] })}
-              loading={huntSource === 'Telegram'}
-              title="Read your Telegram channels since the last scan and prepare the job posts for review"
-            >
-              Scan Telegram
-            </Button>
-            <Button
-              icon="mail"
-              onClick={() => huntPosts.mutate({ sources: ['LinkedIn Posts'] })}
-              loading={huntPosts.isPending}
-              title="Search LinkedIn posts that ask for resumes by email, then analyze them and prepare applications for your review"
-            >
-              Find hiring posts
-            </Button>
-            <Button
-              icon="wand"
-              onClick={() => prepare.mutate()}
-              loading={prepare.isPending}
-              disabled={counts.RELEVANT === 0}
-              title="Generate resumes and prepare applications for the best jobs already found (no new search); they wait for your approval"
-            >
-              Prepare applications
-            </Button>
-            <Button
-              variant="subtle"
-              icon="search"
-              onClick={() => discover.mutate(undefined)}
-              loading={discover.isPending}
-              title="Search your enabled sources and score the jobs only. No resumes or applications are prepared; use Start job hunt for that."
-            >
-              Search only
-            </Button>
-          </>
-        }
-      />
+    <PageLayout
+      eyebrow="Hunt"
+      title="Jobs"
+      subtitle={`${jobs.data?.length ?? 0} jobs found. Open one to see why it matches; approving happens in the review queue.`}
+      actions={
+        <>
+          <Button
+            variant="primary"
+            icon="link"
+            onClick={() => setLinking(true)}
+            title="Paste a job link and start applying"
+          >
+            Apply from a link
+          </Button>
+          <Button
+            icon="filePlus"
+            onClick={() => setSharing(true)}
+            title="Paste a job post or add screenshots/PDFs; get a resume and a Gmail draft"
+          >
+            Add a job I found
+          </Button>
+          <Button
+            icon="building"
+            onClick={() => huntPosts.mutate({ sources: ['Company careers'] })}
+            loading={huntSource === 'Company careers'}
+            title="Search the careers sites of the companies you picked in Settings > Job sources (Google, Microsoft, ...), then analyze the jobs and prepare applications for your review"
+          >
+            Company careers
+          </Button>
+          <Button
+            icon="send"
+            onClick={() => huntPosts.mutate({ sources: ['Telegram'] })}
+            loading={huntSource === 'Telegram'}
+            title="Read your Telegram channels since the last scan and prepare the job posts for review"
+          >
+            Scan Telegram
+          </Button>
+          <Button
+            icon="mail"
+            onClick={() => huntPosts.mutate({ sources: ['LinkedIn Posts'] })}
+            loading={huntPosts.isPending}
+            title="Search LinkedIn posts that ask for resumes by email, then analyze them and prepare applications for your review"
+          >
+            Find hiring posts
+          </Button>
+          <Button
+            icon="wand"
+            onClick={() => prepare.mutate()}
+            loading={prepare.isPending}
+            disabled={counts.RELEVANT === 0}
+            title="Generate resumes and prepare applications for the best jobs already found (no new search); they wait for your approval"
+          >
+            Prepare applications
+          </Button>
+          <Button
+            variant="subtle"
+            icon="search"
+            onClick={() => discover.mutate(undefined)}
+            loading={discover.isPending}
+            title="Search your enabled sources and score the jobs only. No resumes or applications are prepared; use Start job hunt for that."
+          >
+            Search only
+          </Button>
+        </>
+      }
+    >
       <ErrorBanner
         error={jobs.error ?? discover.error ?? prepare.error ?? huntPosts.error}
         onRetry={() => void jobs.refetch()}
       />
       <SharedJobDialog open={sharing} onClose={() => setSharing(false)} />
       <JobLinkDialog open={linking} onClose={() => setLinking(false)} />
-      <div className="row g4 items-center wrap mb4">
+      <div className="row g4 items-center wrap">
         <div className="flex-1" style={{ minWidth: 0 }}>
           <SegmentedControl<JobFilter>
             label="Show jobs"
@@ -245,11 +244,7 @@ export function JobsPage() {
                   ) : null}
                 </td>
                 <td>
-                  <MatchScore
-                    score={item.analysis?.matchScore}
-                    relevant={item.analysis?.relevant}
-                    compact
-                  />
+                  <MatchCell score={item.analysis?.matchScore} relevant={item.analysis?.relevant} />
                 </td>
                 <td style={{ maxWidth: 220 }}>
                   <Chips
@@ -269,6 +264,6 @@ export function JobsPage() {
           </tbody>
         </Table>
       )}
-    </div>
+    </PageLayout>
   );
 }

@@ -275,7 +275,9 @@ const routeTree = rootRoute.addChildren([
   page('/applications', ApplicationsPage),
   page(
     '/applications/$applicationId',
-    withParam('applicationId', (id) => <ApplicationReviewPage key={id} applicationId={id} />),
+    withParam('applicationId', (id) => (
+      <ApplicationReviewPage key={id} applicationId={id} surface="web" />
+    )),
   ),
   // Hunt → Company scan (docs/company-scan.md): results synced, actions ask the desktop.
   page('/company-scan', CompanyScanWebRoute),

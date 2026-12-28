@@ -1761,7 +1761,64 @@ pub async fn apply(
     };
     application.claude_session_id = resp.session_id.clone();
     let result: ApplyResult = structured(&resp, "application result")?;
+    // The receipt: the page Claude in Chrome last showed, saved only for a
+    // submission with on-screen evidence (record_apply_result decides the rest).
+    if result.outcome == ApplyOutcome::Submitted && !result.evidence.trim().is_empty() {
+        if let Some(shot) = &resp.screenshot {
+            match save_receipt(&step.app.paths.receipts_dir(), &application.id, shot) {
+                Ok(path) => application.evidence_screenshot = Some(path),
+                Err(e) => tracing::warn!(error = %e, "could not save the application's receipt"),
+            }
+        }
+    }
     Ok(result)
+}
+
+/// Save an application's receipt screenshot as `<dir>/<application id>.<ext>`
+/// and return its path.
+pub fn save_receipt(
+    dir: &std::path::Path,
+    application_id: &str,
+    shot: &crate::claude::Screenshot,
+) -> CoreResult<String> {
+    use base64::Engine;
+    let bytes = base64::engine::general_purpose::STANDARD
+        .decode(shot.data.as_bytes())
+        .map_err(|e| CoreError::other(format!("the screenshot is not base64: {e}")))?;
+    let ext = match shot.media_type.as_str() {
+        "image/jpeg" | "image/jpg" => "jpg",
+        "image/webp" => "webp",
+        "image/gif" => "gif",
+        _ => "png",
+    };
+    std::fs::create_dir_all(dir)?;
+    let path = dir.join(format!("{}.{ext}", slugify(application_id)));
+    std::fs::write(&path, bytes)?;
+    Ok(crate::paths::display(&path))
+}
+
+/// A receipt screenshot as a `data:` URL for the app to show. Only files in
+/// the receipts folder can be read.
+pub fn receipt_data_url(receipts_dir: &std::path::Path, path: &str) -> CoreResult<String> {
+    use base64::Engine;
+    let p = PathBuf::from(path);
+    if !p.is_file() || !crate::util::path_is_inside(receipts_dir, &p) {
+        return Err(CoreError::NotFound {
+            entity: "receipt",
+            id: path.to_string(),
+        });
+    }
+    let media_type = match p.extension().and_then(|e| e.to_str()).unwrap_or("") {
+        "jpg" | "jpeg" => "image/jpeg",
+        "webp" => "image/webp",
+        "gif" => "image/gif",
+        _ => "image/png",
+    };
+    let bytes = std::fs::read(&p)?;
+    Ok(format!(
+        "data:{media_type};base64,{}",
+        base64::engine::general_purpose::STANDARD.encode(bytes)
+    ))
 }
 
 /// Apply the outcome of a browser application to the records.
@@ -1789,7 +1846,8 @@ pub fn record_apply_result(
     match result.outcome {
         ApplyOutcome::Submitted => {
             if result.evidence.trim().is_empty() {
-                // No evidence: never record as applied.
+                // No evidence: never record as applied, and no receipt.
+                application.evidence_screenshot = None;
                 application.failure_reason = Some(
                     "Claude reported a submission without evidence; please verify in the browser."
                         .into(),
