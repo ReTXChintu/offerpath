@@ -143,6 +143,7 @@ void main() {
       expect(find.text('Frontend developer at Acme'), findsOneWidget);
       expect(find.text('Expect React fundamentals and one system design round.'), findsOneWidget);
       expect(find.text('Rendering'), findsOneWidget);
+      await tester.scrollUntilVisible(find.text('Re-read React rendering'), 200);
       expect(find.text('Day 1'), findsOneWidget);
       expect(find.text('Re-read React rendering'), findsOneWidget);
       // Without lessons, the questions are the mixed round.

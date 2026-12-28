@@ -1,22 +1,25 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:offerpath_mobile/logic/day_plan.dart';
 import 'package:offerpath_mobile/logic/morning.dart';
+import 'package:offerpath_mobile/logic/review.dart';
 import 'package:offerpath_mobile/logic/study.dart';
 import 'package:offerpath_mobile/models/application.dart';
 import 'package:offerpath_mobile/models/interview_prep.dart';
 import 'package:offerpath_mobile/models/playgrounds.dart';
+import 'package:offerpath_mobile/models/review_queue.dart';
 
 import '../support/learn_fixtures.dart';
 import '../support/prep_fixtures.dart';
+import '../support/review_fixtures.dart';
 
 ApplicationListItem app(String id, String status, {List<Map<String, Object?>> questions = const []}) => ApplicationListItem.fromJson({
       'application': {'id': id, 'jobId': 'j-$id', 'status': status, 'pendingQuestions': questions, 'updatedAt': '2026-12-24T08:00:00Z'},
       'job': {'id': 'j-$id', 'title': 'Engineer $id', 'company': 'Co $id'},
     });
 
-LearnToday learn({int cards = 6}) => LearnToday.fromJson(learnTodayJson(review: [
-      for (var i = 0; i < cards; i++) {'pluginId': 'sql', 'lessonId': 'joins', 'stepId': 's$i', 'title': 'Card $i', 'reason': 'FAILED'},
-    ]));
+LearnToday learn() => LearnToday.fromJson(learnTodayJson());
+
+List<ShownReview> cards(int n) => [for (var i = 0; i < n; i++) showReview(ReviewQueueCard.fromJson(reviewCardJson(id: 'c$i', title: 'Card $i')))!];
 
 Prep prep({List<double?> scores = const [5, 9, 6]}) => Prep.fromJson(prepJson(company: 'Gravity', questions: [
       for (final (i, s) in scores.indexed) prepQuestionJson(id: 'q$i', order: i, question: 'Question $i', score: s, answer: s == null ? null : 'my answer'),
@@ -28,6 +31,7 @@ void main() {
       final plan = buildDayPlan(
         applications: [app('a', 'READY_FOR_REVIEW'), app('b', 'READY_FOR_REVIEW'), app('c', 'APPLIED')],
         learn: learn(),
+        review: cards(6),
         preps: [prep()],
       );
       expect(plan.blocks.map((b) => b.kind), [DayBlockKind.needsYou, DayBlockKind.review, DayBlockKind.weakAnswer, DayBlockKind.lesson]);
@@ -41,11 +45,20 @@ void main() {
     });
 
     test('review takes the time left, a card a minute, and says how many wait', () {
-      final plan = buildDayPlan(applications: [app('a', 'READY_FOR_REVIEW')], learn: learn(cards: 12), preps: [prep()]);
+      final plan = buildDayPlan(applications: [app('a', 'READY_FOR_REVIEW')], learn: learn(), review: cards(12), preps: [prep()]);
       final review = plan.blocks.firstWhere((b) => b.kind == DayBlockKind.review);
       expect(review.reviewCards.length, review.minutes);
       expect(review.title, 'Review ${review.minutes} of 12 cards');
       expect(plan.minutes, dayPlanMinutes);
+    });
+
+    test('cards the phone can finish are played before lesson steps, which often need the desktop', () {
+      final step = showReview(ReviewQueueCard.fromJson(pluginCardJson()))!;
+      final plan = buildDayPlan(learn: learn(), review: [step, ...cards(12)]);
+      final review = plan.blocks.firstWhere((b) => b.kind == DayBlockKind.review);
+      expect(review.reviewCards.any((c) => c.byStep), isFalse);
+      expect(review.title, endsWith('of 13 cards'), reason: 'every due card is counted');
+      expect(buildDayPlan(review: [step]).blocks.single.reviewCards.single.byStep, isTrue);
     });
 
     test('questions and approvals together; questions alone', () {
@@ -62,7 +75,7 @@ void main() {
     });
 
     test('good answers are not weak: no weak-answer block', () {
-      final plan = buildDayPlan(learn: learn(cards: 0), preps: [prep(scores: [8, 9, null])]);
+      final plan = buildDayPlan(learn: learn(), preps: [prep(scores: [8, 9, null])]);
       expect(plan.blocks.map((b) => b.kind), [DayBlockKind.lesson]);
       // With no cards, the lesson keeps its own length.
       expect(plan.blocks.single.minutes, 5);

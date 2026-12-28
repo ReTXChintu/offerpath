@@ -3,6 +3,7 @@
 library;
 
 import 'fake_api.dart';
+import 'review_fixtures.dart';
 
 Map<String, Object?> learnTodayJson({int minutes = 12, List<Map<String, Object?>>? review, List<Map<String, Object?>>? routine}) => {
   'goalMinutes': 20,
@@ -161,9 +162,10 @@ Map<String, Object?> sqlContentJson() => {
 };
 
 /// A fake API with Learn's routes stubbed.
-FakeApi learnFakeApi({Map<String, Object?>? today, bool speech = true}) {
+FakeApi learnFakeApi({Map<String, Object?>? today, List<Map<String, Object?>>? review, bool speech = true}) {
   final fake = FakeApi()
     ..on('GET', '/api/v1/playgrounds/today', FakeReply.ok(today ?? learnTodayJson()))
+    ..on('GET', '/api/v1/review/queue', FakeReply.ok(reviewQueueJson(review ?? [pluginCardJson()])))
     ..on('GET', '/api/v1/playgrounds/sql/content', FakeReply.ok(sqlContentJson()))
     ..on('GET', '/api/v1/playgrounds/sql/progress', const FakeReply.ok([]))
     ..on('GET', '/api/v1/interview-preps/speech', FakeReply.ok({'available': speech}));

@@ -11,6 +11,7 @@ import '../state/auth_controller.dart';
 import '../state/interview_prep_controller.dart';
 import '../util/format.dart';
 import '../widgets/common.dart';
+import 'cheat_sheet_page.dart';
 import 'live/live_practice_list_page.dart';
 import 'mock_interview_page.dart';
 import 'prep_create_page.dart';
@@ -270,6 +271,7 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
                 children: [
                   _Header(prep: prep),
                   if (widget.api.prepsSavedAt != null) _savedCopy(context, widget.api.prepsSavedAt!),
+                  if (prep.isReady) _cheatSheetButton(context, prep),
                   if (prep.isReady && prep.questions.isNotEmpty) _studyButton(context, prep),
                   if (prep.isGenerating) _generating(context),
                   if (prep.isFailed) _failed(context, prep),
@@ -293,6 +295,16 @@ class _PrepDetailPageState extends State<PrepDetailPage> {
         child: Text(
           'No connection: this is the copy saved on your phone at ${formatDateTime(context, savedAt)}.',
           style: TextStyle(fontSize: 12.5, color: LearnTone.of(context).muted),
+        ),
+      );
+
+  /// One page to read just before the call.
+  Widget _cheatSheetButton(BuildContext context, Prep prep) => Padding(
+        padding: const EdgeInsets.only(top: 14),
+        child: FilledButton.tonalIcon(
+          onPressed: () => Navigator.of(context).push(MaterialPageRoute<void>(builder: (_) => CheatSheetPage(api: widget.api, prepId: prep.id, prep: prep, preps: widget.preps))),
+          icon: const Icon(Icons.sticky_note_2_outlined, size: 18),
+          label: const Text('Cheat sheet'),
         ),
       );
 

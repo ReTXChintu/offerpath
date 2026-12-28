@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
+import '../logic/review.dart';
 import '../logic/study.dart';
 import '../models/playgrounds.dart';
 import '../state/learn_hub.dart';
@@ -59,13 +60,16 @@ class _StudyState extends State<_Study> {
     if (!identical(old.controller, c) && c.today == null && !c.loading) c.refresh();
   }
 
-  Future<void> _review(LearnToday today) async {
-    if (today.review.isEmpty) {
-      await pushLearn<void>(context, (_) => Scaffold(appBar: AppBar(title: const Text('Review')), body: ReviewPage(controller: c)));
-    } else {
-      await pushLearn<void>(context, (_) => ReviewSessionPage(controller: c, cards: today.review));
-    }
+  Future<void> _review() async {
+    await pushLearn<void>(context, (_) => Scaffold(appBar: AppBar(title: const Text('Review')), body: ReviewPage(controller: c)));
     await c.refresh();
+  }
+
+  /// "6 cards · 6 min · offline": the one Review queue, every source.
+  String _reviewLine(int due) {
+    if (c.review == null) return c.reviewError != null && !c.loading ? "Couldn't load it · tap to try again" : 'Loading…';
+    if (due == 0) return 'Nothing due · come back tomorrow';
+    return '$due ${due == 1 ? 'card' : 'cards'} · ${due * reviewMinutesPerCard} min · offline';
   }
 
   Future<void> _explain(LearnToday today) async {
@@ -126,6 +130,7 @@ class _StudyState extends State<_Study> {
     final contTitle = [?contPlugin?.title, if (cont != null && cont.title.isNotEmpty) cont.title].join(' · ');
     final mission = today.routine.where((e) => e.kind == 'mission').firstOrNull;
     final streak = today.streak.current;
+    final due = c.dueReviews().length;
     return ListView(
       physics: const AlwaysScrollableScrollPhysics(),
       padding: pagePadding,
@@ -143,9 +148,9 @@ class _StudyState extends State<_Study> {
               child: _Tile(
                 icon: Icons.replay,
                 title: 'Review',
-                subtitle: today.review.isEmpty ? 'Nothing due · come back tomorrow' : '${today.review.length} ${today.review.length == 1 ? 'card' : 'cards'} · ${today.review.length} min · offline',
-                focus: today.review.isNotEmpty,
-                onTap: () => _review(today),
+                subtitle: _reviewLine(due),
+                focus: due > 0,
+                onTap: _review,
               ),
             ),
             const SizedBox(width: 10),

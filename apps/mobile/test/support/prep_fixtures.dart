@@ -88,3 +88,39 @@ Map<String, Object?> prepJson({
     'mockInterviews': mockInterviews,
   };
 }
+
+Map<String, Object?> _lesson(String id, int order, String topic, {String angle = '', String say = '', bool written = true}) => {
+      'id': id,
+      'order': order,
+      'topic': topic,
+      'why': '',
+      'covers': '',
+      'familiarity': 'REFRESH',
+      'status': written ? 'READY' : 'PENDING',
+      'content': written ? {'summary': '', 'inTheInterview': say, 'yourAngle': angle} : null,
+    };
+
+/// A prep with everything the cheat sheet reads.
+Map<String, Object?> cheatPrepJson({String scheduledAt = '2026-10-25T05:00:00.000Z'}) => {
+      ...prepJson(scheduledAt: scheduledAt, questions: [
+        prepQuestionJson(question: 'Explain MVCC.', score: 3, answer: 'Not sure.'),
+        prepQuestionJson(id: 'q2', order: 1, question: 'What is a hook?', score: 7, answer: 'A function that keeps state.'),
+        {
+          ...prepQuestionJson(id: 'q3', order: 2, question: 'How do you index a slow query?', score: 8, answer: 'Read the plan first.'),
+          'feedback': {'covered': <String>[], 'missed': <String>[], 'feedback': '', 'improvedAnswer': 'I read the plan, then index the column it scans.'},
+        },
+        prepQuestionJson(id: 'q4', order: 3, question: 'Not answered yet?'),
+      ]),
+      'fit': {'skillsRequired': '', 'skillsMatched': 'React and TypeScript, three years.', 'skillsMissing': 'Kafka', 'areasToStudy': ''},
+      'companyBrief': {
+        'known': 'SOME',
+        'whyJoin': 'They build logistics APIs, like you.',
+        'checkBefore': 'Their careers page.',
+        'questionsToAsk': ['How big is the team?', ' '],
+      },
+      'lessons': [
+        _lesson('l1', 0, 'Indexes', angle: 'You cut a report query from 9 s to 300 ms.', say: 'They ask about plans.'),
+        _lesson('l2', 1, 'Caching', say: 'Name the invalidation rule.'),
+        _lesson('l3', 2, 'Kafka', written: false),
+      ],
+    };

@@ -16,12 +16,12 @@ import '../widgets/op.dart';
 import 'inbox_screen.dart';
 
 /// Builds today's plan from what the phone holds: the applications, Learn's
-/// day and the upcoming preps.
+/// day, the Review queue and the upcoming preps.
 DayPlan currentDayPlan(BuildContext context) {
   final apps = Provider.of<ApplicationsController?>(context);
   final preps = Provider.of<InterviewPrepController?>(context);
   final learn = Provider.of<LearnHub?>(context)?.learn;
-  return buildDayPlan(applications: apps?.items ?? const [], learn: learn?.today, preps: preps?.upcoming ?? const []);
+  return buildDayPlan(applications: apps?.items ?? const [], learn: learn?.today, review: learn?.dueReviews() ?? const [], preps: preps?.upcoming ?? const []);
 }
 
 /// Opens Start my day. The morning notification opens it with [play] false:
@@ -56,22 +56,28 @@ class _StartMyDayScreenState extends State<StartMyDayScreen> {
   @override
   void initState() {
     super.initState();
-    final learn = context.read<LearnHub?>()?.learn;
-    if (learn != null && learn.today == null && !learn.loading) learn.refresh();
-    if (widget.playOnOpen) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) _play();
-      });
-    }
+    // After the frame: Today listens to Learn too, and is still under this page.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final learn = context.read<LearnHub?>()?.learn;
+      if (learn != null && learn.today == null && !learn.loading) learn.refresh();
+      if (widget.playOnOpen) _play();
+    });
   }
 
-  /// In build only: the plan is fixed once it has blocks, so they don't
-  /// move under the finger while the user works through them.
+  /// Whether the plan stopped following what loads.
+  bool _fixed = false;
+
+  /// In build only: the plan is fixed once Learn has loaded (its cards and
+  /// lesson are in it) or the user started, so blocks don't move under the
+  /// finger while they work through them.
   DayPlan _resolve() {
-    if (_plan != null) return _plan!;
-    final plan = widget.plan ?? currentDayPlan(context);
-    if (!plan.isEmpty) _plan = plan;
-    return plan;
+    if (_fixed) return _shown;
+    final learn = Provider.of<LearnHub?>(context)?.learn;
+    _plan = widget.plan ?? currentDayPlan(context);
+    final loaded = learn == null || (!learn.loading && (learn.today != null || learn.error != null));
+    if (!_shown.isEmpty && loaded) _fixed = true;
+    return _shown;
   }
 
   DayPlan get _shown => _plan ?? const DayPlan([]);
@@ -107,6 +113,7 @@ class _StartMyDayScreenState extends State<StartMyDayScreen> {
     final i = _current;
     if (i == null || _playing) return;
     final block = _shown.blocks[i];
+    _fixed = true;
     setState(() => _playing = true);
     try {
       await _open(block);
@@ -123,11 +130,14 @@ class _StartMyDayScreenState extends State<StartMyDayScreen> {
   void _skip() {
     final i = _current;
     if (i == null) return;
+    _fixed = true;
     setState(() => _states[_shown.blocks[i].key] = _BlockState.skipped);
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([Provider.of<LearnHub?>(context)?.learn]), builder: (context, _) => _page(context));
+
+  Widget _page(BuildContext context) {
     final c = OpColors.of(context);
     final text = Theme.of(context).textTheme;
     final plan = _resolve();

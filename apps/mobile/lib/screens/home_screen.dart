@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 
 import '../learn/assistant_page.dart';
+import '../learn/cheat_sheet_page.dart';
 import '../learn/prep_detail_page.dart';
 import '../logic/day_plan.dart';
 import '../logic/labels.dart';
@@ -100,11 +101,14 @@ class _HomeScreenState extends State<HomeScreen> {
 }
 
 /// "Your day · 10 min": the plan's blocks, numbered, and the gold button.
+/// It listens to Learn itself, so its Review count follows the queue.
 class _DayCard extends StatelessWidget {
   const _DayCard();
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(listenable: Listenable.merge([Provider.of<LearnHub?>(context)?.learn]), builder: (context, _) => _card(context));
+
+  Widget _card(BuildContext context) {
     final c = OpColors.of(context);
     final text = Theme.of(context).textTheme;
     final plan = currentDayPlan(context);
@@ -181,7 +185,14 @@ class _NextInterview extends StatelessWidget {
             ),
             if (ready != null) ...[const SizedBox(height: 8), ProgressLine(ready / 100)],
             const SizedBox(height: 8),
-            Text('Open prep', style: text.labelLarge?.copyWith(color: c.link, fontSize: 14)),
+            Wrap(
+              spacing: 16,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                Text('Open prep', style: text.labelLarge?.copyWith(color: c.link, fontSize: 14)),
+                if (next.isReady) OutlinedButton.icon(onPressed: () => openCheatSheet(context, next.id), icon: const Icon(Icons.sticky_note_2_outlined, size: 18), label: const Text('Cheat sheet')),
+              ],
+            ),
           ],
         ),
       ),
