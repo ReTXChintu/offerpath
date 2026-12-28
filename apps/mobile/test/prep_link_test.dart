@@ -4,9 +4,10 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offerpath_mobile/learn/prep_detail_page.dart';
 import 'package:offerpath_mobile/logic/links.dart';
 import 'package:offerpath_mobile/models/app_notification.dart';
-import 'package:offerpath_mobile/screens/notifications_screen.dart';
+import 'package:offerpath_mobile/screens/inbox_screen.dart';
 import 'package:offerpath_mobile/screens/shell_screen.dart';
 import 'package:offerpath_mobile/services/link_bus.dart';
+import 'package:offerpath_mobile/state/applications_controller.dart';
 import 'package:offerpath_mobile/state/auth_controller.dart';
 import 'package:offerpath_mobile/state/connection_controller.dart';
 import 'package:offerpath_mobile/state/interview_prep_controller.dart';
@@ -41,7 +42,7 @@ void main() {
       expect(AppNotification.fromJson(_frame).link, const AppLink(LinkKind.interviewPrep, 'p1'));
       expect(decodeLinkPayload(encodeLinkPayload('interview-prep', 'p1')), const AppLink(LinkKind.interviewPrep, 'p1'));
       expect(linkFromPushData(_frame.map((k, v) => MapEntry(k, v.toString()))), const AppLink(LinkKind.interviewPrep, 'p1'));
-      expect(tabFor(const AppLink(LinkKind.interviewPrep, 'p1')), tabLearn);
+      expect(tabFor(const AppLink(LinkKind.interviewPrep, 'p1')), tabInterviews);
     });
   });
 
@@ -82,8 +83,7 @@ void main() {
 
       expect(find.byType(PrepDetailPage), findsOneWidget);
       expect(find.text('Frontend developer at Acme'), findsOneWidget);
-      expect(nav.tab, tabLearn);
-      expect(nav.learnPage, learnPrep);
+      expect(nav.tab, tabInterviews);
       expect(fake.requests.any((r) => r.path == '/api/v1/interview-preps/p1' && r.headers['Authorization'] == 'Bearer dev-tok'), isTrue);
       expect(LinkBus.instance.take(), isNull, reason: 'taken once');
     });
@@ -99,7 +99,7 @@ void main() {
       expect(find.byType(PrepDetailPage), findsOneWidget);
     });
 
-    testWidgets('tapping the alert in the Alerts list opens the prep', (tester) async {
+    testWidgets('tapping the update in the Inbox opens the prep', (tester) async {
       await signIn();
       // The connection and the alerts list run signed out: nothing touches
       // the network or the notification plugins.
@@ -107,10 +107,11 @@ void main() {
       final connection = FakeConnectionController(offline);
       final alerts = NotificationsController(offline, connection)..items = [AppNotification.fromJson(_frame)];
       await tester.pumpWidget(host(
-        const NotificationsScreen(),
+        const InboxScreen(initialFilter: InboxFilter.updates),
         extra: [
           ChangeNotifierProvider<ConnectionController>.value(value: connection),
           ChangeNotifierProvider<NotificationsController>.value(value: alerts),
+          ChangeNotifierProvider<ApplicationsController>.value(value: ApplicationsController(connection)),
         ],
       ));
       await tester.pumpAndSettle();
@@ -121,7 +122,7 @@ void main() {
       expect(find.byType(PrepDetailPage), findsOneWidget);
       await tester.scrollUntilVisible(find.text('Expect React fundamentals and one system design round.'), 200);
       expect(find.text('Expect React fundamentals and one system design round.'), findsOneWidget);
-      expect(nav.tab, tabLearn);
+      expect(nav.tab, tabInterviews);
     });
   });
 }

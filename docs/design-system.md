@@ -1,6 +1,6 @@
 # Design system
 
-Offerpath's look for the desktop and web apps: "night ink, one blue, a little gold". The approved design is the "Offerpath redesign" canvas (claude.ai artifact `LU5rRhdnxmDZaZo2rJ38c7`: Foundations, Components, the shared parts and each screen). Everything here lives in `packages/ui` (`src/styles.css` and `src/components/`). The phone (Flutter) has its own copy of the tokens.
+Offerpath's look for the desktop and web apps: "night ink, one blue, a little gold". The approved design is the "Offerpath redesign" canvas (claude.ai artifact `LU5rRhdnxmDZaZo2rJ38c7`: Foundations, Components, the shared parts and each screen). Everything here lives in `packages/ui` (`src/styles.css` and `src/components/`). The phone (Flutter) has its own copy of the tokens (see **Phone** below).
 
 ## Rules
 
@@ -99,3 +99,29 @@ Import from `@offerpath/ui`; the stylesheet once at the root (`import '@offerpat
 ## Names and addresses
 
 The renames of the redesign (old addresses redirect, keeping the query): coding Practice → **Exercises** (`/exercises`, was `/practice`); Recall → **Review** (`/review`, was `/recall`); Interview practice → **Practice** under Interviews (`/interviews/practice`, was `/interview-practice`). Hunt → **Review queue** is `/review-queue` (on the web it replaced "Needs you" at `/hunt`). `learnPaths` in `@offerpath/learn` has the new ones.
+
+## Phone
+
+The Flutter app (`apps/mobile`) mirrors the tokens in `lib/theme/theme.dart` and the parts in `lib/widgets/op.dart`.
+
+- **Tokens:** `OpColors` (a `ThemeExtension`, read with `OpColors.of(context)`) has every colour above for dark and light (`OpColors.dark`, `OpColors.light`), including `needsYouText`, the `-subtle` backgrounds and `onHighlight`. `buildTheme(brightness)` maps them onto Material's `ColorScheme`, buttons, inputs, chips, the navigation bar and dialogs. Learn's `LearnTone` reads the same tokens.
+- **Dark first.** `AppearanceController` (`lib/state/appearance_controller.dart`) keeps Dark (default), Light or "Match the system" and large text on the phone (`offerpath.theme`, `offerpath.textSize`), set in More → Settings → Appearance. Learn pages stay dark unless the user picked Light.
+- **Large text** multiplies the phone's own text scale by 1.15 (`LargeText` in `lib/app.dart`), like the web's `--text-scale`.
+- **Fonts** are bundled in `assets/fonts` (Space Grotesk 500–700 for titles and numbers, Inter 400–700 for reading, JetBrains Mono 400 and 700 for code; SIL Open Font License, the texts beside them), so the app looks the same offline. Text styles: `headlineSmall` is the page title (26, Space Grotesk), `titleLarge` a section (20), `titleMedium` a card title (16 Inter 600), `bodyMedium` reading (15), `bodySmall` secondary (13), `labelSmall` the eyebrow (12, caps).
+- **Touch targets** are 44 px at least: buttons' `minimumSize`, `IconButton`, list rows, `MaterialTapTargetSize.padded`.
+- **Gold** is `highlight`: the "Start my day" button (`HighlightButton`), needs-you outlines and the Inbox badge. As text it is `needsYouText` (ink in light). The theme test checks that no light text style is gold.
+- **Never colour alone:** `ScoreChip` shows "7/10 Almost" (`scoreLevel()` / `scoreWord()` as on the desktop).
+
+| Part (`lib/widgets/op.dart`) | What it is |
+|---|---|
+| `OpCard` | The card: surface, 1 px line, 18 px corners; `tone` plain, `focus` (blue line) or `needsYou` (gold line); optional `onTap`. |
+| `Eyebrow` | The small caps label over a card; `needsYou` uses `needsYouText`. |
+| `PageHeader` | A tab's header: optional line above ("Mon, 28 Dec · 09:40"), the title, a muted line beside it, an action (usually `AskButton`). |
+| `AskButton` | The 44 px sparkle button that opens Ask Offerpath; on every tab's header. |
+| `HighlightButton` | The gold button ("Start my day"). |
+| `ProgressLine`, `StepSegments` | A 6 px bar; "Block 2 of 4" as segments (done green, current blue). |
+| `ScoreChip`, `CountBadge`, `MetricTile` | "6/10 Almost"; a gold or grey count; a number over a label. |
+| `LineRow`, `EndLabel` | A list row with a line under it and an end label. |
+
+**Phone shell** (`lib/screens/shell_screen.dart`): five tabs, **Today · Study · Interviews · Inbox · More** (the redesign's change 7: the phone approves, studies and practises). The Inbox tab's gold badge counts approvals, form questions, manual steps and unread updates. Pages use 16 px side padding and the full width.
+

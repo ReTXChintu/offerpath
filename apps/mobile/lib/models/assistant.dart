@@ -7,7 +7,7 @@ library;
 import 'json.dart';
 
 class AssistantAction {
-  const AssistantAction({required this.type, required this.ok, required this.summary, this.page, this.id});
+  const AssistantAction({required this.type, required this.ok, required this.summary, this.page, this.id, this.status, this.navigate = false});
 
   factory AssistantAction.fromJson(Map<String, dynamic> j) {
     final link = asMap(j['link']);
@@ -17,12 +17,30 @@ class AssistantAction {
       summary: str(j['summary']),
       page: link == null ? null : optStr(link['page']),
       id: link == null ? null : optStr(link['id']),
+      status: optStr(j['status']),
+      navigate: boolOf(j['navigate']),
     );
   }
 
+  /// `ADD_TO_TODAY`, `ADD_EVENT`, `ADD_PREP_QUESTION`, `OPEN_PAGE` or `START_LESSON`.
   final String type;
   final bool ok;
+
+  /// What happened, or for a proposal what will happen.
   final String summary;
+
+  /// `proposed` (waits for Confirm or Cancel), `done`, `failed`,
+  /// `cancelled` or `deciding`; null on messages from before the confirm step.
+  final String? status;
+
+  /// OPEN_PAGE and START_LESSON: go there once it has run.
+  final bool navigate;
+
+  bool get isProposed => status == 'proposed';
+  bool get isCancelled => status == 'cancelled';
+
+  /// OPEN_PAGE and START_LESSON only take the user somewhere; the rest change something.
+  bool get isNavigation => type == 'OPEN_PAGE' || type == 'START_LESSON';
 
   /// Where the result is: one of the assistant's page names, and an id.
   final String? page;

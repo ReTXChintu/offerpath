@@ -3,7 +3,6 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:offerpath_mobile/learn/concept_page.dart';
 import 'package:offerpath_mobile/learn/models.dart';
 import 'package:offerpath_mobile/learn/progress_page.dart';
-import 'package:offerpath_mobile/learn/recall.dart';
 import 'package:offerpath_mobile/learn/ui.dart';
 
 import '../support/fake_api.dart';
@@ -73,41 +72,6 @@ void main() {
       expect(list.first.isDone, isTrue);
       expect(list[1].isCurrent, isTrue);
       expect(readingListFromRoadmap(null), isEmpty);
-    });
-
-    test('describeDue', () {
-      final now = DateTime(2026, 10, 16, 12);
-      expect(describeDue(now, now: now), 'today');
-      expect(describeDue(now.add(const Duration(days: 1, hours: 1)), now: now), 'tomorrow');
-      expect(describeDue(now.add(const Duration(days: 5, hours: 1)), now: now), 'in 5 days');
-    });
-  });
-
-  group('RecallPage', () {
-    testWidgets('one card at a time; the answer shows the explanation', (tester) async {
-      final fake = FakeApi()
-        ..on('GET', '/api/v1/recall/due', const FakeReply.ok([
-          {'id': 'r1', 'conceptId': 'c1', 'conceptName': 'Closures', 'technologyName': 'JavaScript', 'prompt': 'What does a closure capture?', 'options': ['Values', 'Bindings']},
-        ]))
-        ..on('POST', '/api/v1/recall/answer', FakeReply.ok({'correct': true, 'correctIndex': 1, 'explanation': 'Variables, not copies.', 'nextDueAt': DateTime.now().add(const Duration(days: 4, hours: 1)).toIso8601String()}));
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: RecallPage(api: fake.client()))));
-      await tester.pumpAndSettle();
-      expect(find.text('Card 1 of 1'), findsOneWidget);
-      expect(find.text('Variables, not copies.'), findsNothing);
-      await tester.tap(find.text('Bindings'));
-      await tester.pumpAndSettle();
-      expect(fake.requests.last.body, {'questionId': 'r1', 'selectedIndex': 1});
-      expect(find.text('Variables, not copies.'), findsOneWidget);
-      await tester.tap(find.text('Finish'));
-      await tester.pumpAndSettle();
-      expect(find.text('Reviews done'), findsOneWidget);
-    });
-
-    testWidgets('nothing due says so', (tester) async {
-      final fake = FakeApi()..on('GET', '/api/v1/recall/due', const FakeReply.ok([]));
-      await tester.pumpWidget(MaterialApp(home: Scaffold(body: RecallPage(api: fake.client()))));
-      await tester.pumpAndSettle();
-      expect(find.text('Nothing due'), findsOneWidget);
     });
   });
 

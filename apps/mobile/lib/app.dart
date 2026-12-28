@@ -4,6 +4,7 @@ import 'package:provider/provider.dart';
 
 import 'screens/shell_screen.dart';
 import 'screens/login_screen.dart';
+import 'state/appearance_controller.dart';
 import 'state/auth_controller.dart';
 import 'theme/theme.dart';
 
@@ -20,6 +21,8 @@ class OfferpathApp extends StatefulWidget {
 
 class _OfferpathAppState extends State<OfferpathApp> {
   late final GoRouter _router;
+  static final _light = buildTheme(Brightness.light);
+  static final _dark = buildTheme(Brightness.dark);
 
   @override
   void initState() {
@@ -45,12 +48,16 @@ class _OfferpathAppState extends State<OfferpathApp> {
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthController>();
+    // Dark first (docs/design-system.md); Settings → Appearance changes it.
+    final look = Provider.of<AppearanceController?>(context);
+    final mode = look?.mode ?? ThemeMode.dark;
 
     if (auth.status == AuthStatus.unknown) {
       return MaterialApp(
         debugShowCheckedModeBanner: false,
-        theme: buildTheme(Brightness.light),
-        darkTheme: buildTheme(Brightness.dark),
+        theme: _light,
+        darkTheme: _dark,
+        themeMode: mode,
         home: const Scaffold(body: Center(child: CircularProgressIndicator())),
       );
     }
@@ -58,9 +65,28 @@ class _OfferpathAppState extends State<OfferpathApp> {
     return MaterialApp.router(
       title: 'Offerpath',
       debugShowCheckedModeBanner: false,
-      theme: buildTheme(Brightness.light),
-      darkTheme: buildTheme(Brightness.dark),
+      theme: _light,
+      darkTheme: _dark,
+      themeMode: mode,
+      builder: (context, child) => LargeText(scale: look?.textScale ?? 1, child: child ?? const SizedBox.shrink()),
       routerConfig: _router,
     );
+  }
+}
+
+/// Large text (Settings → Appearance): every text grows by [scale] on top of
+/// the phone's own text size.
+class LargeText extends StatelessWidget {
+  const LargeText({required this.scale, required this.child, super.key});
+
+  final double scale;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (scale == 1) return child;
+    final media = MediaQuery.of(context);
+    final base = media.textScaler.scale(1);
+    return MediaQuery(data: media.copyWith(textScaler: TextScaler.linear(base * scale)), child: child);
   }
 }

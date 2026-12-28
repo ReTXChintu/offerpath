@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../logic/links.dart';
+import '../logic/morning.dart';
 import '../models/app_notification.dart';
 import 'api_client.dart';
 import 'link_bus.dart';
@@ -114,8 +115,29 @@ class NotificationService {
     if (url == null || token == null) return const [];
     final list = await fetch(ApiClient(url, token: token));
     await alertFresh(list);
+    await morning();
     return list;
   }
+
+  /// The morning notification, once a day between 07:00 and 11:00 (Settings
+  /// can turn it off). Tapping it opens Start my day, which waits for Start.
+  Future<void> morning({DateTime? now}) => _serialized(() async {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.reload();
+        final at = now ?? DateTime.now();
+        if (!shouldShowMorning(at, enabled: prefs.getBool(morningEnabledKey) ?? true, lastShownDay: prefs.getString(morningShownKey))) return;
+        await prefs.setString(morningShownKey, dayKey(at));
+        await _init();
+        await _plugin.show(
+          id: 0x4d6f726e, // "Morn": one per day, replaces yesterday's.
+          title: 'Your day is ready · 10 min',
+          body: 'Needs you, review, one weak answer and a short lesson. Tap to open it.',
+          payload: encodeLinkPayload('start-my-day', null),
+          notificationDetails: NotificationDetails(
+            android: AndroidNotificationDetails(_alertsChannel.id, _alertsChannel.name, channelDescription: _alertsChannel.description, icon: 'ic_notification'),
+          ),
+        );
+      });
 
   /// Runs [body] after every earlier call finished: the WebSocket push and a
   /// Firebase message for the same notification can arrive together.

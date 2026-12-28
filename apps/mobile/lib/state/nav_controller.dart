@@ -1,17 +1,16 @@
 import 'package:flutter/foundation.dart';
 
-import '../logic/filters.dart';
 import '../logic/links.dart';
 
-/// The signed-in shell's selected tab (and the page inside Hunt and Learn),
-/// plus one-shot requests for a page to open with a particular filter (e.g.
-/// Today's "Pending approval" count opens Applications filtered to it).
+/// The Inbox's filter chips: everything, approvals, form questions, updates.
+enum InboxFilter { all, approve, questions, updates }
+
+/// The signed-in shell's selected tab (Today, Study, Interviews, Inbox,
+/// More), plus one-shot requests for a tab to open a particular way (e.g.
+/// Today's "Needs you" opens the Inbox on its approvals).
 class NavController extends ChangeNotifier {
   int tab = tabToday;
-  int huntPage = huntApplications;
-  int learnPage = learnHome;
-  ApplicationBucket? requestedBucket;
-  JobFilter? requestedJobFilter;
+  InboxFilter? requestedInboxFilter;
 
   void select(int index) {
     if (tab == index) return;
@@ -19,41 +18,19 @@ class NavController extends ChangeNotifier {
     notifyListeners();
   }
 
-  void selectHuntPage(int page) {
-    if (huntPage == page) return;
-    huntPage = page;
+  void openStudy() => select(tabStudy);
+
+  void openInterviews() => select(tabInterviews);
+
+  void openInbox([InboxFilter? filter]) {
+    requestedInboxFilter = filter;
+    tab = tabInbox;
     notifyListeners();
   }
 
-  void openLearn([int page = learnHome]) {
-    learnPage = page;
-    tab = tabLearn;
-    notifyListeners();
-  }
-
-  void openApplications([ApplicationBucket? bucket]) {
-    requestedBucket = bucket;
-    tab = tabHunt;
-    huntPage = huntApplications;
-    notifyListeners();
-  }
-
-  void openJobs([JobFilter? filter]) {
-    requestedJobFilter = filter;
-    tab = tabHunt;
-    huntPage = huntJobs;
-    notifyListeners();
-  }
-
-  ApplicationBucket? takeBucket() {
-    final b = requestedBucket;
-    requestedBucket = null;
-    return b;
-  }
-
-  JobFilter? takeJobFilter() {
-    final f = requestedJobFilter;
-    requestedJobFilter = null;
+  InboxFilter? takeInboxFilter() {
+    final f = requestedInboxFilter;
+    requestedInboxFilter = null;
     return f;
   }
 }
