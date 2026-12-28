@@ -362,13 +362,19 @@ export function VoiceConversation({
               <div className="row items-center g3">
                 <span className={`voice-orb is-${phase}`} aria-hidden />
                 <div>
-                  <div className="t-caption">Interviewer · {stageLabel(interview.stage)}</div>
+                  <div className="t-caption">
+                    Interviewer · {stageLabel(interview.stage)}
+                    {options.minutes ? ` · ${options.minutes} min` : ''}
+                  </div>
                   <div className="t-h4" role="status" aria-live="polite">
                     {PHASE_LABEL[phase]}
                   </div>
                 </div>
               </div>
               <div className="row items-center g2">
+                {options.minutes ? (
+                  <TimeLeft startedAt={interview.startedAt} minutes={options.minutes} />
+                ) : null}
                 <Button
                   size="sm"
                   icon="refresh"
@@ -389,7 +395,7 @@ export function VoiceConversation({
               </div>
             </div>
             {voice?.caption ? (
-              <div className="voice-caption" aria-label="Captions">
+              <div className="voice-caption voice-question" aria-label="Captions">
                 <Markdown content={voice.caption} />
               </div>
             ) : null}
@@ -450,6 +456,11 @@ export function VoiceConversation({
             {options.feedbackAfterEach && lastAnswer && phase !== 'thinking' ? (
               <AnswerFeedback turn={lastAnswer} />
             ) : null}
+            <div className="t-caption voice-rule">
+              {options.feedbackAfterEach
+                ? 'Model answers stay hidden until you have answered. Feedback shows after each answer, as you asked.'
+                : 'Model answers stay hidden until you have answered. Grammar notes come in the report, not now.'}
+            </div>
           </section>
         )}
 
@@ -574,6 +585,12 @@ export function VoiceConversation({
             </div>
           ) : null}
         </div>
+        <Panel title="So far">
+          <div className="t-small">
+            {interview.answered} {interview.answered === 1 ? 'answer' : 'answers'} ·{' '}
+            {stageLabel(interview.stage)}. Notes are kept for the report.
+          </div>
+        </Panel>
         <Panel title="Like a real interview">
           <BulletList
             items={[
@@ -588,6 +605,30 @@ export function VoiceConversation({
         </Panel>
       </aside>
     </div>
+  );
+}
+
+/**
+ * The time left of the length chosen in the Practice hub. A guide only: the
+ * interviewer closes after the questions that length allows.
+ */
+function TimeLeft({ startedAt, minutes }: { startedAt: string; minutes: number }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, []);
+  const left = Math.max(0, new Date(startedAt).getTime() + minutes * 60_000 - now);
+  const m = Math.floor(left / 60_000);
+  const s = Math.floor((left % 60_000) / 1000);
+  return (
+    <span
+      className="voice-time-left"
+      aria-label={`${m} minutes ${s} seconds left`}
+      title="Time left of the length you chose"
+    >
+      {String(m).padStart(2, '0')}:{String(s).padStart(2, '0')}
+    </span>
   );
 }
 

@@ -2123,6 +2123,25 @@ h2.report-item-question {
     animation: none !important;
   }
 }
+.voice-caption.voice-question {
+  font-family: var(--font-display);
+  font-size: calc(24px * var(--text-scale));
+  line-height: 1.35;
+  font-weight: 600;
+  padding: 4px 0;
+  background: none;
+  border: 0;
+}
+.voice-time-left {
+  font-family: var(--font-display);
+  font-size: calc(20px * var(--text-scale));
+  font-weight: 600;
+  padding: 0 8px;
+}
+.voice-rule {
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
 .voice-caption {
   font-size: calc(1.1rem * var(--text-scale));
   line-height: 1.55;
