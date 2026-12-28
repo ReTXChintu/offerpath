@@ -77,7 +77,7 @@ jobs:
         run: node plugins/verify.mjs
       - name: Learn plugins (the in-app ones)
         if: matrix.node != 22
-        run: node plugins/verify.mjs sql graphql javascript typescript dsa
+        run: node plugins/verify.mjs sql graphql javascript typescript dsa system-design
       - name: Web end to end (Playwright)
         if: matrix.node == 22
         run: |

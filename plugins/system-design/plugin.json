@@ -1,0 +1,32 @@
+{
+  "id": "system-design",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "System design interviews",
+  "summary": "The 45-minute approach: requirements, estimates, APIs and data, caching, sharding, queues and trade-offs. Then the classics (URL shortener, rate limiter, feed, chat, uploads, job queue) and your own projects.",
+  "topics": [
+    "system design",
+    "architecture",
+    "scalability",
+    "distributed systems",
+    "caching",
+    "sharding",
+    "message queues",
+    "rate limiting",
+    "high availability"
+  ],
+  "runtime": {
+    "kind": "wasm-js",
+    "engine": "quickjs",
+    "checkLib": "checks-lib.js",
+    "timeoutMs": 8000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "an AI learning platform, end to end",
+  "dependsOn": [],
+  "recommends": ["node", "mongodb", "sql"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
