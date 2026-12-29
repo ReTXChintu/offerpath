@@ -16,6 +16,7 @@ import type {
   AppSettings,
   ApplicationAnswer,
   ApplicationStatus,
+  BrowserStatus,
   CandidateProfile,
   CompanyScanInput,
   Experience,
@@ -36,6 +37,7 @@ interface AuthArgs {
 
 export const keys = {
   setup: ['setup'] as const,
+  browser: ['browser'] as const,
   legacyImport: ['legacyImport'] as const,
   settings: ['settings'] as const,
   sync: ['sync'] as const,
@@ -848,6 +850,36 @@ export function useClearLogs() {
 export function useExportLogs() {
   const invoke = useInvoke();
   return useMutation({ mutationFn: () => invoke('export_logs') });
+}
+
+/** Refreshed while it shows, because pairing happens in Chrome. */
+export const useBrowserStatus = () => {
+  const invoke = useInvoke();
+  return useQuery({
+    queryKey: keys.browser,
+    queryFn: () => invoke('get_browser_status'),
+    refetchInterval: 2000,
+  });
+};
+
+export function useBrowserPairing() {
+  const invoke = useInvoke();
+  const queryClient = useQueryClient();
+  const onSuccess = (status: BrowserStatus) => {
+    queryClient.setQueryData(keys.browser, status);
+    void queryClient.invalidateQueries({ queryKey: keys.setup });
+  };
+  return {
+    approve: useMutation({
+      mutationFn: (installId: string) => invoke('pair_browser_profile', { installId }),
+      onSuccess,
+    }),
+    refuse: useMutation({
+      mutationFn: (installId: string) => invoke('refuse_browser_profile', { installId }),
+      onSuccess,
+    }),
+    unpair: useMutation({ mutationFn: () => invoke('unpair_browser'), onSuccess }),
+  };
 }
 
 export function useOpenUrl() {

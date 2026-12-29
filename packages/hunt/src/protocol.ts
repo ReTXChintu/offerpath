@@ -17,6 +17,7 @@ import type {
   ApplicationDetail,
   ApplicationListItem,
   ApplicationStatus,
+  BrowserStatus,
   CandidateProfile,
   CompanyScan,
   CompanyScanInput,
@@ -251,6 +252,11 @@ export interface Commands {
   get_logs: { args: { minLevel?: LogLevel; limit?: number }; result: LogEntry[] };
   clear_logs: { args: NoArgs; result: null };
   export_logs: { args: NoArgs; result: string };
+
+  get_browser_status: { args: NoArgs; result: BrowserStatus };
+  pair_browser_profile: { args: { installId: string }; result: BrowserStatus };
+  refuse_browser_profile: { args: { installId: string }; result: BrowserStatus };
+  unpair_browser: { args: NoArgs; result: BrowserStatus };
 
   open_url: { args: { url: string }; result: null };
   open_path: { args: { path: string }; result: null };

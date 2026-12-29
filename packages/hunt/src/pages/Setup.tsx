@@ -2,6 +2,7 @@ import { Button, Icon, Input, Panel, PasswordInput, Spinner, Table } from '@offe
 import { useState, type ReactNode } from 'react';
 
 import { useAppName, useHuntClient, useHuntNavigator } from '../client';
+import { ChromeExtension } from '../components/ChromeExtension';
 import { ErrorBanner, HuntLink, InfoBanner, Loading } from '../components/common';
 import type { LegacyData } from '../protocol';
 import {
@@ -187,7 +188,9 @@ export function SetupPage({ intro }: { intro?: ReactNode }) {
 
   const mock = s.mockMode;
   const claudeOk = mock || (s.claude.installed && s.claude.authenticated);
-  const chromeOk = mock || (s.chrome.installed && s.chrome.extensionInstalled);
+  // A computer set up before Offerpath had its own extension keeps working.
+  const chromeOk =
+    mock || (s.chrome.installed && (s.browser.paired !== null || s.chrome.extensionInstalled));
   const backendOk = s.backend.configured;
   const resumeOk = s.profile.hasMasterResume;
   const profileOk = s.profile.ready;
@@ -296,37 +299,22 @@ export function SetupPage({ intro }: { intro?: ReactNode }) {
         )}
       </Step>
 
-      <Step n={3} title="Check Chrome and Claude in Chrome" ok={chromeOk} warn={!chromeOk}>
-        <p className="t-small text-muted" style={{ margin: 0 }}>
-          {s.chrome.installed ? `Chrome ${s.chrome.version ?? ''} found. ` : 'Chrome not found. '}
-          {s.chrome.extensionInstalled
-            ? `Claude in Chrome extension ${s.chrome.extensionVersion} is installed.`
-            : 'Claude in Chrome extension not detected in your Chrome profiles.'}
+      <Step n={3} title="Connect your Chrome" ok={chromeOk} warn={!chromeOk}>
+        <p className="t-small text-muted" style={{ marginTop: 0 }}>
+          {s.chrome.installed ? `Chrome ${s.chrome.version ?? ''} found.` : 'Chrome not found.'}
         </p>
-        {!chromeOk ? (
+        {s.chrome.installed ? (
+          <ChromeExtension />
+        ) : (
           <div className="row g2 mt2">
-            {!s.chrome.installed ? (
-              <Button size="xs" onClick={() => openUrl.mutate('https://www.google.com/chrome/')}>
-                Get Chrome
-              </Button>
-            ) : null}
-            {!s.chrome.extensionInstalled ? (
-              <Button
-                size="xs"
-                onClick={() =>
-                  openUrl.mutate(
-                    'https://chromewebstore.google.com/detail/claude/fcoeoabgfenejglbffodgkkbkcdhcgfn',
-                  )
-                }
-              >
-                Install Claude in Chrome
-              </Button>
-            ) : null}
+            <Button size="xs" onClick={() => openUrl.mutate('https://www.google.com/chrome/')}>
+              Get Chrome
+            </Button>
             <Button size="xs" variant="ghost" icon="refresh" onClick={() => void setup.refetch()}>
               Re-check
             </Button>
           </div>
-        ) : null}
+        )}
       </Step>
 
       <Step

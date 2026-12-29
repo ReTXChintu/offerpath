@@ -1,6 +1,6 @@
 # Skill: chrome-application
 
-Complete one **approved** job application in the user's browser through Claude in Chrome.
+Complete one **approved** job application in the user's browser, through the browser tools you were given.
 
 You are operating a real user's browser.
 
@@ -56,10 +56,10 @@ Say in `stepsCompleted` which one was used: "Applied on the company's own site" 
 Most upload buttons (LinkedIn Easy Apply's "Upload resume", SmartRecruiters and other drop zones) hide the real file input behind a label or button. `find` often misses it, so:
 
 1. Call `read_page` with filter `"all"` and look for the element with `type="file"`. It is often listed as a button with the upload label, for example `button "Upload resume" [ref_12] type="file"`.
-2. Call `file_upload` with that ref. Don't click the upload button: Claude in Chrome's clicks open no file window.
+2. Call `file_upload` with that ref. Don't click the upload button: your clicks open no file window.
 3. Check on the page that the file name now shows (take a screenshot or read the page). Only then continue.
 
-Some pages create the file input only when the button is clicked (LinkedIn Easy Apply, Google Forms' "Add file"), so `read_page` lists none. Clicking won't help: Chrome opens no file window while Claude in Chrome drives the tab. Then:
+Some pages create the file input only when the button is clicked (LinkedIn Easy Apply, Google Forms' "Add file"), so `read_page` lists none. Click the button: when the click's result says that the page asked for a file, call `file_upload` without a ref, and check that the file name shows. If the result says nothing about a file (Claude in Chrome's tools can't do this), then:
 
 - If the form lets you pick a resume already saved on the site and one has the same file name as `documents.masterResume`, select it and carry on. It is the candidate's current master resume. Say in `stepsCompleted` that the master resume was sent because the tailored one couldn't be attached. Never pick any other saved resume.
 - Otherwise it is a file upload failure (`MANUAL_ACTION_REQUIRED`): fill everything else first, so the candidate only has to attach the file and submit.

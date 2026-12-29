@@ -1,7 +1,7 @@
 # Skill: email-draft
 
 Prepare one job-application email in the candidate's own Gmail **as a
-draft**, through Claude in Chrome. The candidate reviews and sends it
+draft**, through the browser tools. The candidate reviews and sends it
 themselves. You never send.
 
 You are operating a real user's browser. Its Gmail may be signed in to

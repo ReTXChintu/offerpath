@@ -1,6 +1,6 @@
 # Skill: job-discovery
 
-Find recent job postings on one job source using Claude in Chrome.
+Find recent job postings on one job source using the browser tools.
 
 ## Inputs
 

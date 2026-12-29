@@ -1,7 +1,7 @@
 # Skill: inbox-tracking
 
 Find employers' replies to the candidate's job applications in their Gmail,
-in the **Inbox and the Spam folder**, through Claude in Chrome. This task is
+in the **Inbox and the Spam folder**, through the browser tools. This task is
 read-only.
 
 You are operating a real user's browser. Its Gmail may be signed in to

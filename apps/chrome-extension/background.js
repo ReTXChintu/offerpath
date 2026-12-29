@@ -69,7 +69,8 @@ async function connect(asked = false) {
     ws.onerror = null;
     ws.onclose = () => {
       if (socket === ws) socket = null;
-      if (status.state !== 'REFUSED' && status.state !== 'OUTDATED') setStatus({ state: 'OFFLINE' });
+      if (status.state !== 'REFUSED' && status.state !== 'OUTDATED')
+        setStatus({ state: 'OFFLINE' });
     };
     ws.send(
       JSON.stringify({
@@ -190,7 +191,11 @@ async function openTab() {
   const current = (await ownTabs())[0];
   let tab;
   if (current) {
-    tab = await chrome.tabs.create({ windowId: current.windowId, active: true, url: 'about:blank' });
+    tab = await chrome.tabs.create({
+      windowId: current.windowId,
+      active: true,
+      url: 'about:blank',
+    });
   } else {
     const window = await chrome.windows.create({
       url: 'about:blank',
@@ -210,9 +215,7 @@ async function group(tab) {
     const [existing] = await chrome.tabGroups.query({ windowId: tab.windowId, title: 'Offerpath' });
     const groupId = await chrome.tabs.group({
       tabIds: tab.id,
-      ...(existing
-        ? { groupId: existing.id }
-        : { createProperties: { windowId: tab.windowId } }),
+      ...(existing ? { groupId: existing.id } : { createProperties: { windowId: tab.windowId } }),
     });
     await chrome.tabGroups.update(groupId, { title: 'Offerpath', color: 'blue' });
   } catch {
@@ -288,9 +291,10 @@ async function frameOrigin(tabId, frameId, point) {
   const byId = new Map((await frames(tabId)).map((f) => [f.frameId, f]));
   let x = 0;
   let y = 0;
-  for (let id = frameId; id !== 0; ) {
+  for (let id = frameId; id !== 0;) {
     const parent = byId.get(id)?.parentFrameId;
-    if (parent === undefined || parent < 0) throw new Error('That frame is gone. Read the page again.');
+    if (parent === undefined || parent < 0)
+      throw new Error('That frame is gone. Read the page again.');
     const hello = crypto.randomUUID();
     await inFrame(tabId, parent, 'frameOffset', hello);
     await inFrame(tabId, id, 'hello', hello);
@@ -299,7 +303,8 @@ async function frameOrigin(tabId, frameId, point) {
       offset = await inFrame(tabId, parent, 'frameOffset', hello);
       if (!offset) await wait(25);
     }
-    if (!offset) throw new Error("Couldn't find where that frame is on the page. Click by coordinate.");
+    if (!offset)
+      throw new Error("Couldn't find where that frame is on the page. Click by coordinate.");
     await inFrame(tabId, parent, 'bringPoint', hello, point.x + x, point.y + y);
     offset = await inFrame(tabId, parent, 'frameOffset', hello);
     x += offset.x;
@@ -319,7 +324,9 @@ function command(target, method, params = {}, timeout = 15_000) {
   return Promise.race([
     chrome.debugger.sendCommand(target, method, params),
     wait(timeout).then(() => {
-      throw new Error(`The page didn't respond in time (${method}). Take a screenshot and try again.`);
+      throw new Error(
+        `The page didn't respond in time (${method}). Take a screenshot and try again.`,
+      );
     }),
   ]);
 }
@@ -335,6 +342,8 @@ async function attach(tabId) {
   await command({ tabId }, 'Page.enable');
   await prepareTarget({ tabId });
   await command({ tabId }, 'Emulation.setFocusEmulationEnabled', { enabled: true });
+  // Chrome now shows its "debugging this browser" bar, which moves the page.
+  await wait(500);
   return state;
 }
 
@@ -529,13 +538,21 @@ const COMPUTER = {
   screenshot: async (tabId) => [await screenshot(tabId)],
   zoom: async (tabId, p) => [await screenshot(tabId, p.region ?? [])],
   left_click: async (tabId, p) => [
-    text(await click(tabId, await pointOf(tabId, p), { modifiers: modifiersOf((p.text ?? '').split('+')) })),
+    text(
+      await click(tabId, await pointOf(tabId, p), {
+        modifiers: modifiersOf((p.text ?? '').split('+')),
+      }),
+    ),
   ],
   right_click: async (tabId, p) => [
     text(await click(tabId, await pointOf(tabId, p), { button: 'right' })),
   ],
-  double_click: async (tabId, p) => [text(await click(tabId, await pointOf(tabId, p), { count: 2 }))],
-  triple_click: async (tabId, p) => [text(await click(tabId, await pointOf(tabId, p), { count: 3 }))],
+  double_click: async (tabId, p) => [
+    text(await click(tabId, await pointOf(tabId, p), { count: 2 })),
+  ],
+  triple_click: async (tabId, p) => [
+    text(await click(tabId, await pointOf(tabId, p), { count: 3 })),
+  ],
   hover: async (tabId, p) => {
     await mouse(tabId, 'mouseMoved', await pointOf(tabId, p));
     return [text('Hovering')];
@@ -558,7 +575,9 @@ const COMPUTER = {
     return [text(`Typed ${String(p.text ?? '').length} characters`)];
   },
   key: async (tabId, p) => {
-    const keys = String(p.text ?? '').split(' ').filter(Boolean);
+    const keys = String(p.text ?? '')
+      .split(' ')
+      .filter(Boolean);
     if (!keys.length) throw new Error('Give the key in text, for example "Enter" or "ctrl+a".');
     if (keys.some((k) => k.length === 1)) await refusePassword(tabId);
     for (let i = 0; i < Math.min(p.repeat ?? 1, 100); i++) {
@@ -631,7 +650,9 @@ const METHODS = {
     await ownTab(tabId);
     const options = { filter: filter === 'all' ? 'all' : 'interactive', ref, depth };
     if (ref) {
-      return { content: [text(limit(await inFrame(tabId, frameOf(ref), 'readPage', options), max))] };
+      return {
+        content: [text(limit(await inFrame(tabId, frameOf(ref), 'readPage', options), max))],
+      };
     }
     const parts = (await inAllFrames(tabId, 'readPage', options))
       .filter((r) => r.value)

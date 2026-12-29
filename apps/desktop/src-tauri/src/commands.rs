@@ -9,6 +9,7 @@ use offerpath_core::agent::orchestrator;
 use offerpath_core::agent::profile_sync::{self, PlatformProfileView};
 use offerpath_core::agent::queue;
 use offerpath_core::backend_url;
+use offerpath_core::browser::BrowserStatus;
 use offerpath_core::context::{
     ApplicationDetail, ApplicationListItem, Dashboard, JobDetail, JobListItem, SetupStatus,
 };
@@ -936,6 +937,30 @@ fn chrono_stamp() -> String {
 }
 
 // ---- misc ---------------------------------------------------------------------------------
+
+/// The Chrome profiles that asked to be used, and the one that is.
+#[tauri::command]
+pub async fn get_browser_status(ctx: Ctx<'_>) -> R<BrowserStatus> {
+    Ok(ctx.browser.status())
+}
+
+#[tauri::command]
+pub async fn pair_browser_profile(ctx: Ctx<'_>, install_id: String) -> R<BrowserStatus> {
+    ctx.browser.approve(&install_id)?;
+    Ok(ctx.browser.status())
+}
+
+#[tauri::command]
+pub async fn refuse_browser_profile(ctx: Ctx<'_>, install_id: String) -> R<BrowserStatus> {
+    ctx.browser.refuse(&install_id);
+    Ok(ctx.browser.status())
+}
+
+#[tauri::command]
+pub async fn unpair_browser(ctx: Ctx<'_>) -> R<BrowserStatus> {
+    ctx.browser.unpair()?;
+    Ok(ctx.browser.status())
+}
 
 #[tauri::command]
 pub async fn open_url(ctx: Ctx<'_>, url: String) -> R<()> {

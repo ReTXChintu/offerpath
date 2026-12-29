@@ -109,10 +109,10 @@ impl CoreError {
                 "Claude CLI is installed but not signed in. Run claude in a terminal and complete the login, then try again.".into()
             }
             CoreError::ClaudeInChromeUnavailable { .. } => {
-                "Claude in Chrome is not available. Install the Claude in Chrome extension, open Chrome, and make sure the extension is enabled.".into()
+                "No Chrome extension is connected. Set up the Offerpath extension in Settings, under Claude and Chrome.".into()
             }
             CoreError::ChromeNotConnected { .. } => {
-                "Chrome's Claude extension isn't connected, so Claude can't open a tab. This happens for a few minutes after Chrome starts. Click the Claude icon in Chrome's toolbar (sign in to claude.ai with the same account if it asks), then try again.".into()
+                "Chrome isn't connected, so no tab can be opened. Open Chrome with the profile that has the Offerpath extension (Settings, Claude and Chrome shows which one), then try again.".into()
             }
             CoreError::ChromeUnavailable { .. } => {
                 "Google Chrome could not be found. Install Chrome or set its path in Settings.".into()

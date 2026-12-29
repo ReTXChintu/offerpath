@@ -98,6 +98,13 @@ impl StepCtx {
         if !req.chrome {
             return self.run_claude_once(req).await;
         }
+        // With Offerpath's own extension it is known before Claude starts.
+        if self.app.browser.paired().is_some()
+            && !self.app.browser.connected()
+            && !self.app.runner().await?.is_mock()
+        {
+            self.wait_for_chrome().await?;
+        }
         let response = self.run_claude_once(req.clone()).await?;
         if !response.chrome_disconnected {
             return Ok(response);
@@ -116,11 +123,14 @@ impl StepCtx {
         self.event(
             EventLevel::Warn,
             "MESSAGE",
-            "Chrome's Claude extension isn't connected yet; waiting for it (click the Claude icon in Chrome's toolbar to connect it now)",
+            if self.app.browser.paired().is_some() {
+                "Chrome isn't connected; waiting for it (open Chrome with the profile that has the Offerpath extension)"
+            } else {
+                "Chrome's Claude extension isn't connected yet; waiting for it (click the Claude icon in Chrome's toolbar to connect it now)"
+            },
         );
         let previous_activity = self.app.agent.status().await.current_activity;
-        self.activity("Waiting for Chrome's Claude extension to connect")
-            .await;
+        self.activity("Waiting for Chrome to connect").await;
         let deadline = tokio::time::Instant::now() + CHROME_CONNECT_WAIT;
         loop {
             if self.chrome_connected().await? {
@@ -279,7 +289,7 @@ const CHROME_CONNECT_WAIT: std::time::Duration = std::time::Duration::from_secs(
 fn chrome_not_connected() -> CoreError {
     CoreError::ChromeNotConnected {
         details: format!(
-            "Claude in Chrome reported no connected browser for {} minutes",
+            "no connected browser for {} minutes",
             CHROME_CONNECT_WAIT.as_secs() / 60
         ),
     }
@@ -380,11 +390,18 @@ pub async fn preflight_candidate(
             step.event(
                 EventLevel::Success,
                 "STEP_DONE",
-                format!(
-                    "Chrome {} with Claude in Chrome {} found",
-                    chrome.version.unwrap_or_default(),
-                    chrome.extension_version.unwrap_or_default()
-                ),
+                match step.app.browser.paired() {
+                    Some(profile) => format!(
+                        "Chrome {} found, using the profile {}",
+                        chrome.version.unwrap_or_default(),
+                        profile.email
+                    ),
+                    None => format!(
+                        "Chrome {} with Claude in Chrome {} found",
+                        chrome.version.unwrap_or_default(),
+                        chrome.extension_version.unwrap_or_default()
+                    ),
+                },
             );
         }
     } else {

@@ -1,7 +1,7 @@
 # Skill: email-application
 
 Send one **approved** application by email from the candidate's own Gmail,
-through Claude in Chrome. Used for postings (e.g. LinkedIn hiring posts)
+through the browser tools. Used for postings (e.g. LinkedIn hiring posts)
 that ask candidates to email their resume instead of filling a form.
 
 You are operating a real user's browser. Its Gmail may be signed in to

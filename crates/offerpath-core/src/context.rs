@@ -9,7 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use crate::agent::handle::AgentHandle;
-use crate::browser::Browser;
+use crate::browser::{Browser, BrowserStatus};
 use crate::chrome::{self, ChromeStatus};
 use crate::claude::{ClaudeCli, ClaudeRunner, ClaudeStatus, CliClaudeRunner, MockClaudeRunner};
 use crate::domain::*;
@@ -40,6 +40,8 @@ pub struct AppContext {
 pub struct SetupStatus {
     pub claude: ClaudeStatus,
     pub chrome: ChromeStatus,
+    /// Offerpath's own Chrome extension.
+    pub browser: BrowserStatus,
     pub backend: SyncStatus,
     pub profile: ProfileCompleteness,
     pub mock_mode: bool,
@@ -373,6 +375,7 @@ impl AppContext {
         SetupStatus {
             claude: self.claude_status().await,
             chrome: self.chrome_status().await,
+            browser: self.browser.status(),
             backend: self.sync.status().await,
             profile: profile.completeness(),
             mock_mode: settings.mock_mode,

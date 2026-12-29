@@ -778,6 +778,27 @@ export interface ChromeStatus {
   error: string | null;
 }
 
+/** A Chrome profile that asks to be the one Offerpath uses. */
+export interface PairingRequest {
+  installId: string;
+  /** The profile's Google account; empty when it has none. */
+  email: string;
+  /** Also shown in the extension, so the user approves the right one. */
+  code: string;
+}
+
+/** Offerpath's own Chrome extension. */
+export interface BrowserStatus {
+  listening: boolean;
+  paired: { email: string; installId: string } | null;
+  connected: boolean;
+  extensionVersion: string | null;
+  latestVersion: string;
+  requests: PairingRequest[];
+  /** The folder to load in chrome://extensions. */
+  folder: string;
+}
+
 export interface SyncStatus {
   configured: boolean;
   connected: boolean;
@@ -791,6 +812,7 @@ export interface SyncStatus {
 export interface SetupStatus {
   claude: ClaudeStatus;
   chrome: ChromeStatus;
+  browser: BrowserStatus;
   backend: SyncStatus;
   profile: ProfileCompleteness;
   mockMode: boolean;

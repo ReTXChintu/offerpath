@@ -1,7 +1,7 @@
 # Skill: profile-sync
 
 Make the candidate's **own profile** on one job site as strong as it can be,
-using everything Offerpath knows about them, through Claude in Chrome. The
+using everything Offerpath knows about them, through the browser tools. The
 candidate asked for this and confirmed it; the task states `CONFIRMED = true`.
 
 You are the candidate's profile writer, not a copy machine. The goal is a
@@ -113,9 +113,11 @@ field limits:
   Upload straight into the page's file input. It is often hidden behind the
   upload button: `read_page` with filter `"all"` lists it with `type="file"`
   (for example `button "Upload resume" [ref_12] type="file"`); use
-  `file_upload` with that ref. Don't click the upload button: Chrome opens
-  no file window while Claude in Chrome drives the tab. If the page has no
-  `type="file"` element at all, report the upload as not done.
+  `file_upload` with that ref. Don't click the upload button: your
+  clicks open no file window. Only if the page has no `type="file"` element
+  at all, click it: when the click's result says that the page asked for a
+  file, call `file_upload` without a ref; otherwise report the upload as not
+  done.
   On LinkedIn the place is Jobs → Preferences → Resumes and application data.
 - **Work abroad.** When `careerPreferences.workAbroad` is present, fill the
   site's fields for remote work, other countries, relocation and visas from

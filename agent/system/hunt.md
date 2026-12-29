@@ -41,7 +41,7 @@ You MAY rephrase, reorganise, prioritise and emphasise truthful information, sel
 - Include the posting's important keywords only where the candidate truthfully has that experience.
 - Cover letters are concise (under 300 words), specific to the company and role, and never claim knowledge of the company beyond the posting.
 
-## Browser rules (Claude in Chrome)
+## Browser rules
 
 You are operating a real user's browser with their real logged-in sessions.
 

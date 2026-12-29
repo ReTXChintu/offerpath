@@ -14,6 +14,7 @@ import {
 import { useEffect, useState, type ReactNode } from 'react';
 
 import { useAppName } from '../client';
+import { ChromeExtension } from '../components/ChromeExtension';
 import { CompaniesEditor } from '../components/CompaniesEditor';
 import { ErrorBanner, InfoBanner, Loading } from '../components/common';
 import { MobileAppSettings } from '../components/MobileAppSettings';
@@ -725,19 +726,14 @@ function IntegrationSettings({
           Code installation.
         </p>
       </Panel>
-      <Panel title="Google Chrome & Claude in Chrome">
+      <ChromeExtension />
+      <Panel title="Google Chrome">
         {ch ? (
           <div className="grid grid-4 g3 t-small mb4">
             <div>
               <div className="text-muted">Chrome</div>
               <strong className={ch.installed ? 'text-success' : 'text-error'}>
                 {ch.installed ? `Found${ch.version ? ` (${ch.version})` : ''}` : 'Not found'}
-              </strong>
-            </div>
-            <div>
-              <div className="text-muted">Claude in Chrome extension</div>
-              <strong className={ch.extensionInstalled ? 'text-success' : 'text-warning'}>
-                {ch.extensionInstalled ? `Installed (${ch.extensionVersion})` : 'Not detected'}
               </strong>
             </div>
             <div style={{ gridColumn: 'span 2' }}>
@@ -762,9 +758,9 @@ function IntegrationSettings({
         </Field>
         <h4 className="t-h4 mb1">How it works</h4>
         <p className="t-small text-muted" style={{ margin: 0 }}>
-          Claude Code drives your real Chrome window through the Claude in Chrome extension, so job
-          sites see your normal logged-in session. {appName} never reads cookies or passwords and
-          never bypasses CAPTCHAs.
+          Claude Code works in your own Chrome through the Offerpath extension, in a window of its
+          own, so job sites see your normal logged-in session. {appName} never reads cookies or
+          passwords and never bypasses CAPTCHAs.
         </p>
       </Panel>
     </div>

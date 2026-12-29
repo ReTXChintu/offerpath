@@ -270,6 +270,15 @@ export function setupStatus(over: Partial<SetupStatus> = {}): SetupStatus {
       profilesChecked: [],
       error: null,
     },
+    browser: {
+      listening: true,
+      paired: null,
+      connected: false,
+      extensionVersion: null,
+      latestVersion: '1.0.0',
+      requests: [],
+      folder: 'C:/Offerpath/chrome-extension',
+    },
     backend: {
       configured: false,
       connected: false,

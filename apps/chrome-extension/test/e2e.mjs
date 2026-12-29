@@ -89,12 +89,13 @@ try {
     throw new Error(`timed out waiting for ${what}`);
   };
   bridge.stdout.on('data', (d) => lines.push(...String(d).split(/\r?\n/).filter(Boolean)));
-  const { url, headers } = JSON.parse(await waitFor((l) => l.startsWith('{'), 'the app')).mcpServers[
-    'offerpath-chrome'
-  ];
+  const { url, headers } = JSON.parse(await waitFor((l) => l.startsWith('{'), 'the app'))
+    .mcpServers['offerpath-chrome'];
 
   context = await chromium.launchPersistentContext(path.join(work, 'profile'), {
     channel: 'chromium',
+    // Real window sizes, not Playwright's pretend one.
+    viewport: null,
     headless: !process.argv.includes('--headed'),
     args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
   });
@@ -106,12 +107,20 @@ try {
     const response = await fetch(url, {
       method: 'POST',
       headers: { ...headers, 'content-type': 'application/json' },
-      body: JSON.stringify({ jsonrpc: '2.0', id: ++id, method: 'tools/call', params: { name, arguments: args } }),
+      body: JSON.stringify({
+        jsonrpc: '2.0',
+        id: ++id,
+        method: 'tools/call',
+        params: { name, arguments: args },
+      }),
     });
     const { result } = await response.json();
     return {
       failed: result.isError === true,
-      text: result.content.filter((c) => c.type === 'text').map((c) => c.text).join('\n'),
+      text: result.content
+        .filter((c) => c.type === 'text')
+        .map((c) => c.text)
+        .join('\n'),
       image: result.content.find((c) => c.type === 'image'),
     };
   };
@@ -142,11 +151,19 @@ try {
   if (process.env.SHOT) writeFileSync(process.env.SHOT, Buffer.from(shot.image.data, 'base64'));
   ok('takes a screenshot');
 
-  await good('computer', { tabId, action: 'left_click', ref: await refOf('Full name', 'Full name') });
+  await good('computer', {
+    tabId,
+    action: 'left_click',
+    ref: await refOf('Full name', 'Full name'),
+  });
   await good('computer', { tabId, action: 'type', text: 'Ada Lovelace' });
   await good('form_input', { tabId, ref: await refOf('Country', 'Country'), value: 'India' });
   await good('form_input', { tabId, ref: await refOf('I agree', 'checkbox'), value: true });
-  await good('file_upload', { tabId, ref: await refOf('attach resume', 'type="file"'), paths: [resume] });
+  await good('file_upload', {
+    tabId,
+    ref: await refOf('attach resume', 'type="file"'),
+    paths: [resume],
+  });
   let text = (await good('get_page_text', { tabId })).text;
   assert.match(text, /name=Ada Lovelace;/);
   assert.match(text, /cv=Resume\.pdf:13;/);
@@ -155,7 +172,11 @@ try {
   assert.match(filled, /checkbox "I agree" \[ref_\d+\] type="checkbox" checked/);
   ok('types, picks an option, ticks a box and uploads to a hidden input');
 
-  const late = await good('computer', { tabId, action: 'left_click', ref: await refOf('Upload another file', 'Upload another') });
+  const late = await good('computer', {
+    tabId,
+    action: 'left_click',
+    ref: await refOf('Upload another file', 'Upload another'),
+  });
   assert.match(late.text, /call file_upload without a ref/);
   await good('file_upload', { tabId, paths: [resume] });
   text = (await good('get_page_text', { tabId })).text;
@@ -169,23 +190,42 @@ try {
   assert.ok((await call('computer', { tabId, action: 'type', text: 'x' })).failed);
   ok('never fills in a password');
 
-  const captcha = refIn((await good('read_page', { tabId, filter: 'all' })).text, 'iframe "reCAPTCHA"');
+  const captcha = refIn(
+    (await good('read_page', { tabId, filter: 'all' })).text,
+    'iframe "reCAPTCHA"',
+  );
   const robot = await call('computer', { tabId, action: 'left_click', ref: captcha });
   assert.ok(robot.failed && /CAPTCHA/.test(robot.text), robot.text);
   ok('never clicks a CAPTCHA');
 
-  const asked = await good('computer', { tabId, action: 'left_click', ref: await refOf('Ask me', 'Ask me') });
+  const asked = await good('computer', {
+    tabId,
+    action: 'left_click',
+    ref: await refOf('Ask me', 'Ask me'),
+  });
   assert.match(asked.text, /confirm dialog: "Really submit\?".*Cancel/);
   ok('answers a page dialog with Cancel and says so');
 
-  await good('computer', { tabId, action: 'left_click', ref: await refOf('Notice period', 'Notice') });
+  await good('computer', {
+    tabId,
+    action: 'left_click',
+    ref: await refOf('Notice period', 'Notice'),
+  });
   await good('computer', { tabId, action: 'type', text: '30 days' });
-  await good('computer', { tabId, action: 'left_click', ref: await refOf('Submit application', 'Submit') });
+  await good('computer', {
+    tabId,
+    action: 'left_click',
+    ref: await refOf('Submit application', 'Submit'),
+  });
   text = (await good('get_page_text', { tabId })).text;
   assert.match(text, /Sent 30 days/);
   ok('clicks and types inside a scrolled frame from another site');
 
-  await good('computer', { tabId, action: 'left_click', ref: await refOf('company site', 'company site') });
+  await good('computer', {
+    tabId,
+    action: 'left_click',
+    ref: await refOf('company site', 'company site'),
+  });
   await new Promise((r) => setTimeout(r, 1000));
   const after = (await good('tabs_context_mcp')).text;
   assert.match(after, /"Done"/);
@@ -205,8 +245,19 @@ try {
     // The real Claude CLI with the arguments the app gives it. By hand only:
     // it needs a signed-in Claude Code.
     const config = path.join(work, 'mcp.json');
-    writeFileSync(config, JSON.stringify({ mcpServers: { 'offerpath-chrome': { type: 'http', url, headers } } }));
-    const tools = ['tabs_context_mcp', 'navigate', 'read_page', 'computer', 'form_input', 'tabs_close_mcp', 'get_page_text'];
+    writeFileSync(
+      config,
+      JSON.stringify({ mcpServers: { 'offerpath-chrome': { type: 'http', url, headers } } }),
+    );
+    const tools = [
+      'tabs_context_mcp',
+      'navigate',
+      'read_page',
+      'computer',
+      'form_input',
+      'tabs_close_mcp',
+      'get_page_text',
+    ];
     const claude = spawn(
       `claude -p --output-format json --permission-mode dontAsk --strict-mcp-config --no-chrome --tools "" --model haiku --max-turns 15 --mcp-config "${config}" --allowedTools ${tools.map((t) => `mcp__offerpath-chrome__${t}`).join(',')}`,
       { shell: true, cwd: work, stdio: ['pipe', 'pipe', 'inherit'] },

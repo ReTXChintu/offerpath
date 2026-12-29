@@ -12,8 +12,7 @@ export function installPageTools(frameId) {
   let next = 1;
 
   const prefix = frameId === 0 ? 'ref_' : `ref_f${frameId}_`;
-  const clean = (text, max = 160) =>
-    (text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
+  const clean = (text, max = 160) => (text ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
 
   function refOf(el) {
     let id = ids.get(el);
@@ -199,7 +198,12 @@ export function installPageTools(frameId) {
       let nextLevel = level;
       const heading = /^h[1-6]$/.test(el.localName);
       const structural = all && ROLES[el.localName] && (el.localName !== 'label' || shown);
-      if ((interactive && (shown || isFile)) || el.localName === 'iframe' || heading || structural) {
+      if (
+        (interactive && (shown || isFile)) ||
+        el.localName === 'iframe' ||
+        heading ||
+        structural
+      ) {
         const container = ['ul', 'ol', 'nav', 'main', 'form', 'table', 'dialog'].includes(
           el.localName,
         );
@@ -264,7 +268,11 @@ export function installPageTools(frameId) {
         let score = 0;
         for (const w of wanted) {
           if (have.has(w)) score += 2;
-          else if (w.length > 3 && [...have].some((h) => h.startsWith(w) || w.startsWith(h) && h.length > 3)) score += 1;
+          else if (
+            w.length > 3 &&
+            [...have].some((h) => h.startsWith(w) || (w.startsWith(h) && h.length > 3))
+          )
+            score += 1;
         }
         if (name && phrase.includes(name.toLowerCase()) && name.length > 2) score += 2;
         if (name && name.toLowerCase().includes(phrase)) score += 3;
@@ -343,8 +351,8 @@ export function installPageTools(frameId) {
       el =
         el.control?.type === 'file'
           ? el.control
-          : el.querySelector('input[type=file]') ??
-            el.closest('form, section, div')?.querySelector('input[type=file]');
+          : (el.querySelector('input[type=file]') ??
+            el.closest('form, section, div')?.querySelector('input[type=file]'));
     }
     if (!el || el.type !== 'file') {
       throw new Error(
@@ -378,7 +386,7 @@ export function installPageTools(frameId) {
     const frame = el?.closest?.('iframe');
     return Boolean(
       (frame && (CAPTCHA.test(frame.src) || CAPTCHA.test(frame.title))) ||
-        CAPTCHA.test(location.href),
+      CAPTCHA.test(location.href),
     );
   }
 
@@ -427,7 +435,13 @@ export function installPageTools(frameId) {
       const top = frame.getBoundingClientRect().top + frame.clientTop + y;
       if (top > 40 && top < innerHeight - 40) return;
       let box = frame.parentElement;
-      while (box && !(box.scrollHeight > box.clientHeight + 4 && /auto|scroll/.test(getComputedStyle(box).overflowY))) {
+      while (
+        box &&
+        !(
+          box.scrollHeight > box.clientHeight + 4 &&
+          /auto|scroll/.test(getComputedStyle(box).overflowY)
+        )
+      ) {
         box = box.parentElement;
       }
       (box ?? globalThis).scrollBy({ top: top - innerHeight / 2, behavior: 'instant' });
