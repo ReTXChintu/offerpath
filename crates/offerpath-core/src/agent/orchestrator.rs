@@ -71,10 +71,9 @@ pub async fn start_job_hunt(app: Arc<AppContext>, options: JobHuntOptions) -> Co
             .ok()
             .flatten()
             .unwrap_or_else(|| AgentRun::new(&app2.user_id(), RunKind::JobHunt, false));
-        let status = app2.agent.status().await;
-        run.stats = status.stats.clone();
+        run.stats = app2.agent.stats_of(&run_id).await;
         run.finished_at = Some(now());
-        notify_job_hunt(&app2, &options, &outcome, &status.stats);
+        notify_job_hunt(&app2, &options, &outcome, &run.stats);
         match outcome {
             Ok(final_state) => {
                 run.state = final_state;
@@ -761,7 +760,7 @@ async fn finish_simple(app: &Arc<AppContext>, run_id: &str, result: CoreResult<(
         .flatten()
         .unwrap_or_else(|| AgentRun::new(&app.user_id(), RunKind::Analysis, false));
     run.finished_at = Some(now());
-    run.stats = app.agent.status().await.stats;
+    run.stats = app.agent.stats_of(run_id).await;
     match result {
         Ok(()) => {
             run.state = AgentState::Completed;
@@ -1080,7 +1079,7 @@ pub async fn apply_application(
             .flatten()
             .unwrap_or_else(|| AgentRun::new(&app2.user_id(), RunKind::Application, false));
         run.finished_at = Some(now());
-        run.stats = app2.agent.status().await.stats;
+        run.stats = app2.agent.stats_of(&run_id).await;
         match result {
             Ok(state) => {
                 run.state = state;

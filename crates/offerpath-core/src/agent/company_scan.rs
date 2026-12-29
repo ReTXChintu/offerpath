@@ -127,7 +127,7 @@ async fn finish(
         .flatten()
         .unwrap_or_else(|| AgentRun::new(&app.user_id(), RunKind::CompanyScan, false));
     run.finished_at = Some(now());
-    run.stats = app.agent.status().await.stats;
+    run.stats = app.agent.stats_of(run_id).await;
     let scan: Option<CompanyScan> = app.store.get(scan_id).ok().flatten();
     let company = scan
         .as_ref()

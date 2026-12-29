@@ -112,7 +112,7 @@ pub async fn start_inbox_check(app: Arc<AppContext>) -> CoreResult<AgentRun> {
             .flatten()
             .unwrap_or_else(|| AgentRun::new(&app2.user_id(), RunKind::InboxCheck, false));
         run.finished_at = Some(now());
-        run.stats = app2.agent.status().await.stats;
+        run.stats = app2.agent.stats_of(&run_id).await;
         let (state, error) = match &result {
             Ok(_) | Err(CoreError::Cancelled) => (AgentState::Completed, None),
             Err(e) => (AgentState::Failed, Some(e.user_message())),

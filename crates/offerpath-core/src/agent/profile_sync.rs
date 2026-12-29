@@ -438,7 +438,7 @@ pub async fn start_profile_sync(
             .flatten()
             .unwrap_or_else(|| AgentRun::new(&app2.user_id(), RunKind::ProfileSync, false));
         run.finished_at = Some(now());
-        run.stats = app2.agent.status().await.stats;
+        run.stats = app2.agent.stats_of(&run_id).await;
         let (state, error) = match result {
             Ok(PlatformSyncStatus::Failed) => {
                 let message = platform_record(&app2, platform)

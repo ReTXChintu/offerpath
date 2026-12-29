@@ -309,8 +309,6 @@ pub const KNOWN_SOURCES: &[(&str, bool)] = &[
     // The careers sites in `target_companies`.
     (COMPANY_CAREERS, true),
     ("Hiring Cafe", true),
-    // Does nothing until channels are added in Settings.
-    ("Telegram", true),
     ("LinkedIn Posts", true),
     ("Cutshort", true),
     ("Instahyre", false),
@@ -319,6 +317,11 @@ pub const KNOWN_SOURCES: &[(&str, bool)] = &[
     ("Indeed", false),
     ("LinkedIn", true),
     ("Naukri", true),
+    // Then what the sites above missed, and the channels last (user
+    // decision, 2026-12-29).
+    ("Google Jobs", true),
+    // Does nothing until channels are added in Settings.
+    ("Telegram", true),
 ];
 
 fn default_sources() -> Vec<JobSourceConfig> {
@@ -635,7 +638,8 @@ mod tests {
         assert_eq!(s.job_sources.len(), KNOWN_SOURCES.len());
         // Searched in the order of the list, whatever the file had.
         assert_eq!(s.job_sources[0].platform, "Y Combinator");
-        assert_eq!(s.job_sources.last().unwrap().platform, "Naukri");
+        assert_eq!(s.job_sources.last().unwrap().platform, "Telegram");
+        assert_eq!(enabled("Google Jobs"), Some(true));
         assert!(!s.targeting.enabled, "abroad is the user's choice");
     }
 

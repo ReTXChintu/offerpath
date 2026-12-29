@@ -136,7 +136,7 @@ pub async fn start_shared_job(app: Arc<AppContext>, input: SharedJobInput) -> Co
             .flatten()
             .unwrap_or_else(|| AgentRun::new(&app2.user_id(), RunKind::SharedJob, false));
         run.finished_at = Some(now());
-        run.stats = app2.agent.status().await.stats;
+        run.stats = app2.agent.stats_of(&run_id).await;
         let (state, error) = match &result {
             Ok(_) | Err(CoreError::Cancelled) => (AgentState::Completed, None),
             Err(e) => {

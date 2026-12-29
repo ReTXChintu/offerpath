@@ -15,6 +15,9 @@ pub struct AgentHandle {
     status: RwLock<AgentStatus>,
     cancel: Mutex<Option<CancellationToken>>,
     task: Mutex<Option<JoinHandle<()>>>,
+    /// The totals of the last few runs that lost the agent to the next one
+    /// before they had wrapped up, see [`Self::stats_of`].
+    ended: Mutex<Vec<(String, RunStats)>>,
     paused: watch::Sender<bool>,
     pub bus: EventBus,
 }
@@ -32,6 +35,7 @@ impl AgentHandle {
             status: RwLock::new(AgentStatus::default()),
             cancel: Mutex::new(None),
             task: Mutex::new(None),
+            ended: Mutex::new(Vec::new()),
             paused,
             bus: EventBus::new(),
         }
@@ -39,6 +43,22 @@ impl AgentHandle {
 
     pub async fn status(&self) -> AgentStatus {
         self.status.read().await.clone()
+    }
+
+    /// A run's own totals, also when the next run has started already: a hunt
+    /// that stops for approval frees the agent, and its queued applications
+    /// start before it has saved and announced how it went.
+    pub async fn stats_of(&self, run_id: &str) -> RunStats {
+        let status = self.status.read().await;
+        if Self::owns(&status, run_id) {
+            return status.stats.clone();
+        }
+        let ended = self.ended.lock().await;
+        ended
+            .iter()
+            .find(|(id, _)| id == run_id)
+            .map(|(_, stats)| stats.clone())
+            .unwrap_or_default()
     }
 
     pub async fn is_busy(&self) -> bool {
@@ -64,6 +84,13 @@ impl AgentHandle {
         let token = CancellationToken::new();
         *self.cancel.lock().await = Some(token.clone());
         self.paused.send_replace(false);
+        if let Some(previous) = status.run_id.take() {
+            let mut ended = self.ended.lock().await;
+            ended.retain(|(id, _)| *id != previous);
+            ended.push((previous, status.stats.clone()));
+            let extra = ended.len().saturating_sub(8);
+            ended.drain(..extra);
+        }
         *status = AgentStatus {
             state: AgentState::Initializing,
             run_id: Some(run.id.clone()),
@@ -324,11 +351,17 @@ mod tests {
             .await
             .unwrap();
         assert!(!h.is_busy().await);
+        h.update(|s| s.stats.jobs_new = 183).await;
 
         let second = AgentRun::new("u", RunKind::JobHunt, true);
         let token = h.begin(&second).await.unwrap();
         h.finish(AgentState::WaitingForApproval, None, &first.id)
             .await;
+
+        // 2026-12-29: the hunt was announced as "0 new jobs".
+        assert_eq!(h.stats_of(&first.id).await.jobs_new, 183);
+        assert_eq!(h.stats_of(&second.id).await.jobs_new, 0);
+        assert_eq!(h.stats_of("unknown").await.jobs_new, 0);
 
         let status = h.status().await;
         assert_eq!(status.state, AgentState::Initializing);

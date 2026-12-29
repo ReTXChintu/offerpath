@@ -4,7 +4,7 @@ Find recent job postings on one job source using Claude in Chrome.
 
 ## Inputs
 
-- `source`: one of LinkedIn, LinkedIn Posts, Telegram, Company careers, Naukri, Indeed, Wellfound, Cutshort, Instahyre, Hirist, Foundit, Hiring Cafe, Welcome to the Jungle, Himalayas, Y Combinator, We Work Remotely, Greenhouse, Lever, Workday, or a company careers URL.
+- `source`: one of LinkedIn, LinkedIn Posts, Telegram, Company careers, Naukri, Indeed, Wellfound, Cutshort, Instahyre, Hirist, Foundit, Hiring Cafe, Welcome to the Jungle, Himalayas, Y Combinator, We Work Remotely, Google Jobs, Greenhouse, Lever, Workday, or a company careers URL.
 - `company` and `careersUrl`: for Company careers, whose site to search.
 - `queries`: search phrases derived from the candidate's target roles.
 - `locations`, `remotePreference`, `recencyDays`, `maxJobs`.
@@ -50,6 +50,7 @@ For a posting abroad, always include in `description` any sentence about who may
 - **Himalayas** (remote jobs): `https://himalayas.app/jobs?q=<query>`; filter by the candidate's country/time zone where offered; open each job (`/companies/<company>/jobs/<slug>`).
 - **Y Combinator** (Work at a Startup, YC companies): `https://www.workatastartup.com/companies?query=<query>` with its remote and location filters (uses the candidate's signed-in account). Signed out it shows only a small generic list: then return what matches with `blocked: true` and "Sign in at workatastartup.com in Chrome". Roles state "US citizen/visa only" or "Will sponsor": copy that into the description; open each role for the description.
 - **We Work Remotely**: `https://weworkremotely.com/remote-jobs/search?term=<query>`; open each job for the description and the "Region" it is open to. (The app normally reads this site's public feeds itself.)
+- **Google Jobs**: `https://www.google.com/search?q=<query> jobs <location>&udm=8` (Google's job search), with its "Date posted" and "Remote" filters. It collects postings from other sites: open the posting from its "Apply on ..." links, the employer's own site first, and use that page's URL as `url`, never a google.com address. `company` is the employer, not the site that lists the job. Skip postings whose only link is a site that asks for money or for an account just to read them. If Google shows a CAPTCHA or "unusual traffic", return what you have with `blocked: true`.
 - **Greenhouse / Lever / Workday / company pages**: open the given careers URL, use its search, and read each posting page.
 
 ### Company careers (a company's own careers site)
