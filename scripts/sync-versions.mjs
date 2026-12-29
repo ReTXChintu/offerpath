@@ -6,6 +6,7 @@
  *
  *   apps/*\/package.json, packages/*\/package.json   "version"
  *   apps/desktop/src-tauri/tauri.conf.json          "version"  (installer + in-app version)
+ *   apps/chrome-extension/manifest.json             "version"  (Chrome reloads it when it changes)
  *   Cargo.toml [workspace.package]                  version    (all Rust crates)
  *   Cargo.lock                                      the workspace crates' entries
  *   apps/mobile/pubspec.yaml                        version: X.Y.Z+N  (N incremented)
@@ -22,6 +23,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const SEMVER = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?$/;
 const RUST_CRATES = ['offerpath-core', 'offerpath-desktop', 'offerpath-playgrounds'];
 const TAURI_CONF = 'apps/desktop/src-tauri/tauri.conf.json';
+const EXTENSION = 'apps/chrome-extension/manifest.json';
 const PUBSPEC = 'apps/mobile/pubspec.yaml';
 
 const read = (rel) => readFileSync(path.join(root, rel), 'utf8');
@@ -55,6 +57,7 @@ function currentVersions() {
   const out = [['package.json', JSON.parse(read('package.json')).version]];
   for (const rel of workspacePackageJsons()) out.push([rel, JSON.parse(read(rel)).version]);
   out.push([TAURI_CONF, JSON.parse(read(TAURI_CONF)).version]);
+  out.push([EXTENSION, JSON.parse(read(EXTENSION)).version]);
   out.push([
     'Cargo.toml',
     read('Cargo.toml').match(/\[workspace\.package\][^[]*?\r?\nversion = "([^"]+)"/)?.[1],
@@ -76,6 +79,7 @@ function setVersion(version) {
   for (const rel of workspacePackageJsons())
     replaceOnce(rel, /^(  "version": )"[^"]*"/m, `$1"${version}"`);
   replaceOnce(TAURI_CONF, /^(  "version": )"[^"]*"/m, `$1"${version}"`);
+  replaceOnce(EXTENSION, /^(  "version": )"[^"]*"/m, `$1"${version}"`);
   replaceOnce(
     'Cargo.toml',
     /(\[workspace\.package\][^[]*?\r?\nversion = )"[^"]*"/,

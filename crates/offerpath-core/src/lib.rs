@@ -10,6 +10,7 @@
 
 pub mod agent;
 pub mod backend_url;
+pub mod browser;
 pub mod careers;
 pub mod chrome;
 pub mod claude;

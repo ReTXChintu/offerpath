@@ -43,6 +43,10 @@ export default tseslint.config(
     },
   },
   {
+    files: ['apps/chrome-extension/**/*.js'],
+    languageOptions: { globals: globals.webextensions },
+  },
+  {
     // Nest resolves constructor dependencies from decorator metadata, so a class
     // used only as a constructor parameter's type is still a runtime import.
     files: ['apps/api/**/*.ts'],

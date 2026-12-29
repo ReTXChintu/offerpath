@@ -23,6 +23,10 @@ pub struct ClaudeRequest {
     pub json_schema: Option<Value>,
     /// Enable Claude in Chrome (`--chrome`).
     pub chrome: bool,
+    /// MCP servers for this run only (`--mcp-config`). When Offerpath's own
+    /// Chrome extension does the browsing it is here, and Claude in Chrome
+    /// stays off however `chrome` is set.
+    pub mcp_config: Option<Value>,
     /// Exact tool names pre-approved for the run (`--allowedTools`).
     pub allowed_tools: Vec<String>,
     /// Disable every built-in tool (`--tools ""`). MCP tools are unaffected.
@@ -54,6 +58,7 @@ impl ClaudeRequest {
             system_prompt_file: None,
             json_schema: None,
             chrome: false,
+            mcp_config: None,
             allowed_tools: vec![],
             disable_builtin_tools: true,
             max_turns: 12,
@@ -228,7 +233,7 @@ impl StreamParser {
                                     .unwrap_or("tool")
                                     .to_string();
                                 let input = block.get("input").cloned().unwrap_or(Value::Null);
-                                if name.starts_with("mcp__claude-in-chrome__")
+                                if browser_tool(&name).is_some()
                                     && !name.ends_with("list_connected_browsers")
                                 {
                                     if let Some(id) = block.get("id").and_then(|i| i.as_str()) {
@@ -375,9 +380,15 @@ fn tool_result_text(block: &Value) -> String {
     }
 }
 
+/// A browser tool's own name, from Claude in Chrome or Offerpath's extension.
+fn browser_tool(name: &str) -> Option<&str> {
+    name.strip_prefix("mcp__claude-in-chrome__")
+        .or_else(|| name.strip_prefix(crate::browser::TOOL_PREFIX))
+}
+
 /// Human-readable description of a tool call for the activity feed.
 pub fn describe_tool_use(name: &str, input: &Value) -> String {
-    let short = name.strip_prefix("mcp__claude-in-chrome__").unwrap_or(name);
+    let short = browser_tool(name).unwrap_or(name);
     let s = |k: &str| {
         input
             .get(k)

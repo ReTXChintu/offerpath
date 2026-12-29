@@ -51,7 +51,7 @@ impl CliClaudeRunner {
             "--max-turns".into(),
             req.max_turns.to_string(),
         ];
-        if req.chrome {
+        if req.chrome && req.mcp_config.is_none() {
             args.push("--chrome".into());
         } else {
             args.push("--no-chrome".into());
@@ -123,6 +123,18 @@ impl ClaudeRunner for CliClaudeRunner {
             args.push("--settings".into());
             args.push(settings_path.to_string_lossy().to_string());
         }
+        // The file holds the run's own token, which stops working with the run;
+        // it is removed as well when the run ends.
+        let _mcp_file = match &req.mcp_config {
+            Some(config) => {
+                let path = req.cwd.join(format!("{stem}-mcp.json"));
+                std::fs::write(&path, serde_json::to_vec(config)?)?;
+                args.push("--mcp-config".into());
+                args.push(path.to_string_lossy().to_string());
+                Some(RemoveOnDrop(path))
+            }
+            None => None,
+        };
         let log_path: PathBuf = req.cwd.join(format!(
             "{}-{}.ndjson",
             stem,
@@ -283,6 +295,15 @@ impl ClaudeRunner for CliClaudeRunner {
         }
         tracing::info!(label = %req.label, cost_usd = response.cost_usd, turns = response.num_turns, "claude finished");
         Ok(response)
+    }
+}
+
+/// Deletes a file when the run that needed it is over, however it ended.
+struct RemoveOnDrop(PathBuf);
+
+impl Drop for RemoveOnDrop {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.0);
     }
 }
 

@@ -142,6 +142,9 @@ impl StepCtx {
 
     /// Ask Claude in Chrome whether a browser is connected (a small, quick run).
     async fn chrome_connected(&self) -> CoreResult<bool> {
+        if self.app.browser.paired().is_some() {
+            return Ok(self.app.browser.connected());
+        }
         let run_dir = self.run_dir();
         std::fs::create_dir_all(&run_dir)?;
         let mut req = ClaudeRequest::new(
@@ -176,8 +179,13 @@ impl StepCtx {
         }
     }
 
-    async fn run_claude_once(&self, req: ClaudeRequest) -> CoreResult<ClaudeResponse> {
+    async fn run_claude_once(&self, mut req: ClaudeRequest) -> CoreResult<ClaudeResponse> {
         let runner = self.app.runner().await?;
+        // Held until the run is over: dropping it ends the run's access.
+        let _access = match req.chrome && !runner.is_mock() {
+            true => use_own_browser(&self.app, &mut req)?,
+            false => None,
+        };
         let app = self.app.clone();
         let run_id = self.run_id.clone();
         let label = req.label.clone();
@@ -234,6 +242,35 @@ impl StepCtx {
         }
         Ok(response)
     }
+}
+
+/// Once a Chrome profile is paired, every browser task runs through
+/// Offerpath's own extension in that profile, and never falls back to Claude
+/// in Chrome, which may be in another one.
+fn use_own_browser(
+    app: &AppContext,
+    req: &mut ClaudeRequest,
+) -> CoreResult<Option<crate::browser::RunAccess>> {
+    use crate::browser::{Access, TOOL_PREFIX};
+    if app.browser.paired().is_none() {
+        return Ok(None);
+    }
+    let access = app.browser.open(Access {
+        fill_forms: req
+            .allowed_tools
+            .iter()
+            .any(|t| prompts::CHROME_TOOLS_APPLY.contains(&t.as_str())),
+        // The app reads the files itself, so Claude no longer has to.
+        upload_dirs: std::mem::take(&mut req.add_dirs),
+        gmail_account: app.profile()?.personal.email,
+    })?;
+    for tool in &mut req.allowed_tools {
+        if let Some(name) = tool.strip_prefix("mcp__claude-in-chrome__") {
+            *tool = format!("{TOOL_PREFIX}{name}");
+        }
+    }
+    req.mcp_config = Some(access.mcp_config());
+    Ok(Some(access))
 }
 
 /// How long a browser task waits for Chrome's Claude extension to connect.
@@ -332,7 +369,7 @@ pub async fn preflight_candidate(
                     details: chrome.error.unwrap_or_default(),
                 });
             }
-            if !chrome.extension_installed {
+            if !chrome.extension_installed && step.app.browser.paired().is_none() {
                 return Err(CoreError::ClaudeInChromeUnavailable {
                     details: format!(
                         "extension not found in profiles {:?}",

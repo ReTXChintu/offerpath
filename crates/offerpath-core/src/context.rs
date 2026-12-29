@@ -9,6 +9,7 @@ use serde::{Deserialize, Serialize};
 use tokio::sync::RwLock;
 
 use crate::agent::handle::AgentHandle;
+use crate::browser::Browser;
 use crate::chrome::{self, ChromeStatus};
 use crate::claude::{ClaudeCli, ClaudeRunner, ClaudeStatus, CliClaudeRunner, MockClaudeRunner};
 use crate::domain::*;
@@ -28,6 +29,8 @@ pub struct AppContext {
     pub sync: Arc<SyncWorker>,
     pub logs: Arc<LogBuffer>,
     pub agent: AgentHandle,
+    /// Offerpath's own Chrome extension.
+    pub browser: Arc<Browser>,
     runner: RwLock<Option<Arc<dyn ClaudeRunner>>>,
     claude_cli: RwLock<Option<ClaudeCli>>,
 }
@@ -192,6 +195,10 @@ impl AppContext {
             settings.backend.account_email.clone(),
         );
         tokio::spawn(sync.clone().run());
+        let browser = Browser::new(secrets.clone(), paths.root.join("chrome-extension"));
+        if !settings.mock_mode {
+            browser.start().await;
+        }
         let ctx = Arc::new(Self {
             paths,
             settings: RwLock::new(settings),
@@ -200,6 +207,7 @@ impl AppContext {
             sync,
             logs,
             agent: AgentHandle::new(),
+            browser,
             runner: RwLock::new(None),
             claude_cli: RwLock::new(None),
         });
