@@ -76,10 +76,11 @@ interface Row {
 }
 
 /**
- * AI-written text on a card goes through the tutor policy's prose guard (no
- * code). A recall card does not: its question, choices and explanation are the
- * concept's own stored question, and "What is logged?" can't be answered
- * without the code it asks about.
+ * AI-written help on a card (the answer, the note) goes through the tutor
+ * policy's prose guard (no code). The question does not, whatever its source
+ * (user decision, 2026-12-29): its code is what it asks about, and "What is
+ * logged?" can't be answered without it. Nor do a recall card's choices and
+ * explanation, which are the concept's own stored question.
  */
 const guard = (text: string | null | undefined): string | null => {
   const t = text?.trim();
@@ -96,7 +97,8 @@ const clip = (text: string | null | undefined, max: number): string | null => {
 
 /** A short title from a question: its first clause, about 60 characters. */
 export function shortTitle(text: string): string {
-  const first = text.trim().split(/(?<=[.?!])\s/)[0] ?? text;
+  const words = text.replace(/```[\s\S]*?(```|$)/g, ' ').replace(/\s+/g, ' ');
+  const first = words.trim().split(/(?<=[.?!])\s/)[0] ?? words;
   return clip(first.replace(/[?.!]+$/, ''), 64) ?? 'Review';
 }
 
@@ -160,7 +162,7 @@ export class ReviewQueueService {
   ): Promise<{ card: ReviewCardView; added: boolean }> {
     const pluginId = sourceKey(input.source);
     const stepId = input.refId.slice(0, 200);
-    const prompt = guard(input.prompt);
+    const prompt = input.prompt.trim();
     if (!prompt) throw Problems.validation({ prompt: ['A card needs a question.'] });
     const card: ReviewCardContent = {
       title: clip(guard(input.title) ?? shortTitle(prompt), 80)!,

@@ -437,6 +437,28 @@ describe('ReviewQueueService', () => {
     expect(items.get(`${USER}|@recall|c-strings`)!.card).toMatchObject({ prompt, explanation });
   });
 
+  it('a question with code keeps it, whatever its source; the answer is still guarded', async () => {
+    const { prisma } = fakePrisma();
+    const service = new ReviewQueueService(prisma);
+    for (const source of ['prep', 'mock', 'practice', 'explain'] as const) {
+      const { card } = await service.add(
+        USER,
+        {
+          source,
+          refId: 'q-loop',
+          prompt: '```js\nfor (var i = 0; i < 3; i++) {}\n```\nWhat is `i` after this loop?',
+          answer: 'Three.\n```js\nconst i = 3;\n```',
+          note: 'Write `const i = 3` instead.',
+        },
+        NOW,
+      );
+      expect(card.card!.prompt).toContain('for (var i = 0; i < 3; i++) {}');
+      expect(card.card!.title).toBe('What is `i` after this loop');
+      expect(card.card!.answer).not.toContain('const i');
+      expect(card.card!.note).not.toContain('const i');
+    }
+  });
+
   it('a removed card leaves the queue; only its owner can remove it', async () => {
     const { prisma } = fakePrisma();
     const service = new ReviewQueueService(prisma);

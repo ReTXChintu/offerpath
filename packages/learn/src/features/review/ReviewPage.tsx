@@ -256,11 +256,9 @@ export function ReviewCardPlayer({
         <StepProgress current={position - 1} total={total} label={`Card ${position} of ${total}`} />
       </div>
       <h2>{prose(card.title)}</h2>
-      {/* A recall question's code is what it asks about; any other text is guarded. */}
+      {/* Not guarded: a question's code is what it asks about. The answer and note are. */}
       <div className="lp-review-prompt">
-        <LessonMarkdown
-          content={card.view.source === 'recall' ? card.prompt : prose(card.prompt)}
-        />
+        <LessonMarkdown content={card.prompt} />
       </div>
 
       {card.byStep ? (

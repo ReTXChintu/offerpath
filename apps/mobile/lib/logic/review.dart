@@ -47,8 +47,8 @@ String _stepReason(String reason) => switch (reason) {
 };
 
 /// A card with the words it shows, its texts already through the tutor
-/// policy's guard ([proseOnly]: no code). A recall question is not guarded:
-/// it is the concept's stored question, and its code is what it asks about.
+/// policy's guard ([proseOnly]: no code). The question is not guarded: its
+/// code is what it asks about (user decision, 2026-12-29).
 class ShownReview {
   const ShownReview({required this.view, required this.title, required this.prompt, required this.sourceLabel});
 
@@ -90,7 +90,7 @@ ShownReview? showReview(ReviewQueueCard view, {LearnToday? today, PluginContent?
     return ShownReview(view: view, title: proseOnly(title), prompt: proseOnly(card?.prompt ?? ''), sourceLabel: '${card?.sourceLabel ?? _stepReason(view.reason)} · $plugin');
   }
   if (card == null || card.prompt.trim().isEmpty) return null;
-  return ShownReview(view: view, title: proseOnly(_or(card.title, 'Review')), prompt: view.source == ReviewSource.recall ? card.prompt : proseOnly(card.prompt), sourceLabel: card.sourceLabel ?? _defaultLabel(view.source));
+  return ShownReview(view: view, title: proseOnly(_or(card.title, 'Review')), prompt: card.prompt, sourceLabel: card.sourceLabel ?? _defaultLabel(view.source));
 }
 
 String _or(String? text, String fallback) => text == null || text.trim().isEmpty ? fallback : text;

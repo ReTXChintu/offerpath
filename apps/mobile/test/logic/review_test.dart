@@ -107,10 +107,12 @@ void main() {
       expect(proseOnly('query Orders { id }'), codeRedactedNotice);
     });
 
-    test('a card made of code shows none of it', () {
-      final shown = showReview(card(reviewCardJson(title: 'Try `SELECT a FROM b`', prompt: 'Fix:\n```js\nconst x = 1\n```')))!;
-      expect(shown.title, isNot(contains('SELECT')));
-      expect(shown.prompt, isNot(contains('const x')));
+    test('a question keeps the code it asks about, whatever its source; the title shows none', () {
+      for (final source in ['prep', 'mock', 'practice', 'explain', 'recall']) {
+        final shown = showReview(card(reviewCardJson(source: source, title: 'Try `SELECT a FROM b`', prompt: 'Fix:\n```js\nconst x = 1\n```')))!;
+        expect(shown.title, isNot(contains('SELECT')));
+        expect(shown.prompt, contains('const x = 1'));
+      }
     });
   });
 }
