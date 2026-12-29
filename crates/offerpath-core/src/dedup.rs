@@ -106,6 +106,60 @@ fn normalize_location(location: &str) -> String {
     n.split(' ').take(2).collect::<Vec<_>>().join(" ")
 }
 
+/// Cities whose postings use more than one name, and the big ones a posting
+/// writes in many ways ("Pune Division, Maharashtra", "Remote in Pune").
+const CITIES: &[&[&str]] = &[
+    &["ahmedabad"],
+    &["bengaluru", "bangalore"],
+    &["chennai", "madras"],
+    &["delhi"],
+    &["gurugram", "gurgaon"],
+    &["hyderabad"],
+    &["indore"],
+    &["kolkata", "calcutta"],
+    &["mumbai", "bombay"],
+    &["noida"],
+    &["pune"],
+    &["cologne", "köln"],
+    &["gothenburg", "göteborg"],
+    &["munich", "münchen"],
+];
+
+/// Whether two locations name the same city, by any of its names.
+fn same_city(a: &str, b: &str) -> bool {
+    let words = |s: &str| -> Vec<String> {
+        s.to_lowercase()
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|w| !w.is_empty())
+            .map(String::from)
+            .collect()
+    };
+    let (a, b) = (words(a), words(b));
+    let names = |words: &[String], city: &[&str]| city.iter().any(|n| words.iter().any(|w| w == n));
+    // Another city: its first word, or two when that says little ("New York",
+    // "San Jose", "South Hams").
+    let start = |w: &[String]| -> Option<String> {
+        let first = w.first().filter(|f| *f != "remote")?;
+        let vague = first.chars().count() <= 3
+            || matches!(
+                first.as_str(),
+                "north" | "south" | "east" | "west" | "saint"
+            );
+        Some(match w.get(1).filter(|_| vague) {
+            Some(second) => format!("{first} {second}"),
+            None => first.clone(),
+        })
+    };
+    CITIES.iter().any(|c| names(&a, c) && names(&b, c))
+        || (start(&a).is_some() && start(&a) == start(&b))
+}
+
+/// Shared wording from which one company's same-titled postings in one city,
+/// on two sites, are one job: sites reword a posting, but keep about a third
+/// of it, while separate openings under one title ("Full Stack Engineer" at
+/// a big consultancy) share under a tenth.
+const REWORDED: f64 = 0.2;
+
 /// Stable key for exact-duplicate detection.
 pub fn dedup_key(company: &str, title: &str, location: &str) -> String {
     format!(
@@ -134,6 +188,17 @@ pub fn similarity(a: &Job, b: &Job) -> f64 {
         return 0.0;
     }
     let title = strsim::jaro_winkler(&normalize_title(&a.title), &normalize_title(&b.title));
+    if a.source != b.source
+        && company >= 1.0
+        && title >= 1.0
+        && same_city(&a.location, &b.location)
+        && token_overlap(
+            &normalize_text(&a.description),
+            &normalize_text(&b.description),
+        ) >= REWORDED
+    {
+        return 1.0;
+    }
     let location = {
         let la = normalize_location(&a.location);
         let lb = normalize_location(&b.location);
@@ -329,6 +394,57 @@ mod tests {
         assert_eq!(out.duplicates_removed, 1);
         assert_eq!(out.merged.len(), 1);
         assert_eq!(out.merged[0].sources.len(), 2);
+    }
+
+    /// 2026-12-29: one trainee job, on two sites under two names of its city,
+    /// was prepared and applied to twice.
+    #[test]
+    fn a_reworded_posting_in_a_renamed_city_is_one_job() {
+        let shared = "maintain full-stack applications using MongoDB Express React Node";
+        let a = format!("{shared}. Position overview: responsive interfaces, REST services, Gurugram office, reviews and planning with designers.");
+        let b = format!("{shared}. We want a talented enthusiastic person joining our growing development team, bachelor degree, agile ceremonies.");
+        let first = |loc: &str| {
+            job(
+                "Foundit",
+                "https://foundit.in/1",
+                "Datacultr",
+                "Mern Stack Developer",
+                loc,
+                &a,
+            )
+        };
+        let second = |source: &str, loc: &str, text: &str| {
+            job(
+                source,
+                "https://instahyre.com/2",
+                "Datacultr",
+                "MERN Stack Developer",
+                loc,
+                text,
+            )
+        };
+        assert!(is_duplicate(
+            &first("Gurugram, India"),
+            &second("Instahyre", "Gurgaon", &b)
+        ));
+        assert!(is_duplicate(
+            &first("Östra Hamngatan 52, 411 09 Göteborg, Sweden"),
+            &second("LinkedIn", "Gothenburg, Västra Götaland County, Sweden", &b)
+        ));
+        assert!(same_city("Pune Division, Maharashtra", "Remote in Pune"));
+        assert!(same_city("Dublin, Ireland", "Dublin"));
+        assert!(!same_city("New York, NY", "New Delhi, India"));
+        assert!(!same_city("Remote (US)", "Remote (India)"));
+        // Another city, or another text under the same title, is another job.
+        assert!(!is_duplicate(
+            &first("Gurugram, India"),
+            &second("Instahyre", "Pune", &b)
+        ));
+        let other = "Consulting engagements for banking clients: Java, Spring, Oracle, SAP integration, stakeholder workshops, compliance audits and travel.";
+        assert!(!is_duplicate(
+            &first("Gurugram, India"),
+            &second("Instahyre", "Gurgaon", other)
+        ));
     }
 
     #[test]
