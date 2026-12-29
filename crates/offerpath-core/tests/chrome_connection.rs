@@ -1,4 +1,4 @@
-//! A browser task that finds Chrome's Claude extension not connected checks
+//! A browser task that finds Chrome's extension not connected checks
 //! the connection, runs once more, and stops with a clear error if it is
 //! still unreachable. Tasks that don't use the browser are unaffected.
 
@@ -25,7 +25,10 @@ async fn an_unreachable_chrome_is_reported_as_such() {
         matches!(err, CoreError::ChromeNotConnected { .. }),
         "{err:?}"
     );
-    assert!(err.user_message().contains("Claude icon"));
+    // It says what to open, and where to set it up.
+    let message = err.user_message();
+    assert!(message.contains("Offerpath extension"), "{message}");
+    assert!(message.contains("Settings"), "{message}");
 
     req.chrome = false;
     assert!(step.run_claude(req).await.is_ok());

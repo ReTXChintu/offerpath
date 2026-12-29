@@ -112,7 +112,7 @@ impl CoreError {
                 "No Chrome extension is connected. Set up the Offerpath extension in Settings, under Claude and Chrome.".into()
             }
             CoreError::ChromeNotConnected { .. } => {
-                "Chrome isn't connected, so no tab can be opened. Open Chrome with the profile that has the Offerpath extension (Settings, Claude and Chrome shows which one), then try again.".into()
+                "Chrome isn't connected, so no tab can be opened. Open Chrome with the profile that has the Offerpath extension, then try again. Settings, under Claude and Chrome, shows which profile that is, or how to set it up.".into()
             }
             CoreError::ChromeUnavailable { .. } => {
                 "Google Chrome could not be found. Install Chrome or set its path in Settings.".into()
