@@ -3391,7 +3391,7 @@ dependencies = [
 
 [[package]]
 name = "offerpath-core"
-version = "0.11.3"
+version = "0.11.4"
 dependencies = [
  "anyhow",
  "async-trait",
@@ -3429,7 +3429,7 @@ dependencies = [
 
 [[package]]
 name = "offerpath-desktop"
-version = "0.11.3"
+version = "0.11.4"
 dependencies = [
  "chrono",
  "cpal",
@@ -3452,7 +3452,7 @@ dependencies = [
 
 [[package]]
 name = "offerpath-playgrounds"
-version = "0.11.3"
+version = "0.11.4"
 dependencies = [
  "flate2",
  "reqwest 0.12.28",
