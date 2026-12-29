@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
 import { Icon } from '../../components/Icon';
+import { InlineMarkdown, Markdown } from '../../components/Markdown';
 import { Badge, Button, Card } from '../../components/ui';
 import { useAnswerRecall, type RecallAnswerResult, type RecallPromptView } from '../../lib/queries';
 
@@ -60,8 +61,8 @@ export function RecallPrompt({
         )}
       </div>
 
-      <div className="t-h4 mb4" style={{ lineHeight: 1.6 }}>
-        {prompt.prompt}
+      <div className="mb4">
+        <Markdown content={prompt.prompt} />
       </div>
 
       <div className="col g2">
@@ -109,7 +110,9 @@ export function RecallPrompt({
                   <Icon name="x" size={15} />
                 </span>
               )}
-              <span>{option}</span>
+              <span>
+                <InlineMarkdown content={option} />
+              </span>
             </button>
           );
         })}
@@ -126,7 +129,7 @@ export function RecallPrompt({
           <div className="divider mt4 mb4" />
           {/* Shown either way. Being right for the wrong reason is still
               worth correcting, and the explanation is where the learning is. */}
-          <div className="t-body">{result.explanation}</div>
+          <Markdown content={result.explanation} />
           <div className="row justify-between items-center mt4">
             <span className="t-caption">Next review {formatDue(result.nextDueAt)}</span>
             <Button size="sm" onClick={() => onDone(result)}>

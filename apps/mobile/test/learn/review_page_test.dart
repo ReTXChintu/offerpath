@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:offerpath_mobile/learn/simple_markdown.dart';
 import 'package:offerpath_mobile/learn/interviews_screen.dart';
 import 'package:offerpath_mobile/learn/play/review_page.dart';
 import 'package:offerpath_mobile/learn/prep_practice_page.dart';
@@ -184,6 +185,30 @@ void main() {
       expect(find.byIcon(Icons.close), findsOneWidget);
       await tap(tester, 'Finish');
       expect(find.text('0 of 1 got it.'), findsOneWidget);
+    });
+
+    testWidgets('a recall question and its explanation keep the code they are about', (tester) async {
+      final (fake, _) = await session(tester, [
+        reviewCardJson(
+          id: 'r1',
+          source: 'recall',
+          prompt: 'Look at this:\n\n```js\nlet s = "hello";\ns[0] = "H";\n```\n\nWhat is `s` now?',
+          answer: null,
+          said: null,
+          note: null,
+          options: ['`Hello`', '`hello`'],
+          correctIndex: 1,
+          explanation: 'Build a new string: `s = "H" + s.slice(1)`.',
+        ),
+      ]);
+      fake.on('POST', '/api/v1/review/cards/r1/grade', const FakeReply.ok({'correct': true, 'correctIndex': 1}));
+      final code = find.byType(CodeBlock);
+      expect(tester.widget<CodeBlock>(code).code, 'let s = "hello";\ns[0] = "H";');
+      expect(tester.getSize(code).height, greaterThan(30));
+      expect(find.textContaining('was removed', findRichText: true), findsNothing);
+      await tester.tap(find.text('hello', findRichText: true));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('s.slice(1)', findRichText: true), findsOneWidget);
     });
 
     testWidgets('an old card with no choices is graded by the user', (tester) async {

@@ -1,3 +1,5 @@
+import { CODE_REDACTED_NOTICE, INLINE_CODE_NOTICE } from '@offerpath/ai';
+
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 
 import {
@@ -100,8 +102,10 @@ function fakePrisma(
         ),
     },
     conceptQuestion: {
-      findMany: async ({ where }: { where: { conceptId: { in: string[] } } }) =>
-        (options.questions ?? []).filter((q) => where.conceptId.in.includes(q.conceptId as string)),
+      findMany: async ({ where }: { where: Row }) =>
+        (options.questions ?? []).filter((q) =>
+          match(q, { ...where, kind: q.kind, archivedAt: q.archivedAt }),
+        ),
     },
     concept: {
       findMany: async ({ where }: { where: { id: { in: string[] } } }) =>
@@ -385,6 +389,52 @@ describe('ReviewQueueService', () => {
     const wrong = await service.grade(USER, closures.id, { choice: 0 }, NOW);
     expect(wrong).toMatchObject({ correct: false, correctIndex: 1 });
     expect(wrong.nextDueAt).toBe(new Date(NOW.getTime() + DAY).toISOString());
+  });
+
+  it('a recall question keeps the code it asks about, and a card that lost it is mended', async () => {
+    const prompt =
+      'Look at this:\n\n```js\nlet s = "hello";\ns[0] = "H";\nconsole.log(s);\n```\n\nWhat is logged?';
+    const explanation = "Strings can't change: build a new one, `s = 'H' + s.slice(1)`.";
+    const { prisma, items } = fakePrisma({
+      schedules: [
+        {
+          conceptId: 'c-strings',
+          easeFactor: 2.5,
+          intervalDays: 6,
+          repetitions: 2,
+          lapses: 0,
+          dueAt: NOW,
+          lastReviewedAt: null,
+          frozenAt: null,
+          updatedAt: new Date(NOW.getTime() - DAY),
+        },
+      ],
+      questions: [
+        {
+          id: 'q-strings',
+          conceptId: 'c-strings',
+          prompt,
+          options: ['Hello', 'hello'],
+          correctIndex: 1,
+          explanation,
+        },
+      ],
+      concepts: [{ id: 'c-strings', name: 'Strings', technology: { name: 'JavaScript' } }],
+    });
+    const service = new ReviewQueueService(prisma);
+    expect((await service.queue(USER, NOW)).cards[0]!.card).toMatchObject({ prompt, explanation });
+
+    // As the cards were stored before: the guard's notices in place of the code.
+    const row = [...items.values()][0]!;
+    row.card = {
+      ...(row.card as Row),
+      prompt: `Look at this:\n\n${CODE_REDACTED_NOTICE}\n\nWhat is logged?`,
+      explanation: `Strings can't change: build a new one, ${INLINE_CODE_NOTICE}.`,
+    };
+    const [mended] = await service.recallDue(USER, 5, NOW);
+    expect(mended!.card).toMatchObject({ prompt, explanation, options: ['Hello', 'hello'] });
+    expect(mended).toMatchObject({ repetitions: 2, intervalDays: 6, dueAt: NOW.toISOString() });
+    expect(items.get(`${USER}|@recall|c-strings`)!.card).toMatchObject({ prompt, explanation });
   });
 
   it('a removed card leaves the queue; only its owner can remove it', async () => {

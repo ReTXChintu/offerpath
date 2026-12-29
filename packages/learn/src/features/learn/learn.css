@@ -735,6 +735,11 @@ button.lp-path-item:hover {
   font-size: calc(17px * var(--text-scale));
   line-height: 1.6;
 }
+.lp-review-prompt p {
+  color: inherit;
+  font-size: inherit;
+  line-height: inherit;
+}
 
 .lp-review-answer {
   display: flex;

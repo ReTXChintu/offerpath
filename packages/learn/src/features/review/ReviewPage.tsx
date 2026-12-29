@@ -9,9 +9,11 @@ import { Alert, Button, PageLayout, SidePanel, Spinner, StepProgress } from '@of
 import { useEffect, useMemo, useState } from 'react';
 
 import { describeError } from '../../components/AiOffline';
+import { InlineMarkdown } from '../../components/Markdown';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 import { useCatalogue } from '../learn/data';
 import { prose } from '../learn/LessonAi';
+import { LessonMarkdown } from '../learn/parts';
 import { useLearnDark } from '../learn/theme';
 
 import {
@@ -254,7 +256,12 @@ export function ReviewCardPlayer({
         <StepProgress current={position - 1} total={total} label={`Card ${position} of ${total}`} />
       </div>
       <h2>{prose(card.title)}</h2>
-      <p className="t-body lp-review-prompt">{prose(card.prompt)}</p>
+      {/* A recall question's code is what it asks about; any other text is guarded. */}
+      <div className="lp-review-prompt">
+        <LessonMarkdown
+          content={card.view.source === 'recall' ? card.prompt : prose(card.prompt)}
+        />
+      </div>
 
       {card.byStep ? (
         <>
@@ -292,14 +299,17 @@ export function ReviewCardPlayer({
                   );
                 }}
               >
-                {o}
+                <span>
+                  <InlineMarkdown content={o} />
+                </span>
               </button>
             ))}
           </div>
           {result ? (
             <div className="col g2">
               <strong role="status">{result.correct ? 'Right.' : 'Not this time.'}</strong>
-              {c?.explanation ? <p className="t-small">{prose(c.explanation)}</p> : null}
+              {/* The question's own explanation, shown once it is answered. */}
+              {c?.explanation ? <LessonMarkdown content={c.explanation} /> : null}
               <div>
                 <Button variant="primary" onClick={() => onDone(result.correct)}>
                   Next card

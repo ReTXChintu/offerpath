@@ -184,6 +184,28 @@ describe('the Review queue', () => {
     expect(screen.getByText(/1 of 1 got it/)).toBeInTheDocument();
   });
 
+  it('a recall question shows the code it asks about, as a code block', async () => {
+    const user = userEvent.setup();
+    const withCode = card({
+      ...RECALL,
+      card: {
+        ...RECALL.card!,
+        prompt:
+          'Consider this:\n\n```js\nvar fns = [];\nfor (var i = 0; i < 3; i++) fns.push(() => i);\n```\n\nWhat does `fns[0]()` return?',
+        options: ['`0`', '`3`'],
+        explanation: 'Every function shares one `var i = 0` binding.',
+      },
+    });
+    renderLearn(<ReviewPage />, { request: routes([withCode]) });
+    const recall = await screen.findByRole('article', { name: 'Review card 1 of 1' });
+    expect(recall.querySelector('.code-block')).toHaveTextContent('for (var i = 0; i < 3; i++)');
+    expect(recall).not.toHaveTextContent('```');
+    expect(recall).not.toHaveTextContent('was removed');
+    await user.click(within(recall).getByRole('button', { name: '3' }));
+    expect(await within(recall).findByText('Right.')).toBeInTheDocument();
+    expect(recall).toHaveTextContent('Every function shares one var i = 0 binding.');
+  });
+
   it('filters by source, and says where cards come from when nothing is due', async () => {
     const user = userEvent.setup();
     renderLearn(<ReviewPage />, { request: routes([MOCK, RECALL]) });

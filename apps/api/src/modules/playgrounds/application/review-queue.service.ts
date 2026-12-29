@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common';
-import { enforceNoCodeInProse } from '@offerpath/ai';
+import { enforceNoCodeInProse, hasRemovedCode } from '@offerpath/ai';
 import {
   firstReview,
   gradeCard,
@@ -75,7 +75,12 @@ interface Row {
   createdAt: Date;
 }
 
-/** AI-written text on a card goes through the tutor policy's prose guard (no code). */
+/**
+ * AI-written text on a card goes through the tutor policy's prose guard (no
+ * code). A recall card does not: its question, choices and explanation are the
+ * concept's own stored question, and "What is logged?" can't be answered
+ * without the code it asks about.
+ */
 const guard = (text: string | null | undefined): string | null => {
   const t = text?.trim();
   if (!t) return null;
@@ -138,7 +143,7 @@ export class ReviewQueueService {
       }),
     ]);
     return queueView(
-      (rows as Row[]).map(cardView),
+      (await this.mendRecall(rows as Row[])).map(cardView),
       preps.map((p) => p.id),
       now,
     );
@@ -370,12 +375,10 @@ export class ReviewQueueService {
         const q = questions.find((x) => x.conceptId === s.conceptId);
         const card: ReviewCardContent & { questionId?: string; conceptId: string } = {
           title: concept.name,
-          prompt: q
-            ? (guard(q.prompt) ?? q.prompt)
-            : `What is ${concept.name}, and when would you use it?`,
+          prompt: q ? q.prompt : `What is ${concept.name}, and when would you use it?`,
           options: q ? q.options : null,
           correctIndex: q ? q.correctIndex : null,
-          explanation: q ? guard(q.explanation) : null,
+          explanation: q ? q.explanation : null,
           sourceLabel: `From Recall · ${concept.technology.name}`,
           link: null,
           conceptId: concept.id,
@@ -418,7 +421,39 @@ export class ReviewQueueService {
       orderBy: { dueAt: 'asc' },
       take: limit,
     });
-    return (rows as Row[]).map(cardView);
+    return (await this.mendRecall(rows as Row[])).map(cardView);
+  }
+
+  /**
+   * Recall cards made before 2026-12-29 went through the prose guard, which
+   * took the code out of the question itself. Their text is copied again
+   * from the concept's question; the schedule stays as it is.
+   */
+  private async mendRecall(rows: Row[]): Promise<Row[]> {
+    type RecallCard = ReviewCardContent & { questionId?: string };
+    const broken = new Map<string, Row>();
+    for (const row of rows) {
+      const card = row.card as RecallCard | null;
+      if (row.source !== 'recall' || !card?.questionId) continue;
+      if (hasRemovedCode(card.prompt) || hasRemovedCode(card.explanation))
+        broken.set(card.questionId, row);
+    }
+    if (!broken.size) return rows;
+    const questions = await this.prisma.conceptQuestion.findMany({
+      where: { id: { in: [...broken.keys()] } },
+      select: { id: true, prompt: true, explanation: true },
+    });
+    const mended = new Map<string, Row>();
+    for (const q of questions) {
+      const row = broken.get(q.id)!;
+      const card = { ...(row.card as RecallCard), prompt: q.prompt, explanation: q.explanation };
+      await this.prisma.reviewItem.update({
+        where: { id: row.id },
+        data: { card: card as unknown as Prisma.InputJsonObject },
+      });
+      mended.set(row.id, { ...row, card });
+    }
+    return rows.map((row) => mended.get(row.id) ?? row);
   }
 
   /**
@@ -449,10 +484,10 @@ export class ReviewQueueService {
       const first = firstReview(now);
       const card = {
         title: question.conceptName,
-        prompt: guard(question.prompt) ?? question.prompt,
+        prompt: question.prompt,
         options: question.options,
         correctIndex: question.correctIndex,
-        explanation: guard(question.explanation),
+        explanation: question.explanation,
         sourceLabel: `From Recall · ${question.technologyName}`,
         link: null,
         conceptId: question.conceptId,

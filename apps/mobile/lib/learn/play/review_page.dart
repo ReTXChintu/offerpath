@@ -447,7 +447,7 @@ class _ReviewSessionPageState extends State<ReviewSessionPage> {
           liveRegion: true,
           child: Text(result.correct == true ? 'Right.' : 'Not this time. It comes back tomorrow.', style: text.titleSmall?.copyWith(color: result.correct == true ? o.success : o.error)),
         ),
-        if (card.explanation != null) ...[const SizedBox(height: 6), SimpleMarkdown(proseOnly(card.explanation!), fontSize: 14)],
+        if (card.explanation != null) ...[const SizedBox(height: 6), SimpleMarkdown(card.explanation!, fontSize: 14)],
         const SizedBox(height: 14),
         FilledButton(onPressed: () => _next(result.correct == true ? _End.gotIt : _End.again), child: Text(_last ? 'Finish' : 'Next card')),
       ],
@@ -641,7 +641,7 @@ class _Option extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
           child: Row(
             children: [
-              Expanded(child: Text(text, style: Theme.of(context).textTheme.bodyMedium?.copyWith(color: o.textPrimary))),
+              Expanded(child: Text.rich(TextSpan(children: inlineMarkdown(text, (Theme.of(context).textTheme.bodyMedium ?? const TextStyle()).copyWith(color: o.textPrimary))))),
               if (right) Icon(Icons.check, size: 18, color: o.success, semanticLabel: 'Right answer'),
               if (wrong) Icon(Icons.close, size: 18, color: o.error, semanticLabel: 'Your choice, wrong'),
             ],

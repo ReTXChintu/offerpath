@@ -264,6 +264,11 @@ export function enforceNoCodeInProse(
   return stripInlineCode(text);
 }
 
+/** Whether the guard has taken code out of this text. */
+export function hasRemovedCode(text: string | null | undefined): boolean {
+  return !!text && (text.includes(CODE_REDACTED_NOTICE) || text.includes(INLINE_CODE_NOTICE));
+}
+
 function escapeRegExp(value: string): string {
   return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
