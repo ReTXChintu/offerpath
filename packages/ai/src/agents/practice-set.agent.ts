@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provider.port.js';
 
 import { PROMPT_VERSION } from './policy.js';
+import { SCENARIO_KEY_POINTS, SCENARIO_RULE } from './scenario.js';
 
 /**
  * A set of questions on one concept, of two kinds that fail differently.
@@ -60,7 +61,7 @@ export const practiceSetSchema = z.object({
  * already written. Without it, an improvement only ever reaches concepts
  * nobody has practised yet.
  */
-export const PRACTICE_SET_VERSION = 'v1';
+export const PRACTICE_SET_VERSION = 'v2';
 
 export type PracticeSetOutput = z.infer<typeof practiceSetSchema>;
 
@@ -87,6 +88,10 @@ Write two kinds.
 Multiple choice. Each question turns on one real distinction — the thing people get wrong, not a definition they could match by keyword. Every wrong option must be something a half-informed person would genuinely pick: an answer that was true in an older version, a rule applied one step too far, a neighbouring concept. Never pad with an option that is obviously silly, and never make the correct answer the longest or the most hedged one. Vary which position is correct.
 
 Written questions. These ask them to explain, compare, or predict in their own words — "why does X happen", "what breaks if you do Y", "when would you reach for A over B". Ask for reasoning, never for recitation: a question answered by naming a thing teaches nothing. Keep each one answerable in a few sentences.
+
+${SCENARIO_RULE} This holds for both kinds: a multiple choice scenario offers causes or next steps as its options.
+
+${SCENARIO_KEY_POINTS}
 
 For each written question also write the model answer and its key points. The model answer is what a strong answer says, in plain prose. The key points are the separate things a complete answer must cover, each phrased so the person can look at what they wrote and tell honestly whether it is there. Two to five of them, no overlap.
 

@@ -5,6 +5,7 @@ import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provide
 import { words } from './job-fit.agent.js';
 import { list, optionalText, text, wholeNumber } from './lenient.js';
 import { PROMPT_VERSION } from './policy.js';
+import { SCENARIO_KEY_POINTS, SCENARIO_RULE } from './scenario.js';
 
 /**
  * "Learn first" in an interview prep: before answering questions, the user
@@ -270,6 +271,8 @@ const TOPIC_QUESTIONS_SYSTEM = `You write practice interview questions on ONE te
 
 Rules:
 - Order them from easy to hard: first the fundamentals an interviewer checks quickly, then realistic scenarios from this kind of job, then a design or trade-off question. For a topic the CV shows (REFRESH), make one question about how they used it in their own work; for a NEW topic, never assume they used it.
+- ${SCENARIO_RULE}
+- ${SCENARIO_KEY_POINTS}
 - Each question gets 2-6 key points: what a strong answer covers, as short phrases. They must be technically exact (an interviewer would reject a loose simplification), and must not assume experience the CV doesn't show.
 - Stay on this topic. Don't repeat or reword the existing questions.
 - kind: TECHNICAL for concept and scenario questions, SYSTEM_DESIGN for design, CODING only when the answer is a short piece of code to talk through, BEHAVIORAL for how they used it in their own work.

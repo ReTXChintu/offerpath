@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provider.port.js';
 
 import { PROMPT_VERSION } from './policy.js';
+import { SCENARIO_RULE } from './scenario.js';
 
 /**
  * Generates short conceptual questions for one concept.
@@ -64,6 +65,7 @@ export const questionAgent = {
 
 Rules:
 - Test understanding, not memory of trivia. "What port does X default to" is worthless; "why does X fail when Y" is worth asking.
+- ${SCENARIO_RULE} Here keep the situation to one or two sentences, so it still takes about fifteen seconds, and offer causes or next steps as the options.
 - The wrong options must be plausible — things a competent person might actually believe. An obviously silly option makes the question free, and a free question teaches nothing.
 - Exactly one option is correct, and it must be unambiguously correct. If two could be defended, rewrite the question.
 - Draw at least one question directly from the listed common mistakes: those are the beliefs worth correcting.

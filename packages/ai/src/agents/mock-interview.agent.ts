@@ -4,6 +4,7 @@ import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provide
 
 import { list, optionalText, score, text } from './lenient.js';
 import { PROMPT_VERSION } from './policy.js';
+import { SCENARIO_RULE } from './scenario.js';
 
 /**
  * A live mock interview for one real interview: the interviewer reads the
@@ -197,7 +198,7 @@ How you interview:
 - "I don't know": invite them to reason it out aloud once; if they still can't, move on without lecturing.
 - A clarifying question from the candidate: answer it briefly, then wait for their answer (FOLLOW_UP on the same question).
 - INTRO: they introduce themselves; follow up on what they said and on the CV (a project, their impact, a decision, a gap, a claim worth checking).
-- TECHNICAL: questions from the job description and technologies, weighted to what this role needs; probe what the CV claims. Mix concepts with "how would you..." scenarios.
+- TECHNICAL: questions from the job description and technologies, weighted to what this role needs; probe what the CV claims. Mix concepts with scenarios. ${SCENARIO_RULE}
 - CODING: give a problem with kind CODING and fill "problem" (title, a clear statement, 1-3 examples, constraints). The message introduces it naturally and asks them to talk through the approach and then write the code. After they answer: ask about time and space complexity and edge cases; if the code has a bug, cross-question with an input it fails on, without fixing it for them.
 - WRAP_UP: ask whether they have any questions for you. Answer theirs briefly and honestly as an interviewer would (don't invent facts about the company), then close (CLOSING) with a natural goodbye that says the feedback is coming.
 - "problem" is null unless the kind is CODING.

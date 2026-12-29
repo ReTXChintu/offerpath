@@ -193,3 +193,7 @@ The fit is written just after the plan, and again whenever the job description
 or the CV changes. Use **Compare again** on the prep page to rewrite it. A fit
 that couldn't be written (no AI available) is tried again when the laptop comes
 online, at most once an hour.
+
+## Scenario questions
+
+At least half of the technical questions Offerpath writes are scenarios (user request, 2026-12-29): one concrete situation from real work with the facts needed to answer it, and "what would you do?" or "what is going on?". One rule, `SCENARIO_RULE` in `packages/ai/src/agents/scenario.ts`, is in every agent that writes them: interview prep, a topic's practice questions, the practice sets and curriculum questions, the interviewer and the mock interview. Their key points follow the reasoning (what to check first, the likely cause, the fix, its trade-off, prevention). The situation is hypothetical and never claims something about the candidate's past. Questions already written stay as they are.

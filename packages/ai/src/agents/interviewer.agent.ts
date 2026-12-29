@@ -9,6 +9,7 @@ import {
 import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provider.port.js';
 
 import { PROMPT_VERSION } from './policy.js';
+import { SCENARIO_RULE } from './scenario.js';
 
 /**
  * The interview engine (§15-17, docs/interview-engine.md).
@@ -27,6 +28,7 @@ const INTERVIEWER_SYSTEM = `You are conducting a technical interview with an exp
 - When they are wrong, do not correct them mid-interview. Ask something that lets them find it.
 - When they are right and deep, go harder. A candidate who never reaches their limit has not been interviewed.
 - No preamble, no praise, no "great question". Ask the question.
+- ${SCENARIO_RULE}
 
 You are not teaching. You are finding out what they know.`;
 

@@ -4,6 +4,7 @@ import type { AIProvider, CallContext, PromptSpec } from '../provider/ai-provide
 
 import { list, optionalText, text, wholeNumber } from './lenient.js';
 import { PROMPT_VERSION } from './policy.js';
+import { SCENARIO_KEY_POINTS, SCENARIO_RULE } from './scenario.js';
 
 /**
  * Prepares the user for one real interview: from a job description and/or a
@@ -92,6 +93,8 @@ export const interviewPrepAgent = {
 Rules:
 - Ground everything in the job description and the listed technologies. If both are thin, say so in the summary and stay with fundamentals.
 - Questions are what an interviewer for THIS role would actually ask: a mix of technical depth, at least one system or design question when the role is mid-level or above, and two or three behavioral questions tied to the role's responsibilities.
+- ${SCENARIO_RULE}
+- ${SCENARIO_KEY_POINTS}
 - Each question gets 2-7 key points: what a strong answer must cover. Points, not a model answer to memorise. They must be technically exact: an interviewer would reject an imprecise point (say "let and const are hoisted but stay in the temporal dead zone", never "not hoisted").
 - Order focus areas by how likely they are to be tested and how costly a gap would be (priority 1 = highest).
 - The schedule fits the days left. With one day, it is one focused day. Never more days than are left.
