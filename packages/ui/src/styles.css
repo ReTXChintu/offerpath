@@ -1910,8 +1910,14 @@ a.list-row:hover,
   align-items: center;
 }
 
-/* App shell */
+/*
+ * App shell: one window tall, only the side menu and the content scroll. All
+ * three are positioned so hidden labels (.sr-only) and hidden inputs inside
+ * them stay inside; otherwise they make the window itself scroll to a blank
+ * screen (apps/web/e2e/shell.spec.ts).
+ */
 .app-shell {
+  position: relative;
   display: flex;
   height: 100vh;
   width: 100%;
@@ -1919,6 +1925,7 @@ a.list-row:hover,
   background: var(--bg);
 }
 .app-sidebar {
+  position: relative;
   width: var(--side-menu-w);
   flex-shrink: 0;
   border-right: 1px solid var(--border);
@@ -2048,6 +2055,7 @@ a.app-nav-group-label:hover {
   flex-wrap: wrap;
 }
 .app-content {
+  position: relative;
   flex: 1;
   overflow: auto;
   background: var(--bg);
