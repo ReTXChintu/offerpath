@@ -311,7 +311,11 @@ async fn save_draft(
     let mut req = step
         .request(
             &format!("draft_email:{}", slugify(&job.company)),
-            prompts::email_draft_prompt(&email, resume_pdf.as_deref()),
+            prompts::email_draft_prompt(
+                &email,
+                resume_pdf.as_deref(),
+                &truth.profile.personal.email,
+            ),
         )
         .await?;
     req.chrome = true;

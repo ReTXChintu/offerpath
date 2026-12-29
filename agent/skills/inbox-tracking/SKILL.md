@@ -4,7 +4,9 @@ Find employers' replies to the candidate's job applications in their Gmail,
 in the **Inbox and the Spam folder**, through Claude in Chrome. This task is
 read-only.
 
-You are operating a real user's browser, signed in to their real Gmail.
+You are operating a real user's browser. Its Gmail may be signed in to
+another account (a work one): "The candidate's Gmail account" says which
+mailbox to use and how to check it. Do that first.
 
 ## Inputs
 
@@ -20,7 +22,8 @@ You are operating a real user's browser, signed in to their real Gmail.
 
 1. `tabs_context_mcp` (`createIfEmpty: true`), open one new tab and go to
    `https://mail.google.com/mail/u/0/#inbox`. If Gmail shows a sign-in page,
-   return `blocked: true` with the reason.
+   return `blocked: true` with the reason. Do the same, naming both
+   addresses, when the signed-in address isn't the candidate's.
 2. Search Gmail with its search box / search URL
    (`https://mail.google.com/mail/u/0/#search/<query>`), a few applications
    per query, always including spam and excluding what the candidate sent:

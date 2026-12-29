@@ -4,7 +4,9 @@ Prepare one job-application email in the candidate's own Gmail **as a
 draft**, through Claude in Chrome. The candidate reviews and sends it
 themselves. You never send.
 
-You are operating a real user's browser, signed in to their real Gmail.
+You are operating a real user's browser. Its Gmail may be signed in to
+another account (a work one): "The candidate's Gmail account" says which
+mailbox to use and how to check it. Do that first.
 
 ## Inputs
 

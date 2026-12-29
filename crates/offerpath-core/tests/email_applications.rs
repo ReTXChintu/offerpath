@@ -117,6 +117,8 @@ fn an_email_posting_is_applied_to_by_gmail_with_the_approved_letter() {
     assert!(prompt.contains("careers@brightpath.example"));
     assert!(prompt.contains("Biswajit_Resume.pdf"));
     assert!(!prompt.contains("Skill: chrome-application"));
+    // Only from the candidate's own address, whichever account Chrome has open.
+    assert!(prompt.contains("only use the mailbox of **me@example.com**"));
 
     // A normal posting still uses the application form.
     let form_job = Job::new(LOCAL_USER_ID, "LinkedIn", "https://x/1", "Acme", "Dev");
@@ -297,7 +299,9 @@ fn a_draft_needs_no_address() {
     let email = prompts::draft_email_message(&job, &truth, Some("Dear team,"));
     assert_eq!(email.to, "");
     assert_eq!(email.subject, "Application for Dev - Biswajit Panda");
-    let prompt = prompts::email_draft_prompt(&email, Some("C:/x/Biswajit_Resume.pdf"));
+    let prompt =
+        prompts::email_draft_prompt(&email, Some("C:/x/Biswajit_Resume.pdf"), "me@example.com");
+    assert!(prompt.contains("only use the mailbox of **me@example.com**"));
     assert!(prompt.contains("NEVER click Send"));
     assert!(prompt.contains("Biswajit_Resume.pdf"));
 }
@@ -467,4 +471,14 @@ async fn telegram_channels_are_scanned_from_where_the_last_scan_stopped() {
         });
     assert!(prompt.contains(r#""sinceMessageId": "1002""#));
     assert!(prompt.contains("web.telegram.org"));
+}
+
+#[test]
+fn a_reply_check_reads_only_the_candidates_own_mailbox() {
+    let applications = serde_json::json!([]);
+    let prompt = prompts::inbox_check_prompt(&applications, 30, "me@example.com");
+    assert!(prompt.contains("only use the mailbox of **me@example.com**"));
+    // Without an address there is nothing to compare with, so it must stop.
+    let prompt = prompts::inbox_check_prompt(&applications, 30, " ");
+    assert!(prompt.contains("Do nothing in Gmail"));
 }

@@ -586,14 +586,41 @@ Return only the structured output.",
     s
 }
 
+/// Which mailbox a Gmail task may use. Chrome can have several profiles and
+/// Google accounts, so the task checks the address before it does anything:
+/// on 2026-12-29 three applications went out from a work account because the
+/// work profile was the one connected.
+fn gmail_account_section(account: &str) -> String {
+    let account = account.trim();
+    if account.is_empty() {
+        return section(
+            "The candidate's Gmail account",
+            "The candidate's profile has no email address, so the right mailbox can't be checked. Do nothing in Gmail: stop and report that they must add their email address to their profile first.",
+        );
+    }
+    section(
+        "The candidate's Gmail account",
+        &format!(
+            "This task may only use the mailbox of **{account}**. This rule comes before every other step of the skill.
+
+1. When Gmail opens, read which address is signed in (the tab title ends with it, and the account button at the top right names it). Being signed in is not enough: compare the whole address.
+2. If it is another address, look for {account} among the accounts already signed in here: open `https://mail.google.com/mail/u/1/`, then `/u/2/` and `/u/3/`, and read the address each time. If one matches, use that number instead of `/u/0/` in every Gmail address.
+3. If none matches, stop: don't compose, draft, send, search or read anything in the wrong mailbox. Close the tab and report that Gmail in the connected Chrome is signed in as the address you saw, not {account}, and that the candidate should open the Chrome profile where {account} is signed in and try again.
+4. Check the address again right before clicking Send, and name it in what you report."
+        ),
+    )
+}
+
 /// Prompt for saving (never sending) an application email as a Gmail draft.
-pub fn email_draft_prompt(email: &EmailMessage, resume_pdf: Option<&str>) -> String {
+/// `account` is the candidate's own address, the only mailbox it may use.
+pub fn email_draft_prompt(email: &EmailMessage, resume_pdf: Option<&str>, account: &str) -> String {
     let mut s = String::from(
         "# Task: save a job-application email as a Gmail draft
 
 Follow the email-draft skill exactly. NEVER click Send: the candidate reviews and sends it.",
     );
     s.push_str(&section("Skill: email-draft", skills::EMAIL_DRAFT));
+    s.push_str(&gmail_account_section(account));
     s.push_str(&section(
         "Inputs",
         &json_block(&json!({ "email": email, "documents": { "resumePdf": resume_pdf } })),
@@ -697,6 +724,7 @@ You are RESUMING: the previous run stopped part-way. Check Gmail's Drafts and Se
         "Skill: email-application",
         skills::EMAIL_APPLICATION,
     ));
+    s.push_str(&gmail_account_section(&p.truth.profile.personal.email));
     s.push_str(&section("Skill: manual-fallback", skills::MANUAL_FALLBACK));
     let input = json!({
         "application": {
@@ -720,11 +748,13 @@ Return only the structured output. SUBMITTED requires Gmail's \"Message sent\" c
 }
 
 /// Prompt for finding employers' replies in Gmail (inbox and spam).
-pub fn inbox_check_prompt(applications: &Value, since_days: u32) -> String {
+/// `account` is the candidate's own address, the only mailbox it may read.
+pub fn inbox_check_prompt(applications: &Value, since_days: u32, account: &str) -> String {
     let mut s = String::from("# Task: find employers' replies to the candidate's applications in Gmail
 
 Follow the inbox-tracking skill exactly. Read-only: never reply, send, delete, archive, label or move anything.");
     s.push_str(&section("Skill: inbox-tracking", skills::INBOX_TRACKING));
+    s.push_str(&gmail_account_section(account));
     s.push_str(&section(
         "Inputs",
         &json_block(&json!({

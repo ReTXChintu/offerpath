@@ -160,10 +160,11 @@ async fn check_inbox(step: &StepCtx, tracked: &[(Application, Job)]) -> CoreResu
     );
     let settings = app.settings().await;
     let applications = applications_for_prompt(tracked);
+    let account = app.profile()?.personal.email;
     let mut req = step
         .request(
             "check_inbox",
-            prompts::inbox_check_prompt(&applications, WATCH_DAYS as u32),
+            prompts::inbox_check_prompt(&applications, WATCH_DAYS as u32, &account),
         )
         .await?;
     req.chrome = true;

@@ -4,7 +4,9 @@ Send one **approved** application by email from the candidate's own Gmail,
 through Claude in Chrome. Used for postings (e.g. LinkedIn hiring posts)
 that ask candidates to email their resume instead of filling a form.
 
-You are operating a real user's browser, signed in to their real Gmail.
+You are operating a real user's browser. Its Gmail may be signed in to
+another account (a work one): "The candidate's Gmail account" says which
+mailbox to use and how to check it. Do that first.
 
 Never send unless the application record is explicitly approved.
 
@@ -25,7 +27,9 @@ Do not bypass CAPTCHA.
 2. `tabs_context_mcp` (`createIfEmpty: true`), open one new tab and go to
    `https://mail.google.com/mail/u/0/#inbox`. If Gmail shows a sign-in page
    or account chooser you can't resolve with the already signed-in account,
-   return `MANUAL_ACTION_REQUIRED` ("sign in to Gmail in Chrome").
+   return `MANUAL_ACTION_REQUIRED` ("sign in to Gmail in Chrome"). Check the
+   signed-in address; if it isn't the candidate's, return
+   `MANUAL_ACTION_REQUIRED` naming both addresses, with nothing composed.
 3. Click **Compose**. Fill **To** with `email.to` (press Enter or Tab so it
    becomes a recipient chip), **Subject** with `email.subject`, and the
    message body with `email.body`, keeping its line breaks.
@@ -34,7 +38,8 @@ Do not bypass CAPTCHA.
    `find`/`read_page` and use `file_upload` on it. Don't click the
    paper-clip itself (it opens a system dialog you can't use). Wait until the
    attachment chip with the file name shows and finishes uploading.
-5. Check the draft once: recipient, subject, body, attachment. Then click
+5. Check the draft once: sending account, recipient, subject, body,
+   attachment. Then click
    **Send**.
 6. Return `SUBMITTED` only when Gmail shows "Message sent" (quote it in
    `evidence`), with `applicationUrl` set to the posting URL. Take one
@@ -46,6 +51,7 @@ Do not bypass CAPTCHA.
 
 ## Never
 
+- send from an account other than the candidate's own address;
 - email anyone other than `email.to`, or add CC/BCC;
 - change the approved subject or body beyond fixing a paste that lost line
   breaks;
