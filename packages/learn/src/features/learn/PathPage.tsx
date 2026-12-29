@@ -5,12 +5,13 @@ import {
   type PathItem,
 } from '@offerpath/playgrounds';
 import type { CataloguePlugin } from '@offerpath/plugins';
-import { Button, PageLayout, TagInput } from '@offerpath/ui';
+import { PageLayout, TagInput } from '@offerpath/ui';
 import { useState } from 'react';
 
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
-import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } from './data';
+import { installedIds, progressMap, useCatalogue, useLearnSummary } from './data';
+import { InstallButton } from './install-parts';
 import { goalPathFor, useLearnGoal, usePickedSkills, type LearnGoal } from './goal';
 import { lessonState } from './outline';
 import { Bar, RunsBadge } from './parts';
@@ -246,7 +247,6 @@ function GoalStages({
   summary: LearnSummary | undefined;
 }) {
   const navigate = useLearnNavigate();
-  const install = useInstall();
   const path = goalPathFor(goal, all, summary);
   const open = (i: PathItem) => {
     const stepId = i.nextStepKey?.split('/')[1];
@@ -314,14 +314,9 @@ function GoalStages({
                       </span>
                       <span className="row g2 items-center t-caption lp-muted">
                         {i.pluginTitle} is not installed
-                        <Button
-                          size="xs"
-                          variant="secondary"
-                          loading={install.isPending}
-                          onClick={() => install.mutate({ pluginId: i.pluginId, install: true })}
-                        >
+                        <InstallButton pluginId={i.pluginId} size="xs" variant="secondary">
                           Install
-                        </Button>
+                        </InstallButton>
                       </span>
                     </span>
                   </div>

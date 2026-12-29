@@ -18,7 +18,8 @@ import { useAssistantScreen } from '../../components/OfferpathAssistant';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
 import { CodeEditor } from './CodeEditor';
-import { useLearnSummary, usePlugin, useProgressMap, useStepEvents } from './data';
+import { useLearnSummary, useNodeStatus, usePlugin, useProgressMap, useStepEvents } from './data';
+import { InstallButton } from './install-parts';
 import { readDraft, writeDraft } from './drafts';
 import { CHECK_AFTER_MS, useActiveTime, useRunner } from './hooks';
 import { AiSourceNote, AskLesson, CodeReview, ExplainBack, HelpLadder } from './LessonAi';
@@ -137,6 +138,8 @@ function StepView({
   const isCode = step.kind === 'code';
   // Node plugins run in the desktop's helper: a run takes seconds, so they check on Check only.
   const nodePlugin = plugin.manifest.runtime.kind === 'node';
+  const local = useNodeStatus().data;
+  const missingHere = nodePlugin && !!local && !local.plugins.some((p) => p.pluginId === pluginId);
   // A step with medals (a daily mission): problem first, bronze, silver, gold (loop/medals.ts).
   const medals = isCode && step.medals;
 
@@ -622,6 +625,18 @@ function StepView({
             />
             {nodePlugin && !runner ? (
               <NodeRunNote />
+            ) : missingHere ? (
+              <div className="lp-checks" role="note" aria-label="Checks">
+                <strong style={{ fontSize: 14 }}>
+                  {plugin.manifest.title} isn&apos;t on this computer yet
+                </strong>
+                <p className="t-small lp-muted" style={{ margin: 0 }}>
+                  Install it once to run your code here. Reading the lesson works without it.
+                </p>
+                <InstallButton pluginId={pluginId} size="sm">
+                  Install on this computer
+                </InstallButton>
+              </div>
             ) : (
               <ChecksPanel
                 run={run}

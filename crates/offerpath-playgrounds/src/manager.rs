@@ -66,6 +66,8 @@ pub struct Playgrounds {
     pub paths: Paths,
     http: reqwest::Client,
     helper: Mutex<Option<Running>>,
+    /// One install or removal at a time: they share Node's download and the helper.
+    installing: Mutex<()>,
     limits: Limits,
 }
 
@@ -90,6 +92,7 @@ impl Playgrounds {
             paths: Paths::new(root),
             http: crate::download::http_client(),
             helper: Mutex::new(None),
+            installing: Mutex::new(()),
             limits,
         })
     }
@@ -130,6 +133,7 @@ impl Playgrounds {
 
     /// Installs or updates a plugin (with the Node runtime when it has a pack).
     pub async fn install(&self, req: InstallRequest, progress: OnProgress) -> Result<LocalPlugin> {
+        let _one = self.installing.lock().await;
         if req.pack.is_some() {
             self.ensure_node(progress.clone()).await?;
         }
@@ -140,6 +144,7 @@ impl Playgrounds {
 
     /// Removes a plugin from this computer (progress stays on the server).
     pub async fn remove(&self, plugin_id: &str) -> Result<()> {
+        let _one = self.installing.lock().await;
         self.stop_helper().await;
         store::remove(&self.paths, plugin_id).await
     }

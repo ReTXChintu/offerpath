@@ -105,6 +105,7 @@ pub async fn playground_install(
     let progress = Arc::new(move |p: Progress| {
         let _ = on_progress.send(p);
     });
+    let id = plugin_id.clone();
     pg.install(
         InstallRequest {
             plugin_id,
@@ -115,7 +116,10 @@ pub async fn playground_install(
         progress,
     )
     .await
-    .map_err(err)
+    .map_err(|e| {
+        tracing::warn!(plugin = %id, error = %e, "a Learn plugin did not install");
+        err(e)
+    })
 }
 
 #[tauri::command]

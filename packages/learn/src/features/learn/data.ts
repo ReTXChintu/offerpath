@@ -21,9 +21,11 @@ import {
   type CataloguePlugin,
 } from '@offerpath/plugins';
 import { useMutation, useQuery, useQueryClient, type UseQueryResult } from '@tanstack/react-query';
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useMemo } from 'react';
 
+import { describeError } from '../../components/AiOffline';
 import { useApi, useLearnClient } from '../../context';
+import { ApiError } from '../../lib/api';
 
 import { useLearnDeps } from './deps';
 import { importOldMissionMedals } from './old-medals';
@@ -203,22 +205,6 @@ export function useSwapMission() {
   });
 }
 
-export function useInstall() {
-  const api = useApi();
-  const queryClient = useQueryClient();
-  return useMutation({
-    mutationFn: ({ pluginId, install }: { pluginId: string; install: boolean }) =>
-      api<InstalledPluginView[]>(`/playgrounds/installed/${encodeURIComponent(pluginId)}`, {
-        method: install ? 'POST' : 'DELETE',
-      }),
-    onSuccess: (installed) => {
-      queryClient.setQueryData<LearnSummary>(learnKeys.summary, (old) =>
-        old ? { ...old, installed } : old,
-      );
-    },
-  });
-}
-
 export function useSetGoal() {
   const api = useApi();
   const queryClient = useQueryClient();
@@ -289,31 +275,55 @@ export function needsUpdate(
   return !!mine && compareVersions(v, mine.version) > 0;
 }
 
+/** One plugin being installed or removed, or why that did not work. */
+export interface InstallState {
+  busy: 'install' | 'remove' | null;
+  progress: InstallProgress | null;
+  error: string | null;
+}
+
+const INSTALLS = ['learn', 'installs'] as const;
+type Installs = Record<string, InstallState>;
+
+/** Why an install failed, in the installer's own words (a download, the disk) or the server's. */
+function installError(e: unknown): string {
+  if (e instanceof ApiError) return describeError(e);
+  return e instanceof Error && e.message ? e.message : describeError(e);
+}
+
 /**
  * Install, update and remove: the account's list on the server and, for a
  * Node plugin on the desktop, its files and dependency pack on this computer
- * (with progress). Removing keeps progress.
+ * (with progress). Every Install and Add button in Learn uses this, so none
+ * only marks a plugin as installed. The state is shared between the pages:
+ * a long download goes on, and still shows, after moving to another one.
+ * Removing keeps progress.
  */
 export function usePluginActions() {
   const api = useApi();
   const host = useLearnClient().playgrounds;
   const queryClient = useQueryClient();
-  const [progress, setProgress] = useState<{ pluginId: string; p: InstallProgress } | null>(null);
-  const mutation = useMutation({
-    mutationFn: async ({
-      plugin,
-      install,
-      platform,
-    }: {
-      plugin: RegistryPlugin;
-      install: boolean;
-      platform?: string;
-    }) => {
-      const id = plugin.manifest.id;
-      const node = plugin.manifest.runtime.kind === 'node';
-      if (node && host) {
+  const registry = useRegistry().data;
+  const { data: installs = {} } = useQuery<Installs>({
+    queryKey: INSTALLS,
+    queryFn: () => queryClient.getQueryData<Installs>(INSTALLS) ?? {},
+    initialData: {},
+    staleTime: Infinity,
+    gcTime: Infinity,
+  });
+
+  const act = async (pluginId: string, install: boolean): Promise<void> => {
+    const set = (state: InstallState) =>
+      queryClient.setQueryData<Installs>(INSTALLS, (old) => ({ ...old, [pluginId]: state }));
+    const busy = install ? 'install' : 'remove';
+    if (queryClient.getQueryData<Installs>(INSTALLS)?.[pluginId]?.busy) return;
+    set({ busy, progress: null, error: null });
+    try {
+      const plugin = registry.plugins.find((p) => p.manifest.id === pluginId);
+      if (host && plugin?.manifest.runtime.kind === 'node') {
         if (install) {
-          const build = platform ? plugin.pack?.builds[platform] : undefined;
+          const { platform } = await host.status();
+          const build = plugin.pack?.builds[platform];
           if (plugin.pack && !build)
             throw new Error(
               `${plugin.manifest.title} has no dependency pack for this computer yet.`,
@@ -321,7 +331,7 @@ export function usePluginActions() {
           const files = await filesFor(api, plugin);
           await host.install(
             {
-              pluginId: id,
+              pluginId,
               version: plugin.manifest.version,
               files,
               pack: build
@@ -333,28 +343,32 @@ export function usePluginActions() {
                   }
                 : null,
             },
-            (p) => setProgress({ pluginId: id, p }),
+            (progress) => set({ busy, progress, error: null }),
           );
         } else {
-          await host.remove(id);
+          await host.remove(pluginId);
         }
       }
-      return api<InstalledPluginView[]>(`/playgrounds/installed/${encodeURIComponent(id)}`, {
-        method: install ? 'POST' : 'DELETE',
-      });
-    },
-    onSuccess: (installed) => {
+      const installed = await api<InstalledPluginView[]>(
+        `/playgrounds/installed/${encodeURIComponent(pluginId)}`,
+        { method: install ? 'POST' : 'DELETE' },
+      );
       queryClient.setQueryData<LearnSummary>(learnKeys.summary, (old) =>
         old ? { ...old, installed } : old,
       );
       // A newer version may change the steps' progress (review "updated").
       void queryClient.invalidateQueries({ queryKey: learnKeys.summary });
-    },
-    onSettled: (_r, _e, vars) => {
-      setProgress(null);
-      void queryClient.invalidateQueries({ queryKey: learnKeys.node });
-      void queryClient.invalidateQueries({ queryKey: learnKeys.plugin(vars.plugin.manifest.id) });
-    },
-  });
-  return { ...mutation, progress };
+      set({ busy: null, progress: null, error: null });
+    } catch (e) {
+      set({ busy: null, progress: null, error: installError(e) });
+    }
+    void queryClient.invalidateQueries({ queryKey: learnKeys.node });
+    void queryClient.invalidateQueries({ queryKey: learnKeys.plugin(pluginId) });
+  };
+  return {
+    install: (pluginId: string) => void act(pluginId, true),
+    remove: (pluginId: string) => void act(pluginId, false),
+    state: (pluginId: string): InstallState =>
+      installs[pluginId] ?? { busy: null, progress: null, error: null },
+  };
 }

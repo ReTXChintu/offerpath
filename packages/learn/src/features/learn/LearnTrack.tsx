@@ -16,7 +16,7 @@ import {
   type PrepView,
 } from '../../lib/interview-prep';
 
-import { useInstall } from './data';
+import { InstallButton } from './install-parts';
 import { interviewDay, interviewReadiness, useLearnTrack } from './tracks';
 import { useLearnDark } from './theme';
 
@@ -251,7 +251,6 @@ const itemState = (item: TrackItem) =>
 
 function PluginRow({ item }: { item: TrackPluginItem }) {
   const navigate = useLearnNavigate();
-  const install = useInstall();
   const step = item.nextStepKey?.split('/')[1];
   return (
     <div className={`lp-track-row is-${item.state}`}>
@@ -273,14 +272,9 @@ function PluginRow({ item }: { item: TrackPluginItem }) {
       </div>
       <span className="sr-only">{itemState(item)}</span>
       {!item.installed ? (
-        <Button
-          size="sm"
-          variant="secondary"
-          loading={install.isPending && install.variables?.pluginId === item.pluginId}
-          onClick={() => install.mutate({ pluginId: item.pluginId, install: true })}
-        >
-          Add {item.pluginTitle}
-        </Button>
+        <InstallButton pluginId={item.pluginId} size="sm" variant="secondary">
+          {`Add ${item.pluginTitle}`}
+        </InstallButton>
       ) : (
         <Button
           size="sm"

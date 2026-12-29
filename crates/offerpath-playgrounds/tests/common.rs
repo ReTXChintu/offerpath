@@ -122,3 +122,51 @@ pub fn sha256(bytes: &[u8]) -> String {
     use sha2::Digest;
     offerpath_playgrounds::download::to_hex(&sha2::Sha256::digest(bytes))
 }
+
+/// Serves one file like a bad line: every answer stops after `per_try` bytes.
+/// Returns its URL and the `Range` header of each request it got.
+pub fn flaky(body: Vec<u8>, per_try: usize, ranges: bool) -> (String, Arc<Mutex<Vec<String>>>) {
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let url = format!("http://{}/file.tar.gz", listener.local_addr().unwrap());
+    let seen: Arc<Mutex<Vec<String>>> = Arc::default();
+    let log = seen.clone();
+    std::thread::spawn(move || {
+        for stream in listener.incoming() {
+            let Ok(mut stream) = stream else { continue };
+            let mut buf = [0u8; 4096];
+            let n = stream.read(&mut buf).unwrap_or(0);
+            let req = String::from_utf8_lossy(&buf[..n]).to_lowercase();
+            let range = req
+                .lines()
+                .find_map(|l| l.strip_prefix("range: bytes="))
+                .unwrap_or("")
+                .trim()
+                .to_string();
+            log.lock().unwrap().push(range.clone());
+            let from: usize = if ranges {
+                range.trim_end_matches('-').parse().unwrap_or(0)
+            } else {
+                0
+            };
+            let status = if from > 0 {
+                format!(
+                    "206 Partial Content\r\nContent-Range: bytes {from}-{}/{}",
+                    body.len() - 1,
+                    body.len()
+                )
+            } else {
+                "200 OK".to_string()
+            };
+            let rest = &body[from..];
+            let _ = stream.write_all(
+                format!(
+                    "HTTP/1.1 {status}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+                    rest.len()
+                )
+                .as_bytes(),
+            );
+            let _ = stream.write_all(&rest[..rest.len().min(per_try)]);
+        }
+    });
+    (url, seen)
+}

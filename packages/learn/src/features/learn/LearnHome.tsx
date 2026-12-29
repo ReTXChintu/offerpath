@@ -4,13 +4,14 @@ import type { CataloguePlugin } from '@offerpath/plugins';
 import { describeError } from '../../components/AiOffline';
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
-import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } from './data';
+import { installedIds, progressMap, useCatalogue, useLearnSummary } from './data';
 import { goalPathFor, useLearnGoal } from './goal';
 import { continueTarget, pluginCounts, stepMinutes } from './outline';
 import { Bar, GoalRing, RunsBadge } from './parts';
 import { useLearnDark } from './theme';
 import { interviewDay, useLearnTracks } from './tracks';
 import { showCard, useReviewQueue } from '../review/data';
+import { InstallButton } from './install-parts';
 import { prose } from './LessonAi';
 
 /**
@@ -163,7 +164,6 @@ export function LearnHome() {
  */
 function TrackCard() {
   const { tracks } = useLearnTracks();
-  const install = useInstall();
   const track = tracks[0];
   if (!track || track.total === 0) return <InterviewCard />;
   const items = [
@@ -200,13 +200,9 @@ function TrackCard() {
           {i.state === 'done' ? (
             <span style={{ color: 'var(--success)' }}>done</span>
           ) : i.kind === 'plugin' && !i.installed ? (
-            <Button
-              size="xs"
-              variant="ghost"
-              onClick={() => install.mutate({ pluginId: i.pluginId, install: true })}
-            >
-              Add {i.pluginTitle}
-            </Button>
+            <InstallButton pluginId={i.pluginId} size="xs" variant="ghost">
+              {`Add ${i.pluginTitle}`}
+            </InstallButton>
           ) : (
             <span className="lp-faint">
               {i.kind === 'prep'
@@ -288,7 +284,7 @@ function ExplainGap() {
           Explain it back
         </h2>
         <p className="t-small lp-muted" style={{ margin: 0 }}>
-          Last one: “{prose(card.card.prompt)}”{' '}
+          Last one: “{card.card.prompt.replace(/```[\s\S]*?(```|$)/g, '…')}”{' '}
           {card.card.sourceLabel.replace(/^From explain it back · /, 'You scored ')}
           {card.card.note ? `. ${prose(card.card.note)}` : '.'}
         </p>
@@ -332,7 +328,6 @@ function InterviewCard() {
   const goal = useLearnGoal();
   const summary = useLearnSummary();
   const all = useCatalogue();
-  const install = useInstall();
   if (goal.kind === 'none') {
     return (
       <article className="lp-card">
@@ -383,13 +378,9 @@ function InterviewCard() {
                 {i.state === 'started' ? `step ${i.done + 1} of ${i.total}` : 'not started'}
               </span>
             ) : (
-              <Button
-                size="xs"
-                variant="ghost"
-                onClick={() => install.mutate({ pluginId: i.pluginId, install: true })}
-              >
-                Install {i.pluginTitle}
-              </Button>
+              <InstallButton pluginId={i.pluginId} size="xs" variant="ghost">
+                {`Install ${i.pluginTitle}`}
+              </InstallButton>
             )}
           </div>
         ))

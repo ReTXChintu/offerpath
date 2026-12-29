@@ -618,6 +618,74 @@ describe('Node plugins (REST, Testing, ORM)', () => {
     expect(request).toHaveBeenCalledWith('/playgrounds/installed/rest', { method: 'POST' });
   });
 
+  /** A desktop whose installs do what `install` says; `local` is what is on it. */
+  const desktop = (install: () => Promise<void>) => {
+    const local: string[] = [];
+    let installed: { pluginId: string; version: string; installedAt: string }[] | null = null;
+    const request: RequestMock = vi.fn(async (path: string, options?: { method?: string }) => {
+      if (path.startsWith('/playgrounds/summary')) return summary({ installed });
+      if (path === '/playgrounds/installed/rest' && options?.method === 'POST') {
+        installed = [{ pluginId: 'rest', version: '1.0.0', installedAt: '2026-12-29T00:00:00Z' }];
+        return installed;
+      }
+      throw new Error(`unrouted ${path}`);
+    });
+    const host = {
+      status: vi.fn(async () => ({
+        platform: 'win32-x64',
+        supported: true,
+        nodeInstalled: true,
+        nodeVersion: '22.24.0',
+        nodeDownloadSize: 1,
+        running: null,
+        plugins: local.map((pluginId) => ({ pluginId, version: '1.0.0' })),
+      })),
+      install: vi.fn(async (input: { pluginId: string }) => {
+        await install();
+        local.push(input.pluginId);
+      }),
+      remove: vi.fn(),
+      run: vi.fn(),
+      stopHelper: vi.fn(),
+    };
+    return { request, host };
+  };
+
+  it("a plugin's own page downloads its packages too, and does not only mark it installed", async () => {
+    const { request, host } = desktop(async () => undefined);
+    renderLearn(<LearnPluginPage pluginId="rest" />, {
+      request,
+      surface: 'desktop',
+      playgrounds: host as never,
+    });
+    fireEvent.click(await screen.findByRole('button', { name: 'Install REST APIs with Express' }));
+    await screen.findByRole('button', { name: /^Start:/ });
+    expect(host.install).toHaveBeenCalledTimes(1);
+    expect(request).toHaveBeenCalledWith('/playgrounds/installed/rest', { method: 'POST' });
+    await waitFor(() =>
+      expect(screen.queryByRole('button', { name: 'Install on this computer' })).toBeNull(),
+    );
+  });
+
+  it('a failed install says why, is not marked installed, and can be tried again', async () => {
+    let online = false;
+    const why = 'Download failed: the connection to nodejs.org keeps dropping.';
+    const { request, host } = desktop(async () => {
+      if (!online) throw new Error(why);
+    });
+    renderLearn(<LearnPluginsPage />, { request, surface: 'desktop', playgrounds: host as never });
+    const rest = await screen.findByRole('article', { name: 'REST APIs with Express' });
+    const button = () =>
+      within(rest).getByRole('button', { name: 'Install REST APIs with Express' });
+    fireEvent.click(button());
+    expect(await within(rest).findByRole('alert')).toHaveTextContent(why);
+    expect(request).not.toHaveBeenCalledWith('/playgrounds/installed/rest', { method: 'POST' });
+    online = true;
+    fireEvent.click(button());
+    expect(await within(rest).findByText('✓ Installed')).toBeInTheDocument();
+    expect(within(rest).queryByRole('alert')).toBeNull();
+  });
+
   it('on the web, a Node step can be read but says to open the desktop app to run code', async () => {
     const restFiles = (await loadBuiltInFiles('rest'))!;
     const rest = loadPlugin(restFiles);

@@ -2,7 +2,8 @@ import { Button, EmptyState } from '@offerpath/ui';
 
 import { LearnLink, learnPaths, useLearnNavigate } from '../../context';
 
-import { installedIds, progressMap, useCatalogue, useInstall, useLearnSummary } from './data';
+import { installedIds, progressMap, useCatalogue, useLearnSummary, useNodeStatus } from './data';
+import { InstallButton } from './install-parts';
 import { isPassed, lessonState, nextStep, pluginCounts } from './outline';
 import { Bar, RunsBadge } from './parts';
 import { useLearnDark } from './theme';
@@ -13,7 +14,7 @@ export function LearnPluginPage({ pluginId }: { pluginId: string }) {
   useLearnDark();
   const navigate = useLearnNavigate();
   const summary = useLearnSummary();
-  const install = useInstall();
+  const local = useNodeStatus().data;
   const plugin = useCatalogue().find((p) => p.manifest.id === pluginId);
   if (!plugin) {
     return (
@@ -34,6 +35,12 @@ export function LearnPluginPage({ pluginId }: { pluginId: string }) {
   const next = nextStep(plugin, progress);
   const installed = installedIds(summary.data).has(pluginId);
   const { manifest } = plugin;
+  // On the account (from the web, or another computer) but its packages are not here.
+  const missingHere =
+    installed &&
+    manifest.runtime.kind === 'node' &&
+    !!local &&
+    !local.plugins.some((p) => p.pluginId === pluginId);
 
   return (
     <div className="lp-page">
@@ -59,17 +66,14 @@ export function LearnPluginPage({ pluginId }: { pluginId: string }) {
           </strong>
           <Bar percent={counts.percent} done={counts.done === counts.total} />
           {!installed && (
-            <Button
-              variant="primary"
-              loading={install.isPending}
-              onClick={() => install.mutate({ pluginId, install: true })}
-            >
-              Install {manifest.title}
-            </Button>
+            <InstallButton pluginId={pluginId}>{`Install ${manifest.title}`}</InstallButton>
+          )}
+          {missingHere && (
+            <InstallButton pluginId={pluginId}>Install on this computer</InstallButton>
           )}
           {installed && next && (
             <Button
-              variant="primary"
+              variant={missingHere ? 'secondary' : 'primary'}
               onClick={() =>
                 navigate(learnPaths.learnLesson(pluginId, next.lesson.id, next.step.id))
               }

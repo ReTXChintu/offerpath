@@ -1,9 +1,8 @@
-import type { InstallProgress, NodeHelperStatus, RegistryPlugin } from '@offerpath/playgrounds';
+import type { NodeHelperStatus, RegistryPlugin } from '@offerpath/playgrounds';
 import type { CataloguePlugin } from '@offerpath/plugins';
-import { Alert, Button } from '@offerpath/ui';
+import { Button } from '@offerpath/ui';
 import { useState } from 'react';
 
-import { describeError } from '../../components/AiOffline';
 import { LearnLink, learnPaths, useLearnNavigate, useSurface } from '../../context';
 
 import {
@@ -16,6 +15,7 @@ import {
   usePluginActions,
   useRegistry,
 } from './data';
+import { InstallNote, megabytes } from './install-parts';
 import { RunsBadge } from './parts';
 import { useLearnDark } from './theme';
 import { useHelps } from './tracks';
@@ -32,12 +32,6 @@ const FILTERS: { value: Filter; label: string }[] = [
 const WEB_PLATFORM = 'win32-x64';
 
 const stepCount = (p: CataloguePlugin) => p.lessons.reduce((n, l) => n + l.steps.length, 0);
-
-/** Bytes as "6.9 MB". */
-export function megabytes(bytes: number): string {
-  const mb = bytes / 1_000_000;
-  return `${mb >= 10 ? Math.round(mb) : mb.toFixed(1)} MB`;
-}
 
 /** Where a plugin's code runs, in plain words. */
 export function whereItRuns(p: { manifest: CataloguePlugin['manifest'] }): string {
@@ -70,22 +64,6 @@ export function packSizes(plugin: RegistryPlugin, platform: string): string | nu
   const build = plugin.pack?.builds[platform];
   if (!build) return null;
   return `Download ${megabytes(build.size)} · ${megabytes(build.installedSize)} on disk`;
-}
-
-function progressText(p: InstallProgress): string {
-  const of = p.total ? ` ${megabytes(p.done)} of ${megabytes(p.total)}` : '';
-  switch (p.stage) {
-    case 'node':
-      return `Getting Node for the desktop helper…${of}`;
-    case 'download':
-      return `Downloading the plugin's packages…${of}`;
-    case 'unpack':
-      return 'Unpacking…';
-    case 'files':
-      return 'Installing the lessons…';
-    default:
-      return 'Done';
-  }
 }
 
 /**
@@ -123,9 +101,6 @@ export function LearnPluginsPage() {
         : true,
   );
   const sel = all.find((p) => p.manifest.id === selected) ?? all[0];
-  const busy = (id: string) => actions.isPending && actions.variables?.plugin.manifest.id === id;
-  const act = (plugin: RegistryPlugin, install: boolean) =>
-    actions.mutate({ plugin, install, platform: local?.platform });
 
   // The upcoming interviews whose Learn tracks use one of the plugin's lessons.
   const forInterviews = (pluginId: string) => [
@@ -162,12 +137,6 @@ export function LearnPluginsPage() {
         </div>
       </header>
 
-      {actions.error ? (
-        <Alert status="error" title="That didn't work">
-          {describeError(actions.error)}
-        </Alert>
-      ) : null}
-
       <div className="row g5 wrap items-start">
         <div className="lp-grid-sm" style={{ flex: '999 1 560px', minWidth: 0 }}>
           {shown.map((p) => {
@@ -186,7 +155,8 @@ export function LearnPluginsPage() {
                 summary.data?.installed?.find((i) => i.pluginId === id),
                 isNode ? local : null,
               );
-            const progress = actions.progress?.pluginId === id ? actions.progress.p : null;
+            const state = actions.state(id);
+            const installing = state.busy === 'install';
             return (
               <article
                 key={id}
@@ -225,11 +195,7 @@ export function LearnPluginsPage() {
                     Runs code in the desktop app. Here you can read its lessons.
                   </div>
                 )}
-                {progress && (
-                  <div className="t-caption" role="status">
-                    {progressText(progress)}
-                  </div>
-                )}
+                <InstallNote state={state} />
                 {unpublished && (
                   <div className="t-caption lp-muted">
                     Its packages aren&apos;t on the server yet.
@@ -241,12 +207,13 @@ export function LearnPluginsPage() {
                       <span className="t-small text-success" style={{ fontWeight: 600 }}>
                         ✓ Installed
                       </span>
-                      {isNode && desktop && !here && !busy(id) && (
+                      {isNode && desktop && !here && (
                         <Button
                           size="sm"
                           variant="primary"
+                          loading={installing}
                           disabled={unpublished}
-                          onClick={() => act(p, true)}
+                          onClick={() => actions.install(id)}
                           aria-label={`Install ${p.manifest.title} on this computer`}
                         >
                           Install on this computer
@@ -256,9 +223,9 @@ export function LearnPluginsPage() {
                         <Button
                           size="sm"
                           variant="primary"
-                          loading={busy(id)}
+                          loading={installing}
                           disabled={unpublished}
-                          onClick={() => act(p, true)}
+                          onClick={() => actions.install(id)}
                           aria-label={`Update ${p.manifest.title}`}
                         >
                           Update to {p.manifest.version}
@@ -277,8 +244,9 @@ export function LearnPluginsPage() {
                         <Button
                           size="sm"
                           variant="ghost"
-                          loading={busy(id) && !update}
-                          onClick={() => act(p, false)}
+                          loading={state.busy === 'remove'}
+                          disabled={installing}
+                          onClick={() => actions.remove(id)}
                           aria-label={`Remove ${p.manifest.title}`}
                         >
                           Remove
@@ -289,9 +257,9 @@ export function LearnPluginsPage() {
                     <Button
                       size="sm"
                       variant="primary"
-                      loading={busy(id)}
+                      loading={installing}
                       disabled={unpublished}
-                      onClick={() => act(p, true)}
+                      onClick={() => actions.install(id)}
                       aria-label={`Install ${p.manifest.title}`}
                     >
                       Install
