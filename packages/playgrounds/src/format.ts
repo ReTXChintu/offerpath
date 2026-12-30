@@ -30,7 +30,14 @@ const id = z
   .regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits and dashes.')
   .max(60);
 
-export const runtimeKindSchema = z.enum(['none', 'wasm-sql', 'wasm-js', 'node', 'remote-emulator']);
+export const runtimeKindSchema = z.enum([
+  'none',
+  'wasm-sql',
+  'wasm-js',
+  'dom',
+  'node',
+  'remote-emulator',
+]);
 export type RuntimeKind = z.infer<typeof runtimeKindSchema>;
 
 export const manifestSchema = z.object({

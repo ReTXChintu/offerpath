@@ -106,6 +106,11 @@ export class WorkerRpc {
     });
   }
 
+  /** Sends a message that is not a request (an answer to one of the worker's own events). */
+  post(message: Record<string, unknown>) {
+    this.worker?.postMessage(message);
+  }
+
   async call<T>(message: Record<string, unknown>, timeoutMs: number): Promise<T> {
     await this.ensure();
     return this.sendRaw<T>(message, timeoutMs);

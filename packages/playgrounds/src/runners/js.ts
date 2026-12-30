@@ -4,17 +4,18 @@ import type { JsStep } from '../js/engine';
 import { latestOnly, stoppedRun, type PluginRunner, type RunnerOptions } from './types';
 import { TimeoutError, WorkerRpc } from './worker-rpc';
 
-const defaultWorker = () =>
+export const defaultJsWorker = () =>
   new Worker(new URL('./js.worker.js', import.meta.url), { type: 'module', name: 'playground-js' });
 
 export const JS_TOO_SLOW =
   'Stopped: your code ran for too long. Is there an endless loop, or a promise that never resolves?';
 
-const toJsStep = (step: Step): JsStep => ({
+export const toJsStep = (step: Step): JsStep => ({
   id: step.id,
   key: step.key,
   title: step.title,
   check: step.check ?? { type: 'lib' },
+  lang: step.lang,
   starter: step.starter,
   solution: step.solution,
   checks: step.checks,
@@ -32,7 +33,7 @@ export function createJsRunner(plugin: Plugin, options: RunnerOptions = {}): Plu
       : undefined,
   };
   const rpc = new WorkerRpc({
-    create: options.createWorker ?? defaultWorker,
+    create: options.createWorker ?? defaultJsWorker,
     init: async (r) => {
       options.onStatus?.({ state: 'starting', message: 'Starting the code runner…' });
       await r.sendRaw({ op: 'init', code, timeoutMs }, 30_000);
