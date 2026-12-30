@@ -172,6 +172,21 @@ describe.skipIf(!run)('the page reader in Chromium', () => {
       });
     });
 
+    it("gives viewport units the frame's real size on the very first question", async () => {
+      // A new frame is sized by the app's next layout; a computed style alone does not wait for it.
+      for (const width of [320, 400, 900, 1281, 1700, 2400]) {
+        await open(
+          page(
+            '<p class="fluid">x</p>',
+            '<style>.fluid { font-size: clamp(1.5rem, 1rem + 2.5vw, 3rem); }</style>',
+          ),
+        );
+        const expected = Math.min(48, Math.max(24, 16 + width * 0.025));
+        const got = parseFloat(await call<string>('style', '.fluid', 'font-size', { width }));
+        expect(got, `at ${width} px`).toBeCloseTo(expected, 1);
+      }
+    });
+
     it('describes elements, and says null for one that is not there', async () => {
       await open(HTML, CSS);
       const card = await call<ElementInfo>('el', '.card');

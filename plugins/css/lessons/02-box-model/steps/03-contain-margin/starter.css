@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.top {
+  padding: 16px 20px;
+  background: #7896f8;
+  color: #07102b;
+  font-weight: 700;
+}
+
+/* The card should touch the bar above it. */
+.card {
+  background: #1d2434;
+}
+
+/* 32px of space above the heading, inside the card. */
+.card h2 {
+  margin: 32px 20px 8px;
+}
+
+.card p {
+  margin: 0 20px;
+  padding-bottom: 24px;
+  color: #a9b2c3;
+}

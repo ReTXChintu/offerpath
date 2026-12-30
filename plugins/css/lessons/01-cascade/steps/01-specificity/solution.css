@@ -1,0 +1,23 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+#menu {
+  display: flex;
+  gap: 20px;
+}
+
+#menu a {
+  color: #a9b2c3;
+  text-decoration: none;
+}
+
+/* 1,1,0 beats 1,0,1. */
+#menu .active {
+  color: #7896f8;
+  text-decoration: underline;
+}

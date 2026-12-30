@@ -1,0 +1,36 @@
+@layer base, components, utilities;
+
+@layer base {
+  body {
+    margin: 0;
+    padding: 24px;
+    font-family: system-ui, sans-serif;
+    background: #0f131b;
+    color: #e6e9ef;
+  }
+}
+
+@layer components {
+  .card {
+    padding: 16px;
+    border: 1px solid #2a3242;
+    border-radius: 12px;
+    background: #171c27;
+  }
+
+  .card .note {
+    color: #a9b2c3;
+  }
+
+  .card.is-open .panel {
+    display: block;
+    padding: 12px;
+    border: 1px dashed #364055;
+  }
+}
+
+@layer utilities {
+  .hidden {
+    display: none;
+  }
+}

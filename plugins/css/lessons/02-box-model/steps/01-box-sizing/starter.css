@@ -1,0 +1,29 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+}
+
+/* Two columns of 50%: they should sit side by side. */
+.col {
+  width: 50%;
+  padding: 20px;
+  border: 2px solid #2a3242;
+  background: #171c27;
+}
+
+.col h2 {
+  margin: 0 0 8px;
+}
+
+.col p {
+  margin: 0;
+  color: #a9b2c3;
+}

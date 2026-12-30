@@ -142,6 +142,16 @@ const rootOf = (doc: Document): HTMLElement =>
     doc,
   ) as HTMLElement;
 
+/** Waits until a new frame's viewport has the width it was given. */
+async function settle(frame: HTMLIFrameElement, win: Window, width: number): Promise<void> {
+  for (let i = 0; i < 40; i++) {
+    // Reading a box makes the app lay out, which sizes the frame.
+    frame.getBoundingClientRect();
+    if (win.innerWidth === width) return;
+    await new Promise((r) => setTimeout(r, 10));
+  }
+}
+
 function boxOf(el: Element): Box {
   const r = Element.prototype.getBoundingClientRect.call(el);
   return {
@@ -259,7 +269,9 @@ export class PageReader implements PageHost {
           )) {
             added.remove();
           }
-          resolve({ frame, doc, win });
+          // A new frame gets its viewport's size with the app's next layout. Until
+          // then viewport units (vw, vh) and media queries would answer for no size.
+          void settle(frame, win, width).then(() => resolve({ frame, doc, win }));
         },
         { once: true },
       );
@@ -538,6 +550,10 @@ export class PageReader implements PageHost {
     const options = isOptions(last) ? last : undefined;
     const view = await this.view(options);
     const { win } = view;
+    // Lay out the app and the page first: computed styles alone don't, and a
+    // style in viewport units needs the frame's real size.
+    view.frame.getBoundingClientRect();
+    rootOf(view.doc).getBoundingClientRect();
     const doc = this.root(view, options);
     const selector = args[0];
     const first = () => queryAll(doc, String(selector))[0] ?? null;
