@@ -108,7 +108,7 @@ The phone's **Study** tab (the redesign, 2026-12-28; `apps/mobile/lib/learn/stud
 - **Offline**: Learn's day and every installed plugin's content are kept on the phone (`shared_preferences`), like interview preps; step events wait in an outbox (at most 500) and are sent, oldest first, on the next call.
 - **Read in depth** on a prep lesson opens the plugin lesson when the API answers with one.
 
-Learn is **dark by default** (user decision, 2026-12-24): while a Learn page is open it shows dark unless you chose Light in Settings → Appearance. The rest of the app keeps its own theme for now. The editor is CodeMirror 6 with One Dark.
+Learn is **dark by default** (user decision, 2026-12-24): while a Learn page is open it shows dark unless you chose Light in Settings → Appearance. The rest of the app keeps its own theme for now. The editor is CodeMirror 6 with One Dark; it highlights SQL, GraphQL, JavaScript and TypeScript, and C and C++ with a small highlighter of its own (`cParser` in `features/learn/CodeEditor.tsx`, which also indents by the open braces).
 
 ### One step
 
@@ -211,7 +211,7 @@ The `c` and `cpp` plugins (2026-12-31) need a compiler, and the learner must not
 | No install by the user | yes | yes: one program in the pack, no installer, nothing on PATH |
 | C check, warm | 0.65 to 0.85 s to compile inside one long-lived process (it would have to be a helper service that keeps about 200 MB) | 0.2 to 0.7 s to compile and link, **1.2 to 1.8 s** for the whole check through the helper |
 | C++ check with `<vector>`, `<string>`, `<iostream>` | **15 to 25 s** | 5 s without, **1.4 to 1.6 s** with precompiled standard headers for the whole check (2 to 3 s for the template-heavy LRU project) |
-| First check after install | 4 s (loading the compiler) | C: 2.3 s. C++: about 19 s once, to precompile the headers; it happens in the plugin's service, outside a run's time limit |
+| First check after install | 4 s (loading the compiler) | C: 2.3 s. C++: 4 to 19 s once (the higher number with the laptop busy), to precompile the headers; it happens in the plugin's service, outside a run's time limit |
 | C++ exceptions | its sysroot has none (`throw` does not link) | Zig's own libc++ for WASI has none either, but Zig ships the sources: the pack builds libc++, libc++abi and libunwind **with** WebAssembly exceptions |
 | Size | 104 MB unpacked (not packed here) | 63 MB download, 209 MB on disk (C); 64 MB, 218 MB (C++) |
 | Memory | about 200 MB resident while Learn is open | a clang process for the length of a compile |
@@ -481,5 +481,6 @@ The server keeps what the user installed, progress per step, review items and st
 - `pnpm plugins:verify`: every built-in plugin and every review variant, in CI (the Node plugins after building their packs on the runner).
 - The Node helper: `packages/playgrounds/src/__tests__/node-helper.test.ts` (a run, the clean environment, a run past its time limit, the memory cap, a harness that does not load, shared services, files outside the root, a stop with a run in flight) and `crates/offerpath-playgrounds/tests/` (Rust: start, a run, the time limit, a helper that doesn't answer killed by the backstop, the V8 cap, the Job Object's native memory cap, a clean stop; install, a damaged pack refused with the old one kept, update, the same pack not downloaded again, remove, paths outside the plugin refused).
 - The C and C++ runner: `plugins/c/deps/harness.test.mjs` (`node --test`, through the real helper and pack: the buffer split into files with the buffer's line numbers, clang's and the linker's messages, includes that reach outside the step refused; a pass, expected and got, a compile error at the learner's line, a missing function, warnings; a leak with its line, memory a global still points to, a double free, a free of a stack pointer, an overflow at the copy and at the free, a write after free; undefined behaviour with its line; an endless loop stopped with the checks after it still run; a crash in one check; printed output; the sandbox (no files, no environment); the 128 MB cap; several files in one buffer; rules) and `plugins/cpp/deps/harness.test.mjs` (the harness copy matches the C plugin's; `EXPECT_EQ` on strings and vectors; exceptions caught, thrown by the library and escaping; libc++ stopping a bad index, `*end()` and a bad comparator; `new[]` with `delete`, a leaked `new`, a `shared_ptr` cycle; freed memory read as 0xDD; a compile error at the learner's line; `COMPILES`).
+- `packages/learn` `code-editor.test.ts`: the C and C++ highlighter (a preprocessor line and its header name, types, keywords, calls, comments across lines, indentation by open braces).
 - The registry: `registry.test.ts` (versions, `planUpdate`, the node runner) and `playgrounds.service.spec.ts` (defaults, an update keeping progress).
 - `packages/learn`: the library with Node plugins (badges, sizes, install on the desktop with the pack) and a Node step on the web.

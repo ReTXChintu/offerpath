@@ -1,0 +1,77 @@
+import { StringStream } from '@codemirror/language';
+import { describe, expect, it } from 'vitest';
+
+import { cParser, type CState } from './CodeEditor';
+
+/** The lines' tokens as `[text, style]`, without spaces. */
+function tokens(code: string): [string, string | null][] {
+  const state: CState = cParser.startState!(2);
+  const out: [string, string | null][] = [];
+  for (const line of code.split('\n')) {
+    const stream = new StringStream(line, 2, 2);
+    while (!stream.eol()) {
+      stream.start = stream.pos;
+      const style = cParser.token(stream, state);
+      const text = stream.current();
+      if (text.trim()) out.push([text, style]);
+    }
+  }
+  return out;
+}
+
+describe('the C and C++ highlighter', () => {
+  it('colours a preprocessor line, a header name, types, keywords and calls', () => {
+    expect(tokens('#include <stdio.h>\nint main(void) { return puts("hi"); }')).toEqual([
+      ['#include', 'meta'],
+      ['<stdio.h>', 'string'],
+      ['int', 'typeName'],
+      ['main', 'variableName.function'],
+      ['(', 'punctuation'],
+      ['void', 'typeName'],
+      [')', 'punctuation'],
+      ['{', 'punctuation'],
+      ['return', 'keyword'],
+      ['puts', 'variableName.function'],
+      ['(', 'punctuation'],
+      ['"hi"', 'string'],
+      [')', 'punctuation'],
+      [';', 'punctuation'],
+      ['}', 'punctuation'],
+    ]);
+  });
+
+  it('keeps a block comment open across lines, and a // comment to the end of its line', () => {
+    expect(tokens('/* one\n   two */ x = 0x1F; // done')).toEqual([
+      ['/* one', 'comment'],
+      ['   two */', 'comment'],
+      ['x', 'variableName'],
+      ['=', 'operator'],
+      ['0x1F', 'number'],
+      [';', 'punctuation'],
+      ['// done', 'comment'],
+    ]);
+  });
+
+  it('knows C++ keywords and class names, and that < is an operator outside #include', () => {
+    const got = tokens('template <typename T> class Stack { std::vector<T> items_; };');
+    expect(got.filter(([, style]) => style === 'keyword').map(([text]) => text)).toEqual([
+      'template',
+      'typename',
+      'class',
+    ]);
+    expect(got).toContainEqual(['Stack', 'typeName']);
+    expect(got).toContainEqual(['<', 'operator']);
+  });
+
+  it('indents by the braces that are open', () => {
+    const state: CState = cParser.startState!(2);
+    const stream = new StringStream('void f() { if (x) {', 2, 2);
+    while (!stream.eol()) {
+      stream.start = stream.pos;
+      cParser.token(stream, state);
+    }
+    const context = { unit: 2 } as Parameters<NonNullable<typeof cParser.indent>>[2];
+    expect(cParser.indent!(state, '', context)).toBe(4);
+    expect(cParser.indent!(state, '}', context)).toBe(2);
+  });
+});
