@@ -1,0 +1,17 @@
+[
+  {
+    "pattern": "std::count_if\\s*\\(",
+    "label": "count_passing uses std::count_if",
+    "message": "Write count_passing with std::count_if and a lambda that captures the pass mark."
+  },
+  {
+    "pattern": "std::transform\\s*\\(",
+    "label": "names_of uses std::transform",
+    "message": "Write names_of with std::transform, writing through std::back_inserter(names)."
+  },
+  {
+    "pattern": "std::accumulate\\s*\\(",
+    "label": "average_score uses std::accumulate",
+    "message": "Write average_score with std::accumulate, starting from 0.0."
+  }
+]
