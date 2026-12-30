@@ -1,0 +1,20 @@
+[
+  {
+    "pattern": "~\\s*Document\\s*\\(",
+    "absent": true,
+    "label": "Document has no hand-written destructor",
+    "message": "Remove ~Document(). With a std::string and a std::vector as members there is nothing left for it to do."
+  },
+  {
+    "pattern": "operator\\s*=|Document\\s*\\(\\s*const\\s+Document\\s*&",
+    "absent": true,
+    "label": "Document has no hand-written copy functions",
+    "message": "Remove the copy constructor and operator=. The compiler's versions copy a std::string and a std::vector correctly."
+  },
+  {
+    "pattern": "\\bnew\\b|\\bdelete\\b",
+    "absent": true,
+    "label": "No new and no delete",
+    "message": "Store the title in a std::string and the pages in a std::vector<int>: then nothing in the class needs new or delete."
+  }
+]

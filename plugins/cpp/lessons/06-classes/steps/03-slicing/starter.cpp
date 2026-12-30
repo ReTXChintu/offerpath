@@ -1,0 +1,45 @@
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+struct Animal {
+  explicit Animal(std::string name) : name(std::move(name)) {}
+  virtual ~Animal() = default;
+  virtual std::string sound() const { return "..."; }
+  std::string name;
+};
+
+struct Dog : Animal {
+  using Animal::Animal;
+  std::string sound() const override { return "Woof"; }
+};
+
+struct Cat : Animal {
+  using Animal::Animal;
+  std::string sound() const override { return "Meow"; }
+};
+
+// "Rex says Woof"
+std::string describe(Animal animal) {
+  return animal.name + " says " + animal.sound();
+}
+
+// A dog called Rex, a cat called Tom and a dog called Fido.
+std::vector<Animal> make_zoo() {
+  std::vector<Animal> zoo;
+  zoo.push_back(Dog("Rex"));
+  zoo.push_back(Cat("Tom"));
+  zoo.push_back(Dog("Fido"));
+  return zoo;
+}
+
+// "Rex says Woof, Tom says Meow, Fido says Woof"
+std::string chorus(const std::vector<Animal>& zoo) {
+  std::string all;
+  for (const auto& animal : zoo) {
+    if (!all.empty()) all += ", ";
+    all += describe(animal);
+  }
+  return all;
+}

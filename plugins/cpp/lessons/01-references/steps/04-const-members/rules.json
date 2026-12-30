@@ -1,0 +1,8 @@
+[
+  {
+    "pattern": "const_cast",
+    "absent": true,
+    "label": "No const_cast",
+    "message": "Remove the const_cast from warmest_target. With const getters it can call them on a const Thermostat directly."
+  }
+]

@@ -25,7 +25,7 @@
  *       EXPECT_STR  EXPECT_DBL  EXPECT_PTR  EXPECT_NULL  EXPECT_NOT_NULL
  *       EXPECT_MEM(got, want, bytes)  EXPECT_ALL_FREED()  FAIL("...")
  * C++:  all of those, and EXPECT_EQ(got, want)  EXPECT_THROWS(expr, Type)
- *       EXPECT_NO_THROW(expr)
+ *       EXPECT_NO_THROW(expr)  COMPILES(Type, expression using `it`)
  *
  * About the heap: lab_live_blocks(), lab_live_bytes(), lab_alloc_count(),
  * lab_free_count(), lab_realloc_count(), lab_block_size(p), lab_is_live(p).
@@ -353,6 +353,12 @@ std::string show(const T &value) {
   }
 }
 
+/** For COMPILES: whether the lambda can be called with a T (its return type only exists when the expression is valid). */
+template <class T, class F>
+constexpr bool compiles_with(F &&) {
+  return std::is_invocable_v<F, T>;
+}
+
 template <class A, class B>
 bool equal(const A &got, const B &want, const char *expr, const char *msg) {
   if (got == want) return true;
@@ -369,6 +375,13 @@ bool equal(const A &got, const B &want, const char *expr, const char *msg) {
     lab_register(label, LAB_JOIN(lab_check_, __LINE__), __LINE__);                               \
   }                                                                                              \
   static void LAB_JOIN(lab_body_, __LINE__)()
+
+/*
+ * Whether an expression compiles, as a bool: `it` is a value of type T.
+ *   EXPECT(COMPILES(const Account&, it.balance()), "balance() must be const.");
+ *   EXPECT(!COMPILES(const Account&, it.deposit(1)), "deposit() must not be const.");
+ */
+#define COMPILES(T, ...) (lab::compiles_with<T>([](auto &&it) -> decltype((void)(__VA_ARGS__)) {}))
 
 #define EXPECT_EQ(got, want, ...) LAB_EXPECT_(lab::equal((got), (want), #got, "" __VA_ARGS__))
 

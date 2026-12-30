@@ -18,9 +18,9 @@
  *      - free() of a pointer that was freed before, that points into the
  *        middle of a block, or that never came from malloc is reported;
  *      - realloc always moves the block, so a pointer kept from before stops working;
- *      - when a check ends, blocks nothing points to any more are leaks (the
+ *      - when a check ends, blocks that can't be reached any more are leaks (the
  *        way LeakSanitizer decides: globals, the stack and reachable blocks
- *        are scanned for pointers).
+ *        are scanned for pointers; a cycle of shared_ptrs nobody holds is one).
  *    The common string functions (strlen, strcpy, memcpy, ...) are wrapped at
  *    link time: a NULL argument, a write past the end of a heap block or a
  *    read of freed memory is reported at once, with the function's name.
@@ -751,14 +751,14 @@ static void lab_end_of_check(void) {
   const char *undo = first->kind == LAB_BY_MALLOC ? "freed" : "deleted";
   if (leaked == 1)
     snprintf(text, sizeof text,
-             "Memory leak: %u byte%s allocated%s%s with %s were never %s, and nothing points to "
-             "them any more.",
+             "Memory leak: %u byte%s allocated%s%s with %s were never %s, and no pointer the "
+             "program still holds leads to them.",
              first->size, first->size == 1 ? "" : "s", where[0] ? " at " : "", where,
              lab_made_by(first), undo);
   else
     snprintf(text, sizeof text,
-             "Memory leak: %u blocks (%u bytes) were never %s and nothing points to them any "
-             "more. The first has %u byte%s%s%s.",
+             "Memory leak: %u blocks (%u bytes) were never %s, and no pointer the program still "
+             "holds leads to them. The first has %u byte%s%s%s.",
              leaked, leaked_bytes, undo, first->size, first->size == 1 ? "" : "s",
              where[0] ? ", allocated at " : "", where);
   lab_report(LAB_LEAK, (int)first->id, NULL, NULL, text);
