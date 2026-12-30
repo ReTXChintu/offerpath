@@ -19,6 +19,9 @@ pub struct Envelope {
     pub payload: Value,
 }
 
+/// The hub's limit is 8 MB (`maxPayload` in the API's `hub.service.ts`).
+pub const MAX_MESSAGE_BYTES: usize = 7_500_000;
+
 impl Envelope {
     pub fn response_ok(id: Value, data: Value) -> Self {
         Self {
@@ -36,6 +39,25 @@ impl Envelope {
             kind: "response".into(),
             payload: serde_json::json!({ "ok": false, "error": { "code": error.code, "message": error.message } }),
         }
+    }
+
+    /// The message as sent. A reply over `max` bytes becomes an error reply:
+    /// the hub closes the whole connection on a message over its limit.
+    pub fn to_text(&self, max: usize) -> serde_json::Result<String> {
+        let text = serde_json::to_string(self)?;
+        if text.len() <= max {
+            return Ok(text);
+        }
+        tracing::warn!(bytes = text.len(), "a reply was too large to send");
+        serde_json::to_string(&Self::response_err(
+            self.id.clone(),
+            &UserFacingError {
+                code: "TOO_LARGE".into(),
+                message: "That is too much to send at once. Open it on your computer.".into(),
+                details: None,
+                recoverable: true,
+            },
+        ))
     }
 
     pub fn push(kind: &str, payload: Value) -> Self {
@@ -132,6 +154,16 @@ mod tests {
         let s = serde_json::to_string(&resp).unwrap();
         assert!(s.contains("\"id\":\"req-1\""));
         assert!(s.contains("\"ok\":true"));
+    }
+
+    #[test]
+    fn a_reply_over_the_limit_is_sent_as_an_error_with_its_id() {
+        let reply = Envelope::response_ok(Value::String("r1".into()), "x".repeat(500).into());
+        assert!(reply.to_text(1_000).unwrap().contains("xxx"));
+        let sent = reply.to_text(300).unwrap();
+        assert!(sent.len() <= 300);
+        assert!(sent.contains("\"id\":\"r1\""));
+        assert!(sent.contains("TOO_LARGE"));
     }
 
     #[test]

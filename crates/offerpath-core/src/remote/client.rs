@@ -20,7 +20,7 @@ use tokio_tungstenite::tungstenite::Message as WsMessage;
 use tokio_util::sync::CancellationToken;
 
 use super::dispatch::dispatch;
-use super::protocol::Envelope;
+use super::protocol::{Envelope, MAX_MESSAGE_BYTES};
 use crate::backend_url::api_base as api;
 use crate::context::AppContext;
 use crate::error::{CoreError, CoreResult};
@@ -504,7 +504,7 @@ impl RemoteClient {
                             Ok(data) => Envelope::response_ok(id, data),
                             Err(e) => Envelope::response_err(id, &e.to_user_facing()),
                         };
-                        if let Ok(text) = serde_json::to_string(&reply) {
+                        if let Ok(text) = reply.to_text(MAX_MESSAGE_BYTES) {
                             let _ = tx.send(WsMessage::Text(text.into()));
                         }
                     });

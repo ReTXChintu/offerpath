@@ -197,7 +197,9 @@ pub async fn dispatch(app: &Arc<AppContext>, kind: &str, payload: Value) -> Core
         "list_applications" => {
             let list = app.list_applications()?;
             let mut v = serde_json::to_value(list)?;
-            cap_strings(&mut v, MAX_STRING_LEN);
+            slim_applications(&mut v);
+            // A list, not a reader: the full text comes with `get_application`.
+            cap_strings(&mut v, 1_500);
             Ok(v)
         }
         "get_application" => {
@@ -540,6 +542,31 @@ async fn request_file(app: &Arc<AppContext>, path: &str) -> CoreResult<Value> {
     Ok(json!({ "name": name, "base64": base64::engine::general_purpose::STANDARD.encode(bytes) }))
 }
 
+/// The list leaves out what only an application's own page shows. With a few
+/// hundred applications, the saved form answers alone took the reply over the
+/// hub's 8 MB, and the hub closes the connection on that. The ones that still
+/// wait for the user keep their answers (the phone's Inbox counts them).
+fn slim_applications(list: &mut Value) {
+    const KEEP_ANSWERS: [&str; 3] = ["READY_FOR_REVIEW", "WAITING_FOR_USER", "APPROVED"];
+    for item in list.as_array_mut().into_iter().flatten() {
+        if let Some(job) = item.get_mut("job").and_then(Value::as_object_mut) {
+            job.insert("description".into(), json!(""));
+        }
+        let Some(application) = item.get_mut("application").and_then(Value::as_object_mut) else {
+            continue;
+        };
+        let waits = application
+            .get("status")
+            .and_then(Value::as_str)
+            .is_some_and(|s| KEEP_ANSWERS.contains(&s));
+        if !waits {
+            application.insert("answers".into(), json!([]));
+            application.insert("potentialIssues".into(), json!([]));
+            application.insert("statusHistory".into(), json!([]));
+        }
+    }
+}
+
 fn cap_strings(value: &mut Value, max_len: usize) {
     match value {
         Value::String(s) => {
@@ -613,6 +640,33 @@ mod tests {
             .list::<crate::domain::Application>()
             .unwrap()
             .is_empty());
+    }
+
+    #[test]
+    fn the_application_list_leaves_out_what_only_the_page_shows() {
+        let item = |status: &str| {
+            json!({
+                "application": {
+                    "status": status,
+                    "answers": [{ "question": "Notice period?", "answer": "30 days" }],
+                    "potentialIssues": ["x"],
+                    "statusHistory": [{ "status": status }],
+                    "appliedAt": "2026-12-30T00:00:00Z",
+                },
+                "job": { "title": "Engineer", "description": "long" },
+            })
+        };
+        let mut list = json!([item("READY_FOR_REVIEW"), item("APPLIED")]);
+        slim_applications(&mut list);
+        assert_eq!(
+            list[0]["application"]["answers"].as_array().unwrap().len(),
+            1
+        );
+        assert_eq!(list[1]["application"]["answers"], json!([]));
+        assert_eq!(list[1]["application"]["statusHistory"], json!([]));
+        assert_eq!(list[1]["application"]["appliedAt"], "2026-12-30T00:00:00Z");
+        assert_eq!(list[1]["job"]["description"], "");
+        assert_eq!(list[1]["job"]["title"], "Engineer");
     }
 
     #[tokio::test]

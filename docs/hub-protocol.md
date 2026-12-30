@@ -24,6 +24,8 @@ Every frame is JSON: `{ "v": 1, "id": "<unique>", "type": "<type>", "payload": {
 | server → phones | `changed` `{ collections: [...] }` | After every sync write: refetch those collections. |
 | server → phones | `notification` `{ id, level, kind, title, body, linkPage, linkId, createdAt }` | A new unread notification the desktop synced. Also sent by Firebase push when configured. |
 
+**Size.** The hub closes a connection that sends a message over 8 MB (`maxPayload`), so the desktop never sends one: a reply over 7.5 MB goes out as `{ ok: false, error: { code: "TOO_LARGE" } }` with the request's `id` (`Envelope::to_text`). Lists are kept small instead: `list_applications` leaves out each job's description and, for applications that no longer wait for the user, their saved form answers, issues and history (`slim_applications`); `get_application` has all of it. With 374 applications the list was 9.5 MB and is now about 2.5 MB (2026-12-30).
+
 The web app reaches the desktop through `POST /api/v1/desktop/request` `{ type, payload }`, which the server relays as a request frame (id `srv-…`) and answers with the desktop's reply: `{ data }`, or `{ error }` with 503 (offline), 504 (timeout), 404 or 409.
 
 ### Desktop ↔ server
