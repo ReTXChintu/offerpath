@@ -241,8 +241,18 @@ export class PageReader implements PageHost {
           clearTimeout(timer);
           const doc = frame.contentDocument;
           const win = frame.contentWindow;
-          if (!doc || !win) reject(new Error('The page could not be read.'));
-          else resolve({ frame, doc, win });
+          if (!doc || !win) {
+            reject(new Error('The page could not be read.'));
+            return;
+          }
+          // The policy is in force once parsed; taking its element out leaves the
+          // document exactly as the learner wrote it (`head > :first-child` is theirs).
+          for (const added of Array.from(
+            Document.prototype.querySelectorAll.call(doc, `meta[${PAGE_MARK_ATTR}]`),
+          )) {
+            added.remove();
+          }
+          resolve({ frame, doc, win });
         },
         { once: true },
       );

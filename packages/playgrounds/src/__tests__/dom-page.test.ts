@@ -67,7 +67,14 @@ describe.skipIf(!run)('the page reader in Chromium', () => {
       await host.page.evaluate(() => localStorage.setItem('token', 'SECRET'));
       await host.host.open({ html: hostile, css: null, files: [] });
       const width = await host.host.call('style', ['#box', 'width']);
-      // Clicks come from the trusted side only; nothing in the page reacts to them.
+      // The policy stays in force after its meta element is taken out of the document:
+      // a style that asks for an image later still loads nothing.
+      expect(await host.host.call('count', ['meta[http-equiv]'])).toBe(1);
+      await host.host.call('setAttr', [
+        '#box',
+        'style',
+        'background: url(http://evil.test/later.png)',
+      ]);
       await host.host.call('topAt', ['#box']);
       await host.page.waitForTimeout(400);
       const leaked = await host.page.evaluate(() => {
