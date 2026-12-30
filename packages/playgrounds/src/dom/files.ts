@@ -142,6 +142,12 @@ export interface PageDocumentOptions {
    * for a page that sets no colours. Checks always read the page with light defaults.
    */
   scheme?: 'light' | 'dark';
+  /**
+   * The preview only, where a person can click: links and forms target a new
+   * window by default, which the frame's sandbox refuses to open. A second
+   * lock behind the preview's own guard (`preview.ts`) and the policy.
+   */
+  interactive?: boolean;
 }
 
 /**
@@ -155,7 +161,8 @@ export function buildPageDocument(source: PageSource, options: PageDocumentOptio
     `<meta ${PAGE_MARK_ATTR}="policy" http-equiv="Content-Security-Policy" content="${PAGE_CSP}">` +
     (options.scheme === 'dark'
       ? `<meta ${PAGE_MARK_ATTR}="scheme" name="color-scheme" content="dark">`
-      : '');
+      : '') +
+    (options.interactive ? `<base ${PAGE_MARK_ATTR}="base" target="_blank">` : '');
   let html = source.html.replace(/\r\n/g, '\n');
   let style = '';
   if (source.css !== null) {

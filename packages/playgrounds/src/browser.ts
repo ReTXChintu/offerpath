@@ -11,6 +11,7 @@ import { createNodeRunner } from './runners/node';
 import { createSqlRunner } from './runners/sql';
 import type { PluginRunner, RunnerOptions } from './runners/types';
 
+export { guardPreviewDocument, previewIsOurs } from './dom/preview';
 export { PageReader } from './dom/reader';
 export type { Box, ElementInfo, RuleInfo, ViewOptions } from './dom/reader';
 export { createDomRunner, PAGE_TOO_SLOW } from './runners/dom';

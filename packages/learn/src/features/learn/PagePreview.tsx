@@ -6,6 +6,7 @@ import {
   type PageSize,
   type Step,
 } from '@offerpath/playgrounds';
+import { guardPreviewDocument, previewIsOurs } from '@offerpath/playgrounds/browser';
 import { IconButton, SegmentedControl, useTheme } from '@offerpath/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -29,17 +30,6 @@ function firstSize(step: Step): PageSize {
   return 'phone';
 }
 
-/** Links inside the preview go nowhere, except to a place on the same page (`#main`). */
-function keepOnPage(event: Event) {
-  const target = event.target as Element | null;
-  const link = target?.closest?.('a[href], area[href]');
-  if (!link) return;
-  if (!(link.getAttribute('href') ?? '').trim().startsWith('#')) event.preventDefault();
-}
-
-/** A form is validated by the browser, then goes nowhere. */
-const neverSend = (event: Event) => event.preventDefault();
-
 /**
  * The learner's page, live, beside the editor (docs/learn.md, "Pages in a
  * real browser engine"): the same document the checks read, in a sandboxed
@@ -58,7 +48,7 @@ export function PagePreview({ step, code }: { step: Step; code: string }) {
     return () => window.clearTimeout(timer);
   }, [code]);
   const html = useMemo(
-    () => buildPageDocument(pageSource(step, shown), { scheme }),
+    () => buildPageDocument(pageSource(step, shown), { scheme, interactive: true }),
     [step, shown, scheme],
   );
 
@@ -81,14 +71,22 @@ export function PagePreview({ step, code }: { step: Step; code: string }) {
   const left = Math.max(0, Math.round((room.width - width * scale) / 2));
 
   const frame = useRef<HTMLIFrameElement>(null);
+  const [reloads, setReloads] = useState(0);
   // Typing reloads the page; it stays where the learner had scrolled to.
   const scrolled = useRef(0);
   const onLoad = () => {
-    const win = frame.current?.contentWindow;
-    const doc = frame.current?.contentDocument;
+    const el = frame.current;
+    if (!el) return;
+    if (!previewIsOurs(el)) {
+      // The frame went somewhere else (it should never): put the page back.
+      setReloads((n) => (n < 3 ? n + 1 : n));
+      return;
+    }
+    const win = el.contentWindow;
+    const doc = el.contentDocument;
     if (!win || !doc) return;
-    doc.addEventListener('click', keepOnPage, true);
-    doc.addEventListener('submit', neverSend, true);
+    // Links stay on the page and forms are never sent (the guard runs from out here).
+    guardPreviewDocument(doc);
     win.scrollTo(0, scrolled.current);
     win.addEventListener(
       'scroll',
@@ -127,6 +125,7 @@ export function PagePreview({ step, code }: { step: Step; code: string }) {
       </div>
       <div className="lp-preview-stage" ref={stage}>
         <iframe
+          key={reloads}
           ref={frame}
           title="Live preview of your page"
           sandbox={PAGE_PREVIEW_SANDBOX}

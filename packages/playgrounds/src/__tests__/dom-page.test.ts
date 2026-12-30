@@ -1,6 +1,6 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { pageSource } from '../dom/files';
+import { buildPageDocument, PAGE_PREVIEW_SANDBOX, pageSource } from '../dom/files';
 import type { ElementInfo, RuleInfo } from '../dom/reader';
 import { loadPlugin } from '../loader';
 import { createNodeChecker } from '../node';
@@ -555,6 +555,138 @@ describe.skipIf(!run)('the page reader in Chromium', () => {
 
     it('refuses a dom plugin without a browser', async () => {
       await expect(createNodeChecker(plugin())).rejects.toThrow(/checked in a browser/);
+    });
+  });
+
+  it('looks inside a template, whose content is not part of the document', async () => {
+    await open(
+      page(
+        '<ul id="jobs"></ul><template id="row"><li class="job"><h2>x</h2><img src="a.png" alt=""></li></template>',
+      ),
+    );
+    expect(await call('count', 'li.job')).toBe(0);
+    expect(await call('count', 'li.job', { template: '#row' })).toBe(1);
+    expect(await call('el', 'li.job', { template: '#row' })).toMatchObject({
+      children: ['h2', 'img'],
+    });
+    await expect(call('count', 'li', { template: '#nope' })).rejects.toThrow(/no <template>/);
+  });
+
+  describe("the live preview's frame (forms allowed, guarded from outside)", () => {
+    const PREVIEW = page(
+      `<a id="out" href="http://evil.test/link">Out</a>
+       <a id="self" href="http://evil.test/self" target="_self">Out, same frame</a>
+       <a id="skip" href="#end">Skip</a>
+       <form id="f" action="http://evil.test/form" method="post">
+         <input id="email" name="email" type="email" required>
+         <button id="send">Send</button>
+       </form>
+       <button id="open" type="button" commandfor="confirm" command="show-modal">Open</button>
+       <dialog id="confirm"><form method="dialog"><button id="keep" value="keep">Keep</button></form></dialog>
+       <div style="height: 2000px"></div><p id="end" tabindex="-1">End</p>
+       <script>parent.pwned = 'preview script';</script>`,
+    );
+
+    const show = async (host: BrowserHost, guard: boolean) => {
+      const doc = buildPageDocument({ html: PREVIEW, css: null, files: [] }, { interactive: true });
+      await host.page.evaluate(
+        async ([html, sandbox, guarded]) => {
+          document.querySelector('#preview')?.remove();
+          const f = document.createElement('iframe');
+          f.id = 'preview';
+          f.setAttribute('sandbox', sandbox as string);
+          f.style.cssText = 'position:fixed;left:0;top:0;width:600px;height:400px;border:0';
+          f.srcdoc = html as string;
+          const loaded = new Promise((r) => f.addEventListener('load', r, { once: true }));
+          document.body.appendChild(f);
+          await loaded;
+          type Guard = { __offerpathGuard(doc: Document): void };
+          if (guarded) (globalThis as unknown as Guard).__offerpathGuard(f.contentDocument!);
+        },
+        [doc, PAGE_PREVIEW_SANDBOX, guard] as const,
+      );
+      return host.page.frameLocator('#preview');
+    };
+    const url = (host: BrowserHost) =>
+      host.page.evaluate(() => {
+        try {
+          return (document.querySelector('#preview') as HTMLIFrameElement).contentDocument?.URL;
+        } catch {
+          return 'gone';
+        }
+      });
+
+    for (const [name, csp] of [
+      ['under the desktop policy', 'desktop'],
+      ['in an app without a policy (the web app)', null],
+    ] as const) {
+      it(`keeps clicks on the page and sends nothing, ${name}`, async () => {
+        const host = csp ? b : await openBrowserHost(script, null);
+        try {
+          const frame = await show(host, true);
+          await frame.locator('#out').click();
+          await frame.locator('#self').click();
+          // A link to a place on the page scrolls there.
+          await frame.locator('#skip').click();
+          expect(
+            await host.page.evaluate(
+              () =>
+                (document.querySelector('#preview') as HTMLIFrameElement).contentWindow!.scrollY,
+            ),
+          ).toBeGreaterThan(500);
+          // The browser validates the form; a valid one still goes nowhere.
+          await frame.locator('#send').click();
+          expect(
+            await host.page.evaluate(() =>
+              (document.querySelector('#preview') as HTMLIFrameElement)
+                .contentDocument!.querySelector('#email')!
+                .matches(':invalid'),
+            ),
+          ).toBe(true);
+          await frame.locator('#email').fill('asha@example.com');
+          await frame.locator('#send').click();
+          await host.page.waitForTimeout(300);
+          expect(await url(host)).toBe('about:srcdoc');
+          expect(host.host.requests).toEqual([]);
+          expect(
+            await host.page.evaluate(() => (window as unknown as { pwned?: string }).pwned ?? null),
+          ).toBeNull();
+        } finally {
+          if (!csp) await host.close();
+        }
+      });
+
+      it(`sends nothing even without the guard: the sandbox and the policy hold, ${name}`, async () => {
+        const host = csp ? b : await openBrowserHost(script, null);
+        try {
+          const frame = await show(host, false);
+          // Links target a new window by default, which the sandbox refuses to open.
+          await frame.locator('#out').click();
+          await frame.locator('#email').fill('asha@example.com');
+          // The policy's form-action 'none' stops the form.
+          await frame.locator('#send').click();
+          await host.page.waitForTimeout(300);
+          expect(await url(host)).toBe('about:srcdoc');
+          expect(host.host.requests).toEqual([]);
+        } finally {
+          if (!csp) await host.close();
+        }
+      });
+    }
+
+    it('opens a dialog from its button and closes it from its form, without any script', async () => {
+      const frame = await show(b, true);
+      await frame.locator('#open').click();
+      const state = () =>
+        b.page.evaluate(() => {
+          const d = (
+            document.querySelector('#preview') as HTMLIFrameElement
+          ).contentDocument!.querySelector('dialog')!;
+          return { open: d.open, modal: d.matches(':modal'), value: d.returnValue };
+        });
+      expect(await state()).toMatchObject({ open: true, modal: true });
+      await frame.locator('#keep').click();
+      expect(await state()).toMatchObject({ open: false, value: 'keep' });
     });
   });
 
