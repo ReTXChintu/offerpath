@@ -39,6 +39,8 @@ export function whereItRuns(p: { manifest: CataloguePlugin['manifest'] }): strin
     case 'wasm-sql':
     case 'wasm-js':
       return 'In the app, offline';
+    case 'dom':
+      return 'In the app, offline, with a live preview';
     case 'node':
       return 'A helper on your desktop';
     case 'remote-emulator':

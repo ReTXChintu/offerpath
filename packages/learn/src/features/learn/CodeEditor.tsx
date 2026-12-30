@@ -1,4 +1,6 @@
 import { indentWithTab } from '@codemirror/commands';
+import { css } from '@codemirror/lang-css';
+import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
 import { PostgreSQL, sql } from '@codemirror/lang-sql';
 import { StreamLanguage, type StreamParser } from '@codemirror/language';
@@ -82,6 +84,10 @@ function languageFor(lang: string | undefined): Extension {
       return sql({ dialect: PostgreSQL, upperCaseKeywords: true });
     case 'graphql':
       return StreamLanguage.define(graphqlParser);
+    case 'html':
+      return html();
+    case 'css':
+      return css();
     case 'javascript':
     case 'js':
     case 'jsx':

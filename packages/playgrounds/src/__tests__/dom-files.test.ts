@@ -43,15 +43,23 @@ describe('page files', () => {
     expect(splitPageFiles(joinPageFiles(files))).toEqual(files);
     expect(splitPageFiles('// ==== file: styles.css ====\na { b: c }')[0]).toEqual({
       name: 'styles.css',
-      text: 'a { b: c }\n',
+      text: 'a { b: c }',
     });
+    // Whatever is typed in one file comes back exactly: blank lines at its end too.
+    for (const typed of ['', 'x', 'x\n', 'x\n\n\n', '\n\nx']) {
+      const edited = [
+        { name: 'index.html', text: typed },
+        { name: 'styles.css', text: 'p {}\n' },
+      ];
+      expect(splitPageFiles(joinPageFiles(edited))).toEqual(edited);
+    }
     expect(pageFileLang('styles.css')).toBe('css');
     expect(pageFileLang('index.html')).toBe('html');
   });
 
   it('keeps text above the first marker, in the first file', () => {
     const files = splitPageFiles('<h1>Top</h1>\n<!-- ==== file: index.html ==== -->\n<p>x</p>');
-    expect(files[0]!.text).toBe('<h1>Top</h1>\n<p>x</p>\n');
+    expect(files[0]!.text).toBe('<h1>Top</h1>\n<p>x</p>');
   });
 
   it("takes the editor's files over the step's own", () => {

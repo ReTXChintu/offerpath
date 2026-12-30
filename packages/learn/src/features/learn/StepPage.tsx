@@ -1,7 +1,13 @@
 import {
   allPassed,
+  CSS_FILE,
+  defaultPageFile,
   goldIsOpen,
+  HTML_FILE,
+  joinPageFiles,
+  pageFileLang,
   reviewVariant,
+  splitPageFiles,
   stretchPassed,
   withVariant,
   type CheckRun,
@@ -23,6 +29,7 @@ import { InstallButton } from './install-parts';
 import { readDraft, writeDraft } from './drafts';
 import { CHECK_AFTER_MS, useActiveTime, useRunner } from './hooks';
 import { AiSourceNote, AskLesson, CodeReview, ExplainBack, HelpLadder } from './LessonAi';
+import { PagePreview } from './PagePreview';
 import { MEDAL_NAME, MedalWin, type Win } from './medal-parts';
 import { isPassed, lessonState } from './outline';
 import { ChecksPanel, LessonMarkdown, NodeRunNote, OutputPanel } from './parts';
@@ -36,6 +43,8 @@ const FILE_NAME: Record<string, string> = {
   sql: 'query.sql',
   graphql: 'operation.graphql',
   javascript: 'code.js',
+  html: HTML_FILE,
+  css: CSS_FILE,
   typescript: 'tests.ts',
   tsx: 'tests.tsx',
   prisma: 'schema.prisma',
@@ -140,6 +149,8 @@ function StepView({
   const nodePlugin = plugin.manifest.runtime.kind === 'node';
   const local = useNodeStatus().data;
   const missingHere = nodePlugin && !!local && !local.plugins.some((p) => p.pluginId === pluginId);
+  // A page plugin (HTML, CSS): the code is a web page, shown live beside the editor.
+  const pagePlugin = plugin.manifest.runtime.kind === 'dom';
   // A step with medals (a daily mission): problem first, bronze, silver, gold (loop/medals.ts).
   const medals = isCode && step.medals;
 
@@ -278,6 +289,36 @@ function StepView({
     writeDraft(pluginId, step.key, next === shown.starter ? null : next);
   };
 
+  // A page step's buffer is one file, or several after marker lines (as the Testing
+  // and Next.js plugins have them): each gets a tab. The step's own files the
+  // learner does not edit (the HTML a CSS step styles) are tabs to read.
+  const pageFiles = useMemo(() => {
+    if (!pagePlugin || !isCode) return null;
+    const edited = splitPageFiles(code, defaultPageFile(shown)).map((f) => ({
+      ...f,
+      readOnly: false,
+    }));
+    const given = [HTML_FILE, CSS_FILE]
+      .filter((name) => shown.extra[name] !== undefined && !edited.some((f) => f.name === name))
+      .map((name) => ({ name, text: shown.extra[name]!, readOnly: true }));
+    return [...edited, ...given].sort(
+      (a, b) => Number(a.name !== HTML_FILE) - Number(b.name !== HTML_FILE),
+    );
+  }, [pagePlugin, isCode, code, shown]);
+  const [openFile, setOpenFile] = useState<string | null>(null);
+  const pageFile =
+    pageFiles?.find((f) => f.name === openFile) ?? pageFiles?.find((f) => !f.readOnly) ?? null;
+  const onFileChange = (text: string) => {
+    if (!pageFiles || !pageFile || pageFile.readOnly) return;
+    onChange(
+      joinPageFiles(
+        pageFiles
+          .filter((f) => !f.readOnly)
+          .map((f) => ({ name: f.name, text: f.name === pageFile.name ? text : f.text })),
+      ),
+    );
+  };
+
   // A plugin hint or an Offerpath AI rung: both count for review, like a hint.
   const onHelp = () => {
     attempt.current.hints++;
@@ -357,7 +398,7 @@ function StepView({
   );
 
   return (
-    <div className="lp-step">
+    <div className={`lp-step${pagePlugin && isCode ? ' has-preview' : ''}`}>
       <div className="lp-step-top">
         <nav className="lp-crumbs" aria-label="Breadcrumb">
           <LearnLink to={learnPaths.learn}>Learn</LearnLink>
@@ -600,7 +641,7 @@ function StepView({
           <section className="lp-work" aria-label="Editor and checks">
             <div className="row justify-between items-center g2 wrap">
               <div className="t-small lp-muted">
-                {FILE_NAME[step.lang ?? ''] ?? 'code'} ·{' '}
+                {pageFile?.name ?? FILE_NAME[step.lang ?? ''] ?? 'code'} ·{' '}
                 {plugin.manifest.offline
                   ? 'runs in the app, offline'
                   : nodePlugin && !runner
@@ -616,13 +657,52 @@ function StepView({
                 </Button>
               </div>
             </div>
-            <CodeEditor
-              value={code}
-              lang={step.lang}
-              onChange={onChange}
-              onCheck={() => void check(code)}
-              label={`${step.title}: your code`}
-            />
+            {pageFiles && pageFile ? (
+              <div className="lp-split">
+                <div className="lp-split-code">
+                  {pageFiles.length > 1 && (
+                    <div className="lp-files" role="tablist" aria-label="Files of this step">
+                      {pageFiles.map((f) => (
+                        <button
+                          key={f.name}
+                          type="button"
+                          role="tab"
+                          aria-selected={f.name === pageFile.name}
+                          onClick={() => setOpenFile(f.name)}
+                        >
+                          {f.name}
+                          {f.readOnly && ' '}
+                          {f.readOnly && <span className="lp-faint">· to read</span>}
+                        </button>
+                      ))}
+                    </div>
+                  )}
+                  {/* One editor per file, so undo never crosses from one file into another. */}
+                  <CodeEditor
+                    key={pageFile.name}
+                    value={pageFile.text}
+                    lang={pageFileLang(pageFile.name)}
+                    onChange={onFileChange}
+                    onCheck={() => void check(code)}
+                    readOnly={pageFile.readOnly}
+                    label={
+                      pageFile.readOnly
+                        ? `${step.title}: ${pageFile.name} (to read)`
+                        : `${step.title}: ${pageFile.name}`
+                    }
+                  />
+                </div>
+                <PagePreview step={shown} code={code} />
+              </div>
+            ) : (
+              <CodeEditor
+                value={code}
+                lang={step.lang}
+                onChange={onChange}
+                onCheck={() => void check(code)}
+                label={`${step.title}: your code`}
+              />
+            )}
             {nodePlugin && !runner ? (
               <NodeRunNote />
             ) : missingHere ? (

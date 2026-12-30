@@ -58,12 +58,15 @@ export function defaultPageFile(step: PageStepLike): string {
   return step.extra?.[HTML_FILE] !== undefined ? CSS_FILE : HTML_FILE;
 }
 
-/** The editor's buffer as files: one file, or each part after its marker line. */
+/**
+ * The editor's buffer as files: one file, or each part after its marker line.
+ * Lossless with `joinPageFiles`: a file's text comes back exactly, so the
+ * editor can show one file per tab while the draft stays one buffer.
+ */
 export function splitPageFiles(code: string, fallbackName: string = HTML_FILE): PageFile[] {
-  const lines = code.replace(/\r\n/g, '\n').split('\n');
-  if (!lines.some((line) => PAGE_FILE_MARK.test(line))) {
-    return [{ name: fallbackName, text: code.replace(/\r\n/g, '\n') }];
-  }
+  const text = code.replace(/\r\n/g, '\n');
+  const lines = text.split('\n');
+  if (!lines.some((line) => PAGE_FILE_MARK.test(line))) return [{ name: fallbackName, text }];
   const files: { name: string; lines: string[] }[] = [];
   const before: string[] = [];
   for (const line of lines) {
@@ -74,16 +77,13 @@ export function splitPageFiles(code: string, fallbackName: string = HTML_FILE): 
   }
   // Text above the first marker belongs to the first file (nothing is thrown away).
   if (before.some((line) => line.trim())) files[0]!.lines.unshift(...before);
-  return files.map((f) => ({
-    name: f.name,
-    text: f.lines.join('\n').replace(/^\n+/, '').replace(/\s+$/, '') + '\n',
-  }));
+  return files.map((f) => ({ name: f.name, text: f.lines.join('\n') }));
 }
 
-/** Files back into one buffer; a single file has no marker. */
+/** Files back into one buffer, each after its marker line; a single file has no marker. */
 export function joinPageFiles(files: PageFile[]): string {
   if (files.length === 1) return files[0]!.text;
-  return files.map((f) => `${pageFileMark(f.name)}\n${f.text.replace(/\s+$/, '')}\n`).join('\n');
+  return files.map((f) => `${pageFileMark(f.name)}\n${f.text}`).join('\n');
 }
 
 /** The page of a step with this code in the editor: the editor's files over the step's own. */
@@ -111,6 +111,15 @@ export const PAGE_CSP =
  * `allow-forms`, `allow-popups` and the navigation tokens nothing is sent or opened.
  */
 export const PAGE_SANDBOX = 'allow-same-origin';
+
+/**
+ * The live preview's sandbox: the same, plus forms, so the browser's own
+ * validation messages show when the learner presses a submit button and a
+ * `<form method="dialog">` closes its dialog. Nothing is ever sent: the
+ * page's policy has `form-action 'none'`, and the preview cancels every
+ * submit from outside the frame as well. Still no scripts, popups or navigation.
+ */
+export const PAGE_PREVIEW_SANDBOX = 'allow-same-origin allow-forms';
 
 /** Marks what the runner adds to the page, so checks don't count it. */
 export const PAGE_MARK_ATTR = 'data-offerpath';
