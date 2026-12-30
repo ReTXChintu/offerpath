@@ -51,3 +51,17 @@ async function fits(ctx, t, view) {
 }
 /** Colours as the browser reports them, without spaces: rgb(1,2,3). */
 const rgb = (value) => String(value ?? '').replace(/\s+/g, '');
+
+/**
+ * A rule's outline: its style and its width in px. When the value uses var(),
+ * the browser keeps only the shorthand as written, so that is read too.
+ */
+function outlineOf(rule) {
+  const d = rule.declarations;
+  if (d['outline-style']) return { style: d['outline-style'], width: px(d['outline-width']) || 0 };
+  const m = /(?:^|;)\s*outline:\s*([^;]+)/.exec(rule.text);
+  if (!m) return { style: '', width: 0 };
+  const style = /\b(solid|dashed|dotted|double|none|auto)\b/.exec(m[1])?.[1] ?? '';
+  const width = /(\d*\.?\d+)px/.exec(m[1]);
+  return { style, width: width ? parseFloat(width[1]) : style && style !== 'none' ? 3 : 0 };
+}

@@ -1,0 +1,52 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+/* Phones: one column, in the order of the HTML. */
+.app {
+  display: grid;
+  gap: 12px;
+  min-height: 100vh;
+  padding: 12px;
+  box-sizing: border-box;
+}
+
+.head { grid-area: head; }
+.side { grid-area: side; }
+.main { grid-area: main; }
+.foot { grid-area: foot; }
+
+.app {
+  grid-template-areas:
+    "head"
+    "side"
+    "main"
+    "foot";
+  grid-template-rows: auto auto 1fr auto;
+}
+
+.head,
+.side,
+.main,
+.foot {
+  padding: 16px;
+  border-radius: 12px;
+  background: #171c27;
+}
+
+.head {
+  font-weight: 700;
+}
+
+h1 {
+  margin: 0 0 8px;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0;
+  color: #a9b2c3;
+}

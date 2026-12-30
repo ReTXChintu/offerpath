@@ -1,0 +1,32 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.layout {
+  display: grid;
+  grid-template-columns: 240px 1fr;
+  gap: 24px;
+}
+
+.filters,
+.results {
+  padding: 16px;
+  border: 1px solid #2a3242;
+  border-radius: 12px;
+  background: #171c27;
+}
+
+h1,
+h2 {
+  margin: 0 0 12px;
+  font-size: 1.25rem;
+}
+
+p {
+  margin: 0 0 8px;
+  color: #a9b2c3;
+}

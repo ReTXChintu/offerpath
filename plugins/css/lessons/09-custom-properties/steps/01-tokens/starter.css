@@ -1,0 +1,47 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.card {
+  padding: 20px;
+  border: 1px solid #2a3242;
+  border-radius: 12px;
+  background: #171c27;
+}
+
+.card h1 {
+  margin: 12px 0 4px;
+  font-size: 1.5rem;
+}
+
+.meta {
+  margin: 0 0 12px;
+  color: #a9b2c3;
+}
+
+.badge {
+  display: inline-block;
+  padding: 2px 10px;
+  border: 1px solid #7896f8;
+  border-radius: 99px;
+  color: #a9b2c3;
+  font-size: 0.8125rem;
+}
+
+.link {
+  color: #7896f8;
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: #7896f8;
+  color: #07102b;
+}
