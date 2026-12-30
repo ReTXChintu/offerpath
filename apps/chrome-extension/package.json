@@ -1,6 +1,6 @@
 {
   "name": "@offerpath/chrome-extension",
-  "version": "0.13.1",
+  "version": "0.13.2",
   "private": true,
   "type": "module",
   "description": "The Offerpath extension: plain JavaScript, loaded as it is. The desktop app ships these files.",
