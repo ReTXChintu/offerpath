@@ -267,10 +267,10 @@ static int lab_check_guards(lab_block *b) {
   if (after) {
     char text[400];
     snprintf(text, sizeof text,
-             "Heap buffer overflow: your code wrote %d byte%s past the end of %s. "
+             "Heap buffer overflow: your code wrote %s%d byte%s past the end of %s. "
              "Check the size you allocate (a string needs one more byte for its '\\0') "
              "and the last index you write.",
-             after, after == 1 ? "" : "s", what);
+             after == (int)LAB_GUARD ? "at least " : "", after, after == 1 ? "" : "s", what);
     lab_report(LAB_MEMORY, (int)b->id, NULL, NULL, text);
   }
   if (before) {
@@ -296,7 +296,8 @@ void *lab_rt_alloc(size_t size, size_t align, int kind, const char *file, int li
   size_t head = sizeof(lab_block) + LAB_GUARD;
   unsigned char *raw = lab_raw(head + align + padded, 16);
   if (!raw || lab_index_len >= 0x7fffffffu) {
-    if (!lab_out_of_memory++)
+    /* One impossible request is a fair test of "malloc returned NULL"; running out bit by bit is worth a note. */
+    if (size < 64u * 1024u * 1024u && !lab_out_of_memory++)
       lab_h_note("The checked heap is out of memory: your code asked for more than 128 MB in "
                  "total, so malloc returned NULL. (Freed memory is not used again here, so a "
                  "loop that allocates without end also arrives at this point.)");
@@ -326,6 +327,11 @@ void *lab_rt_alloc(size_t size, size_t align, int kind, const char *file, int li
 }
 
 static const char *lab_region(uintptr_t address) {
+  if (address == 0xDDDDDDDDu)
+    return "it is 0xDDDDDDDD, a pointer read from memory that was already freed (a use after free: "
+           "read what you need from a block before you free it)";
+  if (address == 0xCDCDCDCDu)
+    return "it is 0xCDCDCDCD, a pointer read from malloc'd memory that was never set";
   if (address < (uintptr_t)&__stack_high) return "it points into the stack (a local variable or array)";
   if (address < (uintptr_t)&__heap_base)
     return "it points to a global, a static variable or a string literal";

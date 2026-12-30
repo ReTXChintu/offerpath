@@ -261,7 +261,7 @@ function describe(d, mine) {
 }
 
 /** The first error, rewritten when it is about how the checks use the learner's code. */
-function firstError(errors, mine) {
+function firstError(errors, mine, sources = {}) {
   const e = errors[0];
   if (e.linker) {
     const missing = /undefined symbol: (.+)$/.exec(e.message);
@@ -277,8 +277,12 @@ function firstError(errors, mine) {
   );
   if (name)
     return `The checks use ${name[1]}, but your code does not have it. Keep the names from the task. (${e.message})`;
-  const shown = e.snippet[0] ? `\n${e.snippet[0].replace(/^\s*\d+ \| /, '').trim()}` : '';
-  return `Your code compiles alone, but not with the checks, which use it like this:${shown}\n${e.message}`;
+  // The lines of the checks that lead up to the error: how the learner's code is used there.
+  const lines = sources[e.file]?.split('\n').slice(Math.max(0, e.line - 3), e.line) ?? [];
+  const shown = lines.length
+    ? lines.join('\n')
+    : (e.snippet[0] ?? '').replace(/^\s*\d+ \| /, '').trim();
+  return `Your code compiles alone, but not with the checks, which use it like this:\n${shown}\nThe compiler says: ${e.message}`;
 }
 
 function parseJson(text, name) {
@@ -490,7 +494,7 @@ export async function check(job) {
     errors.sort((a, b) => Number(mine.has(b.file)) - Number(mine.has(a.file)));
     const shown = [...new Set(errors.map((d) => describe(d, mine)))].slice(0, 6).join('\n\n');
     return {
-      checks: [...ruleLines, line('compile', 'Your code compiles', false, { message: firstError(errors, mine) })],
+      checks: [...ruleLines, line('compile', 'Your code compiles', false, { message: firstError(errors, mine, extra) })],
       output: [{ type: 'text', tone: 'error', text: shown }, ...warningText],
     };
   }
@@ -501,7 +505,7 @@ export async function check(job) {
   );
   if (linked.code !== 0) {
     const linkErrors = parseDiagnostics(linked.text).filter((d) => d.severity === 'error');
-    const message = linkErrors.length ? firstError(linkErrors, mine) : linked.text.trim().slice(0, 1500);
+    const message = linkErrors.length ? firstError(linkErrors, mine, extra) : linked.text.trim().slice(0, 1500);
     return {
       checks: [...ruleLines, line('link', 'Your code links', false, { message })],
       output: [{ type: 'text', tone: 'error', text: linkErrors.map((d) => d.message).slice(0, 8).join('\n') || message }, ...warningText],

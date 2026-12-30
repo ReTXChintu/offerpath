@@ -1,0 +1,7 @@
+[
+  {
+    "pattern": "static\\s+inline\\s+int\\s+max_int\\s*\\(",
+    "label": "max_int is a static inline function",
+    "message": "Write max_int as a function that starts with static inline int max_int(int a, int b)."
+  }
+]
