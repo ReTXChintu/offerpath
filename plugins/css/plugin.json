@@ -12,8 +12,7 @@
     "responsive design",
     "media queries",
     "specificity",
-    "layout",
-    "animations"
+    "css animations"
   ],
   "runtime": {
     "kind": "dom",
@@ -25,11 +24,7 @@
   "phone": "read-and-predict",
   "project": "a responsive dashboard shell",
   "dependsOn": [],
-  "recommends": [
-    "html",
-    "javascript",
-    "react"
-  ],
+  "recommends": ["html", "javascript", "react"],
   "lessons": "lessons/",
   "questions": "questions.md",
   "license": "personal"
