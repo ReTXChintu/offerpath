@@ -1,0 +1,8 @@
+[
+  {
+    "pattern": "\\(\\s*char\\s*\\*\\s*\\)",
+    "absent": true,
+    "label": "No cast takes const away",
+    "message": "Remove the (char *) cast. With honest parameter types nothing needs it."
+  }
+]
