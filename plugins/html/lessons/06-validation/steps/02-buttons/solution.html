@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account – Job board</title>
+</head>
+<body>
+  <main>
+    <h1>Create account</h1>
+    <form>
+      <p>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" required>
+      </p>
+      <p>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" required minlength="12">
+        <button id="show" type="button">Show password</button>
+      </p>
+      <p>
+        <button id="cancel" type="button">Cancel</button>
+        <button id="draft" type="submit" formnovalidate>Save draft</button>
+        <button id="create" type="submit">Create account</button>
+      </p>
+    </form>
+  </main>
+</body>
+</html>

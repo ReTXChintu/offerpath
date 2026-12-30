@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Frontend jobs – Job board</title>
+  <style>
+    .card { border: 1px solid #888; border-radius: 8px; padding: 12px; margin: 12px 0; }
+    :focus { outline: 3px solid #1d4ed8; outline-offset: 2px; }
+  </style>
+</head>
+<body>
+  <header>
+    <a id="home" href="/" tabindex="3">Job board</a>
+    <nav aria-label="Main">
+      <a id="jobs" href="/jobs" tabindex="2">Jobs</a>
+      <a id="saved" href="/saved" tabindex="1">Saved</a>
+    </nav>
+  </header>
+
+  <main>
+    <h1>Frontend jobs</h1>
+    <input id="search" type="search" aria-label="Search jobs" tabindex="5">
+    <button id="go" type="button" tabindex="4">Search</button>
+
+    <div id="card" class="card" tabindex="0">
+      <h2>React developer</h2>
+      <p>Remote · Full time</p>
+      <a id="view" href="/jobs/1">View the React developer job</a>
+    </div>
+  </main>
+</body>
+</html>

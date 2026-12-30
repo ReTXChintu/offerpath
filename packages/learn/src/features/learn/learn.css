@@ -418,7 +418,11 @@
   outline-offset: 2px;
 }
 
+/* The preview stays in view while a long file scrolls under it. */
 .lp-preview {
+  align-self: flex-start;
+  position: sticky;
+  top: 12px;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 12px;
@@ -446,9 +450,7 @@
 /* The page's own room: the frame is as wide as the chosen device and scaled to fit. */
 .lp-preview-stage {
   position: relative;
-  flex: 1;
-  min-height: 320px;
-  height: clamp(320px, 52vh, 620px);
+  height: clamp(320px, 56vh, 640px);
   overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 8px;
@@ -460,8 +462,6 @@
   top: 0;
   border: 0;
   transform-origin: 0 0;
-  /* A page that sets no background shows the browser's own canvas (white, or dark). */
-  background: #fff;
 }
 
 .lp-preview-note {

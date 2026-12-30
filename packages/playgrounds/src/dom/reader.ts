@@ -42,6 +42,11 @@ export interface ViewOptions {
   height?: number;
   /** `style`: a pseudo-element, e.g. `::before`. */
   pseudo?: string;
+  /**
+   * Look inside a `<template>`'s content instead of the document (a selector
+   * for the template). What is in there is parsed but not rendered.
+   */
+  template?: string;
 }
 
 export interface Box {
@@ -117,11 +122,13 @@ const isOptions = (value: unknown): value is ViewOptions =>
 
 // Read through the prototypes: a page's `<img name="querySelectorAll">` or
 // `<input name="getAttribute">` can't stand in for the real thing.
-const queryAll = (doc: Document, selector: string): Element[] => {
+const queryAll = (root: Document | DocumentFragment, selector: string): Element[] => {
   try {
-    return Array.from(Document.prototype.querySelectorAll.call(doc, selector)).filter(
-      (el) => !Element.prototype.hasAttribute.call(el, PAGE_MARK_ATTR),
-    );
+    const all =
+      root.nodeType === 11
+        ? DocumentFragment.prototype.querySelectorAll.call(root, selector)
+        : Document.prototype.querySelectorAll.call(root, selector);
+    return Array.from(all).filter((el) => !Element.prototype.hasAttribute.call(el, PAGE_MARK_ATTR));
   } catch {
     throw new Error(`"${selector}" is not a selector the browser understands.`);
   }
@@ -260,8 +267,14 @@ export class PageReader implements PageHost {
     });
   }
 
-  private first(view: View, selector: unknown): Element | null {
-    return queryAll(view.doc, String(selector))[0] ?? null;
+  /** Where a question looks: the document, or the content of the template it names. */
+  private root(view: View, options: ViewOptions | undefined): Document | DocumentFragment {
+    if (!options?.template) return view.doc;
+    const template = queryAll(view.doc, options.template)[0] as HTMLTemplateElement | undefined;
+    if (!template || template.localName !== 'template' || !template.content) {
+      throw new Error(`The page has no <template> that matches "${options.template}".`);
+    }
+    return template.content;
   }
 
   /** Any CSS colour as red, green, blue and alpha (the browser converts what the parser can't). */
@@ -524,25 +537,27 @@ export class PageReader implements PageHost {
     const last = args[args.length - 1];
     const options = isOptions(last) ? last : undefined;
     const view = await this.view(options);
-    const { doc, win } = view;
+    const { win } = view;
+    const doc = this.root(view, options);
     const selector = args[0];
+    const first = () => queryAll(doc, String(selector))[0] ?? null;
     switch (op) {
       case 'count':
         return queryAll(doc, String(selector)).length;
       case 'el': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? infoOf(el) : null;
       }
       case 'all':
         return queryAll(doc, String(selector)).slice(0, MAX_ELEMENTS).map(infoOf);
       case 'text': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? textOf(el) : null;
       }
       case 'texts':
         return queryAll(doc, String(selector)).slice(0, MAX_ELEMENTS).map(textOf);
       case 'attr': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? getAttr(el, String(args[1])) : null;
       }
       case 'attrs':
@@ -559,38 +574,38 @@ export class PageReader implements PageHost {
         };
         if (op === 'styles')
           return queryAll(doc, String(selector)).slice(0, MAX_ELEMENTS).map(read);
-        const el = this.first(view, selector);
+        const el = first();
         return el ? read(el) : null;
       }
       case 'box': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? boxOf(el) : null;
       }
       case 'boxes':
         return queryAll(doc, String(selector)).slice(0, MAX_ELEMENTS).map(boxOf);
       case 'topAt': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? this.topAt(view, el) : null;
       }
       case 'scrollTo':
         win.scrollTo(0, Number(selector) || 0);
         return round(win.scrollY);
       case 'name': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? nameOf(el) : null;
       }
       case 'role': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? roleOf(el) : null;
       }
       case 'outline':
-        return headingsOf(doc);
+        return headingsOf(view.doc);
       case 'landmarks':
-        return landmarksOf(doc);
+        return landmarksOf(view.doc);
       case 'tabOrder':
-        return tabOrderOf(doc).slice(0, MAX_ELEMENTS).map(infoOf);
+        return tabOrderOf(view.doc).slice(0, MAX_ELEMENTS).map(infoOf);
       case 'contrast': {
-        const el = this.first(view, selector);
+        const el = first();
         return el ? this.contrast(view, el) : null;
       }
       case 'doc':
@@ -612,7 +627,7 @@ export class PageReader implements PageHost {
         return found.length;
       }
       case 'validity': {
-        const el = this.first(view, selector);
+        const el = first();
         return el
           ? this.validity(el, args.length > 1 && !isOptions(args[1]) ? args[1] : undefined)
           : null;

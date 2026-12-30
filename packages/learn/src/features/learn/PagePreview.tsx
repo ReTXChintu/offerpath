@@ -137,6 +137,10 @@ export function PagePreview({ step, code }: { step: Step; code: string }) {
             height,
             left,
             transform: scale < 1 ? `scale(${scale})` : undefined,
+            // The frame and its page agree on the scheme, so the page's canvas is the
+            // frame's own background: white, or the browser's dark grey.
+            colorScheme: scheme,
+            background: scheme === 'dark' ? '#121212' : '#fff',
           }}
         />
       </div>
