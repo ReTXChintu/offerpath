@@ -41,19 +41,22 @@ function open(port) {
 
 async function connect(asked = false) {
   if (connecting || socket) return;
-  const saved = await chrome.storage.local.get(['token', 'refused', 'installId']);
-  // The user said no in the app: don't ask again until they click Connect.
-  if (saved.refused && !asked) {
-    setStatus({ state: 'REFUSED' });
-    return;
-  }
+  // Set before the first wait: Chrome calls this twice when the extension
+  // loads, and two connections showed one profile as two in the app.
   connecting = true;
   try {
+    const saved = await chrome.storage.local.get(['token', 'refused', 'installId']);
+    // The user said no in the app: don't ask again until they click Connect.
+    // A profile that holds a token was paired after that "no", so it is old.
+    if (saved.refused && !asked && !saved.token) {
+      setStatus({ state: 'REFUSED' });
+      return;
+    }
     if (!saved.installId) {
       saved.installId = crypto.randomUUID();
       await chrome.storage.local.set({ installId: saved.installId });
     }
-    if (asked) await chrome.storage.local.remove('refused');
+    if (asked || saved.refused) await chrome.storage.local.remove('refused');
     const profile = await chrome.identity.getProfileUserInfo({ accountStatus: 'ANY' });
     let ws = null;
     for (const port of PORTS) {
@@ -97,14 +100,18 @@ async function receive(ws, message) {
       return;
     case 'paired':
       await chrome.storage.local.set({ token: message.token });
+      await chrome.storage.local.remove('refused');
       return;
     case 'ready':
       setStatus({ state: 'CONNECTED' });
       return;
     case 'refused':
-      await chrome.storage.local.remove('token');
-      await chrome.storage.local.set({ refused: true });
-      setStatus({ state: 'REFUSED' });
+      // Only the connection in use speaks for this profile.
+      if (ws === socket) {
+        await chrome.storage.local.remove('token');
+        await chrome.storage.local.set({ refused: true });
+        setStatus({ state: 'REFUSED' });
+      }
       ws.close();
       return;
     case 'reload': {

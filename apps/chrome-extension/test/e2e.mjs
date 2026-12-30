@@ -4,6 +4,7 @@
 //
 //   cargo build -p offerpath-core --example browser_bridge
 //   pnpm --filter @offerpath/chrome-extension test:e2e
+/* global chrome -- used inside the extension's own worker (evaluate) */
 import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -91,6 +92,9 @@ try {
   bridge.stdout.on('data', (d) => lines.push(...String(d).split(/\r?\n/).filter(Boolean)));
   const { url, headers } = JSON.parse(await waitFor((l) => l.startsWith('{'), 'the app'))
     .mcpServers['offerpath-chrome'];
+  // The extension tries the app's first port first: with the real app open,
+  // it would connect to that one and ask to be paired there.
+  assert.equal(new URL(url).port, '47651', 'Close the Offerpath app first: it holds the port.');
 
   context = await chromium.launchPersistentContext(path.join(work, 'profile'), {
     channel: 'chromium',
@@ -101,6 +105,16 @@ try {
   });
   await waitFor((l) => l === 'approved', 'the extension to connect');
   ok('the extension connects and is paired');
+
+  // One profile is one request (Chrome starts the extension's connect twice).
+  const worker = () => context.serviceWorkers()[0] ?? context.waitForEvent('serviceworker');
+  await new Promise((r) => setTimeout(r, 1500));
+  assert.equal(lines.filter((l) => l === 'approved').length, 1, 'asked to be paired once');
+  const kept = await (
+    await worker()
+  ).evaluate(() => chrome.storage.local.get(['token', 'refused']));
+  assert.ok(kept.token && !kept.refused, 'paired, and not marked as refused');
+  ok('one profile asks to be paired once');
 
   let id = 0;
   const call = async (name, args = {}) => {
@@ -135,6 +149,29 @@ try {
     return /\[(ref_\w+)\]/.exec(line)[1];
   };
   const refOf = async (query, label) => refIn((await good('find', { tabId, query })).text, label);
+
+  // An old "no" doesn't outlive a pairing: when Chrome stops the extension,
+  // its alarm starts it again and it connects by itself. (Not tested with
+  // chrome.runtime.reload(): this profile has Developer mode off, and Chrome
+  // then turns an unpacked extension off on reload.)
+  await (await worker()).evaluate(() => chrome.storage.local.set({ refused: true }));
+  const devtools = await context.newCDPSession(context.pages()[0] ?? (await context.newPage()));
+  await devtools.send('ServiceWorker.enable');
+  await devtools.send('ServiceWorker.stopAllWorkers');
+  const poll = async (wanted, ms) => {
+    const end = Date.now() + ms;
+    let last = await call('tabs_context_mcp', { createIfEmpty: true });
+    while (last.failed !== wanted && Date.now() < end) {
+      await new Promise((r) => setTimeout(r, 500));
+      last = await call('tabs_context_mcp', { createIfEmpty: true });
+    }
+    return last;
+  };
+  assert.ok((await poll(true, 10_000)).failed, 'the extension was stopped');
+  const again = await poll(false, 50_000);
+  assert.ok(!again.failed, `did not reconnect after a restart: ${again.text}`);
+  assert.equal(lines.filter((l) => l === 'approved').length, 1, 'no second pairing');
+  ok('reconnects by itself after a restart, even with an old "no" saved');
 
   const tabs = await good('tabs_context_mcp', { createIfEmpty: true });
   const tabId = Number(/tabId (\d+)/.exec(tabs.text)[1]);
