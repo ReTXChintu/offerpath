@@ -1,0 +1,38 @@
+{
+  "id": "c",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "C for interviews",
+  "summary": "C17 for a TypeScript developer: integer types and undefined behaviour, pointers, strings and buffer overflows, structs and padding, malloc and free on a checked heap, function pointers, bits, macros, linkage, lifetimes, data structures by hand and an arena allocator.",
+  "topics": [
+    "c",
+    "c language",
+    "c programming",
+    "pointers",
+    "memory management",
+    "malloc",
+    "embedded c",
+    "systems programming",
+    "data structures"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + clang 22 (Zig 0.17.1) to wasm32-wasi, run in a WebAssembly sandbox with a checked heap",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "an arena allocator",
+  "dependsOn": [],
+  "recommends": [
+    "dsa",
+    "cpp"
+  ],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
