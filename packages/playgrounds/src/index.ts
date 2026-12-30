@@ -17,6 +17,7 @@ export * from './loop/medals';
 export * from './loop/daily';
 export * from './loop/routine';
 export * from './loop/path';
+export * from './loop/focus';
 export * from './loop/queue';
 export * from './loop/track';
 export * from './registry';

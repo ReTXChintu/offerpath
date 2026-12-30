@@ -825,6 +825,13 @@ pub async fn auto_sync_tick(
     if let Some(record) = behind.iter().find(|r| r.queued_at.is_some()) {
         return start_queued(app, record).await.map(Some);
     }
+    // By itself only in the Chrome profile the user paired: this changes
+    // their public profiles.
+    if app.settings().await.profile_sync.mode != ProfileSyncMode::Ask
+        && !app.browser_ready_for_automatic_work().await
+    {
+        return Ok(None);
+    }
     let last_edit = truth
         .experiences
         .iter()

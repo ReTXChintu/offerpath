@@ -200,6 +200,31 @@ async fn replies_are_found_in_gmail_spam_included_and_reported_once() {
     assert!(inbox::inbox_tick(&ctx).await.unwrap().is_none());
 }
 
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn gmail_is_checked_by_itself_only_in_a_paired_chrome_profile() {
+    let dir = tempfile::tempdir().unwrap();
+    let ctx = AppContext::init_mock(dir.path().join("data"))
+        .await
+        .unwrap();
+    let job = Job::new("u", "LinkedIn", "https://x", "Acme", "Developer");
+    let mut application = Application::new("u", &job.id, "https://x", "LinkedIn");
+    application.status = ApplicationStatus::Applied;
+    application.applied_at = Some(chrono::Utc::now());
+    ctx.store.put(&job).unwrap();
+    ctx.store.put(&application).unwrap();
+
+    let mut settings = ctx.settings().await;
+    settings.mock_mode = false;
+    ctx.save_settings(settings.clone()).await.unwrap();
+    assert!(!ctx.browser_ready_for_automatic_work().await);
+    assert!(inbox::inbox_tick(&ctx).await.unwrap().is_none());
+
+    settings.mock_mode = true;
+    ctx.save_settings(settings).await.unwrap();
+    assert!(inbox::inbox_tick(&ctx).await.unwrap().is_some());
+    wait_idle(&ctx).await;
+}
+
 #[tokio::test]
 async fn with_nothing_sent_there_is_nothing_to_watch() {
     let dir = tempfile::tempdir().unwrap();

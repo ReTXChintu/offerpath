@@ -561,7 +561,7 @@ async fn discover_site(
             &settings.targeting,
             source,
             &truth.profile.preferences.preferred_locations,
-            settings.max_jobs_per_source,
+            jobs_to_read(&step.app, source, settings.max_jobs_per_source)?,
         )
     } else {
         vec![]
@@ -608,6 +608,14 @@ async fn discover_site(
     Ok(all)
 }
 
+/// How many jobs to read on a site: more where employers answer the user,
+/// fewer where many applications brought nothing (`ranking`).
+fn jobs_to_read(app: &AppContext, source: &str, usual: u32) -> CoreResult<u32> {
+    let sites =
+        super::ranking::SiteRecords::from_applications(&app.store.list::<Application>()?, now());
+    Ok(sites.jobs_to_read(source, usual))
+}
+
 /// Errors no other search would survive either.
 fn ends_the_hunt(e: &CoreError) -> bool {
     matches!(
@@ -644,19 +652,15 @@ async fn discover_one(
         .collect();
     let targeting = &settings.targeting;
     let locations = &profile.preferences.preferred_locations;
+    let per_source = jobs_to_read(&step.app, source, settings.max_jobs_per_source)?;
     let plan = targeting.enabled.then(|| match part {
         Some(part) => vec![part.clone()],
-        None => crate::targeting::search_plan(
-            targeting,
-            source,
-            locations,
-            settings.max_jobs_per_source,
-        ),
+        None => crate::targeting::search_plan(targeting, source, locations, per_source),
     });
     let max_jobs = part
         .and_then(|p| p["maxJobs"].as_u64())
         .and_then(|n| u32::try_from(n).ok())
-        .unwrap_or(settings.max_jobs_per_source);
+        .unwrap_or(per_source);
     let is_wwr = source.eq_ignore_ascii_case(crate::wwr::SOURCE);
     if plan.as_ref().is_some_and(Vec::is_empty) || (is_wwr && plan.is_none()) {
         step.event(

@@ -17,11 +17,13 @@ import '../state/interview_prep_controller.dart';
 import '../state/learn_hub.dart';
 import '../state/queue_controller.dart';
 import '../theme/theme.dart';
+import '../widgets/employers_card.dart';
 import '../widgets/op.dart';
 import 'desktop_screen.dart';
 import 'start_my_day_screen.dart';
 
-/// The Today tab (the redesign's phone Today): the day's 10-minute plan with
+/// The Today tab (the redesign's phone Today): the employers waiting for an
+/// answer, the day's 10-minute plan with
 /// "Start my day", the next interview, the streak and today's applications,
 /// and one line about the desktop's agent. Everything else is a tap away in
 /// Study, Interviews, Inbox and More.
@@ -36,6 +38,8 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen> {
+  final _employers = GlobalKey<EmployersCardState>();
+
   @override
   void initState() {
     super.initState();
@@ -49,6 +53,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Future<void> _refresh() async {
     await Future.wait([
       context.read<ApplicationsController>().refresh(),
+      ?_employers.currentState?.reload(),
       if (Provider.of<InterviewPrepController?>(context, listen: false) != null) context.read<InterviewPrepController>().refresh(),
       if (Provider.of<LearnHub?>(context, listen: false)?.learn != null) context.read<LearnHub>().learn!.refresh(),
       if (Provider.of<AgentController?>(context, listen: false) != null) context.read<AgentController>().refreshStatus(),
@@ -81,6 +86,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     if (api != null) openAssistant(context, api, page: 'Today');
                   }),
                 ),
+                EmployersCard(key: _employers, now: now),
                 const _DayCard(),
                 const SizedBox(height: 12),
                 _NextInterview(now: now),

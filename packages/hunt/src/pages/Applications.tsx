@@ -16,7 +16,14 @@ import { ErrorBanner, HuntStatusBadge, InfoBanner, LocationFilter } from '../com
 import { MatchCell } from '../components/MatchCell';
 import { isBulkRejectable, RejectAllButton } from '../components/RejectAllButton';
 import { filterApplications, locationOptions, timeAgo } from '../logic';
-import { useAgentStatus, useApplications, useCheckInbox, useRuns, useSettings } from '../queries';
+import {
+  useAgentStatus,
+  useApplications,
+  useCheckInbox,
+  useRuns,
+  useSettings,
+  useSetupStatus,
+} from '../queries';
 import type { ApplicationStatus } from '../types';
 
 /** Statuses that wait for the user's yes or answers: they are worked in the review queue. */
@@ -73,6 +80,9 @@ export function ApplicationsPage() {
   const checkInbox = useCheckInbox();
   const agent = useAgentStatus();
   const settings = useSettings();
+  const setup = useSetupStatus();
+  // Checks run by themselves only in the Chrome profile the user paired.
+  const unpaired = !!setup.data && !setup.data.mockMode && !setup.data.browser?.paired;
   const hours = settings.data?.inboxCheckHours ?? 0;
   const runs = useRuns(40);
   const lastCheck = runs.data?.find((r) => r.kind === 'INBOX_CHECK');
@@ -120,9 +130,11 @@ export function ApplicationsPage() {
       </SidePanel>
       <SidePanel eyebrow="Replies" title={`${sent} sent`}>
         <p className="t-small text-muted" style={{ margin: 0 }}>
-          {hours
-            ? `Gmail is checked for replies every ${hours} hours.`
-            : 'Automatic Gmail checks are off (Settings).'}
+          {hours && unpaired
+            ? 'Automatic Gmail checks wait until you choose a Chrome profile in Settings, under Claude and Chrome.'
+            : hours
+              ? `Gmail is checked for replies every ${hours} hours.`
+              : 'Automatic Gmail checks are off (Settings).'}
         </p>
       </SidePanel>
     </>
@@ -147,9 +159,9 @@ export function ApplicationsPage() {
         <InfoBanner status="warning" title={`Gmail check failed ${timeAgo(lastCheck.startedAt)}`}>
           <div className="row justify-between items-center g3 wrap">
             <span>
-              {lastCheck.error ?? "Claude couldn't read Gmail."} Make sure Chrome is open with the
-              Claude extension connected and Gmail signed in.
-              {hours ? ' It retries by itself in 15 minutes.' : ''}
+              {lastCheck.error ?? "Claude couldn't read Gmail."} Make sure Chrome is open with your
+              own profile and Gmail signed in.
+              {hours && !unpaired ? ' It retries by itself in 15 minutes.' : ''}
             </span>
             <Button
               size="xs"
@@ -165,7 +177,11 @@ export function ApplicationsPage() {
       ) : lastCheck?.finishedAt ? (
         <p className="t-caption mb3">
           Gmail last checked for replies {timeAgo(lastCheck.finishedAt)}
-          {hours ? `; next check within ${hours} hours` : ' (automatic checks are off in Settings)'}
+          {!hours
+            ? ' (automatic checks are off in Settings)'
+            : unpaired
+              ? ''
+              : `; next check within ${hours} hours`}
           .
         </p>
       ) : null}

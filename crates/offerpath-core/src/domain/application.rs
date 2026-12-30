@@ -312,6 +312,13 @@ pub struct EmailReply {
     pub interview_mode: String,
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub interview_round: String,
+    /// When the employer wants the answer or the work, when the email says so.
+    #[serde(
+        default,
+        deserialize_with = "lenient_time",
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub reply_by: Option<DateTime<Utc>>,
     /// The job description, word for word, when the email contains one.
     #[serde(default, skip_serializing_if = "String::is_empty")]
     pub job_description: String,

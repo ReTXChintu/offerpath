@@ -554,6 +554,18 @@ async fn by_default_profiles_update_only_at_night() {
             .is_none(),
         "not during the day, when applications run"
     );
+    let mut settings = ctx.settings().await;
+    settings.mock_mode = false;
+    ctx.save_settings(settings.clone()).await.unwrap();
+    assert!(
+        ps::auto_sync_tick(&ctx, AUTO_SYNC_QUIET, ONE_AM)
+            .await
+            .unwrap()
+            .is_none(),
+        "not before a Chrome profile is paired: it could be the wrong one"
+    );
+    settings.mock_mode = true;
+    ctx.save_settings(settings).await.unwrap();
     assert!(ps::auto_sync_tick(&ctx, AUTO_SYNC_QUIET, ONE_AM)
         .await
         .unwrap()

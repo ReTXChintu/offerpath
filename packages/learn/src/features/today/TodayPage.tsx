@@ -32,12 +32,13 @@ import { nextInterview } from '../learn/goal';
 import { TodayLearnCard } from '../learn/TodayLearnCard';
 
 import { MORNING_TIMES, useMorningTime, type MorningTime } from './morning';
+import { EmployersWaitingPanel } from './EmployersWaiting';
 import { StartMyDay } from './StartMyDay';
 
 /**
  * Today: the home screen (the redesign, change 1). A plain heading that says
  * the most pressing fact ("Interview today at 16:00", "3 things need you"),
- * then "Start my day": one plan of about 35 minutes played like a list. Next
+ * the employers waiting for an answer, then "Start my day": one plan of about 35 minutes played like a list. Next
  * to it the next interview; under it what is coming up, the goal and streak,
  * and Learn's card.
  *
@@ -63,6 +64,7 @@ export function TodayPage({ agent, side }: { agent?: ReactNode; side?: ReactNode
         </>
       }
     >
+      <EmployersWaitingPanel />
       <StartMyDay />
       <div className="today-cards">
         <ComingUpCard />
@@ -265,7 +267,6 @@ function GoalCard({ plan }: { plan: TodayPlanView | undefined }) {
           pct={Math.min(100, Math.round((minutes / Math.max(1, goalMinutes)) * 100))}
           size={56}
           color="var(--highlight)"
-          label={`${minutes} of ${goalMinutes} minutes today`}
         />
         <div className="col g1">
           <strong>{streak}-day streak</strong>

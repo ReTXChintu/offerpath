@@ -7,11 +7,12 @@ import { useSetGoal } from './data';
 import { useLearnRoutine } from './goal';
 
 const KIND_LABEL = {
-  mission: 'Daily mission · always first',
+  mission: 'Daily mission',
   continue: 'Continue where you stopped',
   review: 'Review',
   added: 'You added this for today',
   interview: 'For your next interview',
+  focus: 'Your matches ask for it',
   next: 'Next on your path',
 } as const;
 
@@ -21,6 +22,7 @@ const KIND_COLOR = {
   review: 'var(--warning)',
   added: 'var(--primary-hover)',
   interview: 'var(--needs-you-text)',
+  focus: 'var(--primary-hover)',
   next: 'var(--text-secondary)',
 } as const;
 
@@ -37,6 +39,7 @@ export function TodayLearnCard() {
   const setGoal = useSetGoal();
   if (!summary) return null;
   const { today, streak, goalMinutes } = summary;
+  const focus = routine.items.some((i) => i.kind === 'focus') ? summary.focus : null;
 
   const monday = weekStart(today.date);
   const week = WEEKDAYS.map((label, i) => {
@@ -50,8 +53,14 @@ export function TodayLearnCard() {
       <div className="row justify-between items-center g3 wrap">
         <div className="col g1">
           <h2 id="today-learn-h" className="t-h4" style={{ margin: 0 }}>
-            Learn
+            {focus ? `Today's ${goalMinutes} minutes: ${focus.skill}` : 'Learn'}
           </h2>
+          {focus ? (
+            <span className="t-small">
+              {focus.jobs} of your best matches ask for {focus.skill}, and your profile doesn&apos;t
+              show it yet.
+            </span>
+          ) : null}
           <span className="t-small text-secondary">
             {today.minutes} / {goalMinutes} min today · streak {streak.current}{' '}
             {streak.current === 1 ? 'day' : 'days'} ({streak.freeDaysLeft} free{' '}
@@ -87,7 +96,9 @@ export function TodayLearnCard() {
                   ? `Review · ${item.detail}`
                   : item.kind === 'interview' && goal.kind === 'interview'
                     ? `For your ${goal.label}`
-                    : KIND_LABEL[item.kind]}
+                    : item.extra
+                      ? `${KIND_LABEL[item.kind]} · extra, if you have time`
+                      : KIND_LABEL[item.kind]}
               </span>
               <strong className="t-small">{item.title}</strong>
             </div>

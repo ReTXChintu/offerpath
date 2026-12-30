@@ -69,6 +69,7 @@ describe('TodayService day plan ("Start my day")', () => {
       config: { env: { APP_TIMEZONE: 'Asia/Kolkata' } },
       hub: { isDesktopOnline: () => false },
       hunt: { applications: async () => [listed('READY_FOR_REVIEW')] },
+      employers: { list: async () => [] },
       playgrounds: {
         today: async () => ({
           review: [{ pluginId: 'sql', lessonId: 'l', stepId: 's', title: 'SQL · Joins' }],

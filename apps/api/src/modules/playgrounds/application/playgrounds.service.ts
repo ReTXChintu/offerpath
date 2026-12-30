@@ -16,12 +16,14 @@ import {
   matchSkill,
   normalizeSkill,
   firstReview,
+  pickFocus,
   nextReview,
   planUpdate,
   reviewReason,
   MAX_EVENT_MS,
   minutesOf,
   type InstalledPluginView,
+  type LearnFocus,
   type LearnSummary,
   type Medal,
   type MedalRecord,
@@ -43,10 +45,17 @@ import { Problems } from '../../../common/http/problem-details.js';
 import { APP_CONFIG } from '../../../infrastructure/config/config.module.js';
 import { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
 
+import { SyncService } from '../../sync/application/sync.service.js';
+import { skillGaps } from '../../today/domain/skill-gaps.js';
+
 import { PlaygroundRegistryService } from './playground-registry.service.js';
 
 /** How many learning days the summary carries (the progress page's 5-week calendar). */
 export const SUMMARY_DAYS = 35;
+/** The skills the user's jobs ask for are read again after this long. */
+const WANTED_FOR_MS = 10 * 60_000;
+/** How many of them are looked at for one a plugin teaches. */
+const WANTED_SKILLS = 30;
 /** Lessons the assistant added stay on Today this many learning days, until done. */
 export const PICK_DAYS = 7;
 
@@ -163,6 +172,7 @@ export class PlaygroundsService {
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     @Optional()
     private readonly registry: PlaygroundRegistryService = new PlaygroundRegistryService(),
+    @Optional() private readonly sync?: SyncService,
   ) {}
 
   /** The device's zone when it sent a valid one, else the server's. */
@@ -298,7 +308,10 @@ export class PlaygroundsService {
       this.review(userId),
       this.picks(userId, today),
     ]);
-    const mission = await this.dailyMission(userId, today, progress);
+    const [mission, focus] = await Promise.all([
+      this.dailyMission(userId, today, progress),
+      this.focus(userId, today, progress),
+    ]);
     return {
       goalMinutes,
       today: days[days.length - 1] ?? dayView(today),
@@ -309,7 +322,41 @@ export class PlaygroundsService {
       review,
       picks,
       mission,
+      focus,
     };
+  }
+
+  private readonly wantedCache = new Map<string, { at: number; wanted: LearnFocus[] }>();
+
+  /** The skills the user's best-match jobs ask for that a plugin teaches, most wanted first. */
+  private async wantedSkills(userId: string, now = Date.now()): Promise<LearnFocus[]> {
+    if (!this.sync) return [];
+    const kept = this.wantedCache.get(userId);
+    if (kept && now - kept.at < WANTED_FOR_MS) return kept.wanted;
+    const analyses = await this.sync.fetchAll(userId, 'job_analyses');
+    const wanted = skillGaps(analyses, [], WANTED_SKILLS).flatMap(({ skill, jobs }) => {
+      const lesson = this.lessonFor(skill);
+      return lesson ? [{ skill, jobs, pluginId: lesson.pluginId, lessonId: lesson.lessonId }] : [];
+    });
+    this.wantedCache.set(userId, { at: now, wanted });
+    return wanted;
+  }
+
+  /** The skill today's session is about (`loop/focus.ts`), the same on every device. */
+  private async focus(
+    userId: string,
+    today: string,
+    progress: StepProgressView[],
+  ): Promise<LearnFocus | null> {
+    const passed = new Set(
+      progress.filter((p) => p.status === 'PASSED').map((p) => `${p.pluginId}|${p.stepId}`),
+    );
+    return pickFocus(
+      await this.wantedSkills(userId),
+      catalogue.filter((p) => p.manifest.id !== DAILY_PLUGIN_ID),
+      (pluginId, key) => passed.has(`${pluginId}|${key}`),
+      today,
+    );
   }
 
   /** The missions plugin's step keys in order, and the user's medals on them. */

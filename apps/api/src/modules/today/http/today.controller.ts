@@ -1,9 +1,11 @@
 import {
   Body,
   Controller,
+  Delete,
   Get,
   HttpCode,
   HttpStatus,
+  Param,
   Post,
   Put,
   Query,
@@ -18,6 +20,7 @@ import {
 } from '../../../common/http/current-user.decorator.js';
 import { ZodValidationPipe } from '../../../common/pipes/zod-validation.pipe.js';
 import { JwtAuthGuard } from '../../auth/infrastructure/jwt-auth.guard.js';
+import { EmployersService } from '../application/employers.service.js';
 import {
   TodayService,
   type DayPlanView,
@@ -25,6 +28,7 @@ import {
   type InterviewPrep,
   type TodayView,
 } from '../application/today.service.js';
+import { type EmployerWaiting } from '../domain/employers-waiting.js';
 
 const list = z.array(z.string().trim().min(1).max(120)).max(20);
 
@@ -54,7 +58,10 @@ const addGapSchema = z.object({ technologyId: z.string().min(1).max(40) });
 @Controller()
 @UseGuards(JwtAuthGuard)
 export class TodayController {
-  constructor(private readonly today: TodayService) {}
+  constructor(
+    private readonly today: TodayService,
+    private readonly employers: EmployersService,
+  ) {}
 
   @Get('today')
   @ApiOperation({ summary: 'The daily plan: learning, hunt to-dos, interviews ahead, skill gaps' })
@@ -89,6 +96,31 @@ export class TodayController {
     @Query(new ZodValidationPipe(tzSchema)) query: z.infer<typeof tzSchema>,
   ): Promise<DayPlanView> {
     return this.today.saveDayProgress(user.userId, body, query.tz);
+  }
+
+  @Get('today/employers')
+  @ApiOperation({ summary: 'Employers who asked the user for something and still wait' })
+  async waiting(@CurrentUser() user: AuthenticatedUser): Promise<{ items: EmployerWaiting[] }> {
+    return { items: await this.employers.list(user.userId) };
+  }
+
+  @Post('today/employers/:applicationId/done')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({ summary: 'The user answered: leave the list until this employer writes again' })
+  async answered(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('applicationId') applicationId: string,
+  ): Promise<{ items: EmployerWaiting[] }> {
+    return { items: await this.employers.done(user.userId, applicationId) };
+  }
+
+  @Delete('today/employers/:applicationId/done')
+  @ApiOperation({ summary: 'Undo "done"' })
+  async notAnswered(
+    @CurrentUser() user: AuthenticatedUser,
+    @Param('applicationId') applicationId: string,
+  ): Promise<{ items: EmployerWaiting[] }> {
+    return { items: await this.employers.undo(user.userId, applicationId) };
   }
 
   @Get('goal')

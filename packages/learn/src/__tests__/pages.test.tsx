@@ -8,6 +8,7 @@ import { ConceptExplainer } from '../features/concepts/ConceptExplainer';
 import { ExerciseWorkspace } from '../features/exercise/ExerciseWorkspace';
 import { LearningSettings } from '../features/settings/Settings';
 import { DesktopOfflineStrip } from '../features/today/DesktopOfflineStrip';
+import { dueLine } from '../features/today/EmployersWaiting';
 import { TodayPage } from '../features/today/TodayPage';
 import { morningDue, morningMessage } from '../features/today/morning';
 import type { TodayPlanView } from '../lib/plan';
@@ -247,6 +248,61 @@ describe('Today', () => {
     expect(screen.getByText('7 jobs · AWS for Node developers')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Learn AWS' }));
     expect(navigator.navigate).toHaveBeenCalledWith('/learn/aws', undefined);
+  });
+
+  it('lists the employers waiting for an answer first; Done and Undo; older ones folded', async () => {
+    const user = userEvent.setup();
+    const employer = (over: object) => ({
+      applicationId: 'a9',
+      company: 'Zorba',
+      title: 'Full Stack Engineer',
+      kind: 'ASSESSMENT',
+      subject: 'Next step',
+      from: 'hr@zorba.example',
+      summary: 'A take-home task',
+      inSpam: false,
+      since: '2026-12-28T06:00:00.000Z',
+      dueAt: null,
+      overdue: false,
+      older: false,
+      emails: 1,
+      ...over,
+    });
+    const zorba = employer({});
+    const old = employer({ applicationId: 'a2', company: 'Old Co', older: true });
+    const routes = todayRoutes();
+    const base = routes.getMockImplementation()!;
+    routes.mockImplementation(async (path, options) => {
+      if (path === '/today/employers') return { items: [zorba, old] };
+      if (path === '/today/employers/a9/done')
+        return { items: options?.method === 'POST' ? [old] : [zorba, old] };
+      return base(path, options);
+    });
+    const { navigator } = renderLearn(<TodayPage />, { request: routes });
+
+    expect(
+      await screen.findByRole('heading', { name: 'Employers waiting for you' }),
+    ).toBeInTheDocument();
+    expect(screen.getByText('Wrote Mon 28 Dec, no deadline given')).toBeInTheDocument();
+    expect(screen.queryByText('Old Co')).not.toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Show 1 older request' }));
+    expect(screen.getByText('Old Co')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Open Zorba' }));
+    expect(navigator.navigate).toHaveBeenCalledWith('/applications/a9', undefined);
+
+    await user.click(screen.getByRole('button', { name: 'Done: Zorba' }));
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    expect(await screen.findByRole('button', { name: 'Done: Zorba' })).toBeInTheDocument();
+  });
+
+  it('says a deadline in days', () => {
+    const now = new Date(2026, 11, 30, 23);
+    const due = (dueAt: string | null, overdue = false) =>
+      dueLine({ dueAt, overdue, since: '2026-12-28T06:00:00.000Z' }, now);
+    expect(due(new Date(2026, 11, 30, 9).toISOString())).toBe('Due today');
+    expect(due(new Date(2026, 11, 31, 1).toISOString())).toBe('Due tomorrow');
+    expect(due(new Date(2027, 0, 4, 12).toISOString())).toBe('Due Mon 4 Jan · 5 days left');
+    expect(due(new Date(2026, 11, 29, 9).toISOString(), true)).toBe('Was due Tue 29 Dec');
   });
 
   it('plays the day: start, open a step’s page, done, skip, stop for now', async () => {

@@ -140,12 +140,13 @@ export function ChromeExtension() {
                   Copy its path
                 </Button>
               </div>
-              {usesClaudes ? (
-                <p className="t-small text-muted" style={{ marginBottom: 0 }}>
-                  Until then, {appName} uses the Claude in Chrome extension, in whichever Chrome
-                  profile that one is connected.
-                </p>
-              ) : null}
+              <p className="t-small text-muted" style={{ marginBottom: 0 }}>
+                Until then, the automatic Gmail checks and job-site updates wait: they could open
+                the wrong Chrome profile.
+                {usesClaudes
+                  ? ` What you start yourself uses the Claude in Chrome extension, in whichever Chrome profile that one is connected.`
+                  : ''}
+              </p>
             </>
           ) : null}
         </>

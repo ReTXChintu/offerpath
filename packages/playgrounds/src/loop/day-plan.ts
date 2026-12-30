@@ -6,7 +6,7 @@ import type { StepTarget } from './today';
  * played like a list the user can pause. Four steps, always in this order,
  * and only the ones that have something in them:
  *
- * 1. **Needs you**: applications waiting for an approval, an answer or a
+ * 1. **Needs you**: employers waiting for an answer, then applications waiting for an approval, an answer or a
  *    manual step. The plan only links to them; each one is approved on its
  *    own page (approval gating is never done in bulk).
  * 2. **Review**: the review cards due today.
@@ -71,6 +71,16 @@ export interface DayHuntTodo {
   questions: number;
 }
 
+/** An employer who asked for something and still waits ("Employers waiting for you"). */
+export interface DayEmployer {
+  applicationId: string;
+  company: string;
+  title: string;
+  kind: 'QUESTION' | 'ASSESSMENT' | 'INTERVIEW' | 'OFFER';
+  /** ISO, or null when they gave no deadline. */
+  dueAt: string | null;
+}
+
 export interface DayReviewCard extends StepTarget {
   title: string;
 }
@@ -94,6 +104,8 @@ export interface DayInterview {
 
 export interface DayPlanInput {
   todos: DayHuntTodo[];
+  /** Waiting employers, most urgent first. */
+  employers?: DayEmployer[];
   reviews: DayReviewCard[];
   /** The next interview with a prep, or null. */
   interview: DayInterview | null;
@@ -146,13 +158,36 @@ function shortLesson(title: string): string {
   return afterPlugin.replace(/,\s*step \d+ of \d+$/i, '').trim() || title;
 }
 
-function needsYouStep(todos: DayHuntTodo[]): DayStep | null {
-  if (todos.length === 0) return null;
+const EMPLOYER_LABEL: Record<DayEmployer['kind'], string> = {
+  QUESTION: 'Asked you something',
+  ASSESSMENT: 'A test or task',
+  INTERVIEW: 'Pick an interview time',
+  OFFER: 'An offer',
+};
+
+const dueOn = (iso: string, timeZone?: string) =>
+  new Intl.DateTimeFormat('en-GB', {
+    weekday: 'short',
+    day: 'numeric',
+    month: 'short',
+    timeZone,
+  })
+    .format(new Date(iso))
+    // Some runtimes write "Mon, 4 Jan".
+    .replace(',', '');
+
+function needsYouStep(
+  todos: DayHuntTodo[],
+  employers: DayEmployer[],
+  timeZone?: string,
+): DayStep | null {
+  if (todos.length === 0 && employers.length === 0) return null;
   const approvals = todos.filter((t) => t.action === 'APPROVE').length;
   const answers = todos.filter((t) => t.action === 'ANSWER');
   const questions = answers.reduce((n, t) => n + Math.max(1, t.questions), 0);
   const steps = todos.filter((t) => t.action === 'ACT').length;
   const parts = [
+    employers.length ? `${plural(employers.length, 'employer')} waiting` : null,
     approvals ? `${plural(approvals, 'job')} to approve` : null,
     questions ? plural(questions, 'form question') : null,
     steps ? plural(steps, 'step') + ' for you' : null,
@@ -166,14 +201,25 @@ function needsYouStep(todos: DayHuntTodo[]): DayStep | null {
     id: 'needs-you',
     title: 'Needs you',
     detail: parts.join(' · '),
-    minutes: Math.min(10, Math.max(2, approvals + questions + steps)),
-    items: todos.map((t) => ({
-      key: t.applicationId,
-      title: [t.company, t.title].filter(Boolean).join(' · ') || 'An application',
-      detail: label[t.action],
-      target: { kind: 'application', applicationId: t.applicationId },
-    })),
-    target: { kind: 'review-queue' },
+    minutes: Math.min(10, Math.max(2, employers.length * 3 + approvals + questions + steps)),
+    items: [
+      ...employers.map((e) => ({
+        key: `employer:${e.applicationId}`,
+        title: [e.company, e.title].filter(Boolean).join(' · ') || 'An employer',
+        detail: EMPLOYER_LABEL[e.kind] + (e.dueAt ? ` · due ${dueOn(e.dueAt, timeZone)}` : ''),
+        target: { kind: 'application' as const, applicationId: e.applicationId },
+      })),
+      ...todos.map((t) => ({
+        key: t.applicationId,
+        title: [t.company, t.title].filter(Boolean).join(' · ') || 'An application',
+        detail: label[t.action],
+        target: { kind: 'application' as const, applicationId: t.applicationId },
+      })),
+    ],
+    target:
+      todos.length === 0
+        ? { kind: 'application', applicationId: employers[0]!.applicationId }
+        : { kind: 'review-queue' },
   };
 }
 
@@ -275,8 +321,9 @@ function learnStep(items: RoutineItem<StepTarget>[], left: number): DayStep | nu
 
 export function buildDayPlan(input: DayPlanInput): DayPlan {
   const budget = input.budgetMinutes ?? DAY_BUDGET_MINUTES;
+  const employers = input.employers ?? [];
   const first = [
-    needsYouStep(input.todos),
+    needsYouStep(input.todos, employers, input.timeZone),
     reviewStep(input.reviews),
     interviewStep(input.interview, input.now),
   ].filter((s): s is DayStep => s !== null);
@@ -293,7 +340,7 @@ export function buildDayPlan(input: DayPlanInput): DayPlan {
     : null;
   const upcoming = interview && Date.parse(interview.scheduledAt) >= input.now.getTime();
   const at = interview ? timeOf(interview.scheduledAt, input.timeZone) : '';
-  const waiting = input.todos.length;
+  const waiting = input.todos.length + employers.length;
   const heading =
     upcoming && interviewDay === 0
       ? `Interview today at ${at}`
@@ -310,7 +357,9 @@ export function buildDayPlan(input: DayPlanInput): DayPlan {
       ? `The ${who} interview is at ${at}.`
       : upcoming && interviewDay === 1
         ? `The ${who} interview is tomorrow at ${at}.`
-        : null;
+        : employers[0]?.dueAt
+          ? `${employers[0].company || 'An employer'} wants an answer by ${dueOn(employers[0].dueAt, input.timeZone)}.`
+          : null;
 
   return { heading, note, minutes, budget, steps };
 }

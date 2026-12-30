@@ -7,7 +7,7 @@ Hunt runs (discovery, applying, email applications, the reply check, profile upd
 1. In the Chrome profile used for applying, open `chrome://extensions`, turn on Developer mode, click **Load unpacked** and choose the folder that Settings → Claude and Chrome shows (`%APPDATA%\Offerpath\chrome-extension`; the app writes it at every start).
 2. The app shows the profile's email and a six-digit code, the same one as in the extension's popup. **Use this profile** pairs it; **Refuse** makes that profile stay quiet until its Connect button is clicked. It warns when the email isn't the one in the candidate's profile.
 
-Pairing another profile replaces the first. Until a profile is paired, runs still use Claude in Chrome. Once one is, they **never fall back** to it: with that Chrome closed, a run waits five minutes and then stops with "Chrome isn't connected".
+Pairing another profile replaces the first. Until a profile is paired, runs the user starts still use Claude in Chrome. **What Offerpath starts by itself waits** (user decision, 2026-12-30): the scheduled Gmail checks and the nightly or immediate profile updates run only with a paired profile whose Chrome is connected, so they can never open the wrong one (`browser_ready_for_automatic_work`). Once one is, they **never fall back** to it: with that Chrome closed, a run waits five minutes and then stops with "Chrome isn't connected".
 
 Updates need nothing: the version in `manifest.json` is stamped with the app's (`scripts/sync-versions.mjs`), the app writes the new files, and the extension reloads itself when the versions differ.
 

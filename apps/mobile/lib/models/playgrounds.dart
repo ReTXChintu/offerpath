@@ -57,7 +57,7 @@ class RoutineEntry {
     target: StepTarget.fromJson(mapOrEmpty(j['target'])),
   );
 
-  /// `continue`, `review`, `interview` or `next`.
+  /// `mission`, `continue`, `review`, `interview`, `focus` or `next`.
   final String kind;
   final String key;
   final String title;

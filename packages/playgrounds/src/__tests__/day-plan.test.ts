@@ -39,6 +39,14 @@ const learn: RoutineItem<StepTarget>[] = [
   },
 ];
 
+const zorba = {
+  applicationId: 'z',
+  company: 'Zorba',
+  title: 'Engineer',
+  kind: 'ASSESSMENT' as const,
+  dueAt: '2027-01-04T18:29:00Z',
+};
+
 const base: DayPlanInput = {
   todos: [
     {
@@ -196,5 +204,28 @@ describe('playing the day', () => {
       current: null,
       finished: false,
     });
+  });
+});
+
+describe('employers waiting', () => {
+  it('come first in "Needs you", with their deadline', () => {
+    const plan = buildDayPlan({ ...base, interview: null, employers: [zorba] });
+    expect(plan.heading).toBe('4 things need you');
+    expect(plan.note).toBe('Zorba wants an answer by Mon 4 Jan.');
+    const step = plan.steps[0]!;
+    expect(step.detail).toBe('1 employer waiting · 2 jobs to approve · 1 form question');
+    expect(step.items[0]).toEqual({
+      key: 'employer:z',
+      title: 'Zorba · Engineer',
+      detail: 'A test or task · due Mon 4 Jan',
+      target: { kind: 'application', applicationId: 'z' },
+    });
+    expect(step.target).toEqual({ kind: 'review-queue' });
+  });
+
+  it('open their own application when nothing else needs the user', () => {
+    const plan = buildDayPlan({ ...base, todos: [], interview: null, employers: [zorba] });
+    expect(plan.heading).toBe('1 thing needs you');
+    expect(plan.steps[0]!.target).toEqual({ kind: 'application', applicationId: 'z' });
   });
 });

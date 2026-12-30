@@ -25,6 +25,7 @@
             ]
           },
           "summary": { "type": "string" },
+          "replyBy": { "type": "string" },
           "interviewAt": { "type": "string" },
           "interviewMode": { "type": "string", "enum": ["PHONE", "VIDEO", "ON_SITE", "OTHER", ""] },
           "interviewRound": { "type": "string" },

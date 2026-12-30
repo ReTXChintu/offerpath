@@ -6,6 +6,7 @@ use std::sync::Arc;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+use super::ranking;
 use super::steps::{self, StepCtx};
 use crate::context::AppContext;
 use crate::dedup;
@@ -467,7 +468,12 @@ async fn run_job_hunt(step: &StepCtx, options: JobHuntOptions) -> CoreResult<Age
         .filter(|(_, a)| a.relevant && a.match_score >= settings.minimum_match_score)
         .filter(|(_, a)| targeting::prepared_by_hunt(a))
         .collect();
-    candidates.sort_by_key(|(_, a)| std::cmp::Reverse(a.match_score));
+    put_best_first(app, &mut candidates)?;
+    step.event(
+        EventLevel::Info,
+        "MESSAGE",
+        "Good matches are ordered by match, how fresh the posting is, and how often that site's employers answered you",
+    );
     let mut candidates = targeting::mix_by_share(&settings.targeting, candidates, |(_, a)| {
         targeting::group_of(a)
     });
@@ -475,8 +481,23 @@ async fn run_job_hunt(step: &StepCtx, options: JobHuntOptions) -> CoreResult<Age
     prepare_candidates(step, &truth, candidates).await
 }
 
+/// Best first: the match, raised for a fresh posting and a site whose
+/// employers answer (`ranking`); newest find first among equals.
+fn put_best_first(app: &AppContext, candidates: &mut [(Job, JobAnalysis)]) -> CoreResult<()> {
+    let at = now();
+    let sites = ranking::SiteRecords::from_applications(&app.store.list::<Application>()?, at);
+    let score =
+        |(job, a): &(Job, JobAnalysis)| ranking::order_score(job, a.match_score, &sites, at);
+    candidates.sort_by(|x, y| {
+        score(y)
+            .total_cmp(&score(x))
+            .then(y.0.discovered_at.cmp(&x.0.discovered_at))
+    });
+    Ok(())
+}
+
 /// The best jobs already found and scored that have no application yet,
-/// best match first, at most `max_applications_per_run`.
+/// best first, at most `max_applications_per_run`.
 fn top_unprepared_matches(
     app: &AppContext,
     settings: &crate::settings::AppSettings,
@@ -508,11 +529,7 @@ fn top_unprepared_matches(
         .map(|a| a.job_id)
         .collect();
     candidates.retain(|(j, _)| !live.contains(&j.id));
-    candidates.sort_by(|(ja, a), (jb, b)| {
-        b.match_score
-            .cmp(&a.match_score)
-            .then(jb.discovered_at.cmp(&ja.discovered_at))
-    });
+    put_best_first(app, &mut candidates)?;
     let mut candidates = targeting::mix_by_share(&settings.targeting, candidates, |(_, a)| {
         targeting::group_of(a)
     });

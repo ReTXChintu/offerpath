@@ -311,6 +311,14 @@ impl AppContext {
         self.settings().await.mock_mode
     }
 
+    /// Whether work the user didn't just ask for (the Gmail check, the
+    /// nightly profile update) may use the browser now: only in the Chrome
+    /// profile the user paired, while it is open. Without one, Claude in
+    /// Chrome could pick any profile, also a work one.
+    pub async fn browser_ready_for_automatic_work(&self) -> bool {
+        self.is_mock().await || (self.browser.paired().is_some() && self.browser.connected())
+    }
+
     // ---- claude / chrome ---------------------------------------------------------
 
     pub async fn set_runner(&self, runner: Arc<dyn ClaudeRunner>) {

@@ -1,6 +1,7 @@
 import type { AppConfig } from '@offerpath/config';
 
 import type { PrismaService } from '../../../infrastructure/prisma/prisma.service.js';
+import type { SyncService } from '../../sync/application/sync.service.js';
 
 import type { PlaygroundRegistryService } from './playground-registry.service.js';
 import { PlaygroundsService } from './playgrounds.service.js';
@@ -607,6 +608,40 @@ describe('PlaygroundsService', () => {
       'typescript',
     ]);
     expect(t.totals.stepsTotal).toBeGreaterThan(70);
+  });
+
+  it("makes the day's session about a skill the best-match jobs ask for", async () => {
+    // As the user's jobs asked on 30 December 2026.
+    const asked: [string, number][] = [
+      ['AWS', 74],
+      ['MySQL', 57],
+      ['Kubernetes', 50],
+      ['Python', 46],
+      ['GraphQL', 36],
+    ];
+    const analyses = asked.flatMap(([skill, jobs]) =>
+      Array.from({ length: jobs }, (_, i) => ({
+        jobId: `${skill}-${i}`,
+        relevant: true,
+        matchScore: 80,
+        missingSkills: [skill],
+      })),
+    );
+    let reads = 0;
+    const sync = { fetchAll: async () => (reads++, analyses) } as unknown as SyncService;
+    const svc = new PlaygroundsService(fakePrisma().prisma, config, undefined, sync);
+    const days = [];
+    for (const n of [0, 1, 2])
+      days.push(await svc.today('u1', 'Asia/Kolkata', new Date(NOW.getTime() + n * 86_400_000)));
+    const today = days[0]!;
+    expect(['aws', 'sql', 'python']).toContain(today.focus!.pluginId);
+    expect(today.routine.items[0]).toMatchObject({
+      kind: 'focus',
+      target: { pluginId: today.focus!.pluginId },
+    });
+    expect(today.routine.items.at(-1)).toMatchObject({ kind: 'mission', extra: true });
+    // The jobs are read once, not for every look at the day.
+    expect(reads).toBe(1);
   });
 
   it('has no interview goal without an upcoming prep', async () => {

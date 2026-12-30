@@ -63,7 +63,7 @@ export function morningMessage(view: DayPlanView | undefined): { title: string; 
   }
   return {
     title: `Your day is ready · ${plan.minutes} min`,
-    body: `${plan.heading}. Open Offerpath and press Start my day.`,
+    body: `${[plan.heading, plan.note?.replace(/\.$/, '')].filter(Boolean).join('. ')}. Open Offerpath and press Start my day.`,
   };
 }
 

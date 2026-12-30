@@ -9,6 +9,7 @@ pub mod job_link;
 pub mod orchestrator;
 pub mod profile_sync;
 pub mod queue;
+pub mod ranking;
 pub mod shared_job;
 pub mod state;
 pub mod steps;

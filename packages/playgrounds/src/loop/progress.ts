@@ -1,3 +1,4 @@
+import type { LearnFocus } from './focus';
 import type { Medal, MedalAttempt } from './medals';
 
 /** What the API keeps per step, as the pages see it. */
@@ -97,6 +98,8 @@ export interface LearnSummary {
    * plugin, kept for the learning day (`loop/daily.ts`).
    */
   mission?: string | null;
+  /** The skill today's session is about, from the user's best-match jobs (`loop/focus.ts`). */
+  focus?: LearnFocus | null;
 }
 
 /** The most active time one event may add, so a tab left open does not count. */

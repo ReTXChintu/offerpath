@@ -10,6 +10,7 @@ import { LearnDepsProvider } from '../learn/deps';
 import { readDraft } from '../learn/drafts';
 import { OLD_MISSIONS_KEY, oldMedalRecords } from '../learn/old-medals';
 import { LearnStepPage } from '../learn/StepPage';
+import { TodayLearnCard } from '../learn/TodayLearnCard';
 
 import { MissionCard } from './MissionCard';
 import { MissionRedirect } from './MissionRedirect';
@@ -86,6 +87,39 @@ function typeCode(text: string) {
   const view = EditorView.findFromDOM(content)!;
   view.dispatch({ changes: { from: 0, to: view.state.doc.length, insert: text } });
 }
+
+const installedPlugin = (pluginId: string) => ({
+  pluginId,
+  version: '1.0.0',
+  installedAt: '2026-12-01T00:00:00.000Z',
+});
+
+describe("Today's session about a skill the matches ask for", () => {
+  it('is named after the skill, starts with its steps, and the mission is an extra', async () => {
+    const s = summary({
+      focus: { skill: 'AWS', jobs: 74, pluginId: 'aws', lessonId: null },
+      installed: ['missions', 'aws'].map(installedPlugin),
+    });
+    renderLearn(<TodayLearnCard />, { request: routes(s) });
+    expect(
+      await screen.findByRole('heading', { name: "Today's 20 minutes: AWS" }),
+    ).toBeInTheDocument();
+    expect(screen.getByText(/74 of your best matches ask for AWS/)).toBeInTheDocument();
+    expect(screen.getAllByText(/Your matches ask for it/).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(/, step 1 of \d+/).length).toBeGreaterThan(0);
+    expect(screen.queryByText(/install it, then start with/)).not.toBeInTheDocument();
+    expect(screen.getByText(/Daily mission · extra, if you have time/)).toBeInTheDocument();
+  });
+
+  it('asks to install the plugin first when it is not installed', async () => {
+    const s = summary({
+      focus: { skill: 'AWS', jobs: 74, pluginId: 'aws', lessonId: null },
+      installed: ['missions'].map(installedPlugin),
+    });
+    renderLearn(<TodayLearnCard />, { request: routes(s) });
+    expect(await screen.findByText(/install it, then start with/)).toBeInTheDocument();
+  });
+});
 
 describe('MissionCard', () => {
   it("shows today's mission from the plugin, its medals, and swaps it on the account", async () => {

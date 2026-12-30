@@ -209,6 +209,7 @@ class _RoutineRow extends StatelessWidget {
     'continue' => Icons.play_arrow,
     'review' => Icons.replay,
     'interview' => Icons.star_outline,
+    'focus' => Icons.trending_up,
     _ => Icons.arrow_forward,
   };
 
@@ -217,6 +218,7 @@ class _RoutineRow extends StatelessWidget {
     'continue' => 'Continue',
     'review' => 'Review',
     'interview' => 'For your interview',
+    'focus' => 'Your matches ask for it',
     _ => 'Next',
   };
 

@@ -1,5 +1,6 @@
 import { DAILY_PLUGIN_ID } from './daily';
 import { weekStart } from './days';
+import { focusSteps, type LearnFocus } from './focus';
 import { buildGoalPath, skillReadiness, type PathPlugin } from './path';
 import type { LearnSummary, StepProgressView, StudyDayView } from './progress';
 import { buildRoutine, type RoutineCandidate, type RoutineItem } from './routine';
@@ -44,6 +45,8 @@ export interface LearnToday {
   /** The last 35 learning days, oldest first. */
   days: StudyDayView[];
   routine: { items: RoutineItem<StepTarget>[]; minutes: number };
+  /** The skill today's session is about, or null (`focus.ts`). */
+  focus: LearnFocus | null;
   /** Due review items, soonest first, with what they open. */
   review: TodayReviewCard[];
   plugins: TodayPlugin[];
@@ -171,6 +174,18 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
     if (r) next.push(candidate(r));
   }
 
+  // Today's skill, also from a plugin that isn't installed yet: the phone reads any.
+  const focus = summary.focus
+    ? focusSteps(summary.focus, input.catalogue, isPassed).map((s) =>
+        candidate({
+          plugin: s.plugin,
+          lesson: s.lesson,
+          step: s.lesson.steps[s.index - 1]!,
+          index: s.index,
+        }),
+      )
+    : [];
+
   const daily = summary.mission ? find(DAILY_PLUGIN_ID, summary.mission) : null;
   const routine = buildRoutine<StepTarget>({
     goalMinutes: summary.goalMinutes,
@@ -184,6 +199,7 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
       target: { pluginId: r.pluginId, lessonId: r.lessonId, stepId: r.stepId },
     })),
     interview,
+    focus,
     next,
   });
 
@@ -214,6 +230,7 @@ export function buildLearnToday(input: LearnTodayInput): LearnToday {
     streak: summary.streak,
     days: summary.days,
     routine,
+    focus: summary.focus ?? null,
     review,
     plugins: todayPlugins,
     goal: {

@@ -486,6 +486,31 @@ button.chip {
   }
 }
 .today-facts,
+.employer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.employer-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px 24px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.employer-row:first-child {
+  padding-top: 0;
+}
+
+.employer-row:last-child {
+  padding-bottom: 0;
+  border-bottom: 0;
+}
+
 .today-upcoming {
   list-style: none;
   margin: 0;

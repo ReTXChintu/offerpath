@@ -353,10 +353,10 @@ pub fn next_check_due(runs: &[AgentRun], every: Duration) -> Option<chrono::Date
 }
 
 /// Check the inbox when it's due: enabled, something to watch, the agent
-/// idle, and [`next_check_due`] reached.
+/// idle, [`next_check_due`] reached, and the paired Chrome profile open.
 pub async fn inbox_tick(app: &Arc<AppContext>) -> CoreResult<Option<AgentRun>> {
     let hours = app.settings().await.inbox_check_hours;
-    if hours == 0 || app.agent.is_busy().await {
+    if hours == 0 || app.agent.is_busy().await || !app.browser_ready_for_automatic_work().await {
         return Ok(None);
     }
     if tracked_applications(app)?.is_empty() {

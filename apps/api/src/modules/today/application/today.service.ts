@@ -23,6 +23,7 @@ import {
 } from '../../sync/application/hunt-views.service.js';
 import { type JsonDoc, SyncService } from '../../sync/application/sync.service.js';
 import { TechnologiesService } from '../../technologies/application/technologies.service.js';
+import { EmployersService } from './employers.service.js';
 import { type SkillGap, skillGaps } from '../domain/skill-gaps.js';
 
 export interface GoalView {
@@ -109,6 +110,7 @@ export class TodayService {
     private readonly hub: HubService,
     @Inject(APP_CONFIG) private readonly config: AppConfig,
     private readonly playgrounds: PlaygroundsService,
+    private readonly employers: EmployersService,
   ) {}
 
   learningToday(now = new Date()): Date {
@@ -221,8 +223,9 @@ export class TodayService {
    */
   async dayPlan(userId: string, tz?: string | null, now = new Date()): Promise<DayPlanView> {
     const date = this.learningToday(now);
-    const [todos, learn, interview, row] = await Promise.all([
+    const [todos, employers, learn, interview, row] = await Promise.all([
       this.huntTodos(userId),
+      this.employers.list(userId, now),
       this.playgrounds.today(userId, tz, now),
       this.nextInterview(userId, now),
       this.prisma.dailyPlan.upsert({
@@ -233,6 +236,7 @@ export class TodayService {
     ]);
     const plan = buildDayPlan({
       todos,
+      employers: employers.filter((e) => !e.older),
       reviews: learn.review,
       interview,
       learn: learn.routine.items,

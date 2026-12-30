@@ -2,6 +2,7 @@ import {
   buildGoalPath,
   buildRoutine,
   DAILY_PLUGIN_ID,
+  focusSteps,
   type GoalPath,
   type LearnSummary,
   type RoutineCandidate,
@@ -234,6 +235,30 @@ export function useLearnRoutine() {
       }
     }
 
+    // Today's skill from the best-match jobs. Its plugin may still have to be
+    // installed: then its page comes first.
+    const focus: RoutineCandidate<RoutineTarget>[] = [];
+    if (s?.focus) {
+      const map = progressMap(s, s.focus.pluginId);
+      const ready = installed.has(s.focus.pluginId);
+      const steps = focusSteps(s.focus, all, (_, key) => isPassed(map.get(key)));
+      for (const { plugin, lesson, stepKey, index } of ready ? steps : steps.slice(0, 1)) {
+        const step = lesson.steps[index - 1]!;
+        focus.push({
+          key: `${plugin.manifest.id}/${stepKey}`,
+          title: ready
+            ? `${plugin.manifest.title} · ${lesson.title}, step ${index} of ${lesson.steps.length}`
+            : `${plugin.manifest.title}: install it, then start with ${lesson.title}`,
+          minutes: stepMinutes(step),
+          target: {
+            path: ready
+              ? stepPath(plugin.manifest.id, lesson.id, step.id)
+              : learnPaths.learnPlugin(plugin.manifest.id),
+          },
+        });
+      }
+    }
+
     // Today's mission, picked by the API for the learning day (loop/daily.ts).
     const missions = all.find((p) => p.manifest.id === DAILY_PLUGIN_ID);
     const daily = missions && s?.mission ? findRef(missions, s.mission) : null;
@@ -252,6 +277,7 @@ export function useLearnRoutine() {
       reviews,
       added,
       interview,
+      focus,
       next,
     });
     return { routine, summary: s, goal, loading: summary.isLoading };

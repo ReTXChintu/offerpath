@@ -35,44 +35,46 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  devices            Device[]
-  pairingCodes       PairingCode[]
-  syncDocuments      SyncDocument[]
-  aiJobs             AiJob[]
-  goal               Goal?
-  dailyPlans         DailyPlan[]
-  aiFallbackKey      AiFallbackKey?
-  interviewPreps     InterviewPrep[]
-  interviewPrepLinks InterviewPrepLink[]
-  assistantMessages  AssistantMessage[]
-  calendarLink       CalendarLink?
-  calendarEvents     CalendarEvent[]
-  companyScans       CompanyScan[]
-  mockInterviews     MockInterview[]
-  livePractice       LivePracticeSession[]
-  liveVoice          LivePracticeVoice?
-  practiceCalls      PracticeCall[]
-  practiceRooms      PracticeRoom[]
-  portfolio          Portfolio?
-  conceptChats       ConceptChatMessage[]
-  questionAnswers    ConceptQuestionAnswer[]
-  assignments        PracticeAssignment[]
-  preferences        UserPreferences?
-  refreshTokens      RefreshToken[]
-  technologies       UserTechnology[]
-  skills             Skill[]
-  skillEvents        SkillEvent[]
-  attempts           ExerciseAttempt[]
-  submissions        CodeSubmission[]
-  sessions           LearningSession[]
-  routines           Routine[]
-  reviewSchedules    ReviewSchedule[]
-  aiInteractions     AIInteraction[]
-  tokenUsage         TokenUsageDaily[]
-  progressSnapshots  ProgressSnapshot[]
-  interviews         Interview[]
-  roadmaps           Roadmap[]
-  generationJobs     GenerationJob[]
+  devices             Device[]
+  pairingCodes        PairingCode[]
+  syncDocuments       SyncDocument[]
+  aiJobs              AiJob[]
+  goal                Goal?
+  dailyPlans          DailyPlan[]
+  employerRepliesDone EmployerReplyDone[]
+  employerReminders   EmployerReminder[]
+  aiFallbackKey       AiFallbackKey?
+  interviewPreps      InterviewPrep[]
+  interviewPrepLinks  InterviewPrepLink[]
+  assistantMessages   AssistantMessage[]
+  calendarLink        CalendarLink?
+  calendarEvents      CalendarEvent[]
+  companyScans        CompanyScan[]
+  mockInterviews      MockInterview[]
+  livePractice        LivePracticeSession[]
+  liveVoice           LivePracticeVoice?
+  practiceCalls       PracticeCall[]
+  practiceRooms       PracticeRoom[]
+  portfolio           Portfolio?
+  conceptChats        ConceptChatMessage[]
+  questionAnswers     ConceptQuestionAnswer[]
+  assignments         PracticeAssignment[]
+  preferences         UserPreferences?
+  refreshTokens       RefreshToken[]
+  technologies        UserTechnology[]
+  skills              Skill[]
+  skillEvents         SkillEvent[]
+  attempts            ExerciseAttempt[]
+  submissions         CodeSubmission[]
+  sessions            LearningSession[]
+  routines            Routine[]
+  reviewSchedules     ReviewSchedule[]
+  aiInteractions      AIInteraction[]
+  tokenUsage          TokenUsageDaily[]
+  progressSnapshots   ProgressSnapshot[]
+  interviews          Interview[]
+  roadmaps            Roadmap[]
+  generationJobs      GenerationJob[]
 
   @@index([archivedAt])
   @@map("users")
@@ -1490,6 +1492,30 @@ model DailyPlan {
 
   @@unique([userId, date])
   @@map("daily_plans")
+}
+
+/// "Employers waiting for you": an employer's email (a reply on a synced
+/// application) the user has dealt with.
+model EmployerReplyDone {
+  userId        String
+  user          User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  replyId       String
+  applicationId String
+  doneAt        DateTime @default(now())
+
+  @@id([userId, replyId])
+  @@map("employer_replies_done")
+}
+
+/// A reminder about waiting employers that went out (`2026-12-30:morning`).
+model EmployerReminder {
+  userId String
+  user   User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  slot   String
+  sentAt DateTime @default(now())
+
+  @@id([userId, slot])
+  @@map("employer_reminders")
 }
 
 // ===========================================================================

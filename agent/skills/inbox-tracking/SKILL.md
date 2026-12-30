@@ -56,6 +56,10 @@ mailbox to use and how to check it. Do that first.
    - `OTHER`.
      `summary`: one or two sentences with what they want and any deadline,
      date or link the candidate needs.
+   - `replyBy`: when the answer, test or task is due, as an RFC 3339 date-time
+     with its offset, only when the email states a date. With no time given,
+     use 23:59 that day; with no time zone, the candidate's. Leave it out when
+     the email only says "soon" or gives a length ("takes 2 hours").
 5. For an `INTERVIEW` message, also read the whole email (and the calendar
    invite's details if Gmail shows them) and return:
    - `interviewAt`: the interview's start as an RFC 3339 date-time with its

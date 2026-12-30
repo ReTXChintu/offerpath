@@ -33,6 +33,9 @@ describe("Offerpath's Chrome extension", () => {
     renderPanel({});
     expect(await screen.findByText(base.folder)).toBeInTheDocument();
     expect(screen.getByText('Load unpacked')).toBeInTheDocument();
+    expect(
+      screen.getByText(/automatic Gmail checks and job-site updates wait/),
+    ).toBeInTheDocument();
   });
 
   it('uses only the profile the user approves, and warns about another email', async () => {
