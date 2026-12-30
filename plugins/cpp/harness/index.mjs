@@ -226,6 +226,28 @@ export function splitFiles(code, lang) {
   };
 }
 
+/**
+ * The compiler runs on this computer, outside the sandbox, so the learner's
+ * code may only pull in standard headers and the step's own files: an
+ * #include of an absolute or parent path, an #embed and inline assembly
+ * (.incbin) could read any file into the program. Returns what was refused, or null.
+ */
+export function reachesOutside(code) {
+  const text = code
+    .replace(/\\\r?\n/g, '')
+    .replace(/\/\*[\s\S]*?\*\//g, ' ')
+    .replace(/\/\/.*$/gm, '');
+  // '#' can also be written '%:' or '??='.
+  for (const m of text.matchAll(/^[ \t]*(?:#|%:|\?\?=)[ \t]*(include_next|include|import|embed)\b(.*)$/gm)) {
+    const target = m[2].trim();
+    const plain = /^(<[A-Za-z0-9_+./-]+>|"[A-Za-z0-9_+./-]+")$/.test(target);
+    if (m[1] === 'embed' || !plain || target.includes('..') || /^["<]\//.test(target))
+      return `#${m[1]} ${target}`.trim();
+  }
+  const asm = /\b(__asm__|__asm|asm)\b/.exec(codeOnly(code));
+  return asm ? asm[1] : null;
+}
+
 const safeName = (name) => /^[A-Za-z0-9_][A-Za-z0-9_.-]*\.(c|h|cpp|hpp)$/.test(name);
 const isSource = (name) => /\.(c|cpp)$/.test(name);
 
@@ -426,6 +448,13 @@ export async function check(job) {
   const bad = files.find((f) => !safeName(f.name));
   if (bad)
     return one('files', 'Your files have plain names', `"${bad.name}" is not a file name this step can use. Keep the "// ==== file: ... ====" lines as they are.`);
+  const refused = reachesOutside(code);
+  if (refused)
+    return one(
+      'includes',
+      'Your code uses only standard headers and this step’s files',
+      `${refused} is not available in this lab. Include standard headers with angle brackets (<stdio.h>, <vector>) and the step's own files by their plain name.`,
+    );
   const mine = new Set(files.map((f) => f.name));
   for (const f of files) writeFileSync(join(workDir, f.name), f.text);
   const given = [];

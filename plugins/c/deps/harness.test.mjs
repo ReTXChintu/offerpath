@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 
 import { startHelper } from '@offerpath/playgrounds/node-helper/client';
 
-import { codeOnly, parseDiagnostics, splitFiles } from '../harness/index.mjs';
+import { codeOnly, parseDiagnostics, reachesOutside, splitFiles } from '../harness/index.mjs';
 import { ZIG_BINARY } from '../harness/toolchain.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -81,6 +81,19 @@ describe('c harness: the pieces', () => {
   it('looks at code without comments and strings', () => {
     assert.equal(codeOnly('int a; // free(p)\nchar *s = "free(p)"; /* free */ free(q);').includes('free(p)'), false);
     assert.match(codeOnly('/* x */ free(q);'), /free\(q\)/);
+  });
+
+  it('refuses code that would make the compiler read other files', () => {
+    assert.equal(reachesOutside('#include <stdio.h>\n#include "counter.h"\n#include <sys/types.h>\nint x; // #include "C:/secret"\n'), null);
+    assert.equal(reachesOutside('#include "C:/Users/me/.env"\n'), '#include "C:/Users/me/.env"');
+    assert.equal(reachesOutside('  #  include "../../plugin.json"\n'), '#include "../../plugin.json"');
+    assert.equal(reachesOutside('#include "/etc/passwd"\n'), '#include "/etc/passwd"');
+    assert.equal(reachesOutside('#define P "C:/x"\n#include P\n'), '#include P');
+    assert.equal(reachesOutside('%:include "\\\\server\\share"\n'), '#include "\\\\server\\share"');
+    assert.equal(reachesOutside('??=inc\\\nlude "/x"\n'), '#include "/x"');
+    assert.equal(reachesOutside('const char data[] = {\n#embed "main.c"\n};\n'), '#embed "main.c"');
+    assert.equal(reachesOutside('__asm__(".incbin \\"C:/x\\"");\n'), '__asm__');
+    assert.equal(reachesOutside('const char *s = "asm is a word";\n'), null);
   });
 });
 
@@ -230,6 +243,13 @@ describe('c harness', { timeout: 600_000 }, () => {
       `${HEAD}CHECK("no files") { EXPECT_INT(opens("C:/Windows/win.ini"), 0); EXPECT_INT(opens("/etc/passwd"), 0); EXPECT_INT(opens("../../plugin.json"), 0); EXPECT_INT(writes(), 0); }\nCHECK("no environment") { EXPECT_INT(has_env(), 0); }\n`,
     );
     assert.equal(r.passed, true, JSON.stringify(r.checks));
+  });
+
+  it('does not compile code that includes a file from outside the step', { timeout: 120_000 }, async () => {
+    const r = await run('#include "../../plugin.json"\nint one(void) { return 1; }\n', `${HEAD}CHECK("one") { EXPECT_INT(one(), 1); }\n`);
+    assert.equal(r.passed, false);
+    assert.equal(r.checks.length, 1);
+    assert.match(r.checks[0].message, /#include "\.\.\/\.\.\/plugin\.json" is not available in this lab/);
   });
 
   it('caps memory: malloc returns NULL long before the computer notices', { timeout: 120_000 }, async () => {
