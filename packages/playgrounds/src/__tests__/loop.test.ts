@@ -160,6 +160,18 @@ describe('path by goal', () => {
     expect(matchSkill('GraphQL', plugins)[0]!.lessonIds).toEqual(['basics', 'final-project']);
   });
 
+  it('leaves a skill alone when it names a topic but is about something else (notFor)', () => {
+    const css = {
+      manifest: { id: 'css', title: 'CSS', topics: ['css', 'flexbox'], notFor: ['tailwind'] },
+      lessons: [{ id: 'flexbox', title: 'Flexbox', order: 1, minutes: 10, topics: [], steps: [] }],
+    } as unknown as (typeof plugins)[number];
+    expect(matchSkill('CSS', [css])).toMatchObject([{ pluginId: 'css' }]);
+    expect(matchSkill('HTML/CSS', [css])).toMatchObject([{ pluginId: 'css' }]);
+    expect(matchSkill('Flexbox', [css])).toMatchObject([{ pluginId: 'css' }]);
+    // Tailwind CSS is its own subject: an interview prep keeps its own lesson for it.
+    expect(matchSkill('Tailwind CSS', [css])).toEqual([]);
+  });
+
   it('groups the goal into stages and names what no plugin covers', () => {
     const passed = (pluginId: string, key: string) =>
       pluginId === 'sql' && key.startsWith('basics/');

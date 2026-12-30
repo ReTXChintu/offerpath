@@ -160,7 +160,9 @@ async function createBrowserChecker(id, plugin) {
   try {
     ({ chromium } = await import('playwright'));
   } catch {
-    throw new Error(`plugins/${id} is checked in a real browser, and Playwright is missing. Run: pnpm install`);
+    throw new Error(
+      `plugins/${id} is checked in a real browser, and Playwright is missing. Run: pnpm install`,
+    );
   }
   if (!existsSync(chromium.executablePath())) {
     throw new Error(

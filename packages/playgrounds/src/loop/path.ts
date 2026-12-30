@@ -22,7 +22,7 @@ export interface PathLesson {
 }
 
 export interface PathPlugin {
-  manifest: { id: string; title: string; topics: string[] };
+  manifest: { id: string; title: string; topics: string[]; notFor?: string[] };
   lessons: PathLesson[];
 }
 
@@ -78,6 +78,8 @@ export function matchSkill(skill: string, plugins: PathPlugin[]): SkillMatch[] {
   for (const p of plugins) {
     const topics = [...p.manifest.topics, p.manifest.id].map(normalizeSkill);
     const parts = n.split(' ');
+    // "Tailwind CSS" names the CSS plugin's topic, but is about something else.
+    if ((p.manifest.notFor ?? []).some((w) => parts.includes(normalizeSkill(w)))) continue;
     const isTopic = topics.includes(n);
     const namesTopic = topics.some((t) => t.length > 2 && parts.includes(t));
     // The words left once the plugin's own topic is taken out ("fragments").

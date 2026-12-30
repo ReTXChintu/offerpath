@@ -154,6 +154,25 @@ function renderProse(text: string, keyPrefix: string): ReactNode[] {
 const INLINE =
   /(`[^`]+`)|(\*\*[^*]+\*\*)|(\*[^*\n]+\*|_[^_\n]+_)|(\[[^\]]+\]\((https?:\/\/[^)\s]+)\))/g;
 
+/** One inline code span, from its text with the backticks. */
+function codeSpan(code: string, key: number): ReactNode {
+  return (
+    <code
+      key={key}
+      className="mono"
+      style={{
+        background: 'var(--surface-2)',
+        border: '1px solid var(--border)',
+        borderRadius: 4,
+        padding: '1px 5px',
+        fontSize: '0.92em',
+      }}
+    >
+      {code.slice(1, -1)}
+    </code>
+  );
+}
+
 function renderInline(text: string): ReactNode[] {
   const nodes: ReactNode[] = [];
   let lastIndex = 0;
@@ -167,25 +186,15 @@ function renderInline(text: string): ReactNode[] {
     lastIndex = match.index + whole.length;
 
     if (code) {
-      nodes.push(
-        <code
-          key={key++}
-          className="mono"
-          style={{
-            background: 'var(--surface-2)',
-            border: '1px solid var(--border)',
-            borderRadius: 4,
-            padding: '1px 5px',
-            fontSize: '0.92em',
-          }}
-        >
-          {code.slice(1, -1)}
-        </code>,
-      );
+      nodes.push(codeSpan(code, key++));
     } else if (bold) {
+      // A code span inside bold (`**\`defer\`** runs later`) stays a code span.
       nodes.push(
         <strong key={key++} style={{ color: 'var(--text-primary)', fontWeight: 650 }}>
-          {bold.slice(2, -2)}
+          {bold
+            .slice(2, -2)
+            .split(/(`[^`]+`)/)
+            .map((part, i) => (/^`[^`]+`$/.test(part) ? codeSpan(part, i) : part))}
         </strong>,
       );
     } else if (italic) {

@@ -320,7 +320,7 @@ The number in a folder name only orders it; ids come from the name after it (`05
 - A `dom` plugin's step folder holds `starter.html` or `starter.css` (and the solution), `checks.js`, and as extra files the page's other half (`index.html` for a CSS step, `styles.css` for an HTML step with given styles) and an optional `preview.json` (`{ "size": "phone" | "tablet" | "desktop" }`, the width the preview opens at).
 - `runtime.lib` (wasm-js): the plugin's own library, one script QuickJS evaluates before checks. It defines `globalThis.playground = { check(step, code) }`, which returns `{ checks, output }`.
 - `runtime.typecheck` (wasm-js): the declaration file with the standard library (written by `plugins/build.mjs`, not kept in the folder). When set, the learner writes TypeScript (see "TypeScript in the runner").
-- `topics` match job descriptions and interview preps (the path by goal, readiness on the progress page, "Read in depth").
+- `topics` match job descriptions and interview preps (the path by goal, readiness on the progress page, "Read in depth"). `notFor` lists words that make a skill someone else's although it names a topic: the CSS plugin has `tailwind` and `bootstrap`, so a prep's "Tailwind CSS" lesson stays its own.
 - The schemas are in `packages/playgrounds/src/format.ts` (zod).
 
 ### `lesson.md`
