@@ -255,7 +255,9 @@ async function libraries(cache, toolchain) {
   const started = Date.now();
 
   // The C library, by Zig's own build of wasi-libc: one small program, then keep what it linked.
-  console.log('[c toolchain] Building the C library for wasm32-wasi (a few minutes the first time)…');
+  console.log(
+    '[c toolchain] Building the C library for wasm32-wasi (a few minutes the first time)…',
+  );
   const boot = join(work, 'boot');
   mkdirSync(boot, { recursive: true });
   writeFileSync(
@@ -370,7 +372,12 @@ async function libraries(cache, toolchain) {
   writeFileSync(tag, CPP_EXCEPTION_TAG);
   sets['libunwind.a'].push({
     source: tag,
-    flags: ['--no-default-config', '-target', 'wasm32-unknown-wasip1-unknown', '-mexception-handling'],
+    flags: [
+      '--no-default-config',
+      '-target',
+      'wasm32-unknown-wasip1-unknown',
+      '-mexception-handling',
+    ],
   });
 
   for (const [archive, sources] of Object.entries(sets)) {
@@ -378,7 +385,13 @@ async function libraries(cache, toolchain) {
     mkdirSync(dir, { recursive: true });
     const jobs = sources.map(({ source, flags }, i) => {
       if (!existsSync(source)) throw new Error(`${source} is not in this Zig version.`);
-      const output = join(dir, `${i}-${source.split(/[\\/]/).pop().replace(/\.\w+$/, '')}.o`);
+      const output = join(
+        dir,
+        `${i}-${source
+          .split(/[\\/]/)
+          .pop()
+          .replace(/\.\w+$/, '')}.o`,
+      );
       return { label: source, output, args: ['clang', source, ...flags, '-c', '-o', output] };
     });
     await runAll(zig, jobs);

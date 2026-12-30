@@ -21,6 +21,7 @@
     "kind": "node",
     "engine": "node22 + clang 22 (Zig 0.17.1) to wasm32-wasi with libc++ and exceptions, run in a WebAssembly sandbox with a checked heap",
     "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
     "node": 22,
     "deps": "1.0.0",
     "timeoutMs": 60000,

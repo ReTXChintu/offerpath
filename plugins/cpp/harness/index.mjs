@@ -173,12 +173,21 @@ const cacheDir = (root) => join(toolchainPaths(root).packData, 'cache');
 
 const langOf = (step) => (step.extra?.['checks.cpp'] !== undefined ? 'cpp' : 'c');
 
-/** Compiles the check runtime before the run's time limit starts. */
+/**
+ * Compiles what every check of a language shares: the check runtime, and for
+ * C++ the precompiled standard headers (several seconds, once per install).
+ * harness/services.mjs does this when the helper starts, outside any run's
+ * time limit; a later call finds the files and returns at once.
+ */
+export async function warmUp(root, lang, settings = {}) {
+  if (!hasToolchain(root)) return;
+  await runtimeObjects(root, lang);
+  if (lang === 'cpp') await precompiledHeaders(root, settings);
+}
+
+/** The same for this step's own settings, before the run's time limit starts. */
 export async function prepare(job) {
-  if (!hasToolchain(job.root)) return;
-  const lang = langOf(job.step);
-  await runtimeObjects(job.root, lang);
-  if (lang === 'cpp') await precompiledHeaders(job.root, settingsOf(job.step));
+  await warmUp(job.root, langOf(job.step), settingsOf(job.step));
 }
 
 /** Comments and string contents out, so a rule looks at code only. */

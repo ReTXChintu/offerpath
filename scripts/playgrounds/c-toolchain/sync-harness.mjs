@@ -6,7 +6,15 @@
 //   node scripts/playgrounds/c-toolchain/sync-harness.mjs           copy
 //   node scripts/playgrounds/c-toolchain/sync-harness.mjs --check   fail when they differ (CI)
 /* eslint-disable no-console -- a command-line script */
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join, relative } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -46,5 +54,7 @@ if (check) {
     mkdirSync(dirname(join(to, f)), { recursive: true });
     writeFileSync(join(to, f), text(join(from, f)));
   }
-  console.log(`Copied ${source.length} files to plugins/cpp/harness (${different.length} changed).`);
+  console.log(
+    `Copied ${source.length} files to plugins/cpp/harness (${different.length} changed).`,
+  );
 }
