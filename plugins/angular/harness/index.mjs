@@ -21,8 +21,9 @@
 // ctx: code, step, workDir; load(...names) (the learner's exports);
 // render(Component, { inputs, on, providers, content }) → a view; host(template,
 // { imports, props, providers }) → a view of a small host component made for the
-// check; app(routes, url, providers) → a view with a router; configure({ providers,
-// imports }), inject(token), run(fn) (in an injection context), reset() (a new
+// check; app(routes, url, providers) → a view with a router: go(url), url();
+// http(...features) (call it before rendering) → the requests: all(), open(), urls(),
+// reply(request, body), fail(request, status); configure({ providers, imports }), inject(token), run(fn) (in an injection context), reset() (a new
 // TestBed); clock() (virtual time: tick(ms)); settle(); typecheck(lines) (compiles
 // the learner's code with lines added to it); tests(mutants) (runs the learner's
 // Vitest file on the code and on copies with a mistake planted in a given file);
@@ -49,6 +50,7 @@ const TEMPLATE_UPDATE_START = 2;
 const realSetTimeout = globalThis.setTimeout;
 const realClearTimeout = globalThis.clearTimeout;
 const realSetImmediate = globalThis.setImmediate;
+const { clearImmediate } = globalThis;
 
 const logs = [];
 /** Errors Angular's ErrorHandler was given: nobody caught them. */
@@ -133,6 +135,10 @@ async function setupDom() {
     ['document', window.document],
   ])
     Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  // Angular renders at the next animation frame or timer, whichever is first. The frame is
+  // real time also under the virtual clock, so rendering never moves or needs that clock.
+  globalThis.requestAnimationFrame = (run) => realSetImmediate(() => run(performance.now()));
+  globalThis.cancelAnimationFrame = (id) => clearImmediate(id);
   // `window.setTimeout` in the learner's code is the same timer.
   for (const key of ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval'])
     Object.defineProperty(window, key, {
@@ -388,7 +394,7 @@ export async function check({ step, code, workDir, services }) {
   const settle = async () => {
     for (let i = 0; i < 4; i++) {
       if (clock) await clock.tickAsync(0);
-      else await new Promise((r) => realSetTimeout(r, 0));
+      await new Promise((r) => realSetTimeout(r, 0));
       await new Promise((r) => realSetImmediate(r));
     }
   };
@@ -519,8 +525,45 @@ export async function check({ step, code, workDir, services }) {
       await settle();
       return viewOf(fixture);
     },
-    app: async (routes, url = '/', providers = [], features = []) => {
-      configure({ providers: [ng.router.provideRouter(routes, ...features), ...providers] });
+    /** Angular's own testing backend: nothing leaves the process, the check answers. */
+    http: (...features) => {
+      configure({
+        providers: [
+          ng.http.provideHttpClient(...features),
+          ng.httpTesting.provideHttpClientTesting(),
+        ],
+      });
+      const seen = [];
+      const all = () => {
+        for (const test of TestBed.inject(ng.httpTesting.HttpTestingController).match(() => true))
+          seen.push({
+            test,
+            request: test.request,
+            answered: false,
+            // Angular also calls a finished request cancelled.
+            get cancelled() {
+              return test.cancelled && !this.answered;
+            },
+          });
+        return seen;
+      };
+      const answer = async (r, body, options) => {
+        r.answered = true;
+        r.test.flush(body, options);
+        await settle();
+      };
+      return {
+        all,
+        urls: () => all().map((r) => r.request.urlWithParams),
+        open: () => all().filter((r) => !r.cancelled && !r.answered),
+        reply: (r, body) => answer(r, body),
+        fail: (r, status = 500, statusText = 'Server Error') =>
+          answer(r, null, { status, statusText }),
+      };
+    },
+    app: async (routes, url = '/', providers = []) => {
+      const { provideRouter, withComponentInputBinding } = ng.router;
+      configure({ providers: [provideRouter(routes, withComponentInputBinding()), ...providers] });
       const harness = await ng.routerTesting.RouterTestingHarness.create();
       const router = TestBed.inject(ng.router.Router);
       const view = viewOf(harness.fixture);
