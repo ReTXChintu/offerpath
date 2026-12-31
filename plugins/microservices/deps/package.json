@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-microservices-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Microservices plugin's dependency pack (scripts/playgrounds/build-packs.mjs). Empty on purpose: the brokers, the network and the database are small models in harness/, on Node's built-in modules.",
+  "type": "module",
+  "dependencies": {}
+}

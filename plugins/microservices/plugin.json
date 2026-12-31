@@ -1,0 +1,38 @@
+{
+  "id": "microservices",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Microservices and messaging",
+  "summary": "Write the code that keeps services reliable: timeouts, retries, circuit breakers, idempotency, RabbitMQ and Kafka (as small in-process models), the outbox, sagas, read models, tracing and versioning.",
+  "topics": [
+    "microservices",
+    "microservice",
+    "microservices architecture",
+    "kafka",
+    "apache kafka",
+    "rabbitmq",
+    "message broker",
+    "messaging",
+    "event-driven",
+    "event driven architecture",
+    "saga",
+    "circuit breaker"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "an order flow that survives duplicates, a crash and a slow dependency",
+  "dependsOn": [],
+  "recommends": ["node", "rest", "system-design"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
