@@ -40,3 +40,37 @@ export function createCollection(docs) {
     findOne: async (query) => find(query)[0] ?? null,
   };
 }
+
+/**
+ * The table of refresh tokens, as the lessons use it: rows of
+ * `{ hash, family, userId, expiresAt }`. `markUsed` is one atomic step, like
+ * `UPDATE … SET used = true WHERE hash = $1 AND NOT used`: only one of two
+ * parallel callers gets `true`.
+ */
+export function createRefreshStore() {
+  const rows = [];
+  const pause = () => new Promise((resolve) => setImmediate(resolve));
+  return {
+    rows,
+    async insert(row) {
+      await pause();
+      rows.push({ used: false, revoked: false, ...row });
+    },
+    async find(hash) {
+      await pause();
+      const row = rows.find((r) => r.hash === hash);
+      return row ? { ...row } : null;
+    },
+    async markUsed(hash) {
+      await pause();
+      const row = rows.find((r) => r.hash === hash && !r.used);
+      if (!row) return false;
+      row.used = true;
+      return true;
+    },
+    async revokeFamily(family) {
+      await pause();
+      for (const r of rows) if (r.family === family) r.revoked = true;
+    },
+  };
+}

@@ -21,6 +21,7 @@
 //   key(kid), unsigned(claims)  throwaway signing keys and forged tokens;
 //   page(html, { csp })         a parsed page and the scripts that would run (page.mjs);
 //   collection(docs)            a model of a MongoDB collection (stores.mjs);
+//   refreshStore()              the table of refresh tokens (stores.mjs);
 //   sqlite(sql)                 a real in-memory SQLite database.
 // `t`: ok, pass, fail, info, equal, eq, verdict, status(res, code, label, why).
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -235,6 +236,7 @@ export async function check({ step, code, workDir }) {
     page: (html, options) => tools.readPage(html, options),
     parseSetCookie: (header) => tools.parseSetCookie(header),
     collection: (docs) => tools.createCollection(docs),
+    refreshStore: () => tools.createRefreshStore(),
     async sqlite(sql) {
       const { DatabaseSync } = await import('node:sqlite');
       const db = new DatabaseSync(':memory:');
