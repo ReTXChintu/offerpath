@@ -30,23 +30,26 @@ export function freePort() {
   });
 }
 
-/** Sends plain commands on a new connection; resolves with the text that came back, or null. */
+/** Sends plain commands on a new connection; resolves with the text that came back, or null when nobody listens there. */
 export function talk({ port, password }, lines, ms = 1000) {
   return new Promise((resolve) => {
-    let got = '';
-    const socket = net.connect(port, '127.0.0.1', () => socket.write([`AUTH ${password}`, ...lines, ''].join('\r\n')));
+    let got = null;
+    const socket = net.connect(port, '127.0.0.1', () => {
+      got = '';
+      socket.write([`AUTH ${password}`, ...lines, ''].join('\r\n'));
+    });
     const done = (value) => {
       clearTimeout(timer);
       socket.destroy();
       resolve(value);
     };
-    const timer = setTimeout(() => done(got || null), ms);
+    const timer = setTimeout(() => done(got), ms);
     socket.on('data', (d) => {
       got += d;
       if (got.split('\r\n').length > lines.length + 1) done(got);
     });
-    socket.on('error', () => done(null));
-    socket.on('close', () => done(got || null));
+    socket.on('error', () => done(got));
+    socket.on('close', () => done(got));
   });
 }
 
