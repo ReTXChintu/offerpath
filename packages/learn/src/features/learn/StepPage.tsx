@@ -41,6 +41,7 @@ const CHECK_EVENT_EVERY_MS = 20_000;
 
 const FILE_NAME: Record<string, string> = {
   sql: 'query.sql',
+  mysql: 'query.sql',
   graphql: 'operation.graphql',
   javascript: 'code.js',
   html: HTML_FILE,

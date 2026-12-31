@@ -19,6 +19,7 @@
 // ctx: code, step, database, uses(re), run(), q(sql, params) (as the harness, same database),
 //   explain(sql), analyze(sql), rowsExamined(sql), indexes(table), columns(table),
 //   session(name) (another connection as the learner: q, run, start, attempt), blocked(task),
+//   race(scripts) (two transactions, statement by statement),
 //   attempt(fn), and for JavaScript steps load(names), pool(options), call(label, fn), logs().
 import { writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
@@ -63,7 +64,7 @@ const options = (who, extra = {}) => ({ host: server.host, port: server.port, ..
 export async function prepare({ services, workDir, step, code }) {
   server = services;
   if (!server?.port) throw new Error('The MySQL server did not start.');
-  database = `learn_${basename(workDir).replace(/[^a-z0-9]/gi, '').toLowerCase()}`.slice(0, 60);
+  database = `learn_${process.pid}_${basename(workDir).replace(/[^a-z0-9]/gi, '').toLowerCase()}`.slice(0, 60);
   secrets.push(workDir, process.env.OFFERPATH_PLUGIN_ROOT ?? '', server.learner.password, server.harness.password);
   const checksFile = join(workDir, 'checks.mjs');
   writeFileSync(checksFile, step.checks ?? 'export default async () => {};');
@@ -239,13 +240,14 @@ async function runStatement(conn, { sql, line }) {
 }
 
 /** Runs a script statement by statement; stops at the first error. */
-async function runScript(conn, text, label = '') {
+async function runScript(conn, text, label = '', after = null) {
   const results = [];
   for (const statement of splitSql(text)) {
     const r = await runStatement(conn, statement);
     results.push(r);
     report(label, r);
     if (r.error) break;
+    await after?.(r, results);
   }
   return results;
 }
@@ -267,7 +269,7 @@ function makeContext({ step, code, workDir }) {
       /** The rows (or the OK result) of one statement; an error is thrown. */
       q: async (sql, params) => (await conn.query({ sql, timeout: QUERY_TIMEOUT_MS }, params))[0],
       /** Runs a script and shows it in the output, each line after this session's name. */
-      run: (text) => runScript(conn, text, name ? `[${name}] ` : ''),
+      run: (text, after) => runScript(conn, text, name ? `[${name}] ` : '', after),
       /** Starts a statement without waiting for it: a task with state 'running', 'done' or 'error'. */
       start(sql) {
         const task = { session: s, sql, state: 'running', result: null, error: null };
@@ -335,14 +337,15 @@ function makeContext({ step, code, workDir }) {
      * Runs the learner's SQL in their session. Returns { results, rows, query, session }:
      * every statement's result, the last result set's rows and the last SELECT's text.
      * An error is a red "Your SQL runs" line and ends the check, unless it is in `allow` (error numbers).
+     * `after(result)` runs after each statement (another session doing something in between).
      */
-    async run({ sql = code, allow = [], label = 'Your SQL runs' } = {}) {
+    async run({ sql = code, allow = [], label = 'Your SQL runs', after = null } = {}) {
       learner ??= await open('');
       if (!splitSql(sql).length) {
         t.fail(label, 'There is no statement yet: write your SQL in the editor.');
         throw new Stop();
       }
-      const results = await learner.run(sql);
+      const results = await learner.run(sql, after);
       const failed = results.find((r) => r.error && !allow.includes(r.error.errno));
       if (failed) {
         t.fail(label, `Line ${failed.line}, ${short(failed.sql, 60)}: ${describe(failed.error)}`);
@@ -406,12 +409,12 @@ function makeContext({ step, code, workDir }) {
     async columns(table) {
       const rows = await one(
         `SELECT COLUMN_NAME AS name, COLUMN_TYPE AS type, IS_NULLABLE = 'YES' AS nullable, COLUMN_KEY AS k, EXTRA AS extra,
-                COLUMN_DEFAULT AS def, COLLATION_NAME AS collation, GENERATION_EXPRESSION AS generated
+                COLUMN_DEFAULT AS def, COLLATION_NAME AS collation, GENERATION_EXPRESSION AS gen
          FROM information_schema.columns WHERE TABLE_SCHEMA = ? AND TABLE_NAME = ? ORDER BY ORDINAL_POSITION`,
         [database, table],
       );
       return Object.fromEntries(
-        rows.map((r) => [r.name, { type: r.type, nullable: !!r.nullable, key: r.k, extra: r.extra, default: r.def, collation: r.collation, generated: r.generated }]),
+        rows.map((r) => [r.name, { type: r.type, nullable: !!r.nullable, key: r.k, extra: r.extra, default: r.def, collation: r.collation, generated: r.gen }]),
       );
     },
     async hasTable(table) {
@@ -436,6 +439,46 @@ function makeContext({ step, code, workDir }) {
         await new Promise((done) => setTimeout(done, 20));
       }
       return false;
+    },
+
+    /**
+     * Runs scripts in sessions of their own, one statement each in turn: { name, sql, before? }.
+     * A statement that waits for a lock is left waiting while the others go on, so two transactions
+     * always meet in the same order. Returns, per script, { name, session, results, waited, error }.
+     */
+    async race(scripts) {
+      const runs = [];
+      for (const { name, sql, before } of scripts) {
+        const session = await open(name);
+        if (before) await session.q(before);
+        runs.push({ name, session, todo: splitSql(sql), results: [], task: null, waited: false, error: null });
+      }
+      const busy = (r) => r.task || (r.todo.length && !r.error);
+      const until = Date.now() + 15_000;
+      while (runs.some(busy)) {
+        if (Date.now() > until) throw new Stop('Two sessions waited for each other for 15 seconds.');
+        for (const r of runs.filter(busy)) {
+          r.task ??= r.session.start(r.todo[0].sql);
+          if (r.task.state === 'running' && (await ctx.blocked(r.task))) {
+            if (!r.task.reported) output.push({ type: 'text', tone: 'info', text: `[${r.name}] ${short(r.task.sql)}\n→ waits for a lock` });
+            r.task.reported = true;
+            r.waited = true;
+            // Everybody waits: give the server's deadlock check or lock timeout a moment.
+            if (runs.filter(busy).every((x) => x.task?.reported)) await new Promise((done) => setTimeout(done, 50));
+            continue;
+          }
+          const result = await r.task.promise;
+          r.task = null;
+          r.todo.shift();
+          r.results.push(result);
+          report(`[${r.name}] `, result);
+          if (result.error) {
+            r.error = result.error;
+            await r.session.q('ROLLBACK');
+          }
+        }
+      }
+      return runs;
     },
 
     /** Imports the learner's module fresh (JavaScript steps); a load error or a missing export ends the check. */
