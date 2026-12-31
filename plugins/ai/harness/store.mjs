@@ -70,7 +70,7 @@ export function createStore() {
   return store;
 }
 
-/** A table with a primary key, shared by all processes: `get`, `insert` (refuses a second row), `set`, `remove`. */
+/** A table with a primary key, shared by all processes: `get`, `insert` (refuses a second row), `set`, `remove`, `take`. */
 export function createTable() {
   const rows = new Map();
   return {
@@ -86,6 +86,12 @@ export function createTable() {
     },
     async remove(id) {
       rows.delete(id);
+    },
+    /** Removes a row and returns it, in one step (DELETE … RETURNING): of two callers, only one gets it. */
+    async take(id) {
+      const row = rows.get(id);
+      rows.delete(id);
+      return row;
     },
     rows: () => Object.fromEntries([...rows].map(([id, row]) => [id, clone(row)])),
   };
