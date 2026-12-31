@@ -1,0 +1,29 @@
+{
+  "comment": "What the Redis plugin's server is built from (scripts/playgrounds/valkey/build-valkey.mjs). Valkey publishes no Windows build, so the pack builds the official source itself. The source's sha256 is the one in valkey-io/valkey-hashes. On Windows the compiler is MSYS2's own gcc: the base archive's sha256 is published beside the archive on github.com/msys2/msys2-installer, and the packages' sums were taken from repo.msys2.org and are the ones in its signed package database. Change the version, the urls and the sums together.",
+  "version": "8.1.13",
+  "source": {
+    "url": "https://github.com/valkey-io/valkey/archive/refs/tags/8.1.13.tar.gz",
+    "sha256": "a7209703940c745f2b687c41d6f0b902e07037da2ba32093e9c5f29fa1fb9ccc",
+    "file": "valkey-8.1.13.tar.gz",
+    "dir": "valkey-8.1.13"
+  },
+  "msys2": {
+    "base": {
+      "url": "https://github.com/msys2/msys2-installer/releases/download/2026-12-16/msys2-base-x86_64-20261216.tar.xz",
+      "sha256": "4fc0648206189b7a97146dcd52ab305e26f64475910d7933f2e905d3d5c2b702"
+    },
+    "packagesUrl": "https://repo.msys2.org/msys/x86_64/",
+    "packages": {
+      "msys2-runtime-3.6.12-2-x86_64.pkg.tar.zst": "bbe497cebaf85a584536540ceeec61fb54d10658ce1e532c746cfc464479b735",
+      "msys2-runtime-devel-3.6.12-2-x86_64.pkg.tar.zst": "4b7642036c63fd90f3b116ecba10c8db1befd021068727666a0c72e86628d13d",
+      "msys2-w32api-headers-14.0.0.r861.g1ab7bf398-1-x86_64.pkg.tar.zst": "8c92a8d2a2c9ea4cbd4e5a9c09a02e74716490fa21825cd8592afc51f85d0c4e",
+      "msys2-w32api-runtime-14.0.0.r861.g1ab7bf398-1-x86_64.pkg.tar.zst": "d9a2d012503405b8905245c77fcd09489a7e6c1c7a2fa5589135f976a58e25d4",
+      "binutils-2.47-2-x86_64.pkg.tar.zst": "6ea23191fc2a68954ebfeeb6488d8737cce6a6ffe7e820246e717478d30e56f7",
+      "isl-0.28-1-x86_64.pkg.tar.zst": "20c8d3a623fe948c9175b236236ae31b09e77e66dc514f8467d35e81a8514f95",
+      "mpc-1.4.1-1-x86_64.pkg.tar.zst": "0f5073ec2e8be265854ee3c7cb1079b5e8e02264d53e659d8414988c6c182f16",
+      "windows-default-manifest-20260815-3-x86_64.pkg.tar.zst": "34432d1ed4d09ebba9f68eb47fa01f0021bb2bc5ae3d21c68d779b9aa0e4542c",
+      "gcc-16.2.0-1-x86_64.pkg.tar.zst": "5a6a7a9bbfdb6ee9505cb3ca185f3d8eea328c05c0f49c354be70b416374c05c",
+      "make-4.4.1-3-x86_64.pkg.tar.zst": "af0bdba17f06fe037f0194069adaa31a8fe45f1a11381501896aea1fae37bd5d"
+    }
+  }
+}

@@ -233,6 +233,20 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["mysql", "innodb"],
     },
     PluginRef {
+        id: "redis",
+        title: "Redis and BullMQ",
+        available: true,
+        topics: &[
+            "redis",
+            "valkey",
+            "bullmq",
+            "job queues",
+            "job queue",
+            "background jobs",
+            "distributed locks",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
