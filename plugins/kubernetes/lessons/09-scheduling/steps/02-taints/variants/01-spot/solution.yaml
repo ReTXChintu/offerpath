@@ -1,0 +1,33 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: thumbnails
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: thumbnails
+  template:
+    metadata:
+      labels:
+        app: thumbnails
+    spec:
+      tolerations:
+        - key: spot
+          operator: Equal
+          value: "true"
+          effect: NoSchedule
+      affinity:
+        nodeAffinity:
+          preferredDuringSchedulingIgnoredDuringExecution:
+            - weight: 100
+              preference:
+                matchExpressions:
+                  - key: pool
+                    operator: In
+                    values: [spot]
+      containers:
+        - name: thumbnails
+          image: ghcr.io/acme/thumbnails:2.2.0
+          ports:
+            - containerPort: 3000

@@ -1,0 +1,39 @@
+{
+  "id": "azure",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Azure for Node developers",
+  "summary": "The Azure SDK for JavaScript against Azurite, Microsoft's storage emulator, on your own computer: Entra ID, managed identities and RBAC, Blob, Queue and Table Storage, Service Bus and Cosmos DB models, Functions v4, Key Vault, networking, KQL and Bicep.",
+  "topics": [
+    "azure",
+    "microsoft azure",
+    "azure functions",
+    "azure blob storage",
+    "azure service bus",
+    "cosmos db",
+    "azure key vault",
+    "microsoft entra id",
+    "azure app service",
+    "azure container apps",
+    "application insights",
+    "bicep"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + the Azure SDK against Azurite, with small models of the services it doesn't cover",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 25000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a file-processing service: upload, queue, idempotent function, Bicep",
+  "dependsOn": [],
+  "recommends": ["node", "aws", "microservices"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

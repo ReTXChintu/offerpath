@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: web
+  namespace: shop
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: web
+  template:
+    metadata:
+      labels:
+        app: web
+    spec:
+      containers:
+        - name: web
+          image: ghcr.io/acme/web:5.2.0
+          ports:
+            - containerPort: 3000
+          env:
+            - name: CART_URL
+              value: http://localhost:3001
+            - name: ORDERS_URL
+              value: http://orders:3000

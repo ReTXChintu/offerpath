@@ -367,7 +367,7 @@ describe('a prep', () => {
     const lesson = (over: Record<string, unknown> = {}) => ({
       id: 'l1',
       order: 0,
-      topic: 'Cache stampede',
+      topic: 'Elasticsearch relevance',
       why: 'The job lists REST and GraphQL.',
       covers: 'schemas, resolvers, N+1 and DataLoader',
       familiarity: 'NEW' as const,
@@ -408,11 +408,13 @@ describe('a prep', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText(/^0\/\d+ done$/)).toBeInTheDocument();
 
-    await user.click(within(list).getByRole('button', { name: /Cache stampede/ }));
+    await user.click(within(list).getByRole('button', { name: /Elasticsearch relevance/ }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/write', {
       method: 'POST',
     });
-    const lessonView = await screen.findByRole('region', { name: 'Lesson: Cache stampede' });
+    const lessonView = await screen.findByRole('region', {
+      name: 'Lesson: Elasticsearch relevance',
+    });
     expect(await within(lessonView).findByText('A query language for APIs.')).toBeInTheDocument();
     await user.click(within(lessonView).getByRole('button', { name: 'Show the answer' }));
     expect(within(lessonView).getByText('One query per item.')).toBeInTheDocument();
