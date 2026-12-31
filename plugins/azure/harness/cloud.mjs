@@ -236,6 +236,7 @@ export async function createCloud(storage) {
       for (const [k, v] of new URLSearchParams(storage.sas)) url.searchParams.set(k, v);
     }
     delete headers.host;
+    headers['x-lab-onward'] = '1'; // The harness's request log leaves these out: the learner's request is the one before.
     const target = new URL(storage.endpoints[service]);
     const onward = http.request(
       { host: target.hostname, port: target.port, method: req.method, path: url.pathname + (entry.sas ? new URL(req.url, 'http://x').search : `?${url.searchParams}`), headers },

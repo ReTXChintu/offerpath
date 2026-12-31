@@ -78,6 +78,7 @@ function parse(sql, params) {
   const eat = (o) => op(o) && ++i;
   const need = (o) => eat(o) || bad(`expected '${o}'`);
   let alias = 'c';
+  const paths = [];
 
   const primary = () => {
     const tok = toks[i++];
@@ -123,6 +124,7 @@ function parse(sql, params) {
         need(']');
       } else break;
     }
+    paths.push(path);
     return { k: 'path', path };
   };
   const compare = () => {
@@ -188,21 +190,21 @@ function parse(sql, params) {
     q.limit = primary().v;
   }
   if (i < toks.length) bad('unexpected text');
+  const lost = paths.find((p) => p[0] !== alias);
+  if (lost) throw new ErrorResponse(400, `Identifier '${lost[0]}' could not be resolved. Every property starts with the name after FROM: ${alias}.${lost.at(-1)}`);
   q.alias = alias;
   return q;
 }
 
-function evaluate(e, doc, alias) {
-  const go = (x) => evaluate(x, doc, alias);
+function evaluate(e, doc) {
+  const go = (x) => evaluate(x, doc);
   switch (e.k) {
     case 'lit':
       return e.v;
     case 'star':
       return doc;
-    case 'path': {
-      if (e.path[0] !== alias) throw new ErrorResponse(400, `Identifier '${e.path[0]}' could not be resolved.`);
+    case 'path':
       return e.path.slice(1).reduce((o, k) => o?.[k], doc);
-    }
     case 'call':
       return FUNCTIONS[e.fn](...e.args.map(go));
     case 'and':
@@ -319,17 +321,17 @@ export function createCosmos({ now = () => Date.now(), sleep = (ms) => new Promi
 
         function select() {
           const same = (a) => !pin || JSON.stringify(a ?? null) === JSON.stringify(pin.value ?? null);
-          let list = [...docs.values()].filter((x) => same(x.pk)).map((x) => x.doc).filter((d) => !q.where || evaluate(q.where, d, q.alias) === true);
+          let list = [...docs.values()].filter((x) => same(x.pk)).map((x) => x.doc).filter((d) => !q.where || evaluate(q.where, d) === true);
           for (const { e, desc } of [...q.order].reverse())
             list = list.toSorted((a, b) => {
-              const [x, y] = [evaluate(e, a, q.alias), evaluate(e, b, q.alias)];
+              const [x, y] = [evaluate(e, a), evaluate(e, b)];
               return (x < y ? -1 : x > y ? 1 : 0) * (desc ? -1 : 1);
             });
           const aggregate = q.columns.some((c) => c.e.k === 'agg');
           if (!aggregate) list = list.slice(q.offset, q.offset + q.limit);
           const matched = list.length;
           const agg = ({ fn, arg }) => {
-            const v = list.map((d) => evaluate(arg, d, q.alias)).filter((x) => x !== undefined);
+            const v = list.map((d) => evaluate(arg, d)).filter((x) => x !== undefined);
             if (fn === 'COUNT') return v.length;
             if (fn === 'MIN') return v.reduce((a, b) => (b < a ? b : a), v[0]);
             if (fn === 'MAX') return v.reduce((a, b) => (b > a ? b : a), v[0]);
@@ -337,7 +339,7 @@ export function createCosmos({ now = () => Date.now(), sleep = (ms) => new Promi
             return fn === 'SUM' ? sum : sum / v.length;
           };
           const row = (d) => {
-            const of = (e) => (e.k === 'agg' ? agg(e) : evaluate(e, d, q.alias));
+            const of = (e) => (e.k === 'agg' ? agg(e) : evaluate(e, d));
             const only = q.columns[0].e;
             if (q.value || only.k === 'star') return of(only);
             return Object.fromEntries(q.columns.map((c) => [c.name, of(c.e)]).filter(([, v]) => v !== undefined));

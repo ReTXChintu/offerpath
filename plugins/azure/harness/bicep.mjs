@@ -622,13 +622,13 @@ export function compileBicep(source, { params: given = {} } = {}) {
           else {
             const key = go(p.key);
             if (Object.hasOwn(out, key)) throw new BicepError(`The property "${key}" is written twice in the same object.`, p.line);
-            out[key] = go(p.value);
+            out[key] = whole(go(p.value), p.line);
           }
         }
         return out;
       }
       case 'arr':
-        return e.items.flatMap((x) => (x.spread ? go(x.spread) : [go(x)]));
+        return e.items.flatMap((x) => (x.spread ? go(x.spread) : [whole(go(x), e.line)]));
       case 'for': {
         const list = go(e.list);
         if (!Array.isArray(list)) throw new BicepError(`A loop goes over an array, not ${typeName(list)}.`, e.line);

@@ -59,6 +59,11 @@ const SCALARS = {
   round: (v, d = 0) => Math.round(v * 10 ** d) / 10 ** d,
   iff: (c, a, b) => (c ? a : b),
   iif: (c, a, b) => (c ? a : b),
+  not: (v) => v !== true,
+  case: (...a) => {
+    for (let k = 0; k + 1 < a.length; k += 2) if (a[k] === true) return a[k + 1];
+    return a.at(-1);
+  },
   tostring: text,
   toint: (v) => (Number.isFinite(Number(v)) ? Math.trunc(Number(v)) : null),
   tolong: (v) => SCALARS.toint(v),
@@ -157,12 +162,6 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
       }
       if (tok.v === 'now') return () => new Date(now);
       if (tok.v === 'ago') return (r) => new Date(now - args[0](r));
-      if (tok.v === 'not') return (r) => args[0](r) !== true;
-      if (tok.v === 'case')
-        return (r) => {
-          for (let k = 0; k + 1 < args.length; k += 2) if (args[k](r) === true) return args[k + 1](r);
-          return args.at(-1)(r);
-        };
       if (AGGREGATES[tok.v]) {
         const p = tok.v === 'percentile' ? `_${args[1]?.({})}` : '';
         const agg = named(() => {
@@ -174,6 +173,8 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
       const fn = SCALARS[tok.v];
       if (!fn) throw new KqlError(`This lab's KQL has no function "${tok.v}".`, tok.line);
       e = named((r) => fn(...args.map((a) => a(r))), args[0]?.auto);
+      // round(100.0 * countif(…) / count(), 1): a function of aggregates is one too.
+      if (args.some((a) => a.aggregate)) e.aggregate = (rows) => fn(...args.map((a) => (a.aggregate ? a.aggregate(rows) : a(rows[0] ?? {}))));
     } else if (vars.has(tok.v) && !Array.isArray(vars.get(tok.v))) {
       const v = vars.get(tok.v);
       return () => v;
@@ -396,7 +397,8 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
         let left = rows;
         const keyOf = (r, side) => JSON.stringify(on.map((c) => text(r[c[side]])));
         if (kind === 'innerunique') left = [...new Map(rows.toReversed().map((r) => [keyOf(r, 0), r])).values()].reverse();
-        const index = Map.groupBy(right.rows, (r) => keyOf(r, 1));
+        const index = new Map();
+        for (const r of right.rows) index.set(keyOf(r, 1), [...(index.get(keyOf(r, 1)) ?? []), r]);
         const rename = (k) => (known.has(k) ? `${k}1` : k);
         const rightColumns = [...right.known];
         const blank = Object.fromEntries(rightColumns.map((k) => [rename(k), null]));
