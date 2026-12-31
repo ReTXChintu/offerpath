@@ -1,4 +1,6 @@
-export const tables = ['orders', 'order_items', 'products'];
+export const tables = ['orders', 'products'];
+// Only this step's own items matter: an empty copy is quicker.
+export const setup = 'CREATE TABLE order_items LIKE shop.order_items; ALTER TABLE order_items AUTO_INCREMENT = 60001';
 export default async function check(ctx, t) {
   const [{ last }] = await ctx.q('SELECT MAX(id) AS last FROM orders');
   const other = await ctx.session('other customer');
