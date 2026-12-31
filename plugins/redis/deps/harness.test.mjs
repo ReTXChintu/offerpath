@@ -178,7 +178,11 @@ describe('the harness, through the Node helper', () => {
     const pin = JSON.parse(readFileSync(join(repo, 'plugins', 'runtime-node.json'), 'utf8'));
     const platform = `${process.platform}-${process.arch}`;
     const pinned = join(repo, '.cache', 'playground-packs', `node-v${pin.version}-${platform}`, pin.builds[platform].binary);
-    helper = await startHelper({ node: existsSync(pinned) ? pinned : process.execPath, roots: [root] });
+    // Only what the desktop gives the helper (`minimal_env` in crates/offerpath-playgrounds/src/helper.rs):
+    // no TEMP, no HOME, no APPDATA.
+    const env = {};
+    for (const k of ['PATH', 'Path', 'SystemRoot', 'windir', 'COMSPEC', 'PATHEXT', 'LANG']) if (process.env[k] !== undefined) env[k] = process.env[k];
+    helper = await startHelper({ node: existsSync(pinned) ? pinned : process.execPath, roots: [root], env });
   });
   after(() => helper?.stop());
   const run = (code, checks, limits = {}) =>

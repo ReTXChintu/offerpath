@@ -11,6 +11,17 @@ import { join } from 'node:path';
 
 const START_TIMEOUT_MS = 20_000;
 
+/**
+ * The server's whole environment. The desktop starts the helper without a
+ * temporary or home folder, and Windows then names its own folder, where
+ * nobody may write: so both are the run's folder, whatever this process has.
+ */
+export function serverEnv(dir) {
+  const env = { TEMP: dir, TMP: dir, TMPDIR: dir, HOME: dir, USERPROFILE: dir };
+  for (const k of ['PATH', 'Path', 'SystemRoot', 'windir', 'LANG']) if (process.env[k] !== undefined) env[k] = process.env[k];
+  return env;
+}
+
 /** The server program inside the pack. */
 export function serverBinary(root) {
   const file = join(root, 'pack-data', 'valkey', process.platform === 'win32' ? 'valkey-server.exe' : 'valkey-server');
@@ -64,7 +75,7 @@ export async function startServer({ root, dir, config = [] }) {
   for (let attempt = 0; attempt < 4; attempt++) {
     const port = await freePort();
     const password = randomBytes(18).toString('hex');
-    const child = spawn(binary, ['-'], { cwd: dir, windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
+    const child = spawn(binary, ['-'], { cwd: dir, env: serverEnv(dir), windowsHide: true, stdio: ['pipe', 'pipe', 'pipe'] });
     let log = '';
     child.stdout.on('data', (d) => (log = (log + d).slice(-4000)));
     child.stderr.on('data', (d) => (log = (log + d).slice(-4000)));
