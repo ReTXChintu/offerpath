@@ -258,6 +258,21 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "azure",
+        title: "Azure",
+        available: true,
+        topics: &[
+            "azure",
+            "microsoft azure",
+            "azure functions",
+            "azure service bus",
+            "cosmos db",
+            "entra id",
+            "application insights",
+            "bicep",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
@@ -294,11 +309,12 @@ pub const PLUGINS: &[PluginRef] = &[
         available: false,
         topics: &["django", "flask"],
     },
+    // No bare "cloud": it is longer than "aws", so "AWS cloud" would land here.
     PluginRef {
-        id: "cloud",
-        title: "Azure and Google Cloud",
+        id: "gcp",
+        title: "Google Cloud",
         available: false,
-        topics: &["azure", "gcp", "google cloud", "cloud"],
+        topics: &["gcp", "google cloud"],
     },
     PluginRef {
         id: "iac",
@@ -521,6 +537,17 @@ mod tests {
         assert!(sql.available);
         let k8s = links.iter().find(|l| l.gap == "Kubernetes").unwrap();
         assert_eq!(k8s.plugin_id.as_deref(), Some("kubernetes"));
+        for (gap, id) in [
+            ("Microsoft Azure", "azure"),
+            ("Azure Cosmos DB", "azure"),
+            ("AWS cloud", "aws"),
+        ] {
+            let link = &gap_links(&[&job("5", &[gap], "India")])[0];
+            assert_eq!(
+                (link.plugin_id.as_deref(), link.available),
+                (Some(id), true)
+            );
+        }
         let later = gap_links(&[&job("4", &["Terraform"], "India")]);
         assert_eq!(later[0].plugin_id.as_deref(), Some("iac"));
         assert!(!later[0].available);
