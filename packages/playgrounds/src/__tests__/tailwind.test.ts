@@ -110,6 +110,15 @@ describe('finding class names', () => {
     expect(names('none', [source('../src/**/*.{js,html}')])).toEqual(['index.html', 'badge.js']);
     expect(names(null, [source('./notes.md', true)])).toEqual(['index.html', 'badge.js']);
     expect(names({ base: '/', pattern: '*.js' }, [])).toEqual(['badge.js']);
+    // A file can say where it is: a package is only scanned when it is named.
+    const panel = { name: 'panel.js', text: '// path: node_modules/@acme/ui/panel.js\n' };
+    const scanned = (...sources: Parameters<typeof scannedFiles>[2]) =>
+      scannedFiles([panel], null, sources).length;
+    expect(scanned()).toBe(0);
+    expect(scanned(source('../node_modules/@acme/ui/panel.js'))).toBe(1);
+    expect(scanned(source('../node_modules/@acme/ui'))).toBe(1);
+    expect(scanned(source('../node_modules/@acme/charts'))).toBe(0);
+    expect(scanned(source('./panel.js'))).toBe(0);
   });
 });
 

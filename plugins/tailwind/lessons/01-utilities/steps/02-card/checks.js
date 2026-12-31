@@ -8,7 +8,9 @@ export default async function check(ctx, t) {
   await looks(ctx, t, '#role', { 'font-size': 14, color: { colour: 'slate-400' } }, 'The role: 0.875rem, slate-400');
   const name = await ctx.box('#name');
   const role = await ctx.box('#role');
-  const gap = name && role ? round(role.top - name.bottom) : 0;
+  // Margin, padding or a grid gap: what counts is the room between the two texts.
+  const inner = px(await ctx.style('#role', 'padding-top')) + px(await ctx.style('#name', 'padding-bottom'));
+  const gap = name && role ? round(role.top - name.bottom + inner) : 0;
   t.ok(near(gap, 4, 0.6), '0.25rem between the name and the role', `There are ${gap}px between them, not 4px.`);
   await fits(ctx, t, PHONE);
   utilitiesOnly(ctx, t);

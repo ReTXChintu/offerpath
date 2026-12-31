@@ -82,7 +82,7 @@ Version 4 finds files by itself and skips what git ignores, so a UI package in n
 ### task
 The page (`index.html`) is what the browser receives. It is not a source file, and neither of these is found yet:
 
-- the **card** comes from a UI package. Its classes are in `../node_modules/@acme/ui/panel.js` (open the `panel.js` tab);
+- the **card** comes from a UI package. Its classes are in `../node_modules/@acme/ui/panel.js`, seen from the CSS file (open the `panel.js` tab);
 - the **banner's** class comes from a CMS. Editors can choose `bg-green-700`, `bg-amber-700` or `bg-red-700`.
 
 Add what is missing to `styles.css`. All three banner colours must work, not only the one on the page. Leave `source(none)` in place: this project lists its sources itself.

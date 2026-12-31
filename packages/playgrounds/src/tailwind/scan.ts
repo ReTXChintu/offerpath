@@ -89,12 +89,20 @@ function matcher(pattern: string): (name: string) => boolean {
   if (depth) return () => false;
   const test = new RegExp(`^${re}(?:/.*)?$`);
   // The step's files are flat: `../src/button.js` and `button.js` are the same file here.
-  return (name) => test.test(name) || test.test(clean(pattern).replace(/[^/]*$/, '') + name);
+  return (path) =>
+    test.test(path) || (!path.includes('/') && test.test(glob.replace(/[^/]*$/, '') + path));
 }
 
 /**
- * The files Tailwind scans: every file of the step but its style sheets, as
- * automatic detection does, or only what `source(…)` and `@source` name.
+ * Where a step's file is in the project it stands for: its first line can say
+ * so (`// path: node_modules/@acme/ui/panel.js`), else it is just its name.
+ */
+const pathOf = (file: PageFile): string =>
+  clean(/^\s*(?:\/\/|\/\*|<!--)\s*path:\s*(\S+)/.exec(file.text)?.[1] ?? file.name);
+
+/**
+ * The files Tailwind scans: every file of the step but its style sheets and
+ * `node_modules`, as automatic detection does, or only what `source(…)` and `@source` name.
  */
 export function scannedFiles(
   files: PageFile[],
@@ -104,9 +112,11 @@ export function scannedFiles(
   const auto = root === null ? () => true : root === 'none' ? () => false : matcher(root.pattern);
   const wanted = sources.filter((s) => !s.negated).map((s) => matcher(s.pattern));
   const refused = sources.filter((s) => s.negated).map((s) => matcher(s.pattern));
-  return files.filter(({ name }) => {
-    if (refused.some((test) => test(name))) return false;
-    if (wanted.some((test) => test(name))) return true;
-    return !/\.css$/i.test(name) && auto(name);
+  return files.filter((file) => {
+    const path = pathOf(file);
+    if (refused.some((test) => test(path))) return false;
+    if (wanted.some((test) => test(path))) return true;
+    // Automatic detection skips style sheets and what git ignores.
+    return !/\.css$|(?:^|\/)node_modules\//i.test(path) && auto(path);
   });
 }

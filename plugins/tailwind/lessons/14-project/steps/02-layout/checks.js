@@ -30,7 +30,7 @@ export default async function check(ctx, t) {
     const list = await ctx.boxes(`#${id} li`);
     const priceBox = await ctx.box(`#${id} .price`);
     t.ok(price && near(px(price['font-size']), 40) && price['font-weight'] === '700', `${id}: the price`, 'It should have the size price and weight 700. Keep its class price.');
-    t.ok(near(list[1].top - list[0].bottom, 8) && near(list[0].top - priceBox.bottom, 24) && is(await ctx.style(`#${id} li`, 'color'), 'muted'), `${id}: the features`, `They start ${round(list[0].top - priceBox.bottom)}px below the price with ${round(list[1].top - list[0].bottom)}px between them.`);
+    t.ok(near(list[1].top - list[0].bottom, 8) && near(list[0].top - priceBox.bottom, 24) && is(await ctx.style(`#${id} li`, 'color'), 'muted'), `${id}: the features`, `They start ${round(list[0].top - priceBox.bottom)}px below the price (24 wanted) with ${round(list[1].top - list[0].bottom)}px between them (8 wanted), in ${await ctx.style(`#${id} li`, 'color')} (muted is ${C.muted}).`);
   }
   const buttons = await ctx.boxes('#plans button');
   t.ok(distinct(buttons.map((b) => b.bottom)).length === 1 && near(laptop.solo.height, laptop.team.height), 'On a laptop the buttons line up at the bottom', `They end at ${buttons.map((b) => b.bottom).join(', ')}px.`);
