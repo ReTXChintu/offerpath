@@ -1,0 +1,3 @@
+{
+  "needs": "The checks use const Money(100), const Money.zero(), Money.rupees(12, 50), Money.parse('12.50'), the getter rupees, the + operator and toString()."
+}

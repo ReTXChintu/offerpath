@@ -187,11 +187,12 @@ function compileLines(errors, needs) {
     return lines;
   }
   // Only the checks failed to compile: they call something the code doesn't have, or has differently.
-  const first = errors[0];
+  // The first few different messages: each missing member is its own error.
+  const messages = [...new Set(errors.map((e) => e.message))].slice(0, 3).join(' ');
   return [
     line('fits', 'Your code fits the checks', false, {
       message:
-        `${needs ? `${needs} ` : ''}The checks could not use your code: ${first.message}` +
+        `${needs ? `${needs} ` : ''}The checks could not use your code: ${messages}` +
         (needs
           ? ''
           : ' Keep the names, parameters and return types the task and the starter give.'),
