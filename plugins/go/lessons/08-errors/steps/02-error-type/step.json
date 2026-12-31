@@ -1,0 +1,1 @@
+{ "needs": "The type APIError must have the fields Status int and Err error, and *APIError must have the method Error() string." }

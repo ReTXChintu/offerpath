@@ -1,0 +1,1 @@
+{ "needs": "Declare an interface Mailer with exactly the method Remind needs, and let Remind take a Mailer." }
