@@ -14,7 +14,7 @@
 // It listens on a named pipe (a Unix socket elsewhere), one JSON line in, one
 // out: { sets: [{ files: [{ name, text }] }], errors?: boolean } →
 // { sets: [{ files: [{ name, js }], problems: [{ file, line, column, code,
-// message, error }] }] }. Several sets are compiled at once: the copies of the
+// message, error }] }], pid }. Several sets are compiled at once: the copies of the
 // learner's files with a mistake planted in each. It reads nothing outside
 // the pack's node_modules, and writes no file.
 import { enableCompileCache, flushCompileCache } from 'node:module';
@@ -188,7 +188,7 @@ createServer((socket) => {
   readline.createInterface({ input: socket }).on('line', (line) => {
     // services.mjs ends a compile that never does; it hears of it before the work blocks this process.
     process.send?.({ type: 'busy' }, () => {
-      const reply = JSON.stringify(answer(JSON.parse(line)));
+      const reply = JSON.stringify({ ...answer(JSON.parse(line)), pid: process.pid });
       process.send?.({ type: 'idle' });
       socket.write(`${reply}\n`);
     });

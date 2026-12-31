@@ -19,15 +19,16 @@
 // itself notices (zoneless, OnPush by default), as in an app.
 //
 // ctx: code, step, workDir; load(...names) (the learner's exports);
-// render(Component, { inputs, on, providers, content }) → a view; host(template,
+// render(Component, { inputs, on, providers, atOnce }) → a view (atOnce: after exactly one
+// round of change detection, before any timer or promise); host(template,
 // { imports, props, providers }) → a view of a small host component made for the
 // check; app(routes, url, providers) → a view with a router: go(url), url();
 // http(...features) (call it before rendering) → the requests: all(), open(), urls(),
-// reply(request, body), fail(request, status); configure({ providers, imports }), inject(token), run(fn) (in an injection context), reset() (a new
-// TestBed); clock() (virtual time: tick(ms)); settle(); typecheck(lines) (compiles
-// the learner's code with lines added to it); tests(mutants) (runs the learner's
-// Vitest file on the code and on copies with a mistake planted in a given file);
-// attempt(fn); sleep(ms); errors() (what nobody caught, else a red line); logs(); ng (the Angular packages, by name).
+// reply(request, body), fail(request, status); configure({ providers, imports }),
+// inject(token), run(fn) (in an injection context), reset() (a new TestBed); clock()
+// (virtual time: tick(ms)); settle(); tests(mutants) (runs the learner's Vitest file
+// on the code and on copies with a mistake planted in a given file); attempt(fn); sleep(ms); errors() (what
+// nobody caught, else a red line); logs(); ng (the Angular packages, by name).
 // A view: fixture, component, root; el(sel), all(sel), text(sel?), texts(sel);
 // click(sel or element), type(sel, value), blur(sel), submit(sel), key(sel, key),
 // set(name, value) (an input), checks() (how often each component's template was
@@ -60,6 +61,8 @@ let ng;
 let vitest;
 let FakeTimers;
 let compiled;
+/** The compiler's process, for the harness's own tests. */
+let compilerPid;
 
 /** Removes the run folder's absolute paths from a message. */
 function hidePaths(text) {
@@ -79,7 +82,8 @@ function show(v) {
 
 /** " (your code, line N)" for the learner's own frame; framework frames are dropped. */
 function whereIn(err) {
-  const m = /[\\/]load-\d+[\\/](?:[\w./\\-]*[\\/])?[\w.-]+\.ts:(\d+)/.exec(String(err?.stack ?? ''));
+  // The compiler's source maps call the learner's files s0/<name> (s1… for planted mistakes).
+  const m = /[\\/]s\d+[\\/][\w./\\-]+\.ts:(\d+)/.exec(String(err?.stack ?? ''));
   return m ? ` (your code, line ${m[1]})` : '';
 }
 
@@ -107,8 +111,10 @@ async function setupDom() {
     virtualConsole.on(level, (...a) => console[level](...a));
   virtualConsole.on('jsdomError', (e) => {
     const error = e?.cause ?? e;
-    if (!/Not implemented/.test(String(e?.message)) && !unhandled.includes(error))
-      console.error(error);
+    if (/Not implemented/.test(String(e?.message)) || unhandled.includes(error)) return;
+    // Thrown in a listener that isn't Angular's.
+    if (e?.cause || e?.type === 'unhandled-exception') unhandled.push(error);
+    else console.error(error);
   });
   const { window } = new JSDOM(
     '<!doctype html><html lang="en"><head><title>Lab</title></head><body></body></html>',
@@ -197,6 +203,7 @@ function compileSets(pipe, sets, errors = true) {
     readline.createInterface({ input: socket }).once('line', (line) => {
       realClearTimeout(timer);
       const reply = JSON.parse(line);
+      compilerPid = reply.pid;
       if (reply.crash) reject(new Error(`Angular’s compiler failed on your code: ${reply.crash}`));
       else resolve(reply.sets);
       socket.destroy();
@@ -500,7 +507,7 @@ export async function check({ step, code, workDir, services }) {
       TestBed.resetTestingModule();
       for (const k of Object.keys(counts)) delete counts[k];
     },
-    render: async (type, { inputs, on, providers } = {}) => {
+    render: async (type, { inputs, on, providers, atOnce } = {}) => {
       if (!type?.ɵcmp)
         throw new LabError(
           'The checks can show your component',
@@ -511,7 +518,8 @@ export async function check({ step, code, workDir, services }) {
         // Plain inputs: set the way a parent's binding does, and changeable with view.set.
         const fixture = TestBed.createComponent(type);
         for (const [k, v] of Object.entries(inputs ?? {})) fixture.componentRef.setInput(k, v);
-        await settle();
+        if (atOnce) TestBed.tick();
+        else await settle();
         return viewOf(fixture);
       }
       return makeView(type, { inputs, on });
@@ -595,14 +603,6 @@ export async function check({ step, code, workDir, services }) {
         },
       };
     },
-    typecheck: async (lines) => {
-      const files = splitFiles(code);
-      const last = files.at(-1);
-      const at = last.text.split('\n').length;
-      const added = [...files.slice(0, -1), { ...last, text: `${last.text}\n${lines}` }];
-      const [set] = await compileSets(services.pipe, [{ files: added }]);
-      return set.problems.filter((p) => p.error).map((p) => ({ ...p, added: p.file === last.name && p.line > at }));
-    },
     tests: async (mutants = []) => {
       const files = splitFiles(code);
       const sets = mutants.map(({ file, find, replace }) => {
@@ -649,6 +649,7 @@ export async function check({ step, code, workDir, services }) {
     sleep: (ms) => new Promise((r) => realSetTimeout(r, ms)),
     describe: describeError,
     logs: () => logs.slice(),
+    compiler: compilerPid,
   };
 
   let spec;

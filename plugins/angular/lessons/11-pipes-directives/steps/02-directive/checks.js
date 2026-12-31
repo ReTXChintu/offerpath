@@ -1,4 +1,19 @@
+/** How many click listeners the document and the window have, from now on. */
+function clickListeners() {
+  let n = 0;
+  for (const target of [document, window])
+    for (const [name, by] of [['addEventListener', 1], ['removeEventListener', -1]]) {
+      const real = target[name].bind(target);
+      target[name] = (type, ...rest) => {
+        if (type === 'click') n += by;
+        return real(type, ...rest);
+      };
+    }
+  return () => n;
+}
+
 export default async function check(ctx, t) {
+  const listening = clickListeners();
   const { FilterMenu, ClickOutside } = await ctx.load('FilterMenu', 'ClickOutside');
   const view = await ctx.render(FilterMenu);
   await view.click('button');
@@ -9,9 +24,9 @@ export default async function check(ctx, t) {
   await view.click('h1');
   t.ok(!view.el('.menu'), 'A click outside closes it', 'The menu is still open after a click on the heading.');
   t.equal(view.text('p'), 'Closed 1 times', 'One click outside is one event');
+  t.equal(listening(), 0, 'With the menu gone, nobody listens any more', 'The menu is gone, and its listener is still on the document.');
   await view.click('h1');
-  await view.click(document.body);
-  t.equal(view.text('p'), 'Closed 1 times', 'With the menu gone, nobody listens any more', `More clicks were still heard: "${view.text('p')}".`);
+  t.equal(view.text('p'), 'Closed 1 times', 'More clicks change nothing');
   ctx.reset();
   const heard = [];
   const other = await ctx.host('<i>out</i><b (appClickOutside)="heard()"><u>in</u></b>', {
