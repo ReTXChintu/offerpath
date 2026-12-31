@@ -102,6 +102,10 @@ function readLog(file) {
 /** 0xC0000135: Windows did not find a DLL; mysqld needs Microsoft's Visual C++ runtime. */
 const DLL_NOT_FOUND = 3221225781;
 
+/**
+ * `--tmpdir`: the desktop app starts the helper with a minimal environment, without
+ * TEMP. Windows then offers C:\Windows for temporary files, and mysqld aborts.
+ */
 async function startOnce({ base, data, initSql }) {
   const port = await freePort();
   const log = path.join(data, 'server.log');
@@ -113,6 +117,7 @@ async function startOnce({ base, data, initSql }) {
     ...RUN_ARGS,
     `--basedir=${slashes(base)}`,
     `--datadir=${slashes(data)}`,
+    `--tmpdir=${slashes(data)}`,
     `--port=${port}`,
     `--log-error=${slashes(log)}`,
     `--init-file=${slashes(initFile)}`,
@@ -204,6 +209,7 @@ export function initialize({ base, data }) {
     '--initialize-insecure',
     `--basedir=${slashes(base)}`,
     `--datadir=${slashes(data)}`,
+    `--tmpdir=${slashes(data)}`,
     '--console',
   ];
   if (process.platform !== 'win32' && process.getuid?.() === 0) args.push('--user=root');
