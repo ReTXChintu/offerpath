@@ -41,6 +41,9 @@ jobs:
           node-version: 24
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      # The page plugins' tests (HTML, CSS) need a real browser engine, as in ci.yml.
+      - name: Playwright's Chromium
+        run: pnpm --filter @offerpath/web exec playwright install --with-deps chromium
       - name: Test what goes in
         env:
           DATABASE_URL: postgresql://offerpath:offerpath@localhost:5432/offerpath?schema=public
