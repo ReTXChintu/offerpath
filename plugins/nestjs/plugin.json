@@ -1,0 +1,25 @@
+{
+  "id": "nestjs",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "NestJS",
+  "summary": "What Nest adds on top of Express: dependency injection and scopes, module boundaries, the request lifecycle, pipes, guards, interceptors and filters, config, testing, repositories, events and transports, checked on a real Nest app.",
+  "topics": ["nestjs", "nest.js", "nest"],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+nestjs@12+typescript@5",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a jobs tracker API module",
+  "dependsOn": [],
+  "recommends": ["typescript", "rest", "testing"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

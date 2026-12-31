@@ -1,0 +1,1 @@
+`login_failures (email, failures, last_at)` counts wrong passwords; its primary key is `email`. With **one** `INSERT`, record a failure for `meera@example.com` at `2026-03-02 09:30:00`: a new email starts at 1 failure, a known one goes up by 1, and `last_at` becomes the new time either way.
