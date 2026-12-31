@@ -1,0 +1,3 @@
+requests
+| join (exceptions) on operation_Id
+| summarize operations = count() by name, type

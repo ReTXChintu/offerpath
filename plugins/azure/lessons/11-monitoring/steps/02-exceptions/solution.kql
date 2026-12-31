@@ -1,0 +1,5 @@
+requests
+| where timestamp > ago(24h) and success == false
+| join kind=inner (exceptions | project operation_Id, type) on operation_Id
+| summarize operations = dcount(operation_Id) by name, type
+| order by operations desc

@@ -50,6 +50,9 @@ export const BUILT_IN = [
   'nestjs',
   'mysql',
   'redis',
+  'kubernetes',
+  'azure',
+  'angular',
   'tailwind',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */

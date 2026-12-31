@@ -1,0 +1,17 @@
+{
+  "name": "offerpath-plugin-azure-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Azure plugin's dependency pack (scripts/playgrounds/build-packs.mjs): the Azure SDK for JavaScript packages the lessons use, and Azurite, Microsoft's storage emulator. build-pack.mjs bundles them into a few files. Nothing here ever talks to real Azure.",
+  "type": "module",
+  "dependencies": {
+    "@azure/data-tables": "13.3.2",
+    "@azure/functions": "4.17.1",
+    "@azure/identity": "4.14.1",
+    "@azure/keyvault-secrets": "4.12.0",
+    "@azure/storage-blob": "12.34.0",
+    "@azure/storage-queue": "12.32.0",
+    "azurite": "3.38.0",
+    "esbuild": "0.28.2"
+  }
+}

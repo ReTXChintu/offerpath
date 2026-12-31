@@ -1,0 +1,25 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: reports
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: reports
+  template:
+    metadata:
+      labels:
+        app: reports
+    spec:
+      nodeSelector:
+        disk: ssd
+      containers:
+        - name: reports
+          image: ghcr.io/acme/reports:1.2.0
+          ports:
+            - containerPort: 3000
+          resources:
+            requests:
+              cpu: 400m
+              memory: 256Mi

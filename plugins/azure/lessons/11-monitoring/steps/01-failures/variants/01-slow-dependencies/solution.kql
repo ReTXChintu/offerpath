@@ -1,0 +1,7 @@
+dependencies
+| where timestamp > ago(30m)
+| summarize
+    p95 = percentile(duration, 95),
+    failedPercent = round(100.0 * countif(success == false) / count(), 1)
+    by target
+| top 2 by p95 desc
