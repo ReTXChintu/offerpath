@@ -131,6 +131,11 @@ const APP_ENV = Object.fromEntries(
     .filter((k) => process.env[k] !== undefined)
     .map((k) => [k, process.env[k]]),
 );
+// On Windows, Node gives a child these from its own environment when they are
+// missing, so they are there, but empty: the same as not set.
+if (process.platform === 'win32')
+  for (const k of ['TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN'])
+    APP_ENV[k] = '';
 
 /** The Node helper as a checker: one run per check, like the desktop. */
 async function createHelperChecker(id, plugin) {

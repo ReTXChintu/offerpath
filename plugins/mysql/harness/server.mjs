@@ -209,7 +209,6 @@ export function initialize({ base, data }) {
     '--initialize-insecure',
     `--basedir=${slashes(base)}`,
     `--datadir=${slashes(data)}`,
-    `--tmpdir=${slashes(data)}`,
     '--console',
   ];
   if (process.platform !== 'win32' && process.getuid?.() === 0) args.push('--user=root');
