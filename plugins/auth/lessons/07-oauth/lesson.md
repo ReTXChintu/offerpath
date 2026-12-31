@@ -65,7 +65,7 @@ The code flow sends the browser to the provider and back:
 ```text
 1. app      → browser   go to /authorize?…&state=S&code_challenge=C
 2. browser  → provider  the user signs in and agrees
-3. provider → browser   go to https://app/callback?code=X&state=S
+3. provider → browser   go to https://app.test/callback?code=X&state=S
 4. app      → provider  POST /token  code=X & code_verifier=V
 5. provider → app       access token
 ```

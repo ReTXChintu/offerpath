@@ -2,7 +2,7 @@
 id: passwords
 title: Passwords
 order: 2
-minutes: 31
+minutes: 25
 interviewWeight: 3
 topics: [password hashing, authentication, account enumeration, password reset]
 ---

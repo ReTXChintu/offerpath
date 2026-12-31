@@ -2,7 +2,7 @@
 id: refresh
 title: Refresh tokens, and where a browser keeps tokens
 order: 6
-minutes: 24
+minutes: 23
 interviewWeight: 3
 topics: [refresh token, token rotation, reuse detection, token storage]
 ---

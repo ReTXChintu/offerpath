@@ -24,6 +24,7 @@
 //   refreshStore()              the table of refresh tokens (stores.mjs);
 //   sqlite(sql)                 a real in-memory SQLite database.
 // `t`: ok, pass, fail, info, equal, eq, verdict, status(res, code, label, why).
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { enableCompileCache, flushCompileCache } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -81,6 +82,13 @@ function lineOf(err) {
   return m ? Number(m[1]) : null;
 }
 
+/** Node keeps the line of a module's syntax error to itself on import; `node --check` prints it. */
+function lineOfSyntaxError(file) {
+  const said = spawnSync(process.execPath, ['--check', file], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+  const m = /main\.mjs:(\d+)/.exec(said.stderr ?? '');
+  return m ? Number(m[1]) : null;
+}
+
 function describe(err, workDir) {
   if (!(err instanceof Error)) return `it threw ${show(err)} (throw an Error, not a plain value)`;
   const line = lineOf(err);
@@ -97,7 +105,22 @@ class LabError extends Error {
   }
 }
 
-const valueOf = (res) => (/json/.test(res.headers?.['content-type'] ?? '') ? res.body : res.text);
+/** Express's own error page (a whole HTML page with a stack) as the line that matters. */
+function errorPage(text) {
+  const pre = /<title>Error<\/title>[\s\S]*<pre>([\s\S]*?)<\/pre>/.exec(text ?? '')?.[1];
+  if (!pre) return null;
+  const said = pre
+    .split('<br>')[0]
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&amp;/g, '&');
+  const line = /main\.mjs(?:\?v=\d+)?:(\d+)/.exec(pre)?.[1];
+  return `${said}${line ? ` (your code, line ${line})` : ''}`;
+}
+
+const valueOf = (res) => (/json/.test(res.headers?.['content-type'] ?? '') ? res.body : (errorPage(res.text) ?? res.text));
 
 function makeTester() {
   const results = [];
@@ -252,10 +275,11 @@ export async function check({ step, code, workDir }) {
       } catch (err) {
         if (!loadFailed) {
           loadFailed = true;
+          const line = err?.name === 'SyntaxError' ? (lineOf(err) ?? lineOfSyntaxError(join(workDir, LEARNER))) : null;
           t.fail(
             'Your code loads',
             err?.name === 'SyntaxError'
-              ? `Your code has a syntax error${lineOf(err) ? ` on line ${lineOf(err)}` : ''}: ${err.message}`
+              ? `Your code has a syntax error${line ? ` on line ${line}` : ''}: ${err.message}`
               : `Your code threw while it loaded: ${describe(err, workDir)}`,
           );
         }
