@@ -30,7 +30,7 @@ import { dirname, join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspect, isDeepStrictEqual } from 'node:util';
 
-import { startServer } from './server.mjs';
+import { freePort, startServer } from './server.mjs';
 import { openWire } from './wire.mjs';
 
 const CHECK_TIMEOUT_MS = 15_000;
@@ -281,7 +281,9 @@ export async function check({ step, code, workDir, root }) {
     },
     /** A client for a second server in cluster mode, alone and holding all slots: it refuses what a cluster refuses. */
     async cluster() {
-      cluster = await startServer({ root, dir: workDir, config: ['cluster-enabled yes'] });
+      // The cluster's own port is the server's plus 10,000 by default, which may not exist.
+      const bus = await freePort();
+      cluster = await startServer({ root, dir: workDir, config: ['cluster-enabled yes', `cluster-port ${bus}`] });
       secrets.push(cluster.password);
       const c = new Redis({ host: '127.0.0.1', port: cluster.port, password: cluster.password });
       c.on('error', () => undefined);

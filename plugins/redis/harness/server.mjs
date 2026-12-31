@@ -18,7 +18,8 @@ export function serverBinary(root) {
   return file;
 }
 
-function freePort() {
+/** A port on 127.0.0.1 that is free right now. */
+export function freePort() {
   return new Promise((resolve, reject) => {
     const s = net.createServer();
     s.once('error', reject);
