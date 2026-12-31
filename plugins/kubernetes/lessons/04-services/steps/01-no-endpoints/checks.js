@@ -8,7 +8,7 @@ export default async function check(ctx, t) {
   t.ok(labels.app === 'orders-api' && labels.tier === 'backend', 'The Deployment is unchanged', 'Leave the pods’ labels alone (app: orders-api, tier: backend). Other things may select them too; fix the Service.');
   c.run(30_000);
   ctx.show('kubectl get pods --show-labels', [`${c.kubectl.get('Pod')[0]}   LABELS`, ...c.pods().map((p, i) => `${c.kubectl.get('Pod')[i + 1]}     ${Object.entries(p.metadata.labels).filter(([k]) => k !== 'pod-template-hash').map((x) => x.join('=')).join(',')}`)]);
-  ctx.show('kubectl get endpoints orders', ['NAME     ENDPOINTS', `orders   ${c.kubectl.endpoints('orders')}`]);
+  ctx.show('kubectl describe service orders', [`Selector:    ${Object.entries(s.object.spec.selector ?? {}).map((x) => x.join('=')).join(',') || '<none>'}`, ...(s.object.spec.ports ?? []).flatMap((p) => [`Port:        ${p.port}/TCP`, `TargetPort:  ${p.targetPort}/TCP`]), `Endpoints:   ${c.kubectl.endpoints('orders')}`]);
   const list = c.network.endpoints('orders');
   if (!t.equal(list.length, 2, 'The Service has 2 endpoints', `The Service has no endpoints: no ready pod has all the labels of its selector${ctx.at(s.line(['spec', 'selector']))}.`)) return;
   const r = c.network.get('http://orders/', 'default');
