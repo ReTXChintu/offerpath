@@ -91,7 +91,7 @@ final class Compiler {
 
     /** "cannot find symbol\n  symbol:   method foo()\n  location: class Bar" on one line. */
     private static String tidy(String m) {
-        return Expect.cut(String.join("; ", Arrays.stream(m.split("\\R")).map(l -> l.strip().replaceAll("\\s+", " ")).toList()), 400);
+        return Expect.cut(String.join("; ", Arrays.stream(m.split("\\R")).map(l -> l.strip().replaceAll("\\s+", " ").replaceAll(";$", "")).toList()), 400);
     }
 
     private static final class Source extends SimpleJavaFileObject {

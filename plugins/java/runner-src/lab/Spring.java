@@ -25,6 +25,7 @@ public final class Spring implements FailureAnalysisReporter {
     static final JsonMapper JSON = JsonMapper.builder().disable(DeserializationFeature.FAIL_ON_NULL_FOR_PRIMITIVES).build();
     private static final Map<String, App> RUNNING = new LinkedHashMap<>();
     private static volatile String failure;
+    private static volatile Throwable failedWith;
 
     /** Set for every application of the runner; the learner's application.properties win over them. */
     static final Map<String, Object> DEFAULTS = Map.ofEntries(
@@ -63,7 +64,12 @@ public final class Spring implements FailureAnalysisReporter {
         if (!Features.wanted("x.web.x")) sa.setWebApplicationType(WebApplicationType.NONE);
         List<String> args = new ArrayList<>(List.of("--server.port=0", "--server.address=127.0.0.1"));
         for (String s : settings) args.add("--" + s);
-        return new App(sa.run(args.toArray(String[]::new)));
+        try {
+            return new App(sa.run(args.toArray(String[]::new)));
+        } catch (Throwable e) {
+            failedWith = e;
+            throw e;
+        }
     }
 
     static void closeAll() {
@@ -77,11 +83,14 @@ public final class Spring implements FailureAnalysisReporter {
         }
         RUNNING.clear();
         failure = null;
+        failedWith = null;
     }
 
-    /** Why the last application did not start, in Spring Boot's own words, or null. */
-    static String failure() {
-        return failure;
+    /** When this comes from an application that did not start: why, in Spring Boot's own words. Else null. */
+    static String failure(Throwable t) {
+        for (Throwable c = t; c != null; c = c.getCause() == c ? null : c.getCause())
+            if (c == failedWith || String.valueOf(c.getMessage()).startsWith("Failed to load ApplicationContext")) return failure;
+        return null;
     }
 
     @Override

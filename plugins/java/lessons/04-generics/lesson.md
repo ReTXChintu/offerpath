@@ -50,6 +50,7 @@ The three methods work, but only for callers with exactly these types. Change th
 1. Decide for each parameter: does the method take values out of it, or put values in?
 2. The first list is a producer of numbers, the second a consumer of integers. The PECS rule gives you the word for each.
 3. For the third, declare a type parameter before the return type, and give it a bound, so that compareTo exists on it.
+4. If only the dates are refused: a LocalDate can be compared with its parent type, ChronoLocalDate, not just with itself. So the bound should accept a Comparable of T or of something above T. A Comparable takes values in, which makes it a consumer.
 
 ## step erasure
 title: "Predict: erasure"

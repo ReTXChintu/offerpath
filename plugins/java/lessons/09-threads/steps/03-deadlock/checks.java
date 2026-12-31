@@ -53,6 +53,33 @@ class Checks {
         Expect.equal(900, ravi.balance(), "balance of account 2");
     }
 
+    @Check("The account with the lower id is locked first, whoever sends")
+    void order() throws Exception {
+        Account low = new Account(1, 100), high = new Account(2, 100);
+        for (boolean up : new boolean[] {true, false}) {
+            Thread t = new Thread(() -> Transfers.transfer(up ? low : high, up ? high : low, 1));
+            t.setDaemon(true);
+            boolean highIsFree;
+            synchronized (low) {
+                t.start();
+                for (int i = 0; i < 200 && t.getState() != Thread.State.BLOCKED && t.isAlive(); i++) Thread.sleep(5);
+                Expect.that(t.isAlive(), "A transfer ran although somebody else held the lock of account 1.");
+                Thread other = new Thread(() -> {
+                    synchronized (high) {
+                        high.balance();
+                    }
+                });
+                other.setDaemon(true);
+                other.start();
+                other.join(500);
+                highIsFree = !other.isAlive();
+            }
+            t.join(2000);
+            Expect.that(highIsFree, "While account 1 was locked by somebody else, a transfer from account " + (up ? "1 to 2" : "2 to 1")
+                    + " already held account 2. That is the other order than in the rest of the application.");
+        }
+    }
+
     @Check("Nobody ever sees the money in neither account")
     void inFlight() throws Exception {
         Account a = new Account(1, 500), b = new Account(2, 500);

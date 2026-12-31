@@ -50,7 +50,7 @@ final class Jobs {
             if (job.checks() == null) tests(job, built, folder, r);
             else r.put("checks", checks(job, load(built, job, folder)));
             r.put("warnings", built.warnings());
-            r.put("output", Out.all());
+            r.put("output", clean(Out.all()));
             return r;
         } catch (IOException e) {
             throw new IllegalStateException(e);
@@ -120,11 +120,18 @@ final class Jobs {
         return lines;
     }
 
+    /** Without the folders of this computer: "defined in file [app/LogMailer.class]". */
+    private static String clean(String text) {
+        if (text == null) return null;
+        String home = System.getProperty("user.dir");
+        return text.replaceAll("[^\\[\"']*[\\\\/]app\\d{6,}[\\\\/]", "").replace(home, "").replace(home.replace("\\", "\\\\"), "");
+    }
+
     private static Map<String, Object> line(String name, boolean ok, String message) {
         Map<String, Object> m = new LinkedHashMap<>();
         m.put("name", name);
         m.put("ok", ok);
-        if (message != null) m.put("message", message);
+        if (message != null) m.put("message", clean(message));
         return m;
     }
 
@@ -137,12 +144,12 @@ final class Jobs {
         }
         if (t instanceof CheckFailed f) {
             Map<String, Object> m = line(label, false, f.getMessage());
-            if (f.expected != null) m.put("expected", f.expected);
-            if (f.got != null) m.put("got", f.got);
+            if (f.expected != null) m.put("expected", clean(f.expected));
+            if (f.got != null) m.put("got", clean(f.got));
             return m;
         }
         if (t instanceof Guard.ExitCalled) return line(label, false, t.getMessage() + Describe.where(t));
-        String start = Spring.failure();
+        String start = Spring.failure(t);
         if (start != null) return line(label, false, start);
         return line(label, false, "Your code threw an exception: " + Describe.full(t));
     }
@@ -161,7 +168,9 @@ final class Jobs {
     // ---------------- the learner's own tests ----------------
 
     private static void tests(Job job, Compiler.Result built, Path folder, Map<String, Object> r) throws IOException {
-        List<Tests.Outcome> main = runTests(job, built, folder);
+        List<Tests.Outcome> main = runTests(job, built, folder).stream()
+                .map(t -> new Tests.Outcome(t.name(), t.ok(), clean(t.message())))
+                .toList();
         r.put("tests", main);
         boolean fine = !main.isEmpty() && main.stream().allMatch(Tests.Outcome::ok);
         List<Map<String, Object>> mutants = new ArrayList<>();

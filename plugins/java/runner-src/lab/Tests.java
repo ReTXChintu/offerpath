@@ -42,7 +42,7 @@ final class Tests {
     }
 
     private static String message(Throwable t) {
-        String start = Spring.failure();
+        String start = Spring.failure(t);
         if (start != null) return start;
         if (t instanceof AssertionError && t.getMessage() != null) return Expect.cut(t.getMessage().strip(), 700) + Describe.where(t);
         return Describe.full(t);

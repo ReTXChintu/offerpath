@@ -35,7 +35,7 @@ SecurityFilterChain api(HttpSecurity http) throws Exception {
 - The rules are read **from top to bottom, and the first match decides**. A broad rule at the top makes the ones below it useless. End with `anyRequest()`.
 - **401** means "I don't know who you are", **403** "I know you, and you may not".
 - `hasRole("ADMIN")` looks for the authority `ROLE_ADMIN`; `hasAuthority("jobs:write")` takes the text as it is.
-- **CSRF** protection is on by default, so each POST without a token gets a 403. It protects browsers that send a session cookie by themselves. An API that gets its credentials in the `Authorization` header doesn't need it.
+- **CSRF** protection is on by default, so each POST without a token is refused with a 403. (Often you see a 401 instead: the error page `/error` needs a login as well.) It protects browsers that send a session cookie by themselves. An API that gets its credentials in the `Authorization` header doesn't need it.
 
 Passwords are stored with a slow hash: `BCryptPasswordEncoder`. After the login, `SecurityContextHolder` keeps the user in a `ThreadLocal` for the request (and clears it afterwards).
 
@@ -54,7 +54,7 @@ Write the `SecurityFilterChain`. Log in with HTTP Basic (the users `asha` with t
 ### hints
 1. The address for drafts also fits the pattern for single jobs. What does that mean for the order of the rules?
 2. A matcher can take an HTTP method and a pattern; two stars stand for all that follows.
-3. If a correct login gets a 403 for its POST, the rules may be fine: think of the protection that is on by default and made for browser sessions.
+3. If a correct login is refused for its POST, the rules may be fine: think of the protection that is on by default and made for browser sessions.
 
 ## step jwt
 title: Login with a JWT
