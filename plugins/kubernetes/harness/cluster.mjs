@@ -516,7 +516,7 @@ export function createCluster(options = {}) {
     if (current === 0) return void (st.conditions.ScalingActive = { status: 'False', reason: 'ScalingDisabled', message: 'scaling is disabled since the replica count of the target is zero' });
     const mine = pods().filter((p) => p.metadata.namespace === h.metadata.namespace && active(p) && selects(target.spec.selector, p.metadata.labels));
     const measured = mine.filter(isReady);
-    let desired = 0;
+    let desired = -1; // no metric could be read yet
     let reason = 'All metrics below target';
     st.metrics = [];
     for (const m of h.spec.metrics) {
@@ -562,7 +562,9 @@ export function createCluster(options = {}) {
         event(h, 'Warning', 'FailedGetResourceMetric', err.message, 'horizontal-pod-autoscaler');
       }
     }
-    if (!desired) return;
+    // Below the minimum the metrics don't matter; without any metric nothing changes.
+    if (current < h.spec.minReplicas) desired = Math.max(desired, h.spec.minReplicas);
+    if (desired < 0) return;
     const up = h.spec.behavior?.scaleUp ?? {};
     const downRule = h.spec.behavior?.scaleDown ?? {};
     st.recommendations.push({ at: now(), n: desired });
