@@ -222,6 +222,12 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "nestjs",
+        title: "NestJS",
+        available: true,
+        topics: &["nestjs", "nest.js", "nest"],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
