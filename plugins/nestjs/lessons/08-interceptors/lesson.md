@@ -172,7 +172,7 @@ One limit you should say aloud: this ends the **waiting**, not the **work**. The
 A timeout interceptor uses the RxJS timeout operator and catchError to turn a TimeoutError into a RequestTimeoutException, and passes other errors on unchanged. It only stops the client's wait; the work goes on, so the database and HTTP clients need their own timeouts or an abort signal.
 
 ### task
-Finish `TimeoutInterceptor`: a handler that takes longer than `limitMs` (100 ms) is answered with **408** Request Timeout. Fast handlers and other errors must be as before: `GET /jobs/missing` stays a 404.
+Finish `TimeoutInterceptor`: a handler that takes longer than `limitMs` (250 ms) is answered with **408** Request Timeout. Fast handlers and other errors must be as before: `GET /jobs/missing` stays a 404.
 
 ### hints
 1. The first operator makes a slow stream fail. What does the client get for that failure if you do nothing more?

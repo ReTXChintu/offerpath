@@ -44,7 +44,7 @@ export class JobsController {
 
   @Get('report')
   async report() {
-    await wait(120); // the app may be told to stop in the middle of this
+    await wait(400); // the app may be told to stop in the middle of this
     return { count: this.db.count() };
   }
 }

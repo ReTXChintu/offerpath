@@ -14,7 +14,7 @@ import {
 } from '@nestjs/common';
 import { of, tap } from 'rxjs';
 
-export const ttlMs = 150;
+export const ttlMs = 600;
 
 @Injectable()
 export class CacheInterceptor implements NestInterceptor {

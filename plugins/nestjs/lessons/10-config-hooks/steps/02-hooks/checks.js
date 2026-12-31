@@ -11,7 +11,7 @@ export default async function check(ctx, t) {
   );
 
   const running = http.get('/jobs/report').then((r) => r);
-  await ctx.sleep(40);
+  await ctx.sleep(150);
   t.equal(db.state === 'closed', false, 'The database is open while the app runs');
   await app.close();
   const res = await running;

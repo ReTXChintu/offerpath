@@ -12,7 +12,7 @@ import {
 } from '@nestjs/common';
 import { TimeoutError, catchError, timeout } from 'rxjs';
 
-export const limitMs = 100;
+export const limitMs = 250;
 
 @Injectable()
 export class TimeoutInterceptor implements NestInterceptor {
@@ -40,7 +40,7 @@ export class JobsController {
 
   @Get('slow')
   async slow() {
-    await wait(600);
+    await wait(1000);
     return { ok: true };
   }
 
