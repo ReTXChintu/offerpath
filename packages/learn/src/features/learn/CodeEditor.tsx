@@ -180,6 +180,8 @@ function languageFor(lang: string | undefined): Extension {
     case 'graphql':
       return StreamLanguage.define(graphqlParser);
     case 'html':
+    // A .vue file is HTML with a TypeScript block, which html() knows by lang="ts".
+    case 'vue':
       return html();
     case 'css':
       return css();

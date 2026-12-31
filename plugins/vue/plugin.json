@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "format": 1,
   "title": "Vue for React developers",
-  "summary": "Modern Vue 3 against what you know from React: single-file components with script setup, reactivity and its traps, watchers, v-model, slots, composables, Pinia, Vue Router, forms, async components, performance and testing, compiled by Vue's own compiler, type-checked with the template, and checked in a real DOM.",
+  "summary": "Modern Vue 3 against what you know from React: single-file components, reactivity and its traps, watchers, v-model, slots, composables, Pinia, Vue Router, forms, Suspense, performance and testing, with Vue's own compiler, type-checked templates and a real DOM.",
   "topics": ["vue", "vue.js", "vuejs", "pinia", "vuex", "nuxt"],
   "runtime": {
     "kind": "node",
