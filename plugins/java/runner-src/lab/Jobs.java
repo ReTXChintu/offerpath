@@ -237,7 +237,7 @@ final class Jobs {
                 t.interrupt();
                 t.join(1000);
                 if (t.isAlive()) stuck(t);
-                thrown[0] = new TimeUp("Stopped after " + limitMs / 1000 + " seconds. "
+                thrown[0] = new TimeUp("Stopped after " + limitMs / 1000 + (limitMs < 2000 ? " second. " : " seconds. ")
                         + (blocked
                                 ? "Your code was waiting for something that never came: a deadlock, a lock nobody releases, a queue nobody fills?"
                                 : "Is there an endless loop?"));
