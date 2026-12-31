@@ -10,6 +10,7 @@ import (
 	"time"
 )
 
+// labTakes is a Resize that needs d. When it is cancelled, it cleans up for a second.
 func labTakes(d time.Duration, started *atomic.Int32) Resize {
 	return func(ctx context.Context, _ Job) error {
 		started.Add(1)
@@ -17,6 +18,7 @@ func labTakes(d time.Duration, started *atomic.Int32) Resize {
 		case <-time.After(d):
 			return nil
 		case <-ctx.Done():
+			time.Sleep(time.Second)
 			return ctx.Err()
 		}
 	}
@@ -69,11 +71,12 @@ func Checks() {
 			defer cancel()
 			start := time.Now()
 			err := p.Close(ctx)
-			t.Equal(time.Since(start), 5*time.Second, "the time until Close returned")
+			t.Equal(time.Since(start), 6*time.Second, "the time until Close returned: 5 s until ctx ends, and 1 s in which the running jobs clean up")
 			t.Ok(errors.Is(err, context.DeadlineExceeded), "Close should return ctx.Err(); it returned %v.", err)
 			for i := range 4 {
 				t.Equal(p.Status(fmt.Sprint(i)), "failed", "the status of job %d right after Close", i)
 			}
+			t.Equal(int(started.Load()), 2, "jobs that were started, with 2 workers (the waiting ones should not start any more)")
 		})
 	})
 	lab.Check("A second Close does no harm", func(t *lab.T) {

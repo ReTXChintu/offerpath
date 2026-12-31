@@ -22,7 +22,6 @@ import (
 	"internal/synctest"
 	"io"
 	"os"
-	"path"
 	"reflect"
 	"runtime"
 	"runtime/debug"
@@ -365,9 +364,9 @@ func place(line string) string {
 	if i < 0 {
 		return ""
 	}
-	file, n := at[:i], at[i+1:]
+	file, n := strings.TrimPrefix(strings.ReplaceAll(at[:i], `\`, "/"), "step/"), at[i+1:]
 	for _, f := range files {
-		if file == f || path.Base(file) == path.Base(f) && strings.HasPrefix(file, "step/") {
+		if file == f {
 			if len(files) == 1 {
 				return "your code, line " + n
 			}

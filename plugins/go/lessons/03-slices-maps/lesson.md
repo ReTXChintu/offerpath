@@ -4,7 +4,7 @@ title: Slices and maps
 order: 3
 minutes: 24
 interviewWeight: 3
-topics: [go, golang, slices, maps]
+topics: [go, golang]
 ---
 
 ## step append-aliasing

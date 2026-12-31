@@ -4,7 +4,7 @@ title: "Project: a thumbnail service"
 order: 16
 minutes: 60
 interviewWeight: 3
-topics: [go, golang, worker pool, graceful shutdown, context, net/http]
+topics: [go, golang, net/http]
 ---
 
 ## concept

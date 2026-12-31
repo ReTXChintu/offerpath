@@ -4,7 +4,7 @@ title: Goroutines and channels
 order: 10
 minutes: 37
 interviewWeight: 3
-topics: [go, golang, goroutines, channels, concurrency]
+topics: [go, golang, goroutines]
 ---
 
 ## step not-an-event-loop

@@ -10,6 +10,8 @@ import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
+import { go } from './goLanguage';
+
 /**
  * The step editor: CodeMirror 6 with One Dark, as the playgrounds had it.
  * Ctrl+Enter (Cmd+Enter) checks now; the page runs checks by itself too.
@@ -187,6 +189,8 @@ function languageFor(lang: string | undefined): Extension {
     case 'cpp':
     case 'c++':
       return StreamLanguage.define(cParser);
+    case 'go':
+      return go();
     case 'javascript':
     case 'js':
     case 'jsx':

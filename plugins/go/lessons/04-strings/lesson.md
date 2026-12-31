@@ -4,7 +4,7 @@ title: Strings, bytes and runes
 order: 4
 minutes: 13
 interviewWeight: 2
-topics: [go, golang, strings, utf-8, runes]
+topics: [go, golang, runes]
 ---
 
 ## step bytes-and-runes

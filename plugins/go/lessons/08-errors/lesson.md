@@ -4,7 +4,7 @@ title: Errors are values
 order: 8
 minutes: 24
 interviewWeight: 3
-topics: [go, golang, error handling, panic, recover]
+topics: [go, golang]
 ---
 
 ## step wrap

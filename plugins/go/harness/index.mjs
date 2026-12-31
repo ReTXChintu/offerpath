@@ -124,8 +124,9 @@ export function plan(files, moduleName) {
 export function parseCompile(text) {
   const out = [];
   for (const raw of String(text ?? '').split(/\r?\n/)) {
-    const m = /^(?:step\/)?(.+?\.go):(\d+)(?::(\d+))?: (.*)$/.exec(raw);
-    if (m) out.push({ file: m[1], line: Number(m[2]), message: m[4].trim() });
+    // A //line directive in a folder gives a Windows path: money\money.go.
+    const m = /^(?:step[\\/])?(.+?\.go):(\d+)(?::(\d+))?: (.*)$/.exec(raw);
+    if (m) out.push({ file: m[1].replace(/\\/g, '/'), line: Number(m[2]), message: m[4].trim() });
     else if (out.length && /^\s+\S/.test(raw)) out.at(-1).message += ` ${raw.trim()}`;
   }
   return out.filter((e) => e.message !== 'too many errors');
@@ -175,8 +176,10 @@ function compileLines(errors, files, needs) {
 
 /** The learner's first line in a piece of a stack trace. */
 function placeIn(trace, files) {
-  for (const m of trace.matchAll(/^\s+(?:step\/)?(\S+?\.go):(\d+)(?: \+0x[\da-f]+)?\s*$/gm))
-    if (files.some((f) => f.name === m[1])) return { file: m[1], line: Number(m[2]) };
+  for (const m of trace.matchAll(/^\s+(?:step[\\/])?(\S+?\.go):(\d+)(?: \+0x[\da-f]+)?\s*$/gm)) {
+    const file = m[1].replace(/\\/g, '/');
+    if (files.some((f) => f.name === file)) return { file, line: Number(m[2]) };
+  }
   return null;
 }
 

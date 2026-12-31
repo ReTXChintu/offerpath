@@ -4,7 +4,7 @@ title: Functions, several results, defer
 order: 5
 minutes: 15
 interviewWeight: 2
-topics: [go, golang, defer, closures]
+topics: [go, golang]
 ---
 
 ## step defer-order

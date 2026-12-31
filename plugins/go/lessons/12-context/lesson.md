@@ -4,7 +4,7 @@ title: "Context: deadlines and cancelling"
 order: 12
 minutes: 20
 interviewWeight: 3
-topics: [go, golang, context, timeouts, cancellation]
+topics: [go, golang]
 ---
 
 ## step poll

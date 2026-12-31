@@ -4,7 +4,7 @@ title: Interfaces
 order: 7
 minutes: 21
 interviewWeight: 3
-topics: [go, golang, interfaces]
+topics: [go, golang]
 ---
 
 ## step implicit

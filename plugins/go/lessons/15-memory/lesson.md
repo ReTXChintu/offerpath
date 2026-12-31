@@ -4,7 +4,7 @@ title: Memory, and Go next to Node
 order: 15
 minutes: 24
 interviewWeight: 3
-topics: [go, golang, garbage collector, escape analysis, benchmarks, performance]
+topics: [go, golang, escape analysis]
 ---
 
 ## step escape

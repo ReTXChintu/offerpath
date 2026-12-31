@@ -4,7 +4,7 @@ title: Structs, methods and pointers
 order: 6
 minutes: 15
 interviewWeight: 3
-topics: [go, golang, structs, pointers, methods]
+topics: [go, golang]
 ---
 
 ## step receivers

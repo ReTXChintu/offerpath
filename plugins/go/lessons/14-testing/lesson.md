@@ -4,7 +4,7 @@ title: Tests with the standard library
 order: 14
 minutes: 22
 interviewWeight: 3
-topics: [go, golang, testing, table-driven tests, httptest]
+topics: [go, golang, httptest]
 ---
 
 ## step table-tests

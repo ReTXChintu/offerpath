@@ -4,7 +4,7 @@ title: Mutexes, races and worker pools
 order: 11
 minutes: 34
 interviewWeight: 3
-topics: [go, golang, mutex, race condition, worker pool, concurrency]
+topics: [go, golang]
 ---
 
 ## step page-views

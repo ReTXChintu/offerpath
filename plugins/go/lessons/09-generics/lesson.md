@@ -4,7 +4,7 @@ title: Generics
 order: 9
 minutes: 15
 interviewWeight: 2
-topics: [go, golang, generics]
+topics: [go, golang]
 ---
 
 ## step map-filter

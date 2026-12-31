@@ -4,7 +4,7 @@ title: An HTTP API with net/http
 order: 13
 minutes: 30
 interviewWeight: 3
-topics: [go, golang, net/http, json, rest api, middleware]
+topics: [go, golang, net/http]
 ---
 
 ## step get-job

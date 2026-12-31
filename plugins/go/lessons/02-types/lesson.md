@@ -4,7 +4,7 @@ title: Zero values, conversions and constants
 order: 2
 minutes: 15
 interviewWeight: 2
-topics: [go, golang, zero values, iota]
+topics: [go, golang, iota]
 ---
 
 ## step zero-values
