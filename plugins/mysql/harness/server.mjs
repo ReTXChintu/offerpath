@@ -15,18 +15,45 @@ export const COMMON_ARGS = [
   '--skip-log-bin',
   '--innodb-doublewrite=OFF',
   '--innodb-flush-log-at-trx-commit=0',
-  '--innodb-buffer-pool-size=64M',
+  '--innodb-buffer-pool-size=48M',
   '--innodb-buffer-pool-load-at-startup=OFF',
   '--innodb-buffer-pool-dump-at-shutdown=OFF',
-  '--innodb-redo-log-capacity=32M',
+  '--innodb-redo-log-capacity=16M',
   '--innodb-data-file-path=ibdata1:12M:autoextend',
   '--character-set-server=utf8mb4',
   '--collation-server=utf8mb4_0900_ai_ci',
   '--default-time-zone=+00:00',
 ];
 
+/**
+ * The performance schema stays on (the checks read lock waits and rows examined
+ * from it), without the parts nothing reads: about 130 MB of memory less.
+ */
+const SMALL_PERFORMANCE_SCHEMA = [
+  'max-thread-instances=100',
+  'error-size=0',
+  'digests-size=200',
+  'max-sql-text-length=1024',
+  'accounts-size=5',
+  'hosts-size=5',
+  'users-size=5',
+  'events-waits-history-size=0',
+  'events-waits-history-long-size=0',
+  'events-stages-history-long-size=0',
+  'events-statements-history-long-size=0',
+  'events-transactions-history-long-size=0',
+  'max-memory-classes=0',
+  'max-mutex-classes=0',
+  'max-rwlock-classes=0',
+  'max-cond-classes=0',
+  'max-file-classes=0',
+].map((a) => `--performance-schema-${a}`);
+
 const RUN_ARGS = [
   '--bind-address=127.0.0.1',
+  // Only this computer can connect, so there is no TLS (making its keys takes half a second).
+  '--tls-version=',
+  '--auto-generate-certs=OFF',
   '--mysqlx=OFF',
   '--skip-name-resolve',
   '--max-connections=60',
@@ -35,6 +62,9 @@ const RUN_ARGS = [
   '--secure-file-priv=NULL',
   '--local-infile=OFF',
   '--event-scheduler=OFF',
+  // More pages per estimate, so a query gets the same plan in every run.
+  '--innodb-stats-persistent-sample-pages=128',
+  ...SMALL_PERFORMANCE_SCHEMA,
 ];
 
 const slashes = (p) => p.split('\\').join('/');
