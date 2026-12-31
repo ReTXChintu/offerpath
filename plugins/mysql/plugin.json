@@ -1,0 +1,26 @@
+{
+  "id": "mysql",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "MySQL",
+  "summary": "What is different in MySQL when you know PostgreSQL: types and strict mode, InnoDB's clustered key, indexes and EXPLAIN, slow queries, isolation, gap locks and deadlocks, JSON, full-text and schema changes, on a real MySQL 8.4.",
+  "topics": ["mysql", "mysql 8", "innodb", "mariadb"],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+mysql@8.4",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job queue with SKIP LOCKED",
+  "dependsOn": [],
+  "recommends": ["sql"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

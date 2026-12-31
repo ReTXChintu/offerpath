@@ -1,0 +1,10 @@
+{
+  "name": "offerpath-plugin-mysql-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The MySQL plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "mysql2": "^3.15.0"
+  }
+}
