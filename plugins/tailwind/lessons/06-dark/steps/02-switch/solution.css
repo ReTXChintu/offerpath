@@ -1,0 +1,4 @@
+@import "tailwindcss";
+
+/* dark: means "inside data-theme=dark". */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));

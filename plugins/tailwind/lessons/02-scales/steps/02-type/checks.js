@@ -1,5 +1,5 @@
 export default async function check(ctx, t) {
-  await looks(ctx, t, '#kicker', { 'font-size': 14, 'font-weight': '500', 'text-transform': 'uppercase', 'letter-spacing': 0.35 }, 'The kicker: small, medium, wide capitals');
+  await looks(ctx, t, '#kicker', { 'font-size': 14, 'font-weight': '500', 'text-transform': 'uppercase' }, 'The kicker: small, medium, capitals');
   const spacing = px(await ctx.style('#kicker', 'letter-spacing'));
   t.ok(Math.abs(spacing - 0.35) < 0.05, 'The kicker’s letters are 0.025em apart', `Its letter spacing is ${spacing}px; 0.025em of 14px is 0.35px.`);
   await looks(ctx, t, '#title', { 'font-size': 30, 'font-weight': '700' }, 'The title: 1.875rem, bold');
