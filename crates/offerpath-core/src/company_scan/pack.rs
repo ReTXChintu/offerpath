@@ -41,13 +41,7 @@ pub const PLUGINS: &[PluginRef] = &[
         id: "rest",
         title: "REST APIs with Express",
         available: true,
-        topics: &[
-            "rest",
-            "rest api",
-            "restful",
-            "express",
-            "api design",
-        ],
+        topics: &["rest", "rest api", "restful", "express", "api design"],
     },
     PluginRef {
         id: "react",
