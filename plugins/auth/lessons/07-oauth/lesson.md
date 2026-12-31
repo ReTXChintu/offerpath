@@ -25,7 +25,7 @@ OAuth answers one question: how can an app use **my** data at another service **
 
 A **confidential** client can keep a secret (a server). A **public** client can't: a mobile app or a page in the browser is in the user's hands, and so is everything in it.
 
-**OAuth 2.1** collects the lessons of ten years. What is left is short:
+**OAuth 2.1** collects the lessons of ten years (the same advice is in RFC 9700, the security best practice for OAuth 2.0). What is left is short:
 
 - **Authorization code with PKCE**: whenever a *person* is there. Web, mobile, desktop.
 - **Client credentials**: when a *service* calls a service, with no person.
