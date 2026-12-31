@@ -19,7 +19,7 @@
 // attempt(fn) → { value } or { error }; sleep(ms); logs().
 // t: ok, pass, fail, info, equal (deep) / eq, status(res, code, label, why).
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { createRequire } from 'node:module';
+import { createRequire, enableCompileCache, flushCompileCache } from 'node:module';
 import { dirname, join } from 'node:path';
 import { inspect, isDeepStrictEqual } from 'node:util';
 
@@ -44,6 +44,8 @@ let workDirForPaths = '';
 
 /** Loads the compiler, Nest and supertest before the run's time limit starts. */
 export async function prepare(job) {
+  // V8's compiled code of Nest and the compiler, kept from one check to the next.
+  if (job?.root) enableCompileCache(join(job.root, 'runs', 'compile-cache'));
   process.setSourceMapsEnabled?.(true);
   await import('reflect-metadata');
   const uses = (name) => `${job?.code}${job?.step?.checks}`.includes(name);
@@ -58,6 +60,7 @@ export async function prepare(job) {
       ? [import('class-validator'), import('class-transformer')]
       : []),
   ]);
+  flushCompileCache();
 }
 
 /** Removes the run folder's absolute paths from a message. */
