@@ -20,9 +20,13 @@ const { loadPlugin } = await import(
   new URL('../../packages/playgrounds/dist/index.js', import.meta.url)
 );
 
+// The version comes from the server's registry, so an update is checked too.
+const registry = await (await fetch(files('registry.json'))).json();
+const latest = (id) => registry.plugins.find((p) => p.manifest.id === id)?.bundle.file;
+
 const labs = [];
 for (const id of ids) {
-  const res = await fetch(files(`${id}-1.0.0.json`));
+  const res = await fetch(files(latest(id)));
   if (!res.ok) throw new Error(`${id}: HTTP ${res.status}`);
   const published = await res.json();
   const plugin = loadPlugin(published);

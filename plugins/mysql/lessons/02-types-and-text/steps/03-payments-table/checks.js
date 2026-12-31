@@ -1,0 +1,31 @@
+export default async function check(ctx, t) {
+  await ctx.run();
+  if (!t.ok(await ctx.hasTable('payments'), 'The table payments exists', 'There is no table called payments.')) return;
+  const pune = await ctx.session('client in Pune');
+  await pune.q("SET time_zone = '+05:30'");
+  const add = (cols) => pune.attempt(`INSERT INTO payments SET ${Object.entries(cols).map(([k, v]) => `${k} = ${v}`).join(', ')}`);
+  const base = { amount: '0.10', method: "'card'", is_refund: '0', paid_at: "'2026-03-01 10:00:00'" };
+  const first = await add(base);
+  if (!t.ok(!first.error, 'A payment can be added', `Adding a card payment of 0.10 failed: ${first.message}`)) return;
+  t.ok(first.insertId > 0, 'MySQL numbers the payments', 'The new row got no id. Make id AUTO_INCREMENT.');
+  await add({ ...base, amount: '0.20' });
+  const [{ exact }] = await ctx.q('SELECT SUM(amount) = 0.30 AS exact FROM payments');
+  t.equal(Number(exact), 1, '0.10 + 0.20 is exactly 0.30', 'The sum of 0.10 and 0.20 is not 0.30: FLOAT and DOUBLE are not exact. Use the type made for money.');
+  const big = await add({ ...base, amount: '99999999.99' });
+  const [{ top }] = await ctx.q('SELECT MAX(amount) AS top FROM payments');
+  t.ok(!big.error && String(top) === '99999999.99', 'It holds 99,999,999.99', big.error ? big.message : `99,999,999.99 was stored as ${top}.`);
+  const wallet = await add({ ...base, method: "'apple_pay'" });
+  t.ok(!wallet.error, 'A new method needs no schema change', `${wallet.message}. The allowed methods are part of the table: every new one would need an ALTER TABLE.`);
+  const { is_refund: _left, ...noFlag } = base;
+  const plain = await add(noFlag);
+  const [flag] = await ctx.q('SELECT is_refund AS f FROM payments WHERE id = ?', [plain.insertId]);
+  t.ok(!plain.error && Number(flag?.f) === 0, 'is_refund is off unless set', plain.error ? plain.message : `Without a value it is ${flag?.f}.`);
+  const london = await ctx.session('client in London');
+  await london.q("SET time_zone = '+00:00'");
+  const [{ at }] = await london.q('SELECT paid_at AS at FROM payments ORDER BY id LIMIT 1');
+  t.equal(String(at).slice(0, 19), '2026-03-01 04:30:00', '10:00 in Pune is 04:30 in London', `A client in London reads ${at}, the clock time of Pune. This type stores no moment, only what was written.`);
+  const cols = await ctx.columns('payments');
+  t.ok(cols.due_on?.type === 'date' && cols.due_on.nullable, 'due_on is a calendar day that may be missing', 'due_on should be a DATE that accepts NULL.');
+  const loose = ['amount', 'method', 'is_refund', 'paid_at'].filter((c) => !cols[c] || cols[c].nullable);
+  t.equal(loose, [], 'The other columns are required', `These accept NULL or are missing: ${loose.join(', ')}.`);
+}

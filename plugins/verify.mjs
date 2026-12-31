@@ -121,6 +121,22 @@ async function missingRequirement(id, manifest) {
   return null;
 }
 
+/**
+ * What the desktop app gives the helper (`minimal_env` in
+ * crates/offerpath-playgrounds/src/helper.rs): no TEMP, no home folder. A lab
+ * that needs one passes with a full environment and fails in the app.
+ */
+const APP_ENV = Object.fromEntries(
+  ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'COMSPEC', 'PATHEXT', 'LANG']
+    .filter((k) => process.env[k] !== undefined)
+    .map((k) => [k, process.env[k]]),
+);
+// On Windows, Node gives a child these from its own environment when they are
+// missing, so they are there, but empty: the same as not set.
+if (process.platform === 'win32')
+  for (const k of ['TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN'])
+    APP_ENV[k] = '';
+
 /** The Node helper as a checker: one run per check, like the desktop. */
 async function createHelperChecker(id, plugin) {
   const root = join(here, id);
@@ -129,7 +145,7 @@ async function createHelperChecker(id, plugin) {
       `plugins/${id} has no dependency pack. Run: node scripts/playgrounds/build-packs.mjs ${id} --install`,
     );
   }
-  const helper = await startHelper({ node: helperNode(), roots: [root] });
+  const helper = await startHelper({ node: helperNode(), roots: [root], env: APP_ENV });
   const { runtime } = plugin.manifest;
   return {
     check: (step, code) =>

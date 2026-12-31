@@ -36,6 +36,8 @@ function pinnedNode() {
 const desktopEnv = Object.fromEntries(
   Object.entries(process.env).filter(([k]) => ['PATH', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'LANG'].includes(k.toUpperCase())),
 );
+// On Windows, Node fills these in from its own environment when they are missing: empty is as good as not set.
+if (process.platform === 'win32') for (const k of ['TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN']) desktopEnv[k] = '';
 
 it('has the same clock as the Microservices plugin', () => {
   const body = (id) => readFileSync(join(repo, 'plugins', id, 'harness', 'clock.mjs'), 'utf8').replace(/\r\n/g, '\n').split('\n').slice(1).join('\n');
