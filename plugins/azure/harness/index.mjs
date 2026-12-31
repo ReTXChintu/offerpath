@@ -350,6 +350,11 @@ export async function check({ step, code, workDir, services }) {
       return null;
     },
     secretsIn,
+    /** For Bicep steps: what a role id in a role assignment lets an identity do. */
+    async roleAllows(roleId, what) {
+      const { DATA_ACTIONS, roleAllows } = await import('./cloud.mjs');
+      return roleAllows(roleId, DATA_ACTIONS[what]);
+    },
     /** The editor's KQL run on tables: its rows, or null after one red line. */
     kql(tables, now) {
       try {

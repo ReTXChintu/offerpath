@@ -500,7 +500,7 @@ describe('checks through the Node helper', () => {
     const r = await run(
       `import { DefaultAzureCredential } from '@azure/identity';
        import { BlobServiceClient } from '@azure/storage-blob';
-       export const token = () => new DefaultAzureCredential().getToken('https://storage.azure.com/.default');
+       export const token = () => new DefaultAzureCredential({ retryOptions: { maxRetries: 0 } }).getToken('https://storage.azure.com/.default');
        export const real = () => new BlobServiceClient('https://example.blob.core.windows.net', undefined, { retryOptions: { maxTries: 1 } }).getProperties();
        export const web = () => fetch('https://example.com');`,
       `const mod = await ctx.load(['token']);

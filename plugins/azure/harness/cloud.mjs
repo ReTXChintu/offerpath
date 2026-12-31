@@ -65,6 +65,43 @@ export const ROLES = {
   'Key Vault Administrator': [`${VAULT}/*`],
 };
 
+/** The built-in roles' ids, the same in every subscription (checked against Microsoft's list on 2026-12-31). */
+export const ROLE_IDS = {
+  Owner: '8e3af657-a8ff-443c-a75c-2fe8c4bcb635',
+  Contributor: 'b24988ac-6180-42a0-ab88-20f7382dd24c',
+  Reader: 'acdd72a7-3385-48ef-bd42-f606fba81ae7',
+  'Storage Blob Data Reader': '2a2b9908-6ea1-4ae2-8e65-a410df84e7d1',
+  'Storage Blob Data Contributor': 'ba92f5b4-2d11-453d-a403-e96b0029c9fe',
+  'Storage Blob Data Owner': 'b7e6dc6d-f1e8-4753-8033-0f276bb0955b',
+  'Storage Blob Delegator': 'db58b8e5-c6ad-4a2a-8342-4190687cbf4a',
+  'Storage Queue Data Reader': '19e7f393-937e-4f77-808e-94535e297925',
+  'Storage Queue Data Contributor': '974c5e8b-45b9-4653-ba55-5f855dd0fb88',
+  'Storage Queue Data Message Sender': 'c6a89b2d-59bc-44d0-9896-0f6e12d7b80a',
+  'Storage Queue Data Message Processor': '8a0f0c08-91a1-4084-bc3d-661d67233fed',
+  'Storage Table Data Reader': '76199698-9eea-4c19-bc75-cec21354c6b6',
+  'Storage Table Data Contributor': '0a9a7e1f-b9d0-4cc4-a60d-0319b160aaa3',
+  'Key Vault Reader': '21090545-7ca7-4776-b22c-e363652d74d2',
+  'Key Vault Secrets User': '4633458b-17de-408a-b874-0445c86b69e6',
+  'Key Vault Secrets Officer': 'b86a8fe4-44ce-4948-aee5-eccb2c155cd7',
+  'Key Vault Administrator': '00482a5a-887f-4fb3-b363-3b7fe8e74483',
+};
+/** What a storage role assignment can let an identity do, by a short name. */
+export const DATA_ACTIONS = {
+  readBlob: `${BLOB}/containers/blobs/read`,
+  writeBlob: `${BLOB}/containers/blobs/write`,
+  deleteBlob: `${BLOB}/containers/blobs/delete`,
+  ownBlob: `${BLOB}/containers/blobs/manageOwnership/action`,
+  addMessage: `${QUEUE}/messages/add/action`,
+  takeMessage: `${QUEUE}/messages/process/action`,
+  readRow: `${TABLE}/entities/read`,
+  writeRow: `${TABLE}/entities/write`,
+};
+/** True when the role (by name or id) allows the action. */
+export const roleAllows = (role, action) => {
+  const name = ROLES[role] ? role : Object.keys(ROLE_IDS).find((n) => ROLE_IDS[n] === String(role).toLowerCase());
+  return (ROLES[name] ?? []).some((p) => allowsAction(p, action));
+};
+
 const allowsAction = (pattern, action) =>
   pattern.endsWith('/*') ? action.startsWith(pattern.slice(0, -1)) : pattern === action;
 /** A scope covers itself and everything below it. Resource ids don't care about case. */
@@ -328,6 +365,9 @@ export async function createCloud(storage) {
       if (!ROLES[role]) throw new Error(`No built-in role "${role}" in this lab.`);
       assignments.push({ principalId: identity.principalId, role, scope: at });
     },
+    /** Would this identity be let through? `what` is a name in DATA_ACTIONS. */
+    allows: (identity, what, at) => isAllowed(identity.principalId, DATA_ACTIONS[what], at),
+    roles: Object.keys(ROLES),
     unassignAll: () => assignments.splice(0),
     /** Sets the variables App Service gives an app that has these identities. */
     runAs(...ids) {
