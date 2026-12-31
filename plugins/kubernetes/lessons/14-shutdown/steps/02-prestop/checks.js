@@ -1,0 +1,30 @@
+export default async function check(ctx, t) {
+  const from = 'ghcr.io/acme/api:1.4.0';
+  const to = 'ghcr.io/acme/api:1.5.0';
+  const app = ctx.app({ startMs: 4000, routes: { '/': { status: 200, ms: 100 }, '/export': { status: 200, ms: 12_000 }, '/health/ready': 200 } });
+  const c = ctx.cluster({ images: { [from]: app, [to]: app }, endpointsLagMs: 1500 });
+  if (!ctx.apply(c)) return;
+  if (!ctx.need('Deployment', 'api')) return;
+  ctx.given(c, 'apiVersion: v1\nkind: Service\nmetadata: { name: api }\nspec: { selector: { app: api }, ports: [{ port: 80, targetPort: 3000 }] }');
+  c.run(60_000);
+  if (!t.equal(c.pods({ app: 'api' }).filter(c.isReady).length, 3, 'All 3 pods are ready before the release')) return;
+  const normal = c.network.traffic({ url: 'http://api/', from: 'default', rps: 20 });
+  const exports_ = c.network.traffic({ url: 'http://api/export', from: 'default', rps: 1 });
+  c.run(20_000);
+  if (!ctx.release(c, from, to)) return;
+  c.run(6 * 60_000);
+  normal.stop();
+  exports_.stop();
+  c.run(30_000);
+  const line = (name, s) => `${name.padEnd(12)}${s.sent} sent, ${s.failed} failed${Object.entries(s.errors).map(([k, n]) => ` · ${n} × ${k}`).join('')}`;
+  const gone = c.history;
+  const code = (p) => Object.values(p.gone.exits)[0];
+  ctx.show('traffic during the release', [line('GET /', normal), line('GET /export', exports_)]);
+  ctx.show('the old pods', gone.map((p) => `${p.metadata.name}   stopped after ${(p.gone.took / 1000).toFixed(1)} s, exit code ${code(p)}`));
+  t.ok(c.kubectl.rolloutStatus('api').done, 'The release finishes', c.kubectl.rolloutStatus('api').text);
+  t.ok(normal.failed === 0, 'No short request fails', `${normal.failed} requests failed: ${Object.keys(normal.errors).join(', ')}.`);
+  t.ok(exports_.failed === 0, 'No export is cut off', `${exports_.failed} exports failed: ${Object.keys(exports_.errors).join(', ')}.`);
+  t.ok(gone.length >= 3 && gone.every((p) => code(p) === 0), 'Every old container exits by itself, with code 0', `Exit codes: ${gone.map(code).join(', ')}. 137 means it was killed when the grace period ended.`);
+  const longest = Math.max(...gone.map((p) => p.gone.took));
+  t.ok(longest <= 60_000, 'A pod is gone within a minute', `One took ${Math.round(longest / 1000)} seconds.`);
+}

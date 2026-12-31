@@ -107,6 +107,8 @@ export function createKubelet(api) {
   /** What an image's functions are given. */
   const appOf = (pod, st) => ({
     env: st.env ?? {},
+    command: st.spec.command,
+    args: st.spec.args,
     pod: pod.metadata.name,
     labels: pod.metadata.labels,
     now: now(),
