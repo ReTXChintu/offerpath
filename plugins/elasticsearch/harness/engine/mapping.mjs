@@ -49,7 +49,7 @@ function field(name, def, analysis, inFields = false) {
     if (k === 'type') continue;
     if (OTHER_PARAMS[type]?.includes(k)) throw notModelled(`the mapping parameter [${k}]`);
     if (!PARAMS[type].includes(k)) throw mapperError(`unknown parameter [${k}] on mapper [${name}] of type [${type}]`);
-    if (k === 'properties') out.properties = properties(v, analysis, name);
+    if (k === 'properties') out.properties = properties(v, analysis);
     else if (k === 'fields') {
       if (inFields) throw mapperError(`Found fields in multi-field [${name}]`);
       out.fields = sorted(Object.fromEntries(Object.entries(v).map(([n, d]) => [n, field(n, d, analysis, true)])));
@@ -78,12 +78,11 @@ const dynamicOf = (v) => {
   if (!['true', 'false', 'strict'].includes(s)) throw mapperError(`No enum constant org.elasticsearch.index.mapper.ObjectMapper.Dynamic.${s.toUpperCase()}`);
   return s;
 };
-function properties(props, analysis, inside) {
+function properties(props, analysis) {
   const out = {};
   for (const [name, def] of Object.entries(props)) {
     if (!name.trim()) throw mapperError('field name cannot be an empty string');
     const made = field(name, def, analysis);
-    if (inside && made.type === 'nested' && nestedAncestors.has(inside)) throw notModelled('nested fields inside nested fields');
     // "a.b" in a mapping is the object a with the field b.
     const parts = name.split('.');
     let at = out;
@@ -92,8 +91,6 @@ function properties(props, analysis, inside) {
   }
   return sorted(out);
 }
-const nestedAncestors = new Set();
-
 export function parseMapping(body, analysis) {
   const out = {};
   for (const [k, v] of Object.entries(body ?? {})) {
@@ -225,7 +222,7 @@ export function parseDocument(source, { id, routing, mapping, analysis, where })
       const gap = e.text ? Number(f.def.position_increment_gap ?? 100) : 0;
       e.text = true;
       let last = -1;
-      let base = e.next + gap;
+      const base = e.next + gap;
       let at = -1;
       for (const t of analysis.get(f.def.analyzer ?? 'standard')(value)) {
         at = base + t.position;
@@ -237,7 +234,6 @@ export function parseDocument(source, { id, routing, mapping, analysis, where })
         last = t.position;
       }
       if (at >= 0) e.next = at + 1;
-      base = 0;
       return;
     }
     e.values.push(value);
