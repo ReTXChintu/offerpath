@@ -1,0 +1,43 @@
+{
+  "id": "ai",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "LLM and RAG integration",
+  "summary": "Build reliable features around a language model from Node: calls, streaming, structured output, tools, embeddings, vector and hybrid search, RAG with citations, evaluation, safety and agents. The model is a scripted stand-in: no key, no cost.",
+  "topics": [
+    "llm",
+    "llms",
+    "llm integration",
+    "large language models",
+    "generative ai",
+    "genai",
+    "ai integration",
+    "rag",
+    "retrieval augmented generation",
+    "retrieval-augmented generation",
+    "embeddings",
+    "vector search",
+    "vector database",
+    "vector databases",
+    "semantic search",
+    "prompt engineering",
+    "ai agents"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a support-answer API with cited answers and an evaluation",
+  "dependsOn": [],
+  "recommends": ["node", "rest", "testing"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
