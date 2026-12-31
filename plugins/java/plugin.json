@@ -1,0 +1,37 @@
+{
+  "id": "java",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Java and Spring Boot for interviews",
+  "summary": "Java 25 for a TypeScript developer: equals and hashCode, records and sealed types, generics, collections, streams, exceptions, memory, threads and CompletableFuture, JUnit; then real Spring Boot 4: beans, REST, validation, JPA and transactions, security with JWT, configuration, with a job tracker API as the project.",
+  "topics": [
+    "java",
+    "spring",
+    "spring boot",
+    "spring data jpa",
+    "spring security",
+    "hibernate",
+    "jpa",
+    "junit",
+    "mockito",
+    "jvm"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + a long-running Java 25 runner (javac, Spring Boot 4.2)",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 90000,
+    "memoryMb": 128
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job tracker API (service rules, a JPA repository, REST with validation, tests)",
+  "dependsOn": [],
+  "recommends": ["typescript", "rest", "sql"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}
