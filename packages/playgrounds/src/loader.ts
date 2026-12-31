@@ -280,6 +280,8 @@ export function loadPlugin(files: PluginFiles): Plugin {
     }
   }
 
+  if (manifest.runtime.styles && manifest.runtime.kind !== 'dom')
+    problems.push('plugin.json: runtime.styles is for dom plugins');
   if (manifest.runtime.kind === 'node' && !manifest.runtime.harness)
     problems.push('plugin.json: a node plugin needs runtime.harness');
   for (const key of ['seed', 'lib', 'checkLib', 'typecheck', 'harness', 'services'] as const) {

@@ -92,7 +92,16 @@ export class JsEngine {
     const page = this.page;
     if (!page) return this.run(step, code);
     const source = pageSource(step, code);
-    await page.open(source);
+    const started = Date.now();
+    const opened = await page.open(source);
+    if (opened?.error) {
+      return {
+        passed: false,
+        checks: [{ id: 'css', label: 'Your CSS compiles', ok: false, message: opened.error }],
+        output: [{ type: 'text', tone: 'error', text: opened.error }],
+        ms: Date.now() - started,
+      };
+    }
     try {
       return await this.run(step, code, {
         functions: {
@@ -105,6 +114,8 @@ export class JsEngine {
             html: source.html,
             css: source.css,
             files: Object.fromEntries(source.files.map((f) => [f.name, f.text])),
+            // Only a compiled page (Tailwind) has these.
+            ...(opened ? { unknown: opened.unknown, output: opened.css } : {}),
           },
         },
       });
@@ -185,6 +196,10 @@ export class JsEngine {
           ctx.html = __page.html;
           ctx.css = __page.css;
           ctx.files = __page.files;
+          if (__page.unknown) {
+            ctx.unknown = __page.unknown;
+            ctx.output = __page.output;
+          }
         }
         await __exports.default(ctx, t);
         return { checks: t.results };
