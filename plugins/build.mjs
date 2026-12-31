@@ -49,6 +49,10 @@ export const BUILT_IN = [
   'microservices',
   'nestjs',
   'mysql',
+  'redis',
+  'kubernetes',
+  'azure',
+  'angular',
   'java',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */

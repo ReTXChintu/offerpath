@@ -1,0 +1,3 @@
+requests
+| where success == false
+| summarize total = count(), failed = count(), p95 = avg(duration) by name

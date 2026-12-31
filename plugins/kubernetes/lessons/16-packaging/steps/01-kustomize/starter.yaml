@@ -1,0 +1,53 @@
+# ==== file: base/kustomization.yaml ====
+resources:
+  - app.yaml
+configMapGenerator:
+  - name: api-config
+    literals:
+      - LOG_LEVEL=debug
+      - PAGE_SIZE=50
+# ==== file: base/app.yaml ====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: api
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: api
+  template:
+    metadata:
+      labels:
+        app: api
+    spec:
+      containers:
+        - name: api
+          image: ghcr.io/acme/api:dev
+          ports:
+            - containerPort: 3000
+          envFrom:
+            - configMapRef:
+                name: api-config
+          resources:
+            requests:
+              memory: 128Mi
+            limits:
+              memory: 256Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: api
+spec:
+  selector:
+    app: api
+  ports:
+    - port: 80
+      targetPort: 3000
+# ==== file: overlays/prod/kustomization.yaml ====
+resources:
+  - ../../base
+# TODO: namespace, tag, replicas, LOG_LEVEL and the patch
+# ==== file: overlays/prod/resources.yaml ====
+# TODO: a patch for the Deployment

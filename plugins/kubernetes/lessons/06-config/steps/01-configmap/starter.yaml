@@ -1,0 +1,27 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: catalogue
+spec:
+  replicas: 2
+  selector:
+    matchLabels:
+      app: catalogue
+  template:
+    metadata:
+      labels:
+        app: catalogue
+    spec:
+      containers:
+        - name: catalogue
+          image: ghcr.io/acme/catalogue:1.8.0
+          ports:
+            - containerPort: 3000
+          # TODO: move these into the ConfigMap catalogue-config
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: PAGE_SIZE
+              value: "50"
+            - name: SHOW_STOCK
+              value: "true"
