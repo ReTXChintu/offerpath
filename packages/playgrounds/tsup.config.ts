@@ -54,7 +54,7 @@ export default defineConfig(() => [
   {
     // The page reader as one script (`dom-reader.global.js`) for a browser driven
     // from Node: `createBrowserPageHost` serves it to Playwright's Chromium
-    // (`pnpm plugins:verify html css`). The app uses the reader from `browser`.
+    // (`pnpm plugins:verify html css tailwind`). The app uses the reader from `browser`.
     entry: { 'dom-reader': 'src/dom/inject.ts' },
     format: ['iife'],
     platform: 'browser',

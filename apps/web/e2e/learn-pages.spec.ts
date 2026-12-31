@@ -158,3 +158,40 @@ test('a CSS step: the layout is measured at three widths, and the preview switch
 
   expect(outside).toEqual([]);
 });
+
+test('a Tailwind step: compiled in the app, offline, and checked on the rendered page', async ({
+  page,
+  baseURL,
+}) => {
+  const passes: string[] = [];
+  await fakeApi(page, passes);
+  const outside = watchRequests(page, baseURL!);
+
+  await page.goto('/learn/tailwind/responsive/columns');
+  await expect(page.getByRole('heading', { name: 'One, two, three columns' })).toBeVisible();
+
+  // The compiler runs in its own worker; the preview shows what it made.
+  const cards = page.frameLocator(PREVIEW).locator('#grid > article');
+  const columns = async () =>
+    new Set(await cards.evaluateAll((els) => els.map((el) => el.getBoundingClientRect().left)))
+      .size;
+  await expect.poll(columns).toBe(3);
+  const checks = page.getByRole('status', { name: 'Checks' });
+  await expect(checks.getByText('1 column at 375 px')).toBeVisible();
+  await expect(checks.locator('[data-ok="false"]').first()).toBeVisible();
+
+  await typeOver(page, plugin('tailwind/lessons/04-responsive/steps/02-columns/solution.html'));
+  await expect(checks.getByText('All checks pass.')).toBeVisible();
+  await expect(checks.locator('[data-ok="false"]')).toHaveCount(0);
+  await expect.poll(() => passes).toEqual(['/playgrounds/tailwind/steps/responsive/columns/events']);
+  await expect.poll(columns).toBe(1);
+  await page.getByText('The CSS Tailwind made from your classes').click();
+  await expect(page.getByLabel('Generated CSS')).toContainText('width >= 48rem');
+
+  // A class that doesn't exist is named; Tailwind itself would say nothing.
+  await typeOver(page, '<p class="p-4 text-gren-500">Hello</p>');
+  await expect(page.getByText('No CSS for: text-gren-500')).toBeVisible();
+
+  expect(outside).toEqual([]);
+  await expect(page.locator('iframe')).toHaveCount(1);
+});
