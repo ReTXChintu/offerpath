@@ -55,8 +55,10 @@ public final class Main {
         Runtime.getRuntime().halt(0);
     }
 
-    /** The training run (deps/build-pack.mjs) keeps every class, so it sets a higher limit. */
-    private static final long MAX_METASPACE = Long.getLong("lab.maxMetaspaceMb", 260) << 20;
+    /** The pack build's training run (deps/build-pack.mjs) is slow and keeps every class: no limits there. */
+    static final boolean TRAINING = Boolean.getBoolean("lab.training");
+
+    private static final long MAX_METASPACE = TRAINING ? Long.MAX_VALUE : 260L << 20;
 
     private static long usedMetaspace() {
         return ManagementFactory.getMemoryPoolMXBeans().stream()

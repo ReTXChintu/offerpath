@@ -88,7 +88,7 @@ jobs:
       # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Java) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
-      # The Java pack downloads the pinned Temurin JDK and the Spring Boot jars and trains Java's AOT cache (a few minutes).
+      # The Java pack downloads the pinned Temurin JDK and the Spring Boot jars and writes Java's class archive (a few minutes).
       # The MySQL server in the MySQL pack needs two small system libraries, which the pack build copies into the pack.
       - name: Libraries for the MySQL pack
         if: matrix.node == 22

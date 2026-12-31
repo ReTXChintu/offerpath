@@ -22,7 +22,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import http from 'node:http';
 import { join } from 'node:path';
 
-import { AOT_CACHE, JAVA, javaArgs } from './runtime.mjs';
+import { ARCHIVE, JAVA, javaArgs } from './runtime.mjs';
 
 export const MISSING_RUNNER =
   'The Java runtime is missing from this plugin’s download. Remove the plugin and install it again.';
@@ -45,7 +45,8 @@ export class Runner {
     this.packData = packData;
     this.workDir = workDir;
     this.env = env;
-    this.extra = extra ?? (existsSync(join(packData, AOT_CACHE)) ? [`-XX:AOTCache=${join(packData, AOT_CACHE)}`] : []);
+    // Java goes on without the archive when it doesn't fit.
+    this.extra = extra ?? [`-XX:SharedArchiveFile=${join(packData, ARCHIVE)}`];
     this.proc = null;
     this.ready = null;
     this.pending = null;
@@ -140,12 +141,6 @@ export class Runner {
         if (this.proc !== proc) return;
         this.reset();
         const why = said.trim() ? '\n' + said.trim().slice(-800) : '';
-        if (!isReady && this.extra.length) {
-          // Java normally ignores a cache that doesn't fit this computer; if it can't even start with it, do without.
-          this.extra = [];
-          this.start().then(resolve, reject);
-          return;
-        }
         if (!isReady) reject(new FriendlyError('crash', `Java stopped while starting (exit code ${code}).${why}`));
         if (this.pending) {
           const p = this.pending;

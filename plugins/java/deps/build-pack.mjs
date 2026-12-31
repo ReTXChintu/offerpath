@@ -5,9 +5,9 @@
 //              jlink keeps the modules javac, Spring Boot and Hibernate need
 //   lib/       the Spring Boot, JPA, H2, JUnit and Mockito jars pinned by version and
 //              sha256 in runner-src/jars.json, and lab-runner.jar (runner-src/lab)
-//   lab.aot    Java's own ahead-of-time cache: the classes of a training run (every
-//              lesson's solution once), already loaded and linked, so the first
-//              Spring start takes about 2 s instead of 7 to 60 s
+//   lab.jsa    Java's own class archive (class data sharing): the classes of a training
+//              run, already parsed, so Java and the first Spring start need less than
+//              half the time
 //
 // The jars come from Maven Central, here and never on the learner's computer. The
 // downloads are kept in .cache/playground-packs/java/ for the next build.
@@ -20,7 +20,7 @@ import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
 import { pathToFileURL } from 'node:url';
 
-import { AOT_CACHE, JAVA } from './harness/runtime.mjs';
+import { ARCHIVE, JAVA } from './harness/runtime.mjs';
 
 /** plugins/java, found from the pack folder (.cache/playground-packs/stage/java). */
 function pluginFolder() {
@@ -164,39 +164,49 @@ function runner(home) {
   rmSync(classes, { recursive: true, force: true });
 }
 
-/** Every lesson's solution once, on a runner that writes down what it loaded. */
+/** Solutions that use the parts Warm.java (web and JPA) doesn't: JUnit, Mockito, security, actuator, test slices. */
+const TRAINING = [
+  '08-memory/steps/02-thread-local-leak',
+  '11-testing/steps/02-mockito',
+  '13-spring-rest/steps/03-problem-details',
+  '15-spring-security/steps/02-jwt',
+  '16-spring-config/steps/02-health',
+  '17-project/steps/02-api',
+  '17-project/steps/03-tests',
+];
+
+/** Runs them on a runner that writes down which classes it loaded. */
 async function train() {
   const { Runner } = await import(pathToFileURL(join(process.cwd(), 'harness', 'services.mjs')).href);
   const { buildJob } = await import(pathToFileURL(join(process.cwd(), 'harness', 'index.mjs')).href);
-  const aot = join(packData, AOT_CACHE);
+  const archive = join(packData, ARCHIVE);
   const workDir = join(process.cwd(), 'train');
-  const trainer = new Runner({ packData, workDir, extra: [`-XX:AOTCacheOutput=${aot}`, '-XX:-AOTClassLinking', '-Dlab.maxMetaspaceMb=4000'] });
-  // Recording is slow (a minute for the first Spring start), and slower on a busy computer.
+  // Recording is slow: minutes for the first Spring start on a busy computer.
   const patient = 15 * 60_000;
+  const trainer = new Runner({
+    packData,
+    workDir,
+    extra: [`-XX:ArchiveClassesAtExit=${archive}`, '-Dlab.training=true'],
+  });
   await trainer.start();
-  await trainer.send({ action: 'warm-spring' }, patient);
-  let steps = 0;
-  const lessons = join(plugin, 'lessons');
-  const solutions = filesIn(lessons).filter((f) => /[\\/]steps[\\/][^\\/]+[\\/]solution\.java$/.test(f)).sort();
-  for (const f of solutions) {
-    const dir = dirname(f);
+  const answers = [await trainer.send({ action: 'warm-spring' }, patient)];
+  for (const step of TRAINING) {
+    const dir = join(plugin, 'lessons', step);
     const extra = {};
     for (const n of readdirSync(dir, { withFileTypes: true }))
       if (n.isFile() && !/^(starter|solution)\./.test(n.name)) extra[n.name] = readFileSync(join(dir, n.name), 'utf8');
-    const answer = await trainer.send(buildJob({ extra }, readFileSync(f, 'utf8')), patient);
-    if (answer.crashed || answer.stopped || answer.result?.error)
-      console.warn(`java: training step ${dir}: ${answer.crashed ?? answer.stopped ?? answer.result.error}`);
-    steps++;
+    answers.push(await trainer.send({ ...buildJob({ extra }, readFileSync(join(dir, 'solution.java'), 'utf8')), checkMs: patient }, patient));
   }
-  if (trainer.restarts) throw new Error('The training runner was started again: its cache would miss what came before.');
-  // The end of stdin ends the runner, which then writes the cache (about a minute).
+  const failed = answers.find((a) => a.crashed || a.stopped || a.result?.error || a.result?.compileErrors);
+  if (failed || trainer.restarts) throw new Error('The training run failed: ' + JSON.stringify(failed ?? 'started again').slice(0, 1000));
+  // The end of stdin ends the runner, which then writes the archive.
   const proc = trainer.proc;
   const gone = new Promise((r) => proc.once('exit', r));
   proc.stdin.end();
   await gone;
   rmSync(workDir, { recursive: true, force: true, maxRetries: 5, retryDelay: 200 });
-  if (!existsSync(aot)) throw new Error('Java wrote no AOT cache.');
-  return { steps, size: statSync(aot).size };
+  if (!existsSync(archive)) throw new Error('Java wrote no class archive.');
+  return statSync(archive).size;
 }
 
 const started = Date.now();
@@ -206,10 +216,10 @@ const home = await jdk();
 const rt = runtime(home);
 const count = await jars();
 runner(home);
-// The cache is only valid for files of the same size and time; an archive keeps whole seconds.
+// The archive is only valid for files of the same size and time; an archive keeps whole seconds.
 const when = new Date('2026-01-01T00:00:00Z');
 for (const f of filesIn(packData)) utimesSync(f, when, when);
-console.log(`java: runtime ${mb(sizeOf(rt))}, ${count} jars and the runner ${mb(sizeOf(lib))}; training the AOT cache…`);
+console.log(`java: runtime ${mb(sizeOf(rt))}, ${count} jars and the runner ${mb(sizeOf(lib))}; training the class archive (some minutes)…`);
 const trained = await train();
 execFileSync(join(rt, JAVA), ['-version'], { stdio: 'inherit' });
-console.log(`java: ${AOT_CACHE} ${mb(trained.size)} from ${trained.steps} solutions; done in ${Math.round((Date.now() - started) / 1000)} s.`);
+console.log(`java: ${ARCHIVE} ${mb(trained)}; done in ${Math.round((Date.now() - started) / 1000)} s.`);

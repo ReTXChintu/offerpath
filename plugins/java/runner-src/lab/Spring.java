@@ -138,7 +138,7 @@ public final class Spring implements FailureAnalysisReporter {
         public Res send(String method, String path, String json, String... headers) throws Exception {
             String port = context.getEnvironment().getProperty("local.server.port");
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                    .timeout(Duration.ofSeconds(10))
+                    .timeout(Duration.ofSeconds(Main.TRAINING ? 600 : 10))
                     .method(method, json == null ? HttpRequest.BodyPublishers.noBody() : HttpRequest.BodyPublishers.ofString(json));
             if (json != null) b.header("content-type", "application/json");
             for (int i = 0; i + 1 < headers.length; i += 2) b.header(headers[i], headers[i + 1]);

@@ -17,6 +17,7 @@ import { fileURLToPath } from 'node:url';
 import { startHelper } from '@offerpath/playgrounds/node-helper/client';
 
 import { buildJob } from '../harness/index.mjs';
+import { ARCHIVE } from '../harness/runtime.mjs';
 import { createSupervisor, Runner } from '../harness/services.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -250,29 +251,15 @@ class Checks {
 });
 
 describe('the runner’s own life', { skip: !hasPack && 'needs the java pack', timeout: 300_000 }, () => {
-  it('uses the shipped AOT cache', { skip: !existsSync(join(root, 'pack-data', 'lab.aot')) && 'built without one' }, async () => {
-    const workDir = join(root, 'runs', 'aot-test');
-    // AOTMode=on makes Java refuse to start when the cache doesn't fit.
+  it('uses the shipped class archive', { skip: !existsSync(join(root, 'pack-data', ARCHIVE)) && 'built without one' }, async () => {
+    // -Xshare:on makes Java refuse to start when the archive doesn't fit its jars.
     const runner = new Runner({
       packData: join(root, 'pack-data'),
-      workDir,
+      workDir: join(root, 'runs', 'archive-test'),
       env: minimalEnv(),
-      extra: [`-XX:AOTCache=${join(root, 'pack-data', 'lab.aot')}`, '-XX:AOTMode=on'],
+      extra: [`-XX:SharedArchiveFile=${join(root, 'pack-data', ARCHIVE)}`, '-Xshare:on'],
     });
     await runner.start();
-    assert.equal(runner.extra.length, 2, 'it started with the cache, not without it as a fallback');
-    await runner.stop();
-  });
-
-  it('starts without the cache when Java can’t start with it', async () => {
-    const runner = new Runner({
-      packData: join(root, 'pack-data'),
-      workDir: join(root, 'runs', 'aot-test'),
-      env: minimalEnv(),
-      extra: [`-XX:AOTCache=${join(root, 'plugin.json')}`, '-XX:AOTMode=on'],
-    });
-    await runner.start();
-    assert.deepEqual(runner.extra, []);
     await runner.stop();
   });
 
