@@ -500,7 +500,7 @@ describe('a prep', () => {
             ...base,
             id: 'a',
             order: 0,
-            topic: 'Sass architecture',
+            topic: 'Sass mixins',
             area: 'Frontend',
             learnedAt: '2026-12-23T00:00:00Z',
           },

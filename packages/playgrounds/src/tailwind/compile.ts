@@ -74,7 +74,7 @@ export function classesInHtml(html: string): string[] {
 /** The class names a style sheet has rules for, with CSS escapes undone (`.md\:flex` → `md:flex`). */
 export function classesInCss(css: string): Set<string> {
   const out = new Set<string>();
-  for (const m of css.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\[^\n]|[\w-]|[^\x00-\x7f])+)/gi)) {
+  for (const m of css.matchAll(/\.((?:\\[0-9a-f]{1,6}\s?|\\[^\n]|[\w-]|[\u0080-\uffff])+)/gi)) {
     out.add(
       m[1]!.replace(/\\(?:([0-9a-f]{1,6})\s?|([^\n]))/gi, (_all, hex?: string, char?: string) =>
         hex ? String.fromCodePoint(parseInt(hex, 16) || 0xfffd) : char!,

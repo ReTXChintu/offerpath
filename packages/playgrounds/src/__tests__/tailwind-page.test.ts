@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { buildPageDocument } from '../dom/files';
 import type { ElementInfo } from '../dom/reader';
 import { loadPlugin } from '../loader';
 import { createNodeChecker } from '../node';
