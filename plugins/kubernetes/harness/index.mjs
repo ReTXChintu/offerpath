@@ -150,6 +150,20 @@ export function makeContext({ code, step, root, workDir, main = 'app.yaml', t, l
       c.kubectl = createKubectl(c);
       return c;
     },
+    /** How a small Node API behaves (kubelet.mjs lists the keys): listens on 3000 after 2 s, drains on SIGTERM. */
+    app: (over = {}) => ({ port: 3000, startMs: 2000, memory: '90Mi', user: 1000, sigterm: 'drain', requestMs: 40, ...over }),
+    /** The next release: the learner's objects again, with one image replaced by another. */
+    release(cluster, from, to) {
+      let hit = false;
+      for (const { object } of learner(cluster.options.namespace).objects) {
+        const next = structuredClone(object);
+        const template = next.kind === 'CronJob' ? next.spec.jobTemplate.spec.template : next.spec?.template;
+        for (const c of template?.spec?.containers ?? []) if (c.image === from) hit = Boolean((c.image = to));
+        cluster.apply(next);
+      }
+      if (!hit) t.fail(`The image is ${from}`, `No container uses ${from} any more. Keep the image: the checks release ${to} over it.`);
+      return hit;
+    },
     /** Applies the step author's own YAML; a mistake in it is a mistake in the step. */
     given(cluster, text) {
       const { objects, errors } = readManifests({ 'given.yaml': { text, offset: 0 } }, { root, namespace: cluster.options.namespace });
