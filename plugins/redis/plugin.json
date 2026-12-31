@@ -1,0 +1,39 @@
+{
+  "id": "redis",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Redis and BullMQ",
+  "summary": "Data structures with real uses, atomic updates, caching, rate limits, locks and streams on a real Redis-compatible server; then BullMQ: retries, job ids, schedules, stalled jobs, flows and shutdown.",
+  "topics": [
+    "redis",
+    "redis streams",
+    "redis cluster",
+    "ioredis",
+    "valkey",
+    "caching",
+    "rate limiting",
+    "distributed locks",
+    "bullmq",
+    "bull",
+    "job queues",
+    "background jobs"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+valkey@8.1 (in memory)+bullmq@6",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a cached, rate-limited report API whose slow work survives a crashed worker",
+  "dependsOn": [],
+  "recommends": ["node", "microservices", "system-design"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

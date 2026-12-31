@@ -1,0 +1,11 @@
+{
+  "name": "offerpath-plugin-redis-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Redis plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "bullmq": "6.9.11",
+    "ioredis": "6.2.0"
+  }
+}
