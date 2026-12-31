@@ -87,10 +87,17 @@ void expect(Object? actual, Object? expected, [String? what]) {
   );
 }
 
-void expectClose(num actual, num expected, [String? what, double tolerance = 1e-9]) {
+void expectClose(
+  num actual,
+  num expected, [
+  String? what,
+  double tolerance = 1e-9,
+]) {
   if ((actual - expected).abs() <= tolerance) return;
   throw CheckFailure(
-    what == null ? 'Expected $expected, got $actual.' : '$what: expected $expected, got $actual.',
+    what == null
+        ? 'Expected $expected, got $actual.'
+        : '$what: expected $expected, got $actual.',
     expected: '$expected',
     got: '$actual',
   );
@@ -153,7 +160,8 @@ Future<T> expectThrowsAsync<T extends Object>(
 }
 
 /// The lines the code printed during this check, oldest first.
-List<String> printed() => List.of((Zone.current[#labLogs] as List<String>?) ?? const []);
+List<String> printed() =>
+    List.of((Zone.current[#labLogs] as List<String>?) ?? const []);
 
 /// Lets the real event loop turn: microtasks and timers with no delay run.
 Future<void> pump([int turns = 3]) async {
@@ -257,8 +265,10 @@ final class FakeTime {
   FakeTime._() {
     _zone = Zone.current.fork(
       specification: ZoneSpecification(
-        createTimer: (_, __, ___, duration, f) => _FakeTimer(this, duration, f, null),
-        createPeriodicTimer: (_, __, ___, duration, f) => _FakeTimer(this, duration, null, f),
+        createTimer: (_, __, ___, duration, f) =>
+            _FakeTimer(this, duration, f, null),
+        createPeriodicTimer: (_, __, ___, duration, f) =>
+            _FakeTimer(this, duration, null, f),
         scheduleMicrotask: (_, __, ___, f) => _microtasks.add(f),
       ),
     );
@@ -285,7 +295,9 @@ final class FakeTime {
     var ran = 0;
     while (_microtasks.isNotEmpty) {
       if (++ran > 100000) {
-        fail('More than 100,000 microtasks ran in a row. Does a microtask keep scheduling itself?');
+        fail(
+          'More than 100,000 microtasks ran in a row. Does a microtask keep scheduling itself?',
+        );
       }
       _microtasks.removeFirst()();
     }
@@ -293,7 +305,8 @@ final class FakeTime {
 
   /// Moves the time forward, firing each timer when its time comes.
   void elapse(Duration duration) {
-    if (duration.isNegative) throw ArgumentError('elapse needs a duration of zero or more.');
+    if (duration.isNegative)
+      throw ArgumentError('elapse needs a duration of zero or more.');
     final target = _elapsed + duration;
     flushMicrotasks();
     var fired = 0;
@@ -301,13 +314,17 @@ final class FakeTime {
       _FakeTimer? next;
       for (final t in _timers) {
         if (t._due > target) continue;
-        if (next == null || t._due < next._due || (t._due == next._due && t._id < next._id)) {
+        if (next == null ||
+            t._due < next._due ||
+            (t._due == next._due && t._id < next._id)) {
           next = t;
         }
       }
       if (next == null) break;
       if (++fired > 100000) {
-        fail('More than 100,000 timers fired. Does a timer start itself again with no delay?');
+        fail(
+          'More than 100,000 timers fired. Does a timer start itself again with no delay?',
+        );
       }
       if (next._due > _elapsed) _elapsed = next._due;
       next._fire();
@@ -391,7 +408,8 @@ Map<String, Object?> _failure(Object error, StackTrace stack) {
   final line = _lineOf('$stack');
   return {
     'ok': false,
-    'message': 'Your code threw ${_describe(error)}${line == null ? '' : ' (your code, line $line)'}',
+    'message':
+        'Your code threw ${_describe(error)}${line == null ? '' : ' (your code, line $line)'}',
     'threw': _typeName(error),
   };
 }
@@ -419,7 +437,9 @@ Future<Map<String, Object?>> _runOne(_Check c, Duration limit) {
       },
     ),
   );
-  final seconds = (limit.inMilliseconds / 1000).toStringAsFixed(limit.inMilliseconds % 1000 == 0 ? 0 : 1);
+  final seconds = (limit.inMilliseconds / 1000).toStringAsFixed(
+    limit.inMilliseconds % 1000 == 0 ? 0 : 1,
+  );
   return done.future.timeout(
     limit,
     onTimeout: () => {
@@ -479,11 +499,17 @@ Future<void> runChecks(void Function() register, List<String> args) async {
   try {
     register();
   } catch (e, st) {
-    _emit({'t': 'error', 'message': 'The checks did not load: ${_describe(e)}\n$st'});
+    _emit({
+      't': 'error',
+      'message': 'The checks did not load: ${_describe(e)}\n$st',
+    });
     await stdout.flush();
     exit(0);
   }
-  _emit({'t': 'plan', 'labels': [for (final c in _checks) c.label]});
+  _emit({
+    't': 'plan',
+    'labels': [for (final c in _checks) c.label],
+  });
   for (var i = 0; i < _checks.length; i++) {
     final c = _checks[i];
     final limit = c.timeout ?? Duration(milliseconds: limitMs);

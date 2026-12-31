@@ -7,6 +7,7 @@ List<String> removeTodo(List<String> todos, String todo) {
 }
 
 List<String> sortedTodos(List<String> todos) {
-  final copy = [...todos]..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
+  final copy = [...todos]
+    ..sort((a, b) => a.toLowerCase().compareTo(b.toLowerCase()));
   return List.unmodifiable(copy);
 }

@@ -48,7 +48,9 @@ void checks() {
       final seen = <int>[];
       stream.listen(seen.add);
       time.flushMicrotasks();
-      expect(seen, [2], 'Right after listening, 10 seconds after the stream was made');
+      expect(seen, [
+        2,
+      ], 'Right after listening, 10 seconds after the stream was made');
     });
   });
   check('Cancelling stops the numbers', () {
@@ -63,11 +65,21 @@ void checks() {
     });
   });
   check('sumStream adds up a stream', () async {
-    expect(await sumStream(Stream.fromIterable([1, 2, 3, 4])), 10, 'The sum of 1, 2, 3, 4');
-    expect(await sumStream(const Stream<int>.empty()), 0, 'The sum of an empty stream');
+    expect(
+      await sumStream(Stream.fromIterable([1, 2, 3, 4])),
+      10,
+      'The sum of 1, 2, 3, 4',
+    );
+    expect(
+      await sumStream(const Stream<int>.empty()),
+      0,
+      'The sum of an empty stream',
+    );
   });
   check('Together: the sum of a countdown from 4 is 10', () async {
-    final sum = await sumStream(countdown(4, every: const Duration(milliseconds: 2)));
+    final sum = await sumStream(
+      countdown(4, every: const Duration(milliseconds: 2)),
+    );
     expect(sum, 10, 'sumStream(countdown(4))');
   });
 }

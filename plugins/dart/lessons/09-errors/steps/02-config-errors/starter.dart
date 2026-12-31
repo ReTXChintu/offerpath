@@ -14,7 +14,11 @@ int readPort(Map<String, String> env) {
   return int.parse(env['PORT']!);
 }
 
-T guarded<T>(T Function() body, {required T fallback, required void Function() onDone}) {
+T guarded<T>(
+  T Function() body, {
+  required T fallback,
+  required void Function() onDone,
+}) {
   try {
     final result = body();
     onDone();

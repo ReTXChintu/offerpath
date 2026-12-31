@@ -11,14 +11,17 @@ class Cart extends ChangeNotifier {
 }
 
 void checks() {
-  check('A listener is called when the value changes, and reads the new value', () {
-    final counter = ValueNotifier<int>(0);
-    final seen = <int>[];
-    counter.addListener(() => seen.add(counter.value));
-    counter.value = 1;
-    counter.value = 2;
-    expect(seen, [1, 2], 'The values the listener saw');
-  });
+  check(
+    'A listener is called when the value changes, and reads the new value',
+    () {
+      final counter = ValueNotifier<int>(0);
+      final seen = <int>[];
+      counter.addListener(() => seen.add(counter.value));
+      counter.value = 1;
+      counter.value = 2;
+      expect(seen, [1, 2], 'The values the listener saw');
+    },
+  );
   check('Setting the same value again does not notify', () {
     final name = ValueNotifier<String>('Asha');
     var calls = 0;
@@ -46,7 +49,11 @@ void checks() {
     counter.removeListener(listener);
     counter.value = 2;
     expect(calls, 1, 'Calls to a listener removed after the first change');
-    expect(counter.hasListeners, false, 'hasListeners after removing the only listener');
+    expect(
+      counter.hasListeners,
+      false,
+      'hasListeners after removing the only listener',
+    );
   });
   check('A listener may remove itself while it is being called', () {
     final counter = ValueNotifier<int>(0);

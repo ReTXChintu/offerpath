@@ -7,7 +7,11 @@ class CartState {
 
   /// A copy with some fields replaced. `coupon` is a function, so that
   /// `coupon: () => null` can clear it.
-  CartState copyWith({List<String>? items, String? Function()? coupon, bool? loading}) {
+  CartState copyWith({
+    List<String>? items,
+    String? Function()? coupon,
+    bool? loading,
+  }) {
     // TODO
     return this;
   }

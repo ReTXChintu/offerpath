@@ -14,7 +14,8 @@
   if (colon < 0) throw FormatException('Expected "name: number"', line);
   final name = line.substring(0, colon).trim();
   final count = int.tryParse(line.substring(colon + 1).trim());
-  if (name.isEmpty || count == null) throw FormatException('Expected "name: number"', line);
+  if (name.isEmpty || count == null)
+    throw FormatException('Expected "name: number"', line);
   return (name, count);
 }
 

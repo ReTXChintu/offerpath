@@ -8,7 +8,11 @@ void checks() {
   });
   check('start and step are used', () {
     final next = makeCounter(start: 10, step: 5);
-    expect([next(), next(), next()], [10, 15, 20], 'makeCounter(start: 10, step: 5), three calls');
+    expect(
+      [next(), next(), next()],
+      [10, 15, 20],
+      'makeCounter(start: 10, step: 5), three calls',
+    );
   });
   check('Two counters do not share their count', () {
     final a = makeCounter();
@@ -25,7 +29,11 @@ void checks() {
       calls++;
       return n * n;
     });
-    expect([square(4), square(4), square(4)], [16, 16, 16], 'square(4), three times');
+    expect(
+      [square(4), square(4), square(4)],
+      [16, 16, 16],
+      'square(4), three times',
+    );
     expect(calls, 1, 'Calls to the real function for the same argument');
     expect(square(5), 25, 'square(5)');
     expect(calls, 2, 'Calls after a second argument');

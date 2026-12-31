@@ -5,7 +5,11 @@ void checks() {
   check('MemoryStorage gives back what was written', () {
     final Storage storage = MemoryStorage();
     storage.write('theme', 'dark');
-    expect(storage.read('theme'), 'dark', "read('theme') after write('theme', 'dark')");
+    expect(
+      storage.read('theme'),
+      'dark',
+      "read('theme') after write('theme', 'dark')",
+    );
   });
   check('A key that was never written reads as null', () {
     expect(MemoryStorage().read('missing'), null, "read('missing')");
@@ -31,7 +35,11 @@ void checks() {
   check('The logged storage still stores: the mixin passes the write on', () {
     final storage = LoggedMemoryStorage();
     storage.write('theme', 'dark');
-    expect(storage.read('theme'), 'dark', "read('theme') on LoggedMemoryStorage");
+    expect(
+      storage.read('theme'),
+      'dark',
+      "read('theme') on LoggedMemoryStorage",
+    );
   });
   check('Reading is not logged, and each object has its own log', () {
     final a = LoggedMemoryStorage();

@@ -6,11 +6,7 @@ List<String> buildMenu({
   return [
     'Home',
     for (final name in pinned ?? const <String>[]) 'Pinned: $name',
-    if (signedIn) ...[
-      'Profile',
-      if (isAdmin) 'Admin',
-    ] else
-      'Sign in',
+    if (signedIn) ...['Profile', if (isAdmin) 'Admin'] else 'Sign in',
     'Help',
   ];
 }

@@ -1,8 +1,8 @@
 String displayName(String? first, String? last) {
-  final parts = [first, last]
-      .map((name) => name?.trim() ?? '')
-      .where((name) => name.isNotEmpty)
-      .toList();
+  final parts = [
+    first,
+    last,
+  ].map((name) => name?.trim() ?? '').where((name) => name.isNotEmpty).toList();
   return parts.isEmpty ? 'Anonymous' : parts.join(' ');
 }
 

@@ -67,7 +67,9 @@ void checks() {
     final bus = EventBus();
     final cancelled = <int>[];
     final kept = <int>[];
-    final subscription = bus.on<CartChanged>().listen((event) => cancelled.add(event.count));
+    final subscription = bus.on<CartChanged>().listen(
+      (event) => cancelled.add(event.count),
+    );
     bus.on<CartChanged>().listen((event) => kept.add(event.count));
     bus.fire(CartChanged(1));
     await pump();
@@ -82,7 +84,10 @@ void checks() {
     final bus = EventBus();
     var closed = false;
     final counts = <int>[];
-    bus.on<CartChanged>().listen((event) => counts.add(event.count), onDone: () => closed = true);
+    bus.on<CartChanged>().listen(
+      (event) => counts.add(event.count),
+      onDone: () => closed = true,
+    );
     bus.dispose();
     await pump();
     expect(closed, true, 'Whether the listener was told the stream closed');

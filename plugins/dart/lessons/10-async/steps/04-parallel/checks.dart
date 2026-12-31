@@ -11,7 +11,11 @@ void checks() {
     expect(result, {'a': 'user a', 'b': 'user b'}, "fetchAll(['a', 'b'], ...)");
   });
   check('No ids give an empty map', () async {
-    expect(await fetchAll([], (id) async => 'user $id'), <String, String>{}, 'fetchAll([], ...)');
+    expect(
+      await fetchAll([], (id) async => 'user $id'),
+      <String, String>{},
+      'fetchAll([], ...)',
+    );
   });
   check('Every fetch starts before any of them finishes', () {
     fakeAsync((time) {
@@ -42,18 +46,25 @@ void checks() {
         result != null,
         'After 300 ms the result is not ready. One after another these fetches take 600 ms; started together they take 300.',
       );
-      expect(result, {'a': 'user a', 'b': 'user b', 'c': 'user c'}, 'The result');
+      expect(result, {
+        'a': 'user a',
+        'b': 'user b',
+        'c': 'user c',
+      }, 'The result');
       expect(result?.keys.toList(), ['a', 'b', 'c'], 'The order of the keys');
     });
   });
-  check('One failing fetch makes the whole call fail with that error', () async {
-    final error = await expectThrowsAsync<StateError>(
-      () => fetchAll(['a', 'x'], (id) async {
-        if (id == 'x') throw StateError('no user x');
-        return 'user $id';
-      }),
-      'fetchAll with a fetch that fails',
-    );
-    expect(error.message, 'no user x', 'The error’s message');
-  });
+  check(
+    'One failing fetch makes the whole call fail with that error',
+    () async {
+      final error = await expectThrowsAsync<StateError>(
+        () => fetchAll(['a', 'x'], (id) async {
+          if (id == 'x') throw StateError('no user x');
+          return 'user $id';
+        }),
+        'fetchAll with a fetch that fails',
+      );
+      expect(error.message, 'no user x', 'The error’s message');
+    },
+  );
 }

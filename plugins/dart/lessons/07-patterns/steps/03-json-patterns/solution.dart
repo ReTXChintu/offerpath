@@ -1,10 +1,8 @@
 ({String name, int age, List<String> tags})? parseUser(Object? json) {
   return switch (json) {
-    {'name': String name, 'age': int age, 'tags': List tags} when name.isNotEmpty && age >= 0 => (
-      name: name,
-      age: age,
-      tags: tags.whereType<String>().toList(),
-    ),
+    {'name': String name, 'age': int age, 'tags': List tags}
+        when name.isNotEmpty && age >= 0 =>
+      (name: name, age: age, tags: tags.whereType<String>().toList()),
     {'name': String name, 'age': int age} when name.isNotEmpty && age >= 0 => (
       name: name,
       age: age,

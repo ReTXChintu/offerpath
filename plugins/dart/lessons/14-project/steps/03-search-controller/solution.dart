@@ -38,7 +38,8 @@ class SearchController {
   final Duration delay;
   final int minLength;
 
-  final StreamController<SearchState> _states = StreamController<SearchState>.broadcast();
+  final StreamController<SearchState> _states =
+      StreamController<SearchState>.broadcast();
   SearchState _state = const SearchIdle();
   Timer? _timer;
   String? _lastQuery;

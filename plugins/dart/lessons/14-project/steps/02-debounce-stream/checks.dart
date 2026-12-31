@@ -65,10 +65,16 @@ void checks() {
     final source = StreamController<String>();
     final seen = <String>[];
     var closed = false;
-    source.stream.debounce(const Duration(seconds: 30)).listen(seen.add, onDone: () => closed = true);
+    source.stream
+        .debounce(const Duration(seconds: 30))
+        .listen(seen.add, onDone: () => closed = true);
     source.add('dart');
     await pump();
-    expect(closed, false, 'Whether the debounced stream closed while the source is open');
+    expect(
+      closed,
+      false,
+      'Whether the debounced stream closed while the source is open',
+    );
     await source.close();
     await pump();
     expect(seen, ['dart'], 'Values after the source closed');
@@ -93,36 +99,53 @@ void checks() {
     fakeAsync((time) {
       final source = StreamController<String>();
       final errors = <Object>[];
-      source.stream.debounce(ms * 300).listen((_) {}, onError: (Object e) => errors.add(e));
+      source.stream
+          .debounce(ms * 300)
+          .listen((_) {}, onError: (Object e) => errors.add(e));
       source.addError(StateError('offline'));
       time.flushMicrotasks();
       expect(errors.length, 1, 'Errors the listener got');
     });
   });
-  check('Cancelling the listener cancels the source subscription and the timer', () {
-    fakeAsync((time) {
-      final source = StreamController<String>();
-      final seen = <String>[];
-      final subscription = source.stream.debounce(ms * 300).listen(seen.add);
-      source.add('dart');
-      time.elapse(ms * 100);
-      subscription.cancel();
-      time.flushMicrotasks();
-      expect(source.hasListener, false, 'Whether the source still has a listener');
-      expect(time.pendingTimers, 0, 'Timers still waiting after cancel');
-      time.elapse(ms * 1000);
-      expect(seen, <String>[], 'Values after cancel');
-    });
-  });
+  check(
+    'Cancelling the listener cancels the source subscription and the timer',
+    () {
+      fakeAsync((time) {
+        final source = StreamController<String>();
+        final seen = <String>[];
+        final subscription = source.stream.debounce(ms * 300).listen(seen.add);
+        source.add('dart');
+        time.elapse(ms * 100);
+        subscription.cancel();
+        time.flushMicrotasks();
+        expect(
+          source.hasListener,
+          false,
+          'Whether the source still has a listener',
+        );
+        expect(time.pendingTimers, 0, 'Timers still waiting after cancel');
+        time.elapse(ms * 1000);
+        expect(seen, <String>[], 'Values after cancel');
+      });
+    },
+  );
   check('The source is not listened to until the debounced stream is', () {
     fakeAsync((time) {
       final source = StreamController<String>();
       final debounced = source.stream.debounce(ms * 300);
       time.flushMicrotasks();
-      expect(source.hasListener, false, 'Whether the source has a listener before anyone listens');
+      expect(
+        source.hasListener,
+        false,
+        'Whether the source has a listener before anyone listens',
+      );
       debounced.listen((_) {});
       time.flushMicrotasks();
-      expect(source.hasListener, true, 'Whether the source has a listener after listening');
+      expect(
+        source.hasListener,
+        true,
+        'Whether the source has a listener after listening',
+      );
     });
   });
 }

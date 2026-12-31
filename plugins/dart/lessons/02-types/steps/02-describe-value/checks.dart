@@ -20,7 +20,11 @@ void checks() {
   });
   check("Anything else is 'something else'", () {
     expect(describe({'a': 1}), 'something else', "describe({'a': 1})");
-    expect(describe(DateTime(2026)), 'something else', 'describe(DateTime(2026))');
+    expect(
+      describe(DateTime(2026)),
+      'something else',
+      'describe(DateTime(2026))',
+    );
   });
   check('toInt keeps an int and rounds a double', () {
     expect(toInt(7), 7, 'toInt(7)');

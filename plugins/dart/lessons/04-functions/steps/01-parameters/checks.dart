@@ -11,10 +11,18 @@ void checks() {
     expect(formatPrice(7), '₹0.07', 'formatPrice(7)');
   });
   check('showPaise: false leaves the paise out', () {
-    expect(formatPrice(129950, showPaise: false), '₹1299', 'formatPrice(129950, showPaise: false)');
+    expect(
+      formatPrice(129950, showPaise: false),
+      '₹1299',
+      'formatPrice(129950, showPaise: false)',
+    );
   });
   check('symbol replaces the rupee sign', () {
-    expect(formatPrice(500, symbol: r'$'), r'$5.00', r"formatPrice(500, symbol: '$')");
+    expect(
+      formatPrice(500, symbol: r'$'),
+      r'$5.00',
+      r"formatPrice(500, symbol: '$')",
+    );
     expect(
       formatPrice(500, showPaise: false, symbol: 'EUR '),
       'EUR 5',
@@ -24,7 +32,11 @@ void checks() {
   check('joinNames: none, one and two names', () {
     expect(joinNames([]), '', 'joinNames([])');
     expect(joinNames(['Asha']), 'Asha', "joinNames(['Asha'])");
-    expect(joinNames(['Asha', 'Ravi']), 'Asha and Ravi', "joinNames(['Asha', 'Ravi'])");
+    expect(
+      joinNames(['Asha', 'Ravi']),
+      'Asha and Ravi',
+      "joinNames(['Asha', 'Ravi'])",
+    );
   });
   check('joinNames: three names, with the defaults', () {
     expect(
@@ -34,7 +46,11 @@ void checks() {
     );
   });
   check('joinNames: your own separator and last word', () {
-    expect(joinNames(['a', 'b', 'c'], ' / '), 'a / b and c', "joinNames(['a', 'b', 'c'], ' / ')");
+    expect(
+      joinNames(['a', 'b', 'c'], ' / '),
+      'a / b and c',
+      "joinNames(['a', 'b', 'c'], ' / ')",
+    );
     expect(
       joinNames(['a', 'b', 'c'], ' / ', ' or '),
       'a / b or c',

@@ -20,25 +20,39 @@ void checks() {
     expect(stack.length, 2, 'length after peek');
   });
   check('pop on an empty stack throws a StateError', () {
-    expectThrows<StateError>(() => Stack<int>().pop(), 'pop() on an empty stack');
+    expectThrows<StateError>(
+      () => Stack<int>().pop(),
+      'pop() on an empty stack',
+    );
   });
   check('The item type is kept: a Stack<String> gives Strings', () {
     final stack = Stack<String>()..push('dart');
     final String top = stack.pop();
     expect(top.toUpperCase(), 'DART', 'The popped item, in upper case');
-    ensure(stack is! Stack<int>, 'A Stack<String> is not a Stack<int>: generics are kept at run time.');
+    ensure(
+      stack is! Stack<int>,
+      'A Stack<String> is not a Stack<int>: generics are kept at run time.',
+    );
   });
   check('largest of ints, doubles and Strings', () {
     expect(largest([3, 9, 2]), 9, 'largest([3, 9, 2])');
     expect(largest([2.5, -1.0]), 2.5, 'largest([2.5, -1.0])');
-    expect(largest(['pear', 'apple', 'zebra', 'mango']), 'zebra', "largest(['pear', 'apple', 'zebra', 'mango'])");
+    expect(
+      largest(['pear', 'apple', 'zebra', 'mango']),
+      'zebra',
+      "largest(['pear', 'apple', 'zebra', 'mango'])",
+    );
   });
   check('largest of nothing is null, and of one item that item', () {
     expect(largest(<int>[]), null, 'largest(<int>[])');
     expect(largest([7]), 7, 'largest([7])');
   });
   check('largest works for any Comparable, such as DateTime', () {
-    final dates = [DateTime(2024, 5, 1), DateTime(2026, 1, 1), DateTime(2025, 3, 9)];
+    final dates = [
+      DateTime(2024, 5, 1),
+      DateTime(2026, 1, 1),
+      DateTime(2025, 3, 9),
+    ];
     expect(largest(dates), DateTime(2026, 1, 1), 'largest of three dates');
   });
 }

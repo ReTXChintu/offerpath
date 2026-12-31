@@ -18,17 +18,23 @@ void checks() {
     expect(log, ['now', 'micro'], 'The log once the microtasks have run');
     await pump();
   });
-  check("'event' runs as an event: after the microtasks, in line with other timers", () async {
-    final log = <String>[];
-    Timer.run(() => log.add('timer before'));
-    plan(log.add);
-    scheduleMicrotask(() => log.add('microtask after'));
-    Timer.run(() => log.add('timer after'));
-    await pump();
-    expect(
-      log,
-      ['now', 'micro', 'microtask after', 'timer before', 'event', 'timer after'],
-      'The whole order',
-    );
-  });
+  check(
+    "'event' runs as an event: after the microtasks, in line with other timers",
+    () async {
+      final log = <String>[];
+      Timer.run(() => log.add('timer before'));
+      plan(log.add);
+      scheduleMicrotask(() => log.add('microtask after'));
+      Timer.run(() => log.add('timer after'));
+      await pump();
+      expect(log, [
+        'now',
+        'micro',
+        'microtask after',
+        'timer before',
+        'event',
+        'timer after',
+      ], 'The whole order');
+    },
+  );
 }

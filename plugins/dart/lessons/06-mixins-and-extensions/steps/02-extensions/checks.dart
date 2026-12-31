@@ -4,7 +4,11 @@ import 'main.dart';
 void checks() {
   check("'dart'.capitalized is 'Dart'", () {
     expect('dart'.capitalized, 'Dart', "'dart'.capitalized");
-    expect('hello World'.capitalized, 'Hello World', "'hello World'.capitalized");
+    expect(
+      'hello World'.capitalized,
+      'Hello World',
+      "'hello World'.capitalized",
+    );
   });
   check('capitalized leaves an empty text and a capital alone', () {
     expect(''.capitalized, '', "''.capitalized");
@@ -25,9 +29,17 @@ void checks() {
     expect(' a '.isBlank, false, "' a '.isBlank");
   });
   check('chunked splits a list into pieces', () {
-    expect([1, 2, 3, 4, 5].chunked(2), [[1, 2], [3, 4], [5]], '[1, 2, 3, 4, 5].chunked(2)');
-    expect(['a', 'b', 'c'].chunked(3), [['a', 'b', 'c']], "['a', 'b', 'c'].chunked(3)");
-    expect(['a', 'b', 'c'].chunked(5), [['a', 'b', 'c']], "['a', 'b', 'c'].chunked(5)");
+    expect([1, 2, 3, 4, 5].chunked(2), [
+      [1, 2],
+      [3, 4],
+      [5],
+    ], '[1, 2, 3, 4, 5].chunked(2)');
+    expect(['a', 'b', 'c'].chunked(3), [
+      ['a', 'b', 'c'],
+    ], "['a', 'b', 'c'].chunked(3)");
+    expect(['a', 'b', 'c'].chunked(5), [
+      ['a', 'b', 'c'],
+    ], "['a', 'b', 'c'].chunked(5)");
     expect(<int>[].chunked(2), <List<int>>[], '<int>[].chunked(2)');
   });
   check('chunked keeps the item type and refuses a size below 1', () {

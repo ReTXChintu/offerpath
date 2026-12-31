@@ -8,7 +8,11 @@ String text(Result<Object?> result) => switch (result) {
 
 void checks() {
   check('map changes the value of an Ok', () {
-    expect(text(const Ok(2).map((n) => n * 10)), 'Ok(20)', 'Ok(2).map((n) => n * 10)');
+    expect(
+      text(const Ok(2).map((n) => n * 10)),
+      'Ok(20)',
+      'Ok(2).map((n) => n * 10)',
+    );
   });
   check('map can change the type: an int becomes a String', () {
     final Result<String> mapped = const Ok(3).map((n) => 'n=$n');
@@ -40,7 +44,15 @@ void checks() {
     expect(text(parseAge('151')), 'Err(out of range)', "parseAge('151')");
   });
   check('The parts chain: parse, map, fall back', () {
-    expect(parseAge('41').map((age) => age + 1).getOrElse(-1), 42, "parseAge('41'), plus one");
-    expect(parseAge('old').map((age) => age + 1).getOrElse(-1), -1, "parseAge('old'), plus one");
+    expect(
+      parseAge('41').map((age) => age + 1).getOrElse(-1),
+      42,
+      "parseAge('41'), plus one",
+    );
+    expect(
+      parseAge('old').map((age) => age + 1).getOrElse(-1),
+      -1,
+      "parseAge('old'), plus one",
+    );
   });
 }

@@ -3,7 +3,8 @@ class Version implements Comparable<Version> {
 
   factory Version.parse(String text) {
     final parts = text.trim().split('.');
-    if (parts.length != 3) throw FormatException('Expected major.minor.patch', text);
+    if (parts.length != 3)
+      throw FormatException('Expected major.minor.patch', text);
     final numbers = [for (final part in parts) int.tryParse(part)];
     if (numbers.any((n) => n == null || n < 0)) {
       throw FormatException('Expected three whole numbers', text);
@@ -17,7 +18,10 @@ class Version implements Comparable<Version> {
 
   @override
   bool operator ==(Object other) =>
-      other is Version && other.major == major && other.minor == minor && other.patch == patch;
+      other is Version &&
+      other.major == major &&
+      other.minor == minor &&
+      other.patch == patch;
 
   @override
   int get hashCode => Object.hash(major, minor, patch);

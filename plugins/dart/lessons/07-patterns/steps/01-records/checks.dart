@@ -14,7 +14,10 @@ void checks() {
   });
   check("parseEntry('dart: 3') is ('dart', 3)", () {
     expect(parseEntry('dart: 3'), ('dart', 3), "parseEntry('dart: 3')");
-    expect(parseEntry('  flutter :12 '), ('flutter', 12), "parseEntry('  flutter :12 ')");
+    expect(parseEntry('  flutter :12 '), (
+      'flutter',
+      12,
+    ), "parseEntry('  flutter :12 ')");
   });
   check('The fields of the record are typed', () {
     final (name, count) = parseEntry('streams: 4');
@@ -23,7 +26,10 @@ void checks() {
   });
   check('parseEntry throws a FormatException for a bad line', () {
     for (final bad in ['dart 3', 'dart: three', ': 3', 'a:b: 2', '']) {
-      expectThrows<FormatException>(() => parseEntry(bad), "parseEntry('$bad')");
+      expectThrows<FormatException>(
+        () => parseEntry(bad),
+        "parseEntry('$bad')",
+      );
     }
   });
   check("rangeText([3, 9, 1]) is '1..9'", () {

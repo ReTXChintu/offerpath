@@ -1,7 +1,8 @@
 import 'dart:async';
 
 class EventBus {
-  final StreamController<Object> _controller = StreamController<Object>.broadcast();
+  final StreamController<Object> _controller =
+      StreamController<Object>.broadcast();
 
   /// Sends an event to everyone who is listening now.
   void fire(Object event) {

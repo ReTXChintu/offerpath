@@ -5,7 +5,11 @@ String formatPrice(int paise, {String symbol = '₹', bool showPaise = true}) {
   return '$symbol$rupees.$rest';
 }
 
-String joinNames(List<String> names, [String separator = ', ', String last = ' and ']) {
+String joinNames(
+  List<String> names, [
+  String separator = ', ',
+  String last = ' and ',
+]) {
   if (names.isEmpty) return '';
   if (names.length == 1) return names.first;
   final head = names.sublist(0, names.length - 1).join(separator);

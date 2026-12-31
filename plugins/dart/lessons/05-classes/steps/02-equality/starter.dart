@@ -9,7 +9,10 @@ class Version {
 
   @override
   bool operator ==(Object other) =>
-      other is Version && other.major == major && other.minor == minor && other.patch == patch;
+      other is Version &&
+      other.major == major &&
+      other.minor == minor &&
+      other.patch == patch;
 
   // TODO: the hashCode that goes with ==.
   // TODO: implement Comparable<Version>.

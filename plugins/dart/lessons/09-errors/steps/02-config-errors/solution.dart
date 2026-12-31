@@ -23,7 +23,11 @@ int readPort(Map<String, String> env) {
   return port;
 }
 
-T guarded<T>(T Function() body, {required T fallback, required void Function() onDone}) {
+T guarded<T>(
+  T Function() body, {
+  required T fallback,
+  required void Function() onDone,
+}) {
   try {
     return body();
   } on ConfigException {

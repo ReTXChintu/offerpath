@@ -5,12 +5,19 @@ import 'main.dart';
 
 void checks() {
   check('It returns the right count', () async {
-    expect(await countPrimesInBackground(100), 25, 'countPrimesInBackground(100)');
+    expect(
+      await countPrimesInBackground(100),
+      25,
+      'countPrimesInBackground(100)',
+    );
     expect(await countPrimesInBackground(2), 0, 'countPrimesInBackground(2)');
   });
   check('The main isolate stays free while a big count runs', () async {
     var ticks = 0;
-    final timer = Timer.periodic(const Duration(milliseconds: 5), (_) => ticks++);
+    final timer = Timer.periodic(
+      const Duration(milliseconds: 5),
+      (_) => ticks++,
+    );
     final watch = Stopwatch()..start();
     final count = await countPrimesInBackground(3000000);
     final ms = watch.elapsedMilliseconds;
