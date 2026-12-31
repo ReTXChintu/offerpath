@@ -69,6 +69,7 @@ const C_FAMILY = new Set([
   'c',
   'cpp',
   'csharp',
+  'dart',
   'go',
   'rust',
   'php',
