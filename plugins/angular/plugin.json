@@ -1,0 +1,26 @@
+{
+  "id": "angular",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Angular for React developers",
+  "summary": "Modern Angular against what you know from React: standalone components, signals, control flow, dependency injection, change detection, RxJS, HTTP, forms, routing and testing, compiled by Angular's own compiler and checked in a real DOM.",
+  "topics": ["angular", "angularjs", "rxjs"],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+angular@22+jsdom",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 15000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job applications list",
+  "dependsOn": [],
+  "recommends": ["typescript", "react", "testing"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

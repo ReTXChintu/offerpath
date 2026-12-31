@@ -1,0 +1,25 @@
+{
+  "name": "offerpath-plugin-angular-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Angular plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "@angular/common": "22.3.4",
+    "@angular/compiler": "22.3.4",
+    "@angular/compiler-cli": "22.3.4",
+    "@angular/core": "22.3.4",
+    "@angular/forms": "22.3.4",
+    "@angular/platform-browser": "22.3.4",
+    "@angular/router": "22.3.4",
+    "@sinonjs/fake-timers": "15.5.0",
+    "@vitest/expect": "5.1.2",
+    "@vitest/spy": "5.1.2",
+    "chai": "^6.3.0",
+    "esbuild": "0.28.2",
+    "jsdom": "31.3.0",
+    "rxjs": "7.8.2",
+    "tslib": "^2.8.1",
+    "typescript": "6.0.3"
+  }
+}
