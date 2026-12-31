@@ -306,7 +306,7 @@ function makeContext({ step, code, workDir }) {
       /** One line for a message: "orders: ref on idx_status, about 120 rows, Using index". */
       line: hide(
         rows
-          .map((r) => `${r.table ?? r.select_type}: ${r.type ?? '-'}${r.key ? ` on ${r.key}` : ', no index'}${r.rows != null ? `, about ${r.rows} rows` : ''}${r.Extra ? `, ${r.Extra}` : ''}`)
+          .map((r) => `${r.table ?? r.select_type}: ${r.type ?? '-'}${r.key ? ` on ${r.key}` : ', no index'}${(r.rows ?? null) !== null ? `, about ${r.rows} rows` : ''}${r.Extra ? `, ${r.Extra}` : ''}`)
           .join(' | '),
       ),
     };

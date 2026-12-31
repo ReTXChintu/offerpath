@@ -4,7 +4,7 @@ title: Isolation levels and MVCC
 order: 7
 minutes: 15
 interviewWeight: 3
-topics: [mysql, transactions, isolation levels, repeatable read, mvcc, lost update, select for update]
+topics: [mysql, isolation levels, repeatable read, mvcc, lost update, select for update]
 ---
 
 ## step snapshot

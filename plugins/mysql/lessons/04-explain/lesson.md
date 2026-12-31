@@ -4,7 +4,7 @@ title: Reading EXPLAIN
 order: 4
 minutes: 13
 interviewWeight: 3
-topics: [mysql, explain, explain analyze, query plan, indexes, joins]
+topics: [mysql, explain, explain analyze]
 ---
 
 ## step join-indexes

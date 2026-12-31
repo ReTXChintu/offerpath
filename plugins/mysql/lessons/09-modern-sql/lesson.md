@@ -1,10 +1,10 @@
 ---
 id: modern-sql
-title: Joins, CTEs and window functions in MySQL 8
+title: "Modern SQL: what MySQL 8 has, and what it lacks"
 order: 9
 minutes: 15
 interviewWeight: 2
-topics: [mysql, joins, full outer join, cte, recursive cte, window functions, group by]
+topics: [mysql, full outer join, recursive cte, mysql 8]
 ---
 
 ## step full-join

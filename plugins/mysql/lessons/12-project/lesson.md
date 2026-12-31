@@ -4,7 +4,7 @@ title: "Project: a job queue in MySQL"
 order: 12
 minutes: 32
 interviewWeight: 3
-topics: [mysql, job queue, skip locked, transactions, indexes, node]
+topics: [mysql, job queue, skip locked]
 project: true
 ---
 
