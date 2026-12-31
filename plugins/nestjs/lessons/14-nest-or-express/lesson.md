@@ -1,6 +1,6 @@
 ---
 id: nest-or-express
-title: Nest or plain Express?
+title: When to choose Nest
 order: 14
 minutes: 7
 interviewWeight: 2
@@ -8,7 +8,7 @@ topics: [nestjs, nestjs vs express]
 ---
 
 ## step same-server
-title: What is still Express underneath
+title: What runs underneath
 kind: predict
 minutes: 3
 answer: 1

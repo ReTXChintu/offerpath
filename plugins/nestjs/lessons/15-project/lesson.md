@@ -1,6 +1,6 @@
 ---
 id: project
-title: "Mini project: a jobs tracker API"
+title: "Mini project: a jobs tracker back end"
 order: 15
 minutes: 36
 interviewWeight: 3

@@ -1,6 +1,6 @@
 ---
 id: config-hooks
-title: Configuration, start and shutdown
+title: Config, start and shutdown
 order: 10
 minutes: 14
 interviewWeight: 2

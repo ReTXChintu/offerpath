@@ -1,6 +1,6 @@
 ---
 id: data-access
-title: Repositories and transactions
+title: Repositories and the transaction client
 order: 12
 minutes: 16
 interviewWeight: 2

@@ -1,6 +1,6 @@
 ---
 id: events-transports
-title: Events, queues and transports
+title: The event emitter, BullMQ and transports
 order: 13
 minutes: 14
 interviewWeight: 2

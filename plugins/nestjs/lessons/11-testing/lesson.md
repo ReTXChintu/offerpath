@@ -1,6 +1,6 @@
 ---
 id: testing-module
-title: Testing a Nest app
+title: Tests for a Nest app
 order: 11
 minutes: 17
 interviewWeight: 3
