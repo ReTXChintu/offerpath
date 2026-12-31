@@ -18,15 +18,18 @@ void checks() {
       expect(seen, [3, 2, 1, 0], 'After 3 seconds');
     });
   });
-  check('The stream closes right after 0', () {
-    fakeAsync((time) {
-      var closed = false;
+  check('The stream closes right after 0', () async {
+    var closed = false;
+    // Settled: the close of some streams (Stream.periodic with take) arrives on
+    // the real event loop. No more virtual time passes while it settles, so a
+    // stream that waits again after 0 stays open.
+    await fakeAsyncSettled((time) {
       countdown(2).listen((_) {}, onDone: () => closed = true);
       time.elapse(const Duration(milliseconds: 1999));
       expect(closed, false, 'Closed before the 0 has come');
       time.elapse(const Duration(milliseconds: 1));
-      expect(closed, true, 'Closed at 2 seconds, when the 0 came');
     });
+    expect(closed, true, 'Closed at 2 seconds, when the 0 came');
   });
   check('every: sets the time between the numbers', () {
     fakeAsync((time) {

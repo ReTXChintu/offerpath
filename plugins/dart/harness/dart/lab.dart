@@ -222,9 +222,31 @@ String _describe(Object error) {
 /// until `time.elapse(...)` or `time.flushMicrotasks()`, so a check of
 /// "after 300 ms" takes no real time. `body` is not async: start the work,
 /// keep what it gives you, then move the time.
+///
+/// One limit, the same as package:fake_async has: a Future that was made
+/// outside this zone completes on the real event loop. Dart's own "already
+/// done" Future is one (a stream subscription's `cancel()` returns it), so the
+/// done event of a stream whose controller has an `onCancel` (Stream.periodic,
+/// `take`) arrives in real time. To check that, use [fakeAsyncSettled].
 T fakeAsync<T>(T Function(FakeTime time) body) {
   final time = FakeTime._();
   final result = time._zone.run(() => body(time));
+  time.flushMicrotasks();
+  return result;
+}
+
+/// [fakeAsync], and then the work that left for the real event loop is let
+/// finish: a few real turns, with the virtual microtasks run between them.
+/// No virtual time passes meanwhile, so a timer that is still waiting stays
+/// waiting. Await it in an async check, then look at what a stream's `onDone`
+/// set.
+Future<T> fakeAsyncSettled<T>(T Function(FakeTime time) body) async {
+  final time = FakeTime._();
+  final result = time._zone.run(() => body(time));
+  for (var turn = 0; turn < 5; turn++) {
+    time.flushMicrotasks();
+    await Future<void>.delayed(Duration.zero);
+  }
   time.flushMicrotasks();
   return result;
 }
