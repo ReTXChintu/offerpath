@@ -88,6 +88,8 @@ function whereIn(err) {
 
 function describeError(err) {
   if (!(err instanceof Error)) return `it threw ${show(err)} (throw an Error, not a plain value)`;
+  if (err.code === 'ERR_ASSERTION' && err.generatedMessage)
+    return `the assertion failed: expected ${show(err.expected)}, got ${show(err.actual)}${whereIn(err)}`;
   // Nest's own errors are long: the first paragraph says what is missing.
   const said = err.message.split(/\n\s*\n/)[0].replace(/\s*\n\s*/g, ' ');
   const name =
@@ -134,6 +136,19 @@ function captureConsole() {
     console[level] = (...args) =>
       log((level === 'log' || level === 'info' ? '' : `[${level}] `) + fmt(args));
   }
+  // An app the learner builds itself logs through Nest's own console logger.
+  for (const stream of [process.stdout, process.stderr])
+    stream.write = (text, encoding, done) => {
+      for (const line of String(text).split('\n')) {
+        if (!line.trim() || /^\s+at /.test(line)) continue;
+        if (/Warning: |--trace-warnings/.test(line)) continue;
+        const own = /^\[Nest\] .*?\b(LOG|ERROR|WARN|DEBUG|VERBOSE|FATAL)\s+(\[(\w+)\] .*)$/.exec(line);
+        if (own && own[1] === 'LOG' && NEST_OWN.has(own[3])) continue;
+        log(hidePaths(own ? `${own[1] === 'LOG' ? '' : `[${own[1].toLowerCase()}] `}${own[2]}` : line));
+      }
+      (typeof encoding === 'function' ? encoding : done)?.();
+      return true;
+    };
 }
 
 /** Something the learner should read as it is, with its own check label. */
