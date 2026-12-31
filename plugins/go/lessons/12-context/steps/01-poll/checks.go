@@ -19,7 +19,7 @@ func Checks() {
 				return len(at) == 3, nil
 			})
 			t.NoError(err, "Poll")
-			t.Equal(at, []time.Duration{0, 5 * time.Second, 10 * time.Second}, "when check was called (in nanoseconds)")
+			t.Equal(at, []time.Duration{0, 5 * time.Second, 10 * time.Second}, "when check was called")
 			t.Equal(time.Since(start), 10*time.Second, "the time until Poll returned")
 		})
 	})

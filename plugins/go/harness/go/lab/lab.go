@@ -162,6 +162,9 @@ func (t *T) Info(format string, args ...any) {
 	t.mu.Unlock()
 }
 
+// PassIfCrashed makes the check pass if the program crashes from here on.
+func (t *T) PassIfCrashed() { emit("end", result{OK: true}.json()) }
+
 // Cleanup runs f when the check is over, last one first.
 func (t *T) Cleanup(f func()) { t.cleanups = append(t.cleanups, f) }
 
@@ -227,6 +230,8 @@ func Show(v any) string {
 		return "error: " + x.Error()
 	case time.Duration:
 		return x.String()
+	case []time.Duration:
+		return fmt.Sprint(x)
 	case time.Time:
 		return x.Format(time.RFC3339Nano)
 	case string:
@@ -257,8 +262,15 @@ func cut(s string, max int) string {
 
 // ------------------------------------------------------------ helpers for checks
 
-// Output is what f prints to os.Stdout.
+// Output is what f prints to os.Stdout. It still shows in the output panel.
 func Output(f func()) string {
+	s := Capture(f)
+	fmt.Print(s)
+	return s
+}
+
+// Capture is what f prints to os.Stdout, which then shows nowhere.
+func Capture(f func()) string {
 	r, w, err := os.Pipe()
 	if err != nil {
 		panic(err)
@@ -277,9 +289,7 @@ func Output(f func()) string {
 		}()
 		f()
 	}()
-	s := <-text
-	fmt.Fprint(old, s)
-	return s
+	return <-text
 }
 
 // Panicked runs f and returns what it panicked with, or nil.
