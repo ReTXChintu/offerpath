@@ -183,7 +183,9 @@ test('a Tailwind step: compiled in the app, offline, and checked on the rendered
   await typeOver(page, plugin('tailwind/lessons/04-responsive/steps/02-columns/solution.html'));
   await expect(checks.getByText('All checks pass.')).toBeVisible();
   await expect(checks.locator('[data-ok="false"]')).toHaveCount(0);
-  await expect.poll(() => passes).toEqual(['/playgrounds/tailwind/steps/responsive/columns/events']);
+  await expect
+    .poll(() => passes)
+    .toEqual(['/playgrounds/tailwind/steps/responsive/columns/events']);
   await expect.poll(columns).toBe(1);
   await page.getByText('The CSS Tailwind made from your classes').click();
   await expect(page.getByLabel('Generated CSS')).toContainText('width >= 48rem');

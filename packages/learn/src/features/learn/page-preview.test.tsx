@@ -234,10 +234,7 @@ describe('a page step (HTML, CSS)', () => {
 /** The Tailwind plugin: the same steps with `runtime.styles`, and a file to read beside them. */
 const tailwindFiles: Record<string, string> = {
   ...files,
-  'plugin.json': files['plugin.json']!.replace(
-    '"kind":"dom"',
-    '"kind":"dom","styles":"tailwind"',
-  ),
+  'plugin.json': files['plugin.json']!.replace('"kind":"dom"', '"kind":"dom","styles":"tailwind"'),
   'lessons/01-flex/steps/01-row/panel.js': "export const panel = 'p-4';\n",
 };
 
