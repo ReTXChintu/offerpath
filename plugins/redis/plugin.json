@@ -10,13 +10,12 @@
     "redis cluster",
     "ioredis",
     "valkey",
-    "caching",
-    "rate limiting",
-    "distributed locks",
     "bullmq",
     "bull",
     "job queues",
-    "background jobs"
+    "job queue",
+    "background jobs",
+    "distributed locks"
   ],
   "runtime": {
     "kind": "node",
