@@ -130,7 +130,7 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
   let columns = null;
   const named = (fn, name) => Object.assign(fn, { auto: name });
   /** Marks an expression whose values are real numbers: 7 / 2 is 3 in KQL, 7.0 / 2 is 3.5. */
-  const real = (fn, is = true) => Object.assign(fn, { real: Boolean(is) });
+  const real = (fn, is) => Object.assign(fn, { real: Boolean(is) });
   function primary() {
     const tok = toks[i++];
     if (!tok) bad('The query ends too early.');
