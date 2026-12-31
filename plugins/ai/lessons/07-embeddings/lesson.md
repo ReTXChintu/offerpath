@@ -4,7 +4,7 @@ title: Embeddings and chunking
 order: 7
 minutes: 25
 interviewWeight: 3
-topics: [embeddings, cosine similarity, chunking, rag, ingestion]
+topics: [embeddings, cosine similarity, chunking, rag]
 ---
 
 ## step cosine

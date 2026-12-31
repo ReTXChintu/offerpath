@@ -4,7 +4,7 @@ title: Evaluation before you change the prompt
 order: 11
 minutes: 26
 interviewWeight: 3
-topics: [llm evaluation, evals, golden set, retrieval recall, llm as a judge, regression testing]
+topics: [llm evaluation, evals, llm evals, golden set, llm as a judge]
 ---
 
 ## step recall

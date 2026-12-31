@@ -4,7 +4,7 @@ title: "Project: a support API that cites or refuses"
 order: 15
 minutes: 45
 interviewWeight: 3
-topics: [rag, llm, project, streaming, hybrid search, llm evaluation]
+topics: [rag, llm, llm evaluation, ai chatbot]
 project: true
 ---
 
@@ -17,7 +17,7 @@ documents ──► ingest ──► store (chunks, vectors, who may see them)
 POST /answers ──► session ──► retrieve ──► model ──► stream to the browser
                                  │            │
                              nothing      NO_ANSWER ──► an honest refusal
-                                 
+
 golden set ──► evaluation ──► ship, or don't
 ```
 

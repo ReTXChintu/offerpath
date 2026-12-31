@@ -4,7 +4,7 @@ title: Injection, permissions and personal data
 order: 12
 minutes: 34
 interviewWeight: 3
-topics: [prompt injection, llm security, tool permissions, pii, data protection, xss]
+topics: [prompt injection, llm security, ai safety, llm]
 ---
 
 ## step injection

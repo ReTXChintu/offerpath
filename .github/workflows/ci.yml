@@ -127,6 +127,9 @@ jobs:
       - name: Learn's MySQL server and harness (two sessions, deadlocks, limits, no server left behind; the predict steps' facts)
         if: matrix.node == 22
         run: node --test plugins/mysql/deps/harness.test.mjs
+      - name: Learn's AI harness (the scripted model over local HTTP, the virtual clock, nothing leaves the computer)
+        if: matrix.node == 22
+        run: node --test plugins/ai/deps/harness.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs

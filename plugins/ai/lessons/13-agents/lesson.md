@@ -4,7 +4,7 @@ title: Agents, workflows and MCP
 order: 13
 minutes: 31
 interviewWeight: 3
-topics: [ai agents, agentic workflows, agent memory, mcp, model context protocol, llm]
+topics: [ai agents, llm agents, agentic workflows, agentic ai, mcp, model context protocol]
 ---
 
 ## step workflow-or-agent

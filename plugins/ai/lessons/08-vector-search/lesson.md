@@ -4,7 +4,7 @@ title: "Vector search: exact, then fast"
 order: 8
 minutes: 20
 interviewWeight: 3
-topics: [vector search, vector database, pgvector, hnsw, ann, approximate nearest neighbor]
+topics: [vector search, vector database, vector databases, pgvector, hnsw, approximate nearest neighbor]
 ---
 
 ## step top-k
@@ -73,7 +73,7 @@ An approximate index trades recall for speed: it looks at a small part of the ve
 2. In a search, compare the query with the centres and with the rows in the chosen lists, and with nothing else. If you score every row first, it is an exact search with extra work.
 
 ## step filter-and-index
-title: One row instead of five
+title: pgvector returns one row instead of five
 kind: predict
 minutes: 4
 answer: 1

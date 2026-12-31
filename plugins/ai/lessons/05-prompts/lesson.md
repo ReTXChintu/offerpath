@@ -4,7 +4,7 @@ title: Prompts as part of the code
 order: 5
 minutes: 16
 interviewWeight: 2
-topics: [llm, prompt engineering, few-shot, prompt versions, prompt caching]
+topics: [llm, prompt engineering, few-shot prompting, prompt versioning, prompt caching]
 ---
 
 ## step few-shot

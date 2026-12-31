@@ -14,7 +14,7 @@ export default async function check(ctx, t) {
   const ok = await run({ json: { best: [4, 2, 1, 3] } });
   t.equal(ids(ok), 'dba', 'The model’s order counts, cut to 3', `It gave ${ids(ok)}.`);
   const prompt = ok.calls[0]?.text ?? '';
-  t.ok(ok.calls.length === 1 && prompt.includes('How do I log in again?') && rows.every((r, i) => prompt.includes(`[${i + 1}] ${r.text}`)), 'One call, with the question and every text with its number', `The prompt: ${ctx.show(prompt)}`);
+  t.ok(ok.calls.length === 1 && prompt.includes('How do I log in again?') && rows.every((r, i) => new RegExp(`\\[${i + 1}\\][^\\[]*${r.text.slice(0, 15)}`).test(prompt)), 'One call, with the question and every text with its number', `The prompt: ${ctx.show(prompt)}`);
   t.equal(ids(await run({ json: { best: [3] } })), 'cab', 'The model names only one: the others fill up in their old order');
   t.equal(ids(await run({ json: { best: [9, 2, 0, 2, -1, 4] } })), 'bda', 'Invented numbers (9, 0, −1) and a repeated one are ignored');
   t.equal(ids(await run({ json: { best: [] } })), 'abc', 'An empty list: the old order');

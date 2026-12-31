@@ -1,10 +1,10 @@
 ---
 id: calls
-title: Calling a model from Node
+title: Calling a chat model
 order: 2
 minutes: 25
 interviewWeight: 3
-topics: [llm, chat completions, retries, backoff, rate limits, timeouts, idempotency]
+topics: [llm, llm integration, openai api, chat completions, llm rate limits]
 ---
 
 ## step first-call

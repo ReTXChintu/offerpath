@@ -27,8 +27,8 @@ More retries make it worse. First I respect Retry-After and slow down on our sid
 
 ## Output, prompts and tools
 
-### 8. How do you get reliable JSON out of a model?
-I give it a JSON Schema with enums, ranges and null for "not in the text", and use the vendor's structured output mode if there is one. Then I still validate on my side, because an answer can be cut off or refused. If it fails, I make one repair call with the bad reply and the validator's errors. After that I return a clear error. The schema guarantees the shape, not that the values are true.
+### 8. Scenario: a model reads fields from invoices, and one import in twenty breaks because its JSON is wrong. What do you do?
+I look at the broken replies first. Are they cut off by the token limit, wrapped in prose, or do they have invented categories? Then I give the model a JSON Schema with enums, ranges and null for "not in the text", and use the vendor's structured output mode if there is one. I still validate on my side, make one repair call with the validator's errors, and after that send the invoice to a person instead of breaking the import. I track the repair rate. And I tell the team that a schema guarantees the shape, not the truth, so the amounts need a check against the order.
 
 ### 9. What makes a good prompt, and how do you manage changes to it?
 A clear task, rules with the hard cases, a few examples, and the user's input last. The fixed part comes first, so that prompt caching works. Prompts are versioned like code, and the version is logged with every answer. A change runs against a golden set and is then rolled out to a small share of the users first.
@@ -59,8 +59,8 @@ Vector search understands paraphrases and fails on codes and names. Keyword sear
 ### 17. RAG or fine-tuning?
 RAG for knowledge: documents change, answers need sources, and users have different rights. Fine-tuning for behaviour: a fixed format, a tone, a narrow task with many examples. A fine-tuned model can't cite, can't forget an old price and can't hide a document from one user. I try a good prompt first, then RAG, and fine-tuning only when measurements show that I need it.
 
-### 18. How do you keep the model from making things up?
-I can't prevent it completely, so I build several gates. No good chunk: no call and an honest refusal. A fixed word for "the documents don't say". Citations that my code checks against what I sent. Low temperature. And an evaluation that includes questions without an answer, so that I see when the refusal stops working.
+### 18. Scenario: your help bot promises refunds for gift cards, and no page says anything about gift cards. How do you stop it from making things up?
+I can't prevent it completely, so I build several gates. No good chunk: no call and an honest refusal. A fixed word for "the documents don't say", which my code turns into a refusal. Citations that my code checks against what I sent, and no answer without one. Then I add this question to the golden set, with other questions that have no answer, so that I see when the refusal stops working. And I tell the authors of the help pages that customers ask about gift cards.
 
 ### 19. Scenario: a customer sees the answer from another customer's contract. What do you do now, and later?
 It is a security incident. I switch the feature off or limit it to public documents, find out from the logs who saw what, and inform the people responsible for data protection, because there may be a legal deadline. Then I look for the hole: a search without the tenant filter, often the second one that was added later, a filter after the search, or a cache without the tenant in its key. The filter belongs in every query, is built from the session, and fails closed. I add tests that ask for one tenant's data as another tenant, as critical cases that block a release.

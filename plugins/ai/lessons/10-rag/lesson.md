@@ -4,7 +4,7 @@ title: "RAG: answers from your documents"
 order: 10
 minutes: 31
 interviewWeight: 3
-topics: [rag, retrieval-augmented generation, citations, hallucination, access control, multi-tenant]
+topics: [rag, retrieval-augmented generation, hallucination, llm citations]
 ---
 
 ## step cite

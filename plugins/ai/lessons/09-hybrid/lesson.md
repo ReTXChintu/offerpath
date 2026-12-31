@@ -4,7 +4,7 @@ title: Hybrid search and re-ranking
 order: 9
 minutes: 21
 interviewWeight: 3
-topics: [hybrid search, bm25, full-text search, reciprocal rank fusion, reranking, rag]
+topics: [hybrid search, bm25, reciprocal rank fusion, reranking, semantic search, rag]
 ---
 
 ## step codes

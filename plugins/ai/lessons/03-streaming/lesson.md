@@ -1,10 +1,10 @@
 ---
 id: streaming
-title: Streaming an answer to the browser
+title: Stream an answer to the browser
 order: 3
 minutes: 19
 interviewWeight: 3
-topics: [llm, streaming, server-sent events, sse]
+topics: [llm, llm streaming, streaming llm responses]
 ---
 
 ## step read-stream

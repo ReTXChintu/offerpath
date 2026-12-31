@@ -1,10 +1,10 @@
 ---
 id: production
-title: Caching, fallbacks and monitoring
+title: "In production: a cache, a fallback, a monitor"
 order: 14
 minutes: 28
 interviewWeight: 3
-topics: [llm, semantic cache, model routing, fallback, observability, llm cost, latency]
+topics: [llm, semantic cache, llm monitoring, llm observability, llmops, model routing]
 ---
 
 ## step cache

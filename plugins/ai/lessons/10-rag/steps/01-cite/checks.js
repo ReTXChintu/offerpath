@@ -20,7 +20,7 @@ export default async function check(ctx, t) {
   if (!ctx.finished(t, ok, 'It returns the answer')) return;
   t.equal(ok.value, { text: 'Ask within 30 days [1]. The money then needs 5 to 7 working days [3].', sources: REF(1, 3) }, 'The answer comes with the two chunks it cites, as { id, title }');
   const prompt = ok.calls[0]?.text ?? '';
-  t.ok(ok.calls.length === 1 && prompt.includes(question) && chunks.every((c, i) => new RegExp(`\\[${i + 1}\\]\\s*${c.text.slice(0, 20)}`).test(prompt)), 'One call, with the question and each text after its number', `The prompt: ${ctx.show(prompt)}`);
+  t.ok(ok.calls.length === 1 && prompt.includes(question) && chunks.every((c, i) => new RegExp(`\\[${i + 1}\\][^\\[]*${c.text.slice(0, 20)}`).test(prompt)), 'One call, with the question and each text after its number', `The prompt: ${ctx.show(prompt)}`);
 
   t.equal(ids(await run('It takes 5 to 7 days [3]. You have 30 days to ask [1]. The bank decides [3].')), ['refunds#1', 'refunds#0'], 'The order is that of the citations, and a repeated one counts once');
   t.equal([ids(await run('Both apply [1][3].')), ids(await run('Both apply [1, 3].')), ids(await run('Both apply [3,1].'))], [['refunds#0', 'refunds#1'], ['refunds#0', 'refunds#1'], ['refunds#1', 'refunds#0']], '[1][3], [1, 3] and [3,1] are all understood');

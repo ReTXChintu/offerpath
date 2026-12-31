@@ -4,7 +4,7 @@ title: Structured output you can trust
 order: 4
 minutes: 17
 interviewWeight: 3
-topics: [llm, structured output, json schema, function calling, validation]
+topics: [llm, structured output, structured outputs, llm json]
 ---
 
 ## step schema

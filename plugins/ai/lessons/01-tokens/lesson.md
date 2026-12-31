@@ -4,7 +4,7 @@ title: Tokens, context windows and cost
 order: 1
 minutes: 17
 interviewWeight: 3
-topics: [llm, tokens, context window, temperature, llm cost]
+topics: [llm, llm tokens, context window, temperature, llm cost]
 ---
 
 ## step this-lab

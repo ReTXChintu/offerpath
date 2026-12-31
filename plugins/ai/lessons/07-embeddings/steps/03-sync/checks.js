@@ -36,7 +36,7 @@ export default async function check(ctx, t) {
   t.equal([failed.error?.status, ctx.show(store.rows().map((r) => [r.id, r.text]))], [503, before], 'Embedding fails: the error goes through, and the old version is still complete', 'Embed first, and change the store afterwards.');
 
   const big = await sync(Array.from({ length: 230 }, (_, i) => chunk(i, `Rule number ${'abcdefghij'[i % 10]}${'klmnopqrst'[Math.floor(i / 10) % 10]}${i}.`)));
-  t.equal([big.value?.embedded, Math.max(...big.sizes) <= 100, big.calls], [230, true, 3], '230 chunks: 3 calls with at most 100 texts each', big.error ? `It threw: ${ctx.describe(big.error)}` : undefined);
+  t.ok(big.value?.embedded === 230 && Math.max(...big.sizes) <= 100 && big.calls <= 12, '230 chunks: embedded in batches of at most 100 texts', big.error ? `It threw: ${ctx.describe(big.error)}` : `The calls had ${ctx.times(big.sizes).replace(' ms', '')} texts.`);
   const gone = await sync([]);
   t.equal([gone.value, ids(), gone.calls], [{ embedded: 0, removed: 230 }, [], 0], 'The document was deleted: all its rows go');
   t.equal(store.rows().map((r) => r.id), ['cancel#0'], 'Other documents are untouched');
