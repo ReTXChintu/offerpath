@@ -14,7 +14,7 @@
 // (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
 // dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
 // A plugin that needs a tool this computer lacks (manifest `requires`: the .NET 8
-// SDK, a reachable AWS emulator) is skipped with a clear note, not failed, so CI
+// SDK, a Dart SDK, a reachable AWS emulator) is skipped with a clear note, not failed, so CI
 // runs where the tool is missing; `--strict` makes a skip a failure.
 // For them also:
 //   - the solution's demo output has no errors;
@@ -94,6 +94,14 @@ async function missingRequirement(id, manifest) {
       });
       if (r.status !== 0 || !/^8\./m.test(r.stdout ?? ''))
         return 'needs the .NET 8 SDK (dotnet --list-sdks shows no 8.x SDK here)';
+    } else if (need === 'dart-sdk-3') {
+      // The plugin's own finder: PATH, Flutter's bin, the usual install folders.
+      const { findDart } = await import('./dart/harness/sdk.mjs');
+      const dart = findDart();
+      if (!dart.ok)
+        return dart.error === 'old-dart'
+          ? `needs Dart 3.0 or newer (this computer has Dart ${dart.version})`
+          : 'needs the Dart SDK, 3.0 or newer (no dart on PATH here, on its own or inside Flutter)';
     } else if (need === 'aws-emulator') {
       const endpoint = settingOf(id, manifest, 'endpoint');
       try {

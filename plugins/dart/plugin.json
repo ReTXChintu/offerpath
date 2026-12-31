@@ -1,0 +1,36 @@
+{
+  "id": "dart",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Dart for interviews",
+  "summary": "Dart 3 for a TypeScript developer who ships Flutter: sound null safety, final and const, collections, classes and equality, mixins and extensions, records and patterns, generics, futures and the event loop, streams, isolates, and the Dart behind Flutter state, with a debounced search project.",
+  "topics": [
+    "dart",
+    "dart 3",
+    "flutter",
+    "null safety",
+    "streams",
+    "isolates",
+    "async/await",
+    "pattern matching",
+    "mobile"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + your own Dart SDK (3.0 or newer; Flutter's works)",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 30000,
+    "memoryMb": 128
+  },
+  "offline": false,
+  "requires": ["dart-sdk-3"],
+  "phone": "read-and-predict",
+  "project": "a debounced search with streams",
+  "dependsOn": [],
+  "recommends": ["typescript", "javascript"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

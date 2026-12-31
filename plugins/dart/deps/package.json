@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-dart-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Dart plugin's dependency pack (scripts/playgrounds/build-packs.mjs). Empty on purpose: checks run on the learner's own Dart SDK with the plugin's own check library (harness/dart/lab.dart), so there are no npm or pub packages to ship.",
+  "type": "module",
+  "dependencies": {}
+}
