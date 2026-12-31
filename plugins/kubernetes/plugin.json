@@ -1,0 +1,32 @@
+{
+  "id": "kubernetes",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Kubernetes for interviews",
+  "summary": "Deployments and rolling updates, Services, DNS and Ingress, ConfigMaps and Secrets, probes, requests and limits, scheduling, autoscaling, storage, Jobs, RBAC, graceful shutdown, reading kubectl output, Kustomize and Helm. Your YAML runs on a small simulated cluster: nothing to install.",
+  "topics": [
+    "kubernetes",
+    "k8s",
+    "kubectl",
+    "helm",
+    "kustomize",
+    "container orchestration"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 (a simulated cluster; no Kubernetes needed)",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a Node API from a naive manifest to a production-ready set",
+  "dependsOn": [],
+  "recommends": ["docker", "node", "microservices"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

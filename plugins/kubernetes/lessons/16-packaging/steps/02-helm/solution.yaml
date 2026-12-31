@@ -1,0 +1,78 @@
+# ==== file: Chart.yaml ====
+apiVersion: v2
+name: api
+description: The API of the shop
+version: 0.3.0
+appVersion: "1.4.0"
+# ==== file: values.yaml ====
+replicaCount: 1
+image:
+  repository: ghcr.io/acme/api
+  tag: ""
+env:
+  LOG_LEVEL: debug
+  PAGE_SIZE: 50
+resources:
+  requests:
+    memory: 128Mi
+ingress:
+  enabled: false
+  host: ""
+# ==== file: templates/deployment.yaml ====
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  replicas: {{ .Values.replicaCount }}
+  selector:
+    matchLabels:
+      app: {{ .Release.Name }}-api
+  template:
+    metadata:
+      labels:
+        app: {{ .Release.Name }}-api
+    spec:
+      containers:
+        - name: api
+          image: "{{ .Values.image.repository }}:{{ .Values.image.tag | default .Chart.AppVersion }}"
+          ports:
+            - containerPort: 3000
+          env:
+            {{- range $name, $value := .Values.env }}
+            - name: {{ $name }}
+              value: {{ $value | quote }}
+            {{- end }}
+          resources:
+            {{- toYaml .Values.resources | nindent 12 }}
+# ==== file: templates/service.yaml ====
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  selector:
+    app: {{ .Release.Name }}-api
+  ports:
+    - port: 80
+      targetPort: 3000
+# ==== file: templates/ingress.yaml ====
+{{- if .Values.ingress.enabled }}
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: {{ .Release.Name }}-api
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: {{ .Values.ingress.host | quote }}
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: {{ .Release.Name }}-api
+                port:
+                  number: 80
+{{- end }}
