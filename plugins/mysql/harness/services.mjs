@@ -5,7 +5,7 @@
 // outlives it. Each run uses its own database and drops it at the end.
 import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
-import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync } from 'node:fs';
+import { cpSync, existsSync, mkdirSync, readFileSync, readdirSync, readlinkSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 
 import { startServer } from './server.mjs';
@@ -13,6 +13,7 @@ import { MYSQLD } from './version.mjs';
 
 let server = null;
 let data = null;
+let note = null;
 
 /** The program a process id runs now, or '' when it is gone. */
 function programOf(pid) {
@@ -38,26 +39,35 @@ const alive = (pid) => {
   }
 };
 
+/** Where a helper notes its server's process id: outside runs/, which the next helper clears first. */
+const noteOf = (root, helperPid) => path.join(root, 'pack-data', `server-of-${helperPid}.pid`);
+
 /**
  * A helper that was killed can leave its server running (on Windows the desktop's
- * Job Object prevents that). Its folder is named after the helper's process id:
- * when that helper is gone, end the server, if it really is this plugin's own.
+ * Job Object prevents that). When the helper that wrote a note is gone, end its
+ * server, if that process really is this plugin's own mysqld.
  */
 export function endLeftovers(root) {
-  const runs = path.join(root, 'runs');
-  if (!existsSync(runs)) return;
   const mine = path.resolve(root, 'pack-data', 'mysql', MYSQLD).toLowerCase();
-  for (const name of readdirSync(runs).filter((n) => n.startsWith('mysql-'))) {
-    const dir = path.join(runs, name);
-    if (alive(Number(name.split('-')[1]))) continue;
+  for (const name of readdirSync(path.join(root, 'pack-data'))) {
+    const helperPid = Number(/^server-of-(\d+)\.pid$/.exec(name)?.[1]);
+    if (!helperPid || (alive(helperPid) && helperPid !== process.pid)) continue;
+    const note = noteOf(root, helperPid);
     try {
-      const pid = Number(readFileSync(path.join(dir, 'server.pid'), 'utf8'));
-      if (pid && path.resolve(programOf(pid)).toLowerCase() === mine) process.kill(pid, 'SIGKILL');
+      const pid = Number(readFileSync(note, 'utf8'));
+      if (pid && alive(pid) && path.resolve(programOf(pid)).toLowerCase() === mine) process.kill(pid, 'SIGKILL');
     } catch {
-      /* no pid file: it never started, or it ended cleanly */
+      /* it ended in the meantime */
     }
+    rmSync(note, { force: true });
+  }
+  // Data folders of helpers that are gone.
+  const runs = path.join(root, 'runs');
+  for (const name of existsSync(runs) ? readdirSync(runs) : []) {
+    const helperPid = Number(/^mysql-(\d+)-/.exec(name)?.[1]);
+    if (!helperPid || alive(helperPid)) continue;
     try {
-      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+      rmSync(path.join(runs, name), { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
     } catch {
       /* a file is still held: the next start tries again */
     }
@@ -83,6 +93,8 @@ export async function start({ root }) {
       '',
     ].join(';\n'),
   });
+  note = noteOf(root, process.pid);
+  writeFileSync(note, String(server.pid));
   return {
     host: '127.0.0.1',
     port: server.port,
@@ -95,10 +107,12 @@ export async function start({ root }) {
 export async function stop() {
   try {
     await server?.stop();
+    if (note) rmSync(note, { force: true });
     if (data) rmSync(data, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   } catch {
     /* already gone, or a file is still held: the next start clears runs/ */
   }
   server = null;
   data = null;
+  note = null;
 }

@@ -2,7 +2,7 @@
 // installed pack (node scripts/playgrounds/build-packs.mjs mysql --install):
 //   node --test plugins/mysql/deps/harness.test.mjs
 import assert from 'node:assert/strict';
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import net from 'node:net';
 import os from 'node:os';
@@ -253,14 +253,10 @@ test('the server: this computer only, a free port, a password, and gone after st
 });
 
 test('a stopped helper leaves no server; a killed one’s server is ended at the next start', { skip }, async () => {
-  const pidOf = "t.info('pid', (await ctx.q(\"SELECT @@pid_file AS f\"))[0].f);";
-  const { readFileSync } = await import('node:fs');
   const serverPid = async () => {
-    const r = await run(check(pidOf));
+    const r = await run(check("t.pass('up');"));
     assert.equal(r.passed, true, JSON.stringify(r.checks));
-    const dir = readdirSync(runs).filter((n) => n.startsWith(`mysql-${helper.child.pid}-`));
-    assert.equal(dir.length, 1);
-    return Number(readFileSync(path.join(runs, dir[0], 'server.pid'), 'utf8'));
+    return Number(readFileSync(path.join(root, 'pack-data', `server-of-${helper.child.pid}.pid`), 'utf8'));
   };
   const first = await serverPid();
   await helper.stop();
@@ -276,4 +272,5 @@ test('a stopped helper leaves no server; a killed one’s server is ended at the
   assert.equal(await gone(second), true, 'the killed helper’s server');
   await helper.stop();
   assert.equal(await gone(third), true);
+  assert.deepEqual(readdirSync(path.join(root, 'pack-data')).filter((n) => n.endsWith('.pid')), []);
 });
