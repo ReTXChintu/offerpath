@@ -2,7 +2,7 @@ export default async function check(ctx, t) {
   const from = 'ghcr.io/acme/shop-api:2.0.0';
   const to = 'ghcr.io/acme/shop-api:2.1.0';
   const app = ctx.app({ startMs: 8000, memory: '180Mi', user: 'node', idleCpu: '10m', cpuPerRequestMs: 10, needsEnv: ['LOG_LEVEL', 'PAGE_SIZE', 'DATABASE_URL'], routes: { '/health/live': 200, '/health/ready': 200, '/report': { status: 200, ms: 8000 }, '*': { status: 200, ms: 60 } } });
-  const c = ctx.cluster({ images: { [from]: app, [to]: app }, endpointsLagMs: 1500 });
+  const c = ctx.cluster({ images: { [from]: app, [to]: app }, endpointsLagMs: 4000 });
   ctx.given(c, 'apiVersion: v1\nkind: Secret\nmetadata: { name: shop-api-tls }\ntype: kubernetes.io/tls\nstringData: { tls.crt: certificate, tls.key: key }');
   if (!ctx.apply(c)) return;
   const d = ctx.need('Deployment', 'shop-api');
@@ -14,8 +14,7 @@ export default async function check(ctx, t) {
   const replicas = () => c.get('Deployment', 'shop-api').spec.replicas;
   const load = c.network.load({ service: 'shop-api', rps: 10 });
   c.run(5 * 60_000);
-  const s = pods()[0]?.status.containers[0];
-  if (!t.equal(ready(), 3, 'In the morning 3 pods are ready', s?.state.message ?? `${ready()} pods are ready.`)) return;
+  if (!t.equal(ready(), 3, 'In the morning 3 pods are ready', ready() === pods().length ? `${ready()} pods are ready.` : ctx.why(c, pods().find((p) => !c.isReady(p))))) return;
 
   // The release, with visitors.
   const url = 'https://api.shop.example.com';

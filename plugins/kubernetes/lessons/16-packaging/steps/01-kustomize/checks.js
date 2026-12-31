@@ -30,5 +30,5 @@ export default async function check(ctx, t) {
   t.equal({ ...cm.data }, { LOG_LEVEL: 'warn', PAGE_SIZE: '50' }, 'LOG_LEVEL is warn, and PAGE_SIZE is still there');
   t.equal([api?.resources?.requests?.memory, api?.resources?.limits?.memory], ['128Mi', '512Mi'], 'The memory limit is 512Mi, the request 128Mi');
   const pods = c.pods({ app: 'api' }, 'prod');
-  t.ok(pods.length === 3 && pods.every((p) => c.isReady(p) && p.status.containers[0].env.LOG_LEVEL === 'warn'), 'The 3 pods run with the new setting', pods[0]?.status.containers[0]?.state.message ?? 'Not all pods are ready.');
+  t.ok(pods.length === 3 && pods.every((p) => c.isReady(p) && p.status.containers[0].env.LOG_LEVEL === 'warn'), 'The 3 pods run with the new setting', ctx.why(c, pods.find((p) => !c.isReady(p)) ?? pods[0]));
 }

@@ -9,7 +9,7 @@ export default async function check(ctx, t) {
   const pods = () => c.pods({ app: 'payments' });
   const restarts = () => pods().reduce((n, p) => n + p.status.containers[0].restarts, 0);
   c.run(60_000);
-  if (!t.equal(pods().filter(c.isReady).length, 3, 'All 3 pods are ready', `Not all pods got ready. ${c.kubectl.eventsOf(pods()[0]).filter((e) => e.type === 'Warning').at(-1)?.message ?? ''}`)) return;
+  if (!t.equal(pods().filter(c.isReady).length, 3, 'All 3 pods are ready', `Not all pods got ready. ${ctx.why(c, pods().find((p) => !c.isReady(p)) ?? pods()[0])}`)) return;
 
   c.kubelet.setDown('postgres');
   c.run(5 * 60_000);

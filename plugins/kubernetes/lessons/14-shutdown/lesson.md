@@ -85,12 +85,12 @@ The grace period covers **everything**: the hook, and the longest request after 
 Removing the pod from the endpoints and sending SIGTERM happen in parallel, so for a short time a closing pod still gets new requests. I add a preStop sleep of a few seconds, so the endpoint change reaches all nodes and the load balancer before the app stops accepting. The termination grace period has to cover the sleep plus the longest request. Together with a readiness probe and maxUnavailable 0 that gives a rollout without errors.
 
 ### task
-The API handles `SIGTERM` correctly, and every release still loses requests. Most requests take 100 ms, but `GET /export` takes **12 seconds**.
+The API handles `SIGTERM` correctly, and every release still loses requests. Most requests take 100 ms, but `GET /export` takes **12 seconds**. In this cluster, it can take up to **4 seconds** until nobody sends new requests to a stopping pod.
 
 Change the Deployment so that a release under traffic loses **no** request, and no container is killed the hard way. A pod must still be gone within a minute.
 
 ### hints
-1. The refused requests arrive in the first second after the signal. How can the pod go on serving a little longer?
+1. The refused requests arrive in the first seconds after the signal. How can the pod go on serving a little longer?
 2. The exports are cut off. Which number says how long a pod may take to stop, and what must fit into it?
 
 ## step pid-one

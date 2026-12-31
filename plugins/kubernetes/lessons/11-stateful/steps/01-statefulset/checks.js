@@ -7,7 +7,7 @@ export default async function check(ctx, t) {
   c.run(30_000);
   ctx.show('kubectl get pods,pvc', [...c.kubectl.get('Pod'), '', ...c.kubectl.get('PersistentVolumeClaim')]);
   const pod = c.get('Pod', 'db-0');
-  if (!t.ok(pod && c.isReady(pod), 'The pod db-0 runs', pod?.status.unschedulable ?? pod?.status.containers[0]?.state.message ?? 'There is no ready pod db-0.')) return;
+  if (!t.ok(pod && c.isReady(pod), 'The pod db-0 runs', ctx.why(c, pod))) return;
   t.equal(s.object.spec.replicas, 1, 'It has one replica');
 
   const row = '/var/lib/postgresql/data/pgdata/orders';

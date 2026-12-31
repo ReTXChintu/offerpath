@@ -16,7 +16,7 @@ export default async function check(ctx, t) {
   ctx.given(c, SERVICE);
   c.run(60_000);
   const pods = () => c.pods({ app: 'orders' });
-  if (!t.equal(pods().filter(c.isReady).length, 3, '3 pods are ready after a minute', `Not all pods got ready. ${c.kubectl.eventsOf(pods()[0]).filter((e) => e.type === 'Warning').at(-1)?.message ?? ''}`)) return;
+  if (!t.equal(pods().filter(c.isReady).length, 3, '3 pods are ready after a minute', `Not all pods got ready. ${ctx.why(c, pods().find((p) => !c.isReady(p)) ?? pods()[0])}`)) return;
   if (!t.ok(d.object.spec.template.spec.containers[0].readinessProbe, 'The container has a readiness probe', 'Add a readinessProbe to the container.')) return;
 
   const traffic = c.network.traffic({ url: 'http://orders/', from: 'default', rps: 20 });

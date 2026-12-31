@@ -11,7 +11,7 @@ export default async function check(ctx, t) {
   ctx.show('kubectl get pods,services,ingress', [...c.kubectl.get('Pod'), '', ...c.kubectl.get('Service'), '', ...c.kubectl.get('Ingress')]);
   const pods = c.pods({ app: 'shop-api' });
   const s = pods[0]?.status.containers[0];
-  if (!t.ok(pods.length === 3 && pods.every(c.isReady), 'The 3 pods run', s?.state.message ?? c.kubectl.logs(pods[0], { previous: true })[0] ?? 'Not all pods are ready.')) return;
+  if (!t.ok(pods.length === 3 && pods.every(c.isReady), 'The 3 pods run', ctx.why(c, pods.find((p) => !c.isReady(p)) ?? pods[0]))) return;
   t.equal(Object.fromEntries(Object.keys(want).map((k) => [k, s.env[k]])), want, 'The app gets its three settings');
   t.ok(cm.object.data?.LOG_LEVEL === 'info' && cm.object.data?.PAGE_SIZE === '50' && !JSON.stringify(cm.raw).includes('postgres://'), 'The ConfigMap holds the two harmless ones', 'LOG_LEVEL and PAGE_SIZE belong in the ConfigMap, and the connection string doesn’t.');
   t.ok(secret.object.data?.DATABASE_URL !== undefined, 'The Secret holds the connection string', 'The Secret needs the key DATABASE_URL.');

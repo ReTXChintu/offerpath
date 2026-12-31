@@ -2,7 +2,7 @@ export default async function check(ctx, t) {
   const from = 'ghcr.io/acme/api:1.4.0';
   const to = 'ghcr.io/acme/api:1.5.0';
   const app = ctx.app({ startMs: 4000, routes: { '/': { status: 200, ms: 100 }, '/export': { status: 200, ms: 12_000 }, '/health/ready': 200 } });
-  const c = ctx.cluster({ images: { [from]: app, [to]: app }, endpointsLagMs: 1500 });
+  const c = ctx.cluster({ images: { [from]: app, [to]: app }, endpointsLagMs: 4000 });
   if (!ctx.apply(c)) return;
   if (!ctx.need('Deployment', 'api')) return;
   ctx.given(c, 'apiVersion: v1\nkind: Service\nmetadata: { name: api }\nspec: { selector: { app: api }, ports: [{ port: 80, targetPort: 3000 }] }');

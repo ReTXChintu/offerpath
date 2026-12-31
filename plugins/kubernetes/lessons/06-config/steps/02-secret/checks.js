@@ -25,5 +25,5 @@ export default async function check(ctx, t) {
   const s = pod.status.containers[0];
   const log = c.kubectl.logs(pod, { previous: s.state.kind !== 'running' });
   ctx.show('kubectl logs deploy/orders', log.length ? log : ['(nothing)']);
-  t.ok(c.isReady(pod) && !s.restarts, 'The app logs in to the database', s.state.message ?? log[0] ?? 'The app didn’t start.');
+  t.ok(c.isReady(pod) && !s.restarts, 'The app logs in to the database', ctx.why(c, pod));
 }

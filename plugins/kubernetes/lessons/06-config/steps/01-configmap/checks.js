@@ -11,7 +11,7 @@ export default async function check(ctx, t) {
   ctx.show('kubectl get pods', c.kubectl.get('Pod'));
   const [pod] = c.pods({ app: 'catalogue' });
   const s = pod?.status.containers[0];
-  if (!t.ok(pod && c.isReady(pod), 'The pods run', `${s?.state.reason ?? 'No pod'}: ${s?.state.message ?? c.kubectl.logs(pod, { previous: true })[0] ?? ''}`)) return;
+  if (!t.ok(pod && c.isReady(pod), 'The pods run', ctx.why(c, pod))) return;
   t.equal(Object.fromEntries(Object.keys(want).map((k) => [k, s.env[k]])), want, 'The app sees all three settings');
   const spec = d.object.spec.template.spec.containers[0];
   t.ok((spec.envFrom ?? []).some((e) => e.configMapRef?.name === 'catalogue-config'), 'They are loaded with one envFrom', 'Load the whole ConfigMap with envFrom instead of one key at a time.');

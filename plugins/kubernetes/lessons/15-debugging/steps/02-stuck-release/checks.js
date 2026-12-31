@@ -14,7 +14,7 @@ export default async function check(ctx, t) {
   const at = (path) => ctx.at(d.line(['spec', 'template', 'spec', 'containers', 0, ...path]));
   if (!t.ok(!bad?.status.unschedulable, 'The pods get a node', bad?.status.unschedulable)) return;
   if (!t.ok(!/^(ErrImagePull|ImagePullBackOff)$/.test(first?.state.reason ?? ''), 'The image can be pulled', `${first?.state.message}${at(['image'])}`)) return;
-  if (!t.ok(!bad && pods.length === 2, 'Both pods are ready', c.kubectl.eventsOf(bad ?? pods[0]).filter((e) => e.type === 'Warning').at(-1)?.message ?? 'There are not 2 pods.')) return;
+  if (!t.ok(!bad && pods.length === 2, 'Both pods are ready', bad ? ctx.why(c, bad) : `There are ${pods.length} pods.`)) return;
   const r = c.network.get('http://invoices/', 'default');
   ctx.show('curl http://invoices/', r.error ? `curl: ${r.error} (${r.detail})` : `HTTP ${r.status}`);
   t.ok(r.status === 200, 'http://invoices answers', `${r.error}: ${r.detail}${ctx.at(s.line(['spec', 'ports', 0]))}.`);

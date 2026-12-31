@@ -23,6 +23,7 @@ What you know about the app, also from its Dockerfile and its metrics:
 | Runs as | `USER node`, which is user id **1000** |
 | `SIGTERM` | handled well: it finishes open requests, then exits |
 | Slowest request | 8 seconds |
+| After a pod starts to stop | the network needs up to 4 seconds to stop sending it requests |
 
 Each step starts with the solution of the one before.
 

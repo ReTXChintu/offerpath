@@ -14,8 +14,7 @@ export default async function check(ctx, t) {
   c.run(5 * 60_000);
   ctx.show('kubectl get pods', c.kubectl.get('Pod'));
   const pods = () => c.pods({ app: 'shop-api' });
-  const s = pods()[0].status.containers[0];
-  if (!t.ok(pods().every((p) => c.isReady(p) && !p.status.containers[0].restarts), 'The pods run and stay up', s?.state.message ?? (s?.last ? `The container ended: ${s.last.reason}, exit code ${s.last.exitCode}. ${c.kubectl.logs(pods()[0], { previous: true })[0] ?? ''}` : c.kubectl.eventsOf(pods()[0]).filter((e) => e.type === 'Warning').at(-1)?.message ?? 'Not all pods are ready.'))) {
+  if (!t.ok(pods().every((p) => c.isReady(p) && !p.status.containers[0].restarts), 'The pods run and stay up', ctx.why(c, pods().find((p) => !c.isReady(p)) ?? pods()[0]))) {
     ctx.show('kubectl describe pod', c.kubectl.events(pods()[0]));
     return;
   }

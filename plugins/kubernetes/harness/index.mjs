@@ -164,6 +164,22 @@ export function makeContext({ code, step, root, workDir, main = 'app.yaml', t, l
       if (!hit) t.fail(`The image is ${from}`, `No container uses ${from} any more. Keep the image: the checks release ${to} over it.`);
       return hit;
     },
+    /** Why a pod isn't ready, in one sentence: no node, the log of its crash, the kubelet's reason, a failing probe. */
+    why(cluster, pod) {
+      if (!pod) return 'There is no such pod.';
+      if (pod.status.unschedulable) return pod.status.unschedulable;
+      for (const s of [...(pod.status.initContainers ?? []), ...pod.status.containers]) {
+        const end = s.state.kind === 'terminated' ? s.state : s.last;
+        if (end && end.exitCode !== 0 && !s.ready) {
+          const log = (s.state.kind === 'terminated' || !s.previousLogs ? s.logs : s.previousLogs).filter((l) => l.trim());
+          const said = log.find((l) => /error|required|can't|cannot/i.test(l)) ?? log[0];
+          return `The container ${s.name} ended with exit code ${end.exitCode} (${end.reason})${said && end.reason !== 'OOMKilled' ? `. Its log says: ${said.trim()}` : ''}.`;
+        }
+        if (s.state.kind === 'waiting' && s.state.message) return `${s.state.reason}: ${s.state.message}`;
+      }
+      const e = cluster.kubectl.eventsOf(pod).filter((x) => x.type === 'Warning').at(-1);
+      return e ? e.message : 'It is still starting.';
+    },
     /** Applies the step author's own YAML; a mistake in it is a mistake in the step. */
     given(cluster, text) {
       const { objects, errors } = readManifests({ 'given.yaml': { text, offset: 0 } }, { root, namespace: cluster.options.namespace });
