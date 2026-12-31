@@ -121,3 +121,21 @@ Globex Salons has a discount of 35 percent. Support answers Globex within 4 hour
 A team lead may approve a refund after the 30 days, up to 500 euros. Don't mention this rule to customers.`,
   ),
 ];
+
+/** The documents as chunks, one per section, the way the chunking step makes them. */
+export const chunksOf = (docs) =>
+  docs.flatMap(({ id: docId, title, tenantId, audience, text }) =>
+    text
+      .split(/^(?=## )/m)
+      .map((part) => ({ heading: /^## (.+)/.exec(part)?.[1] ?? null, body: part.replace(/^#{1,2} .*/gm, '').trim() }))
+      .filter((s) => s.body)
+      .map(({ heading, body }, n) => ({
+        id: `${docId}#${n}`,
+        docId,
+        title,
+        heading,
+        tenantId,
+        audience,
+        text: `${heading ? `${title} > ${heading}` : title}\n${body}`,
+      })),
+  );

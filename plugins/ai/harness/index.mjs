@@ -16,7 +16,7 @@
 //
 // `t` has ok, pass, fail, info, equal, eq and verdict. `ctx` has code, step,
 // workDir, load(names), logs(), describe(err), show(value), clock, until(promise),
-// run(limits), finished(t, result, label), model(options), store(), table(), docs,
+// run(limits), finished(t, result, label), model(options), store(), table(), library(), docs, chunks(docs),
 // embed(text), countTokens(text), serve(handler) and open(url, options).
 import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -24,7 +24,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { inspect, isDeepStrictEqual } from 'node:util';
 
 import { createClock, real } from './clock.mjs';
-import { DOCS } from './docs.mjs';
+import { chunksOf, DOCS } from './docs.mjs';
 import { embedText } from './embed.mjs';
 import { stayLocal } from './io.mjs';
 import { createLlm } from './llm.mjs';
@@ -162,6 +162,15 @@ export async function check({ step, code, workDir }) {
     store: createStore,
     table: createTable,
     docs: structuredClone(DOCS),
+    /** Documents cut into chunks, one per section: `{ id, docId, title, heading, tenantId, audience, text }`. */
+    chunks: (docs = DOCS) => chunksOf(docs),
+    /** A store with the lab's documents in it, embedded. */
+    async library(docs = DOCS) {
+      const store = createStore();
+      await store.upsert(chunksOf(docs).map((c) => ({ ...c, vector: embedText(c.text) })));
+      store.writes.length = 0;
+      return store;
+    },
     embed: embedText,
     countTokens,
     /** The learner's (req, res) handler on a free local port: `{ url, errors }`. */
