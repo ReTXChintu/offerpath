@@ -85,7 +85,7 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, AI) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication, AI) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       # The Redis pack compiles Valkey from its official source with the runner's own cc and make.
@@ -95,7 +95,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libaio1t64 libnuma1
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular ai --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth ai --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -142,6 +142,9 @@ jobs:
       - name: Learn's Angular compiler and harness (template errors on their line, warnings, planted mistakes, no compiler left behind; the predict steps' facts)
         if: matrix.node == 22
         run: node --test plugins/angular/deps/harness.test.mjs
+      - name: Learn's Authentication harness (the model browser, the OpenID provider) and wrong and alternative answers
+        if: matrix.node == 22
+        run: node --test plugins/auth/deps/harness.test.mjs plugins/auth/deps/answers.test.mjs
       - name: Learn's AI harness (the scripted model over local HTTP, the virtual clock, nothing leaves the computer)
         if: matrix.node == 22
         run: node --test plugins/ai/deps/harness.test.mjs

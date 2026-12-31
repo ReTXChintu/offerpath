@@ -53,6 +53,7 @@ export const BUILT_IN = [
   'kubernetes',
   'azure',
   'angular',
+  'auth',
   'ai',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
