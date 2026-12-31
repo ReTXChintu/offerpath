@@ -4,7 +4,7 @@
   "format": 1,
   "title": "MySQL",
   "summary": "What is different in MySQL when you know PostgreSQL: types and strict mode, InnoDB's clustered key, indexes and EXPLAIN, slow queries, isolation, gap locks and deadlocks, JSON, full-text and schema changes, on a real MySQL 8.4.",
-  "topics": ["mysql", "mysql 8", "innodb", "mariadb"],
+  "topics": ["mysql", "mysql 8", "innodb"],
   "runtime": {
     "kind": "node",
     "engine": "node22+mysql@8.4",

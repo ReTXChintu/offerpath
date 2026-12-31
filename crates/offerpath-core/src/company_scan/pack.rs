@@ -70,7 +70,6 @@ pub const PLUGINS: &[PluginRef] = &[
             "sql",
             "postgresql",
             "postgres",
-            "mysql",
             "rdbms",
             "sql server",
             "t-sql",
@@ -206,6 +205,12 @@ pub const PLUGINS: &[PluginRef] = &[
         title: "Dart",
         available: true,
         topics: &["dart", "flutter"],
+    },
+    PluginRef {
+        id: "mysql",
+        title: "MySQL",
+        available: true,
+        topics: &["mysql", "innodb"],
     },
     PluginRef {
         id: "dsa",
