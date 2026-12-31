@@ -12,8 +12,7 @@
     "memory management",
     "malloc",
     "embedded c",
-    "systems programming",
-    "data structures"
+    "systems programming"
   ],
   "runtime": {
     "kind": "node",

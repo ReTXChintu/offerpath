@@ -14,8 +14,7 @@
     "raii",
     "smart pointers",
     "move semantics",
-    "templates",
-    "object oriented programming"
+    "templates"
   ],
   "runtime": {
     "kind": "node",

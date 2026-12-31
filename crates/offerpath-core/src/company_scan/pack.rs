@@ -178,6 +178,30 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "html",
+        title: "HTML",
+        available: true,
+        topics: &["html", "html5", "semantic html", "accessibility", "wcag"],
+    },
+    PluginRef {
+        id: "css",
+        title: "CSS",
+        available: true,
+        topics: &["css", "css3", "flexbox", "css grid", "responsive design"],
+    },
+    PluginRef {
+        id: "c",
+        title: "C",
+        available: true,
+        topics: &["c", "c language", "c programming", "embedded c"],
+    },
+    PluginRef {
+        id: "cpp",
+        title: "C++",
+        available: true,
+        topics: &["c++", "cpp", "c/c++", "stl"],
+    },
+    PluginRef {
         id: "dart",
         title: "Dart",
         available: true,
@@ -231,6 +255,13 @@ pub const PLUGINS: &[PluginRef] = &[
         title: "Terraform and Jenkins",
         available: false,
         topics: &["terraform", "jenkins", "ansible"],
+    },
+    // Not the CSS plugin: "Tailwind CSS" is a longer match than "css".
+    PluginRef {
+        id: "tailwind",
+        title: "Tailwind CSS and Bootstrap",
+        available: false,
+        topics: &["tailwind", "tailwind css", "tailwindcss", "bootstrap"],
     },
     PluginRef {
         id: "angular",
