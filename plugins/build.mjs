@@ -48,6 +48,7 @@ export const BUILT_IN = [
   'dart',
   'microservices',
   'nestjs',
+  'mysql',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
 export const DEFAULT_INSTALLED = ['missions', 'sql', 'graphql', 'javascript', 'typescript'];

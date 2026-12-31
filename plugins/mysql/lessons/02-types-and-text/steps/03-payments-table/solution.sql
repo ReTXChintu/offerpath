@@ -1,0 +1,8 @@
+CREATE TABLE payments (
+  id        BIGINT UNSIGNED NOT NULL AUTO_INCREMENT PRIMARY KEY,
+  amount    DECIMAL(10,2) NOT NULL,
+  method    VARCHAR(30) NOT NULL,
+  is_refund BOOLEAN NOT NULL DEFAULT FALSE,
+  paid_at   TIMESTAMP NOT NULL,
+  due_on    DATE NULL
+);

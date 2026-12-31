@@ -2,7 +2,7 @@ import { indentWithTab } from '@codemirror/commands';
 import { css } from '@codemirror/lang-css';
 import { html } from '@codemirror/lang-html';
 import { javascript } from '@codemirror/lang-javascript';
-import { PostgreSQL, sql } from '@codemirror/lang-sql';
+import { MySQL, PostgreSQL, sql } from '@codemirror/lang-sql';
 import { StreamLanguage, type StreamParser } from '@codemirror/language';
 import { Compartment, EditorState, Prec, type Extension } from '@codemirror/state';
 import { oneDark } from '@codemirror/theme-one-dark';
@@ -175,6 +175,8 @@ function languageFor(lang: string | undefined): Extension {
   switch (lang) {
     case 'sql':
       return sql({ dialect: PostgreSQL, upperCaseKeywords: true });
+    case 'mysql':
+      return sql({ dialect: MySQL, upperCaseKeywords: true });
     case 'graphql':
       return StreamLanguage.define(graphqlParser);
     case 'html':

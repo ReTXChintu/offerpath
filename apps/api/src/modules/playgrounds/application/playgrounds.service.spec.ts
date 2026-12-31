@@ -634,7 +634,7 @@ describe('PlaygroundsService', () => {
     for (const n of [0, 1, 2])
       days.push(await svc.today('u1', 'Asia/Kolkata', new Date(NOW.getTime() + n * 86_400_000)));
     const today = days[0]!;
-    expect(['aws', 'sql', 'python']).toContain(today.focus!.pluginId);
+    expect(['aws', 'mysql', 'python']).toContain(today.focus!.pluginId);
     expect(today.routine.items[0]).toMatchObject({
       kind: 'focus',
       target: { pluginId: today.focus!.pluginId },
