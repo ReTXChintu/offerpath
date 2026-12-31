@@ -85,6 +85,10 @@ const oneVue = {
   name: 'one-vue',
   setup(b) {
     b.onResolve({ filter: /^vue$/ }, () => ({ path: join(process.cwd(), from, PACKAGES.vue) }));
+    // Vue offers Node its CommonJS files: take the ES modules everywhere.
+    b.onResolve({ filter: /^@vue\/(runtime|compiler|reactivity|shared|server)[\w-]*$/ }, ({ path }) => ({
+      path: join(process.cwd(), from, path, manifest(path).module),
+    }));
     b.onResolve({ filter: /^@vue\/devtools-api$/ }, () => ({ path: 'devtools', namespace: 'lab' }));
     b.onLoad({ filter: /.*/, namespace: 'lab' }, () => ({
       contents: 'export const setupDevtoolsPlugin = () => undefined;',

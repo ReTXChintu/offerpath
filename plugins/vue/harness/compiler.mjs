@@ -61,6 +61,8 @@ const vueOptions = {
   checkUnknownProps: true,
   checkUnknownDirectives: true,
   strictVModel: true,
+  // An attribute that falls through to the root element is known there.
+  fallthroughAttributes: true,
   dataAttributes: ['data-*'],
   isDataAttribute: (name) => name.startsWith('data-'),
 };
@@ -69,7 +71,7 @@ sfc.registerTS(() => ts);
 
 const base = ts.createCompilerHost(options, true);
 const libraries = new Map();
-/** The program's files: the learner's .ts files, and `Name.vue.ts` for each .vue file. */
+/** The program's files: the learner's .ts files, and `Name.vue.ts` (or .js) for each .vue file. */
 let sources = new Map();
 let parsed = new Map();
 const isPack = (f) => slash(f).toLowerCase().startsWith(PACK.toLowerCase());
@@ -125,6 +127,8 @@ function virtual(file, text) {
   const generated = service.code.snapshot;
   const map = new language.SourceMap(service.code.mappings);
   return {
+    // `<script>` without lang="ts" is JavaScript: as in a project, its template isn't type-checked.
+    extension: service.extension,
     text: generated.getText(0, generated.getLength()),
     toSource: (d) => {
       const report = (data) => language.shouldReportDiagnostics(data, 'ts', String(d.code));
@@ -172,12 +176,16 @@ function toJs(code, name, vueMap, names, source) {
   return `${text}\n//# sourceMappingURL=data:application/json;base64,${Buffer.from(JSON.stringify(final)).toString('base64')}\n`;
 }
 
-/** The line a compiler-sfc error means: its code frame marks it with ^^^. */
+/** The line a compiler-sfc error means: its code frame marks it with ^^^ (the longest mark, if it spans lines). */
 function lineOfFrame(message) {
+  let best = null;
   const lines = String(message).split('\n');
-  const at = lines.findIndex((l) => /^\s*\|\s*\^/.test(l));
-  const line = Number(/^\s*(\d+)\s*\|/.exec(lines[at - 1] ?? '')?.[1]);
-  return Number.isFinite(line) && line > 0 ? line : null;
+  lines.forEach((l, i) => {
+    const mark = /^\s*\|\s*(\^+)/.exec(l)?.[1].length;
+    const line = Number(/^\s*(\d+)\s*\|/.exec(lines[i - 1] ?? '')?.[1]);
+    if (mark && line && mark > (best?.mark ?? 0)) best = { mark, line };
+  });
+  return best?.line ?? null;
 }
 
 const cleanVue = (message) =>
@@ -280,8 +288,8 @@ function compile(sets, wantErrors) {
       // compiler-sfc reads imported prop types from other .vue files by their real name.
       sources.set(path, f.text);
       if (made) {
-        sources.set(`${path}.ts`, made.text);
-        vueCode.set(`${path}.ts`, made);
+        sources.set(`${path}${made.extension}`, made.text);
+        vueCode.set(`${path}${made.extension}`, made);
       }
     }
   });
@@ -306,29 +314,29 @@ function compile(sets, wantErrors) {
   });
 
   if (wantErrors) {
-    const roots = [...sources.keys()].filter((f) => f.endsWith('.ts'));
+    const roots = [...sources.keys()].filter((f) => !f.endsWith('.vue'));
     const program = ts.createProgram({ rootNames: roots, options, host, oldProgram: previous });
     previous = program;
-    const add = (list, skipLines) => {
+    const add = (list, skip) => {
       for (const d of list) {
         const f = d.file && slash(d.file.fileName);
         if (!f || !sources.has(f)) continue;
         const made = vueCode.get(f);
-        const path = made ? f.slice(0, -3) : f;
+        const path = made ? f.slice(0, -made.extension.length) : f;
         const start = made ? made.toSource(d) : d.start;
         if (start === undefined) continue;
         const [, set, name] = /^s(\d+)\/(.*)$/.exec(path.slice(SRC.length + 1));
         const place = placeOf(texts.get(path), start);
-        if (skipLines?.(set, name, place.line)) continue;
+        if (skip?.(set, name)) continue;
         compiled[set].problems.push({ file: name, ...place, code: `TS${d.code}`, message: flat(d) });
       }
     };
     const files = roots.map((f) => program.getSourceFile(f));
     // Vue's words for a mistake it names itself, TypeScript's for the rest.
-    const named = compiled.map((c) => new Set(c.problems.map((p) => `${p.file}:${p.line}`)));
+    const named = compiled.map((c) => new Set(c.problems.map((p) => p.file)));
     add(
       files.flatMap((f) => program.getSyntacticDiagnostics(f)),
-      (set, name, line) => named[set].has(`${name}:${line}`),
+      (set, name) => named[set].has(name),
     );
     if (compiled.every((c) => !c.problems.length))
       add(files.flatMap((f) => program.getSemanticDiagnostics(f)));
