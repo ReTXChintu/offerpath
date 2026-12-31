@@ -211,10 +211,11 @@ export function raceReport(stderr, files) {
   const access = parts
     .map((p) => {
       const kind = /^(Read|Write|Previous read|Previous write|Atomic read|Atomic write|Previous atomic \w+) at /i.exec(p);
-      const where = kind && placeIn(p, files);
-      return where ? { kind: /write/i.test(kind[1]) ? 'writes' : 'reads', where } : null;
+      // A map read's report leaves out the function that reads (Go 1.27): then there is no line to name.
+      return kind && { kind: /write/i.test(kind[1]) ? 'writes' : 'reads', where: placeIn(p, files), what: /mapaccess|mapassign|mapiter|mapclear/.test(p) ? 'map' : 'memory' };
     })
-    .filter(Boolean);
+    .filter(Boolean)
+    .sort((x, y) => Boolean(y.where) - Boolean(x.where));
   // The two accesses say it all; where the goroutines were started is mostly the lab's own code.
   const text = parts
     .slice(0, 2)
@@ -222,14 +223,14 @@ export function raceReport(stderr, files) {
     .split('\n')
     .map((l) => l.replace(/ at 0x[\da-f]+ by/, ' by').replace(/ \+0x[\da-f]+$/, ''))
     .join('\n');
-  if (access.length < 2) return { text, message: null };
+  if (access.length < 2 || !access[0].where) return { text, message: null };
   const [a, b] = access;
-  const same = a.where.file === b.where.file && a.where.line === b.where.line;
+  const same = b.where && a.where.file === b.where.file && a.where.line === b.where.line;
   return {
     text,
     message: same
       ? `Data race: two goroutines run the same line at the same time without a lock, and one of them ${[a, b].some((x) => x.kind === 'writes') ? 'writes' : 'reads'} (${at(files, a.where.file, a.where.line)}).`
-      : `Data race: one goroutine ${a.kind} (${at(files, a.where.file, a.where.line)}) while another ${b.kind} the same memory (${at(files, b.where.file, b.where.line)}), with nothing between them that puts one before the other.`,
+      : `Data race: one goroutine ${a.kind} (${at(files, a.where.file, a.where.line)}) while another ${b.kind} the same ${b.what}${b.where ? ` (${at(files, b.where.file, b.where.line)})` : ''}, with nothing between them that puts one before the other.`,
   };
 }
 
