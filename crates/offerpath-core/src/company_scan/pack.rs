@@ -41,14 +41,7 @@ pub const PLUGINS: &[PluginRef] = &[
         id: "rest",
         title: "REST APIs with Express",
         available: true,
-        topics: &[
-            "rest",
-            "rest api",
-            "restful",
-            "express",
-            "api design",
-            "jwt",
-        ],
+        topics: &["rest", "rest api", "restful", "express", "api design"],
     },
     PluginRef {
         id: "react",
@@ -273,6 +266,33 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "angular",
+        title: "Angular for React developers",
+        available: true,
+        topics: &["angular", "angularjs", "rxjs"],
+    },
+    PluginRef {
+        id: "auth",
+        title: "Authentication and web security",
+        available: true,
+        topics: &[
+            "authentication",
+            "authorization",
+            "oauth",
+            "oauth2",
+            "openid connect",
+            "oidc",
+            "jwt",
+            "sso",
+            "single sign-on",
+            "saml",
+            "rbac",
+            "owasp",
+            "web security",
+            "application security",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
@@ -328,12 +348,6 @@ pub const PLUGINS: &[PluginRef] = &[
         title: "Tailwind CSS and Bootstrap",
         available: false,
         topics: &["tailwind", "tailwind css", "tailwindcss", "bootstrap"],
-    },
-    PluginRef {
-        id: "angular",
-        title: "Angular",
-        available: false,
-        topics: &["angular", "angularjs", "rxjs"],
     },
 ];
 
@@ -541,6 +555,7 @@ mod tests {
             ("Microsoft Azure", "azure"),
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
+            ("JWT and OAuth 2.0", "auth"),
         ] {
             let link = &gap_links(&[&job("5", &[gap], "India")])[0];
             assert_eq!(

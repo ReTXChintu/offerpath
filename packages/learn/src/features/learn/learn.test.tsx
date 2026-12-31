@@ -158,7 +158,8 @@ describe('help follows the tutor policy', () => {
         }
       }
     }
-  });
+    // Loads every plugin: 18 s on a busy laptop with 31 of them, and it grows with each lab.
+  }, 60_000);
 
   it('gates the solution: a hint, ten minutes, a confirmation, or a pass', () => {
     const base = { passed: false, hintsOpened: 0, secondsOnStep: 30, confirmed: false };
