@@ -208,7 +208,7 @@ The `tailwind` plugin is a page plugin with `runtime.styles: "tailwind"`: its `s
 - **The preview** shows the last page that compiled, the compiler's message while there is a mistake, the classes without CSS (Tailwind itself is silent about them) and, folded, the CSS made from the classes. Its sun and moon button also answers `prefers-color-scheme` in the frame (`emulateScheme`), so `dark:` follows it in every engine; hover and motion there are the person's own.
 - **A step in JavaScript** (`lang: javascript`, the lessons on class detection and on components) edits `component.js`. It is a source file for Tailwind and is never run in the page: the check runs it in QuickJS, puts the classes it returns on the page's elements (`setAttr`) and reads the result.
 
-@@SIZES@@
+**Sizes and times** (built 2026-12-31). The compiler with its style sheets is one chunk of its own, 354 KB in the web app and 361 KB in the desktop app (about 92 KB gzipped), that only the Tailwind worker loads; the main bundle has none of it. The first compile in Node takes about 0.1 s, later ones 40 ms; a check of a step, compiled and rendered, 0.2 to 0.5 s when the computer is idle. The compiler uses `BigInt`, which the desktop's `safari13` build target refuses, so `apps/desktop/vite.config.ts` lets it through (`supported: { bigint: true }`): every WebView since Safari 14 has it.
 
 ### TypeScript in the runner
 
