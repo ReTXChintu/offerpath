@@ -475,7 +475,8 @@ Every check returns the same lines: `{ id, label, ok, expected?, got?, message?,
 1. Make the folder under `plugins/<id>/` (or convert one: `node scripts/playgrounds/convert-<id>.mjs`).
 2. Add the id to `BUILT_IN` in `plugins/build.mjs`.
 3. `pnpm --filter @offerpath/plugins build` loads it with the format checks and bundles it; a broken step fails the build with every problem listed.
-4. `pnpm plugins:verify <id>` proves every solution passes and every starter fails, through the same engines the app runs. CI runs it for every plugin.
+4. `pnpm plugins:verify <id>` proves every solution passes and every starter fails, through the same engines the app runs. CI runs it for every plugin. It gives the Node helper the same minimal environment as the app (no TEMP, no home folder): a lab that needs one must make its own folder. MySQL 1.0.0 passed with a full environment and failed in the app for this.
+5. After publishing (the registry on the server), `node scripts/playgrounds/live-check.mjs http://<server>:50005 <id>...` installs the lab from the live server into an empty folder with the app's own code and checks one solution and one starter. To fix a published lab, raise the `version` in its `plugin.json` and publish again: the app offers it as an update, without a new release.
 
 The build also writes `dist/phone/<id>.json` (`phoneContent`: the lessons without solutions, the read-and-predict questions and the parsed `questions.md`), which the API serves to the phone through `loadPhoneContent` in `dist/index.cjs`. It covers every built-in plugin, the Node plugins (REST, Testing, ORM) too: their steps are read and predicted on the phone like any other code step, since nothing needs a runner.
 
