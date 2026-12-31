@@ -90,6 +90,8 @@ export async function start({ root }) {
     initSql: [
       `ALTER USER 'harness'@'127.0.0.1' IDENTIFIED BY '${harness}'`,
       `ALTER USER 'learner'@'127.0.0.1' IDENTIFIED BY '${learner}'`,
+      // Copying the sample tables is about a third faster without it, and nobody recovers this data.
+      'ALTER INSTANCE DISABLE INNODB REDO_LOG',
       '',
     ].join(';\n'),
   });

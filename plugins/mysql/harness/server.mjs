@@ -153,7 +153,7 @@ const greets = (port) =>
  * Starts mysqld and waits until it accepts connections. `initSql` runs first
  * (one statement per line). Tries again on another port when somebody took it.
  */
-export async function startServer({ base, data, initSql, timeoutMs = 60_000 }) {
+export async function startServer({ base, data, initSql, timeoutMs = 120_000 }) {
   if (!existsSync(path.join(base, MYSQLD)))
     throw new Error('MySQL is missing from this plugin’s pack. Reinstall the plugin.');
   let last = '';
