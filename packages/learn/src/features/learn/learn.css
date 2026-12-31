@@ -469,6 +469,30 @@
   margin: 0;
 }
 
+/* Tailwind steps: a mistake in the CSS, and the CSS the classes became. */
+.lp-preview-error {
+  margin: 0;
+  color: var(--error);
+  overflow-wrap: anywhere;
+}
+
+.lp-preview-css summary {
+  cursor: pointer;
+}
+
+.lp-preview-css pre {
+  max-height: 280px;
+  margin: 8px 0 0;
+  padding: 10px 12px;
+  overflow: auto;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: #0f131b;
+  color: #e6e9ef;
+  font-family: var(--font-code);
+  font-size: calc(12.5px * var(--text-scale));
+}
+
 .lp-checks {
   background: var(--surface);
   border: 1px solid var(--border);
