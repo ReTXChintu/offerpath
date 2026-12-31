@@ -2,7 +2,7 @@
 id: once
 title: The same job twice
 order: 11
-minutes: 30
+minutes: 29
 interviewWeight: 3
 topics: [bullmq, idempotency, deduplication, delayed jobs, job schedulers, cron]
 ---
