@@ -26,7 +26,7 @@
 // TestBed); clock() (virtual time: tick(ms)); settle(); typecheck(lines) (compiles
 // the learner's code with lines added to it); tests(mutants) (runs the learner's
 // Vitest file on the code and on copies with a mistake planted in a given file);
-// attempt(fn); errors() (what nobody caught, else a red line); logs(); ng (the Angular packages, by name).
+// attempt(fn); sleep(ms); errors() (what nobody caught, else a red line); logs(); ng (the Angular packages, by name).
 // A view: fixture, component, root; el(sel), all(sel), text(sel?), texts(sel);
 // click(sel or element), type(sel, value), blur(sel), submit(sel), key(sel, key),
 // set(name, value) (an input), checks() (how often each component's template was
@@ -267,7 +267,7 @@ function makeTester() {
 
 const problemText = (p) => {
   const [first, ...rest] = p.message.split(/\n|\. Find more at /);
-  const more = rest.map((l) => l.trim()).filter((l) => l && !/^https?:/.test(l))[0];
+  const more = rest.map((l) => l.trim().replace(/^\d+\. /, '')).filter((l) => l && !/^https?:/.test(l))[0];
   return `line ${p.line}: ${first}${more ? ` ${more}` : ''} (${p.code})`;
 };
 
@@ -598,6 +598,7 @@ export async function check({ step, code, workDir, services }) {
     },
     /** The errors nobody caught so far, as text; the check has dealt with them. */
     errors: () => unhandled.splice(0).map(describeError),
+    sleep: (ms) => new Promise((r) => realSetTimeout(r, ms)),
     describe: describeError,
     logs: () => logs.slice(),
   };
