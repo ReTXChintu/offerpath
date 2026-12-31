@@ -11,7 +11,7 @@ import { z } from 'zod';
 export const PLUGIN_FORMAT = 1;
 
 /** Tools a plugin may need (see `requires`): a fixed list the desktop knows how to look for. */
-export const requirementSchema = z.enum(['dotnet-sdk-8', 'aws-emulator']);
+export const requirementSchema = z.enum(['dotnet-sdk-8', 'aws-emulator', 'dart-sdk-3']);
 export type Requirement = z.infer<typeof requirementSchema>;
 
 /** One setting of a plugin, kept on this computer (`requires`, `settings`). */
@@ -94,7 +94,8 @@ export const manifestSchema = z.object({
    * Tools the plugin needs on this computer besides the Node helper (known ids
    * only, so a plugin can never make the desktop run a command of its choice):
    * `dotnet-sdk-8` (the .NET 8 SDK on PATH), `aws-emulator` (an AWS emulator
-   * reachable at the plugin's `endpoint` setting). The library shows a missing
+   * reachable at the plugin's `endpoint` setting), `dart-sdk-3` (Dart 3.0 or newer on
+   * PATH, its own SDK or the one inside Flutter). The library shows a missing
    * one ("Needs the .NET 8 SDK", with a link) and `plugins:verify` skips the
    * plugin where it is missing.
    */

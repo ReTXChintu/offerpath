@@ -178,6 +178,12 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "dart",
+        title: "Dart",
+        available: true,
+        topics: &["dart", "flutter"],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,

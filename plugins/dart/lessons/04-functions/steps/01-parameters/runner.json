@@ -1,0 +1,3 @@
+{
+  "needs": "The checks call formatPrice(500, symbol: '$', showPaise: false) with named arguments, and joinNames(names, ' / ', ' or ') with two optional positional ones."
+}

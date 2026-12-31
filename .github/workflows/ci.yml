@@ -77,12 +77,20 @@ jobs:
         if: matrix.node == 22
         with:
           dotnet-version: 8.0.x
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++) run in the
+      # The Dart plugin's checks run on the Dart SDK that comes with Flutter: the same pinned Flutter as the
+      # Flutter job below (one version to keep, and its download is cached for both jobs).
+      - uses: subosito/flutter-action@v2
+        if: matrix.node == 22
+        with:
+          flutter-version: 3.47.2
+          channel: stable
+          cache: true
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -103,6 +111,9 @@ jobs:
           node scripts/playgrounds/c-toolchain/sync-harness.mjs --check
           node --test plugins/c/deps/harness.test.mjs
           node --test plugins/cpp/deps/harness.test.mjs
+      - name: Learn's Dart harness (finding the SDK, compile errors, endless loop, memory cap, virtual time)
+        if: matrix.node == 22
+        run: node --test plugins/dart/deps/harness.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs
