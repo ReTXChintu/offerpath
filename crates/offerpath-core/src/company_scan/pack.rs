@@ -208,6 +208,20 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["dart", "flutter"],
     },
     PluginRef {
+        id: "microservices",
+        title: "Microservices and messaging",
+        available: true,
+        topics: &[
+            "microservices",
+            "microservice",
+            "kafka",
+            "rabbitmq",
+            "message broker",
+            "event-driven",
+            "event driven",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,

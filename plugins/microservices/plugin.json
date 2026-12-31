@@ -16,8 +16,7 @@
     "event-driven",
     "event driven architecture",
     "saga",
-    "circuit breaker",
-    "backend"
+    "circuit breaker"
   ],
   "runtime": {
     "kind": "node",
