@@ -28,7 +28,7 @@ function tokenize(text) {
     line += m[0].split('\n').length - 1;
     if (m[1]) continue;
     if (m[2]) out.push({ ...tok, t: 'str', v: m[2].startsWith('@') ? m[2].slice(2, -1) : m[2].slice(1, -1).replace(/\\(.)/g, '$1') });
-    else if (m[3]) out.push(m[4] ? { ...tok, t: 'span', v: Number(m[3]) * UNITS[m[4]], text: m[0] } : { ...tok, t: 'num', v: Number(m[3]) });
+    else if (m[3]) out.push(m[4] ? { ...tok, t: 'span', v: Number(m[3]) * UNITS[m[4]], text: m[0] } : { ...tok, t: 'num', v: Number(m[3]), real: m[3].includes('.') });
     else if (m[5]) out.push({ ...tok, t: 'id', v: m[5] });
     else out.push({ ...tok, t: 'op', v: m[6] });
   }
@@ -107,6 +107,8 @@ const AGGREGATES = {
   any: (rows, e) => (rows.length ? e(rows[0]) : null),
   take_any: (rows, e) => (rows.length ? e(rows[0]) : null),
 };
+/** Application Insights stores these as real numbers, also when a row holds 80. */
+const REAL_COLUMNS = new Set(['duration', 'value']);
 const KNOWN_OPERATORS = ['where', 'filter', 'project', 'project-away', 'extend', 'summarize', 'order', 'sort', 'top', 'take', 'limit', 'count', 'distinct', 'join', 'render'];
 
 /** Runs `query` on `tables` (`{ name: rows }`). Throws KqlError with a line. */
@@ -127,10 +129,12 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
   /** Every expression becomes (row) => value; `name` is what a column made of it is called. */
   let columns = null;
   const named = (fn, name) => Object.assign(fn, { auto: name });
+  /** Marks an expression whose values are real numbers: 7 / 2 is 3 in KQL, 7.0 / 2 is 3.5. */
+  const real = (fn, is = true) => Object.assign(fn, { real: Boolean(is) });
   function primary() {
     const tok = toks[i++];
     if (!tok) bad('The query ends too early.');
-    if (tok.t === 'num' || tok.t === 'str' || tok.t === 'span') return () => tok.v;
+    if (tok.t === 'num' || tok.t === 'str' || tok.t === 'span') return real(() => tok.v, tok.real);
     if (tok.t === 'op' && tok.v === '(') {
       const e = expression();
       need(')');
@@ -168,11 +172,11 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
           throw new KqlError(`${tok.v}() counts over many rows: it belongs in summarize.`, tok.line);
         }, `${tok.v}_${args[0]?.auto ?? ''}${p}`);
         agg.aggregate = (rows) => AGGREGATES[tok.v](rows, ...args);
-        return agg;
+        return real(agg, ['avg', 'percentile'].includes(tok.v) || args[0]?.real);
       }
       const fn = SCALARS[tok.v];
       if (!fn) throw new KqlError(`This lab's KQL has no function "${tok.v}".`, tok.line);
-      e = named((r) => fn(...args.map((a) => a(r))), args[0]?.auto);
+      e = real(named((r) => fn(...args.map((a) => a(r))), args[0]?.auto), ['todouble', 'toreal'].includes(tok.v) || (!['toint', 'tolong'].includes(tok.v) && args.some((a) => a.real)));
       // round(100.0 * countif(…) / count(), 1): a function of aggregates is one too.
       if (args.some((a) => a.aggregate)) e.aggregate = (rows) => fn(...args.map((a) => (a.aggregate ? a.aggregate(rows) : a(rows[0] ?? {}))));
     } else if (vars.has(tok.v) && !Array.isArray(vars.get(tok.v))) {
@@ -180,7 +184,7 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
       return () => v;
     } else {
       if (columns && !columns.has(tok.v)) throw new KqlError(`There is no column "${tok.v}" here. Columns: ${[...columns].join(', ')}.`, tok.line);
-      e = named((r) => r[tok.v], tok.v);
+      e = real(named((r) => r[tok.v], tok.v), REAL_COLUMNS.has(tok.v));
     }
     for (;;) {
       if (op('.') && toks[i + 1]?.t === 'id') {
@@ -198,7 +202,7 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
   }
   /** Wraps a two-sided operation; aggregates inside it stay aggregates. */
   function combine(l, r, fn, name) {
-    const out = named((row) => fn(l(row), r(row)), name);
+    const out = real(named((row) => fn(l(row), r(row)), name), l.real || r.real);
     if (l.aggregate || r.aggregate) out.aggregate = (rows) => fn(l.aggregate ? l.aggregate(rows) : l(rows[0] ?? {}), r.aggregate ? r.aggregate(rows) : r(rows[0] ?? {}));
     return out;
   }
@@ -206,7 +210,11 @@ export function runKql(query, tables, { now = Date.now() } = {}) {
     let l = primary();
     for (;;) {
       if (eat('*')) l = combine(l, primary(), (a, b) => a * b);
-      else if (eat('/')) l = combine(l, primary(), (a, b) => (Number.isInteger(a) && Number.isInteger(b) ? Math.trunc(a / b) : a / b));
+      else if (eat('/')) {
+        const by = primary();
+        const whole = !l.real && !by.real;
+        l = combine(l, by, (a, b) => (whole && Number.isInteger(a) && Number.isInteger(b) ? Math.trunc(a / b) : a / b));
+      }
       else if (eat('%')) l = combine(l, primary(), (a, b) => a % b);
       else return l;
     }

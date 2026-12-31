@@ -88,7 +88,7 @@ app.storageQueue('print', {
 ```
 
 - `{orderId}` in a path is filled in from the **JSON message** `{ "orderId": "o-7" }`.
-- The message arrives already parsed. An input blob arrives as a `Buffer`, and as `null` when there is none.
+- The message arrives already decoded and parsed. The host expects it in **Base64**; one sent as plain text never reaches your handler and ends in the poison queue. An input blob arrives as a `Buffer`, and as `null` when there is none. `content.toString('utf8')` makes a text of it.
 - `connection: 'Files'` names a setting. With `Files__accountName` in the settings, the host signs in with the managed identity; there is no connection string.
 - For a queue trigger the host does everything you wrote by hand in lesson 4: it receives, hides, deletes after success. When the handler **throws**, the message comes again, and after **5** tries it goes to `<queue>-poison`.
 

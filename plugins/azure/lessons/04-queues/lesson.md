@@ -59,7 +59,7 @@ Converting a video takes between one and twenty minutes. How long do you hide th
 
 The way out is a short timeout that you **renew** while you work, a heartbeat: `updateMessage` sets a new visibility timeout, counted from now. If the worker dies, the heartbeat stops and the message is back within seconds.
 
-One detail bites everybody once: each `updateMessage` gives you a **new pop receipt**, and the old one is worthless. Delete with the old one, and Azure answers 404: the job was done, and the message comes back.
+One detail bites everybody once: each `updateMessage` gives you a **new pop receipt**, and the old one is worthless. Delete with the old one, and Azure refuses (`PopReceiptMismatch`): the job was done, and the message comes back.
 
 When the text argument of `updateMessage` is left out, the text stays as it is.
 

@@ -228,7 +228,11 @@ export async function createCloud(storage) {
   // ---- The storage front door.
   const storageHandler = (service) => async (req, res) => {
     const url = new URL(req.url, 'http://127.0.0.1');
-    const op = storageOperation(service, req.method, url);
+    let op = storageOperation(service, req.method, url);
+    // A table transaction names its table only inside: look there.
+    const batch = service === 'table' && url.pathname.endsWith('/$batch') ? await readBody(req) : null;
+    const inside = batch && /^(?:POST|PUT|PATCH|MERGE|DELETE) \S*?\/([A-Za-z][A-Za-z0-9]*)(?:\(|\?| )/m.exec(batch)?.[1];
+    if (inside) op = { action: `${TABLE}/entities/write`, resource: `${accountId}/tableServices/default/tables/${inside}` };
     const entry = note({ service, method: req.method, path: url.pathname, query: Object.fromEntries(url.searchParams), ...op, status: 0 });
     const refuse = (status, code, message) => {
       entry.status = status;
@@ -284,7 +288,8 @@ export async function createCloud(storage) {
       },
     );
     onward.on('error', () => res.destroy());
-    req.pipe(onward);
+    if (batch === null) req.pipe(onward);
+    else onward.end(batch);
   };
 
   // ---- Key Vault: secrets only.

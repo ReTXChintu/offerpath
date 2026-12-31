@@ -12,9 +12,10 @@
 // and 500), queue triggers (visibility while running, maxDequeueCount 5, then
 // <queue>-poison, dequeueCount in triggerMetadata), output bindings to queues,
 // blobs and tables, timer functions by hand, logs.
-// Simplified: one instance; a failed message is visible again at once; Base64 or
-// plain text is accepted on a queue; no blob trigger polling, no bindings to
-// services Azurite doesn't have, no host.json.
+// Queue messages must be Base64, the host's default ("messageEncoding" in host.json):
+// a plain text one fails without reaching the handler, and ends in the poison queue.
+// Simplified: one instance; a failed message is visible again at once; no blob
+// trigger polling, no bindings to services Azurite doesn't have, no host.json.
 import { randomUUID } from 'node:crypto';
 
 const KEY = 'lab-function-key';
@@ -215,7 +216,8 @@ export function createFunctionsHost({ storage = null, log = () => {} } = {}) {
           receivedMessageItems.map(async (m) => {
             handled++;
             const decoded = Buffer.from(m.messageText, 'base64');
-            const text = decoded.toString('base64') === m.messageText ? decoded.toString('utf8') : m.messageText;
+            const encoded = decoded.toString('base64') === m.messageText;
+            const text = decoded.toString('utf8');
             let values = {};
             try {
               const v = JSON.parse(text);
@@ -223,10 +225,13 @@ export function createFunctionsHost({ storage = null, log = () => {} } = {}) {
             } catch {
               /* a plain text message */
             }
-            const { error } = await invoke(fn, { string: text }, {
-              metadata: { Id: m.messageId, DequeueCount: m.dequeueCount, PopReceipt: m.popReceipt, InsertionTime: m.insertedOn.toISOString() },
-              values: { ...values, queueTrigger: text, id: values.id ?? m.messageId },
-            });
+            if (!encoded) log(`[error] The message in ${fn.trigger.queueName} is not Base64: ${m.messageText.slice(0, 60)}`);
+            const { error } = encoded
+              ? await invoke(fn, { string: text }, {
+                  metadata: { Id: m.messageId, DequeueCount: m.dequeueCount, PopReceipt: m.popReceipt, InsertionTime: m.insertedOn.toISOString() },
+                  values: { ...values, queueTrigger: text, id: values.id ?? m.messageId },
+                })
+              : { error: new Error('Message decoding has failed! Check MessageEncoding settings.') };
             if (!error) return queue.deleteMessage(m.messageId, m.popReceipt);
             if (m.dequeueCount < MAX_DEQUEUE) return queue.updateMessage(m.messageId, m.popReceipt, m.messageText, 0);
             const poison = storage.queues.getQueueClient(`${fn.trigger.queueName}-poison`);

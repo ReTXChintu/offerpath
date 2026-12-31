@@ -1,0 +1,2 @@
+dependencies
+| summarize p95 = max(duration), failedPercent = countif(success == false) by target

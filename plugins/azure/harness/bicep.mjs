@@ -470,7 +470,9 @@ const guidOf = (...parts) => {
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-5${h.slice(13, 16)}-8${h.slice(17, 20)}-${h.slice(20, 32)}`;
 };
 const str = (v) => (typeof v === 'string' ? v : v === null ? '' : v instanceof Runtime ? String(v) : typeof v === 'object' ? JSON.stringify(v) : String(v));
-const group = `/subscriptions/${SUBSCRIPTION}/resourceGroups/${GROUP}`;
+/** The resource group of the deployment being worked out (compileBicep sets it). */
+let group = '';
+let groupName = GROUP;
 const SUFFIX = 'core.windows.net';
 
 /** `providers/Type/name/subtype/name` from a type and its full name. */
@@ -526,7 +528,7 @@ const FUNCTIONS = {
   toObject: (list, key, value = (v) => v) => Object.fromEntries(list.map((v) => [key(v), value(v)])),
   resourceId: (...a) => {
     const at = a.findIndex((x) => /^[\w.]+\/[\w./]+$/.test(x));
-    const [sub, rg] = at === 2 ? a : at === 1 ? [SUBSCRIPTION, a[0]] : [SUBSCRIPTION, GROUP];
+    const [sub, rg] = at === 2 ? a : at === 1 ? [SUBSCRIPTION, a[0]] : [SUBSCRIPTION, groupName];
     return `/subscriptions/${sub}/resourceGroups/${rg}/${providerPath(a[at], a.slice(at + 1).join('/'))}`;
   },
   subscriptionResourceId: (...a) => {
@@ -535,7 +537,7 @@ const FUNCTIONS = {
   },
   tenantResourceId: (type, ...n) => `/${providerPath(type, n.join('/'))}`,
   extensionResourceId: (base, type, ...n) => `${base}/${providerPath(type, n.join('/'))}`,
-  resourceGroup: () => ({ name: GROUP, id: group, location: 'centralindia', tags: {} }),
+  resourceGroup: () => ({ name: groupName, id: group, location: 'centralindia', tags: {} }),
   subscription: () => ({ subscriptionId: SUBSCRIPTION, id: `/subscriptions/${SUBSCRIPTION}`, tenantId: TENANT, displayName: 'Learning' }),
   tenant: () => ({ tenantId: TENANT }),
   deployment: () => ({ name: 'main' }),
@@ -568,7 +570,9 @@ class ResourceRef {
 
 const settle = (v) => (v instanceof ResourceRef ? (v.path.length ? runtimeProperty(v.resource, v.path) : v) : v);
 
-export function compileBicep(source, { params: given = {} } = {}) {
+export function compileBicep(source, { params: given = {}, group: intoGroup = GROUP } = {}) {
+  groupName = intoGroup;
+  group = `/subscriptions/${SUBSCRIPTION}/resourceGroups/${intoGroup}`;
   const errors = [];
   const result = { ok: false, errors, targetScope: 'resourceGroup', params: [], resources: [], modules: [], outputs: {} };
   const fail = (e) => {

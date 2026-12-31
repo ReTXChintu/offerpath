@@ -229,6 +229,9 @@ describe('KQL', () => {
     assert.deepEqual(run('requests | where name has "b" and toint(resultCode) between (500 .. 599) | project c = toint(resultCode)'), [{ c: 503 }]);
     assert.deepEqual(run('requests | where name in~ ("get /A") | top 1 by duration | project-away customDimensions, timestamp, itemCount, operation_Id, resultCode'), [{ name: 'GET /a', success: false, duration: 90 }]);
   });
+  it('divides whole numbers to whole numbers, and real ones not', () => {
+    assert.deepEqual(run('requests | summarize a = countif(success == false) / count(), b = 1.0 * countif(success == false) / count(), c = todouble(count()) / 8, d = round(sum(duration) / count(), 1)'), [{ a: 0, b: 0.5, c: 0.5, d: 40 }]);
+  });
   it('joins', () => {
     assert.equal(run('requests | join kind=inner (exceptions) on operation_Id').length, 2);
     const left = run('requests | join kind=leftouter (exceptions | summarize errors = count() by operation_Id) on operation_Id | project operation_Id, errors | order by operation_Id asc');

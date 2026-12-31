@@ -89,7 +89,8 @@ function describe(err, workDir) {
     } catch {
       /* not a table's JSON */
     }
-    if (!said.trim() || said === code) said = { 401: 'You are not signed in: no token, key or signature came with the request.', 403: 'No role assignment or signature allows this.', 404: 'It does not exist.' }[err.statusCode] ?? 'No more details.';
+    if (code === 'PopReceiptMismatch') said = 'The pop receipt is not the latest one of this message.';
+    if (!said.trim() || said === code || /^Unexpected status code/.test(said)) said = { 401: 'You are not signed in: no token, key or signature came with the request.', 403: 'No role assignment or signature allows this.', 404: 'It does not exist.' }[err.statusCode] ?? 'No more details.';
     return `Azure answered ${err.statusCode}${code ? ` ${code}` : ''}: ${said.slice(0, 300)}${where}`;
   }
   const name = err.name && err.name !== 'Error' && !err.message.startsWith(err.name) ? `${err.name}: ` : '';
@@ -188,6 +189,8 @@ async function createStorage(azurite) {
       await q.createIfNotExists();
       return q;
     },
+    /** A message as a queue trigger expects it: JSON in Base64. */
+    send: (queue, value) => queues.getQueueClient(queue).sendMessage(Buffer.from(JSON.stringify(value)).toString('base64')),
     async newTable(name) {
       const table = TableClient.fromConnectionString(connectionString, name, { allowInsecureConnection: true });
       await table.createTable();
@@ -344,8 +347,8 @@ export async function check({ step, code, workDir, services }) {
     bus: () => createServiceBus(ctx.clock),
     cosmos: () => createCosmos(ctx.clock ? { now: ctx.clock.now, sleep: ctx.clock.sleep } : {}),
     /** The editor's Bicep file worked out, or null after one red line. */
-    bicep(params, { quiet = false } = {}) {
-      const d = compileBicep(code, { params });
+    bicep(params, { quiet = false, group } = {}) {
+      const d = compileBicep(code, { params, group });
       if (d.ok) {
         if (!quiet && !output.length)
           output.push({ type: 'text', tone: 'info', text: `This file asks Azure for:\n${d.resources.filter((r) => r.condition && !r.existing).map((r) => `- ${r.type}  ${r.fullName}`).join('\n') || '- nothing'}` });
@@ -378,6 +381,8 @@ export async function check({ step, code, workDir, services }) {
         return null;
       }
     },
+    /** Another query on the same tables, for comparing. */
+    runKql: (query, tables, now) => runKql(query, tables, { now }),
     /** Imports the learner's module fresh. Null (after one red line) when it does not load. */
     async load(names = []) {
       version += 1;

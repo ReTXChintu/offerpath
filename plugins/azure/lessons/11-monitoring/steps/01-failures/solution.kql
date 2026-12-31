@@ -1,0 +1,9 @@
+requests
+| where timestamp > ago(1h)
+| summarize
+    total = sum(itemCount),
+    failed = sumif(itemCount, success == false),
+    p95 = percentile(duration, 95)
+    by name
+| where failed > 0
+| order by failed desc

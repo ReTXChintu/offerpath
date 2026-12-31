@@ -175,6 +175,8 @@ export function createServiceBus(clock) {
         async receiveMessages(maxMessageCount, { maxWaitTimeInMs = MINUTE } = {}) {
           alive();
           if (!Number.isInteger(maxMessageCount) || maxMessageCount < 1) throw new TypeError('"maxMessageCount" must be a number greater than 0.');
+          // A loop that never ends on virtual time: let the clock's own loop see it and give up.
+          if (q.log.length > 5000) for (let i = 0; i < 3; i++) await clock.settle();
           const deadline = clock.now() + maxWaitTimeInMs;
           const out = [];
           while (open) {

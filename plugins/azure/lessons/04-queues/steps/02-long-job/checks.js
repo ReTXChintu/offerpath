@@ -21,7 +21,7 @@ export default async function check(ctx, t) {
   t.equal(got, 'trip.mp4', 'The work gets the text of the message');
   t.ok(rival === 0, 'While the work runs, no other worker can see the message', 'The message became visible while the job was still running: a second worker would now do the same job.');
   if (long.error?.statusCode === 404 || long.error?.statusCode === 400)
-    t.fail('After the work, the message is deleted', `${ctx.describe(long.error)} The pop receipt was too old: each renewal gives you a new one.`);
+    t.fail('After the work, the message is deleted', `${ctx.describe(long.error)} Each renewal gives you a new one.`);
   else if (ctx.finished(t, long, 'After the work, the message is deleted'))
     t.equal(await s.count('videos'), 0, 'After the work, the message is deleted');
 
