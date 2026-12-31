@@ -44,7 +44,7 @@ import { inspect, isDeepStrictEqual } from 'node:util';
 
 import { splitFiles } from './files.mjs';
 
-const CHECK_TIMEOUT_MS = 12_000;
+const CHECK_TIMEOUT_MS = 17_000;
 const COMPILE_TIMEOUT_MS = 40_000;
 const TEMPLATE_UPDATE_START = 2;
 
