@@ -4,7 +4,7 @@ title: Where pods run, and why some don't
 order: 9
 minutes: 19
 interviewWeight: 2
-topics: [kubernetes, scheduler, node selector, taints, tolerations, affinity, topology spread, pod disruption budget, pending]
+topics: [kubernetes, kubernetes scheduler, node selector, taints, tolerations, topology spread, pod disruption budget]
 ---
 
 ## concept

@@ -4,7 +4,7 @@ title: "Ingress: the way in"
 order: 5
 minutes: 11
 interviewWeight: 2
-topics: [kubernetes, ingress, ingress controller, gateway api, tls, routing]
+topics: [kubernetes, ingress, ingress controller, gateway api]
 ---
 
 ## step two-paths

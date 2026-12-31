@@ -4,7 +4,7 @@ title: ConfigMaps and Secrets
 order: 6
 minutes: 18
 interviewWeight: 3
-topics: [kubernetes, configmap, secrets, environment variables, base64, encryption at rest]
+topics: [kubernetes, configmap, kubernetes secrets]
 ---
 
 ## step configmap

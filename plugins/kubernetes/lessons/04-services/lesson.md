@@ -4,7 +4,7 @@ title: Labels, Services and DNS
 order: 4
 minutes: 17
 interviewWeight: 3
-topics: [kubernetes, services, labels, selectors, endpoints, clusterip, nodeport, loadbalancer, dns, namespaces]
+topics: [kubernetes, kubernetes services, clusterip, nodeport, loadbalancer, kubernetes namespaces]
 ---
 
 ## concept

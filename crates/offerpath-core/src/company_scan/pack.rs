@@ -151,8 +151,6 @@ pub const PLUGINS: &[PluginRef] = &[
             "dockerfile",
             "docker compose",
             "containers",
-            "kubernetes",
-            "k8s",
             "ci/cd",
             "cicd",
             "github actions",
@@ -219,6 +217,19 @@ pub const PLUGINS: &[PluginRef] = &[
             "message broker",
             "event-driven",
             "event driven",
+        ],
+    },
+    PluginRef {
+        id: "kubernetes",
+        title: "Kubernetes for interviews",
+        available: true,
+        topics: &[
+            "kubernetes",
+            "k8s",
+            "kubectl",
+            "helm",
+            "kustomize",
+            "container orchestration",
         ],
     },
     PluginRef {
@@ -484,7 +495,7 @@ mod tests {
         assert_eq!(sql.plugin_id.as_deref(), Some("sql"));
         assert!(sql.available);
         let k8s = links.iter().find(|l| l.gap == "Kubernetes").unwrap();
-        assert_eq!(k8s.plugin_id.as_deref(), Some("docker"));
+        assert_eq!(k8s.plugin_id.as_deref(), Some("kubernetes"));
         let later = gap_links(&[&job("4", &["Terraform"], "India")]);
         assert_eq!(later[0].plugin_id.as_deref(), Some("iac"));
         assert!(!later[0].available);

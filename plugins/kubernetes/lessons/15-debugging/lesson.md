@@ -4,7 +4,7 @@ title: Reading what the cluster tells you
 order: 15
 minutes: 22
 interviewWeight: 3
-topics: [kubernetes, debugging, crashloopbackoff, imagepullbackoff, pending, kubectl, events, logs, troubleshooting]
+topics: [kubernetes, crashloopbackoff, imagepullbackoff, kubectl]
 ---
 
 ## concept

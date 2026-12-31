@@ -4,7 +4,7 @@ title: Requests, limits and what happens at them
 order: 8
 minutes: 17
 interviewWeight: 3
-topics: [kubernetes, requests, limits, oomkilled, cpu throttling, qos, resources]
+topics: [kubernetes, oomkilled, cpu throttling]
 ---
 
 ## concept

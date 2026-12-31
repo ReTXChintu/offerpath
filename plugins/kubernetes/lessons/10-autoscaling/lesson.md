@@ -4,7 +4,7 @@ title: The HorizontalPodAutoscaler
 order: 10
 minutes: 14
 interviewWeight: 3
-topics: [kubernetes, hpa, autoscaling, metrics server, scaling, stabilization]
+topics: [kubernetes, hpa, autoscaling]
 ---
 
 ## step hpa

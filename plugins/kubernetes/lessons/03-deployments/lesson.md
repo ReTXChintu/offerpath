@@ -4,7 +4,7 @@ title: Deployments and rolling updates
 order: 3
 minutes: 19
 interviewWeight: 3
-topics: [kubernetes, deployments, replicasets, rolling updates, rollback, maxSurge, maxUnavailable]
+topics: [kubernetes, kubernetes deployments, replicasets, rolling updates, maxSurge, maxUnavailable]
 ---
 
 ## step from-pod

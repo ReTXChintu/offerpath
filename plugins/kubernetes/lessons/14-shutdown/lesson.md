@@ -4,7 +4,7 @@ title: Stopping without dropping requests
 order: 14
 minutes: 20
 interviewWeight: 3
-topics: [kubernetes, graceful shutdown, sigterm, prestop, termination grace period, connection draining, node]
+topics: [kubernetes, prestop, termination grace period]
 ---
 
 ## concept

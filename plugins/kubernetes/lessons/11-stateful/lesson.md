@@ -4,7 +4,7 @@ title: StatefulSets, volumes and claims
 order: 11
 minutes: 14
 interviewWeight: 2
-topics: [kubernetes, statefulset, persistent volume, persistent volume claim, storage class, headless service]
+topics: [kubernetes, statefulset, persistent volume, persistent volume claim, headless service]
 ---
 
 ## step statefulset

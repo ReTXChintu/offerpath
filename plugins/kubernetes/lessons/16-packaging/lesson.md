@@ -4,7 +4,7 @@ title: Kustomize and Helm
 order: 16
 minutes: 19
 interviewWeight: 2
-topics: [kubernetes, kustomize, helm, charts, overlays, templates, gitops]
+topics: [kubernetes, kustomize, helm]
 ---
 
 ## concept

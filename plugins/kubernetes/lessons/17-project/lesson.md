@@ -5,7 +5,7 @@ order: 17
 minutes: 38
 interviewWeight: 3
 project: true
-topics: [kubernetes, production readiness, deployment, probes, hpa, ingress, security context]
+topics: [kubernetes, kubernetes probes, hpa, ingress]
 ---
 
 ## concept

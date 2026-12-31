@@ -4,7 +4,7 @@ title: Jobs and CronJobs
 order: 12
 minutes: 12
 interviewWeight: 2
-topics: [kubernetes, jobs, cronjobs, batch, migrations, idempotency]
+topics: [kubernetes, kubernetes jobs, cronjobs]
 ---
 
 ## step migration

@@ -4,7 +4,7 @@ title: Namespaces and RBAC
 order: 13
 minutes: 12
 interviewWeight: 2
-topics: [kubernetes, rbac, namespaces, service account, role, rolebinding, least privilege, security]
+topics: [kubernetes, rbac, kubernetes namespaces, rolebinding]
 ---
 
 ## step rbac

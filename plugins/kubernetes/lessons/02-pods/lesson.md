@@ -4,7 +4,7 @@ title: Pods, and why you rarely create one
 order: 2
 minutes: 16
 interviewWeight: 3
-topics: [kubernetes, pods, containers, sidecar, init containers, manifest]
+topics: [kubernetes, kubernetes pods]
 ---
 
 ## step first-pod

@@ -4,7 +4,7 @@ title: Probes, and what each failure does
 order: 7
 minutes: 21
 interviewWeight: 3
-topics: [kubernetes, probes, liveness, readiness, startup probe, health checks]
+topics: [kubernetes, kubernetes probes, liveness, readiness, startup probe]
 ---
 
 ## concept
