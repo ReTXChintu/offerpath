@@ -38,6 +38,9 @@ import (
 // memoryLimit is what one check may keep on the heap and in goroutine stacks.
 const memoryLimit = 256 << 20
 
+// lateGoroutines is how long (on virtual time) goroutines may go on after a Bubble's function.
+const lateGoroutines = 10 * time.Minute
+
 type check struct {
 	label string
 	limit time.Duration
@@ -258,7 +261,7 @@ func (t *T) Bubble(f func()) {
 		}
 		where := describe(true)
 		if strings.Contains(err.Error(), "main bubble goroutine has exited") {
-			t.fail(result{Message: "A goroutine is left behind: it is blocked for ever and never ends (a goroutine leak)." + where})
+			t.fail(result{Message: "A goroutine is left behind and never ends: a goroutine leak." + where})
 		} else {
 			t.fail(result{Message: "Deadlock: every goroutine is waiting, so none can ever go on." + where})
 		}
@@ -273,6 +276,9 @@ func (t *T) Bubble(f func()) {
 			}
 		}()
 		f()
+		// The bubble's clock stops when this function returns. Whoever still sleeps or waits
+		// for a timer gets the time to finish; after that, it is a leak.
+		time.Sleep(lateGoroutines)
 	})
 	if crash != nil {
 		t.fail(result{Message: panicMessage(crash, stack)})

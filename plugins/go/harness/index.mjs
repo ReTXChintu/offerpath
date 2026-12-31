@@ -215,7 +215,10 @@ export function raceReport(stderr, files) {
       return where ? { kind: /write/i.test(kind[1]) ? 'writes' : 'reads', where } : null;
     })
     .filter(Boolean);
-  const text = m[1]
+  // The two accesses say it all; where the goroutines were started is mostly the lab's own code.
+  const text = parts
+    .slice(0, 2)
+    .join('\n\n')
     .split('\n')
     .map((l) => l.replace(/ at 0x[\da-f]+ by/, ' by').replace(/ \+0x[\da-f]+$/, ''))
     .join('\n');
@@ -324,9 +327,11 @@ async function buildProgram(job, go, settings, files) {
     library[p.path] = out;
   }
 
+  // On Windows the race detector's library finds its DLLs through this package (deps/build-pack.mjs).
+  const cgo = race && library['runtime/cgo'] ? '\t_ "runtime/cgo"\n' : '';
   write(
     'cfg/main.go',
-    `package main\n\nimport (\n\tstep ${JSON.stringify(root.path)}\n\t"lab"\n)\n\nfunc main() { lab.Main(step.Checks, ${[packageName, ...files.map((f) => f.name)].map((n) => JSON.stringify(n)).join(', ')}) }\n`,
+    `package main\n\nimport (\n\tstep ${JSON.stringify(root.path)}\n\t"lab"\n${cgo})\n\nfunc main() { lab.Main(step.Checks, ${[packageName, ...files.map((f) => f.name)].map((n) => JSON.stringify(n)).join(', ')}) }\n`,
   );
   write('cfg/main', importcfg(library));
   const main = join(cwd, 'cfg', 'main.a');
@@ -407,7 +412,10 @@ export async function check(job) {
       return;
     }
     let message = end?.message;
-    if (end?.race && /^The race detector found/.test(message)) message = found?.message ?? message;
+    if (end?.race) {
+      const race = found?.message ?? 'The race detector found a data race.';
+      message = /^The race detector found/.test(message) ? (found?.message ?? message) : `${message}\n${race}`;
+    }
     if (!end) message = r.timedOut ? `Stopped after ${checkMs / 1000} seconds: the program did not answer any more.` : crashMessage(r.stderr, r.code, files);
     if (end?.stopped || r.timedOut) stopped++;
     lines[index] = line(slug(label, index), label, false, {
