@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apply: Full-stack developer – Job board</title>
+  <style>
+    .btn { display: inline-block; padding: 8px 14px; border: 1px solid #888; border-radius: 6px; cursor: pointer; }
+    .why { text-decoration: underline; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <a href="/">Job board</a>
+  </header>
+
+  <main>
+    <h1>Apply: Full-stack developer</h1>
+    <p>Acme Labs · Remote · ₹18–24 LPA</p>
+
+    <form>
+      <fieldset>
+        <legend>Your details</legend>
+        <p>
+          <label for="name">Full name</label>
+          <input id="name" name="name" type="text" autocomplete="name" required>
+        </p>
+        <p>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+        </p>
+        <p>
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel">
+        </p>
+        <div class="why" onclick="toggleWhy()">Why do we ask for your phone number?</div>
+        <div class="why-text" style="display: none">Only to schedule the interview. We never share it.</div>
+      </fieldset>
+
+      <p>How do you want to work?</p>
+      <p>
+        <input type="radio" name="remote" value="remote"> Remote
+        <input type="radio" name="hybrid" value="hybrid"> Hybrid
+        <input type="radio" name="office" value="office"> Office
+      </p>
+
+      <p>
+        <input id="consent" name="consent" type="checkbox">
+        I agree that my data is stored for this application
+      </p>
+
+      <div class="btn" onclick="cancel()">Cancel</div>
+      <div class="btn" onclick="send()">Send application</div>
+    </form>
+  </main>
+
+  <footer>
+    <p>© 2026 Job board</p>
+  </footer>
+</body>
+</html>

@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Create account – Job board</title>
+  <style>
+    .hint { color: #555; }
+    .error { color: #b00020; }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Create account</h1>
+    <form novalidate>
+      <p>
+        <label for="email">Email</label>
+        <input id="email" name="email" type="email" autocomplete="email" value="asha@example.com" aria-describedby="email-error" aria-invalid="true">
+      </p>
+      <p class="error" id="email-error" role="alert">Error: that email is already registered.</p>
+
+      <p>
+        <label for="password">Password</label>
+        <input id="password" name="password" type="password" autocomplete="new-password" aria-describedby="password-hint">
+      </p>
+      <p class="hint" id="password-hint">At least 12 characters, with a number.</p>
+
+      <button type="submit">Create account</button>
+    </form>
+  </main>
+</body>
+</html>

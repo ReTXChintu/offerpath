@@ -30,7 +30,14 @@ const id = z
   .regex(/^[a-z0-9][a-z0-9-]*$/, 'Use lowercase letters, digits and dashes.')
   .max(60);
 
-export const runtimeKindSchema = z.enum(['none', 'wasm-sql', 'wasm-js', 'node', 'remote-emulator']);
+export const runtimeKindSchema = z.enum([
+  'none',
+  'wasm-sql',
+  'wasm-js',
+  'dom',
+  'node',
+  'remote-emulator',
+]);
 export type RuntimeKind = z.infer<typeof runtimeKindSchema>;
 
 export const manifestSchema = z.object({
@@ -42,6 +49,12 @@ export const manifestSchema = z.object({
   summary: z.string().min(1).max(300),
   /** Matched against job description skills and prep lessons. */
   topics: z.array(z.string().min(1).max(40)).min(1),
+  /**
+   * Words that make a skill someone else's although it names one of this
+   * plugin's topics: "Tailwind CSS" is not the CSS plugin's subject, so an
+   * interview prep keeps its own Tailwind lesson. Matched as whole words.
+   */
+  notFor: z.array(z.string().min(1).max(40)).optional(),
   runtime: z.object({
     kind: runtimeKindSchema,
     /** Informational, e.g. "pglite@0.6". */

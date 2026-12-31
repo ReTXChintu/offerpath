@@ -1,0 +1,48 @@
+/* The tokens: dark only, for now. */
+:root {
+  --bg: #0f131b;
+  --surface: #171c27;
+  --text: #e6e9ef;
+  --muted: #a9b2c3;
+  --accent: #7896f8;
+  --on-accent: #07102b;
+}
+
+/* The components: they only use tokens. Don't change them. */
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.card {
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.card h1 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+}
+
+.meta {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.link {
+  color: var(--accent);
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}

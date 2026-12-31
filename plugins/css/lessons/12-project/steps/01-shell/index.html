@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Overview – Job board</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app">
+    <header class="topbar">
+      <a class="brand" href="/">Job board</a>
+      <button type="button" class="btn">New application</button>
+    </header>
+
+    <nav class="sidebar" aria-label="Main">
+      <a href="/" aria-current="page">Overview</a>
+      <a href="/applications">Applications</a>
+      <a href="/interviews">Interviews</a>
+      <a href="/settings">Settings</a>
+    </nav>
+
+    <main class="main">
+      <h1>Overview</h1>
+      <section class="stats" aria-label="This week">
+        <article class="stat"><p class="stat-label">Applied</p><p class="stat-value">12</p></article>
+        <article class="stat"><p class="stat-label">In review</p><p class="stat-value">5</p></article>
+        <article class="stat"><p class="stat-label">Interviews</p><p class="stat-value">3</p></article>
+        <article class="stat"><p class="stat-label">Offers</p><p class="stat-value">1</p></article>
+      </section>
+      <section class="panel">
+        <h2>Next interview</h2>
+        <p>Acme Labs · React developer · Thursday, 16:00</p>
+      </section>
+    </main>
+  </div>
+</body>
+</html>

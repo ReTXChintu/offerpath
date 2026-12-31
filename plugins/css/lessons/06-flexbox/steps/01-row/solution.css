@@ -1,0 +1,32 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 12px 24px;
+  background: #171c27;
+  border-bottom: 1px solid #2a3242;
+}
+
+.logo {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: #e6e9ef;
+  text-decoration: none;
+}
+
+.links {
+  display: flex;
+  gap: 20px;
+}
+
+.links a {
+  color: #a9b2c3;
+  text-decoration: none;
+}

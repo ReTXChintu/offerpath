@@ -1,0 +1,32 @@
+{
+  "id": "html",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "HTML for interviews",
+  "summary": "Semantic structure, links, images and tables, forms with native validation, accessibility (names, roles, focus, when ARIA is wrong), metadata and SEO, script loading, dialog, details and template. Checked on the rendered page, with a live preview.",
+  "topics": [
+    "html",
+    "html5",
+    "semantic html",
+    "accessibility",
+    "web accessibility",
+    "a11y",
+    "wcag",
+    "aria",
+    "seo"
+  ],
+  "runtime": {
+    "kind": "dom",
+    "engine": "the app's own browser engine (sandboxed frames)",
+    "checkLib": "checks-lib.js",
+    "timeoutMs": 12000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "an accessible job application form",
+  "dependsOn": [],
+  "recommends": ["css", "javascript", "react"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

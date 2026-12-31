@@ -1,0 +1,43 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.side {
+  width: 220px;
+  padding: 8px;
+  border-radius: 12px;
+  background: #171c27;
+}
+
+/* Each link should fill one row of the menu. */
+.side a {
+  display: block;
+  padding: 10px 12px;
+  border-radius: 8px;
+  color: #e6e9ef;
+  text-decoration: none;
+}
+
+.side a:hover {
+  background: #1d2434;
+}
+
+.tags {
+  margin: 24px 0 0;
+}
+
+/* Each tag should be 96 by 32 px. */
+.tag {
+  display: inline-block;
+  width: 96px;
+  height: 32px;
+  line-height: 32px;
+  text-align: center;
+  border-radius: 99px;
+  background: #1d2434;
+  color: #a3b8fa;
+}

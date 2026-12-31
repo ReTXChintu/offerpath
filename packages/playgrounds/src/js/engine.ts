@@ -7,6 +7,8 @@ import {
   type CheckSpec,
   type RunOutput,
 } from '../format';
+import { pageSource } from '../dom/files';
+import { PAGE_OPS, type PageHost } from '../dom/ops';
 import { asCheckResults, moduleToScript, TESTER_PRELUDE } from '../quickjs/check-script';
 import { runInQuickJS } from '../quickjs/host';
 import { parseStepTests, runStepTests } from './tests';
@@ -23,6 +25,8 @@ export interface JsStep {
   key: string;
   title: string;
   check: CheckSpec;
+  /** The editor's language; a page step's buffer is its `index.html` or `styles.css` by it. */
+  lang?: string;
   starter?: string;
   solution?: string;
   checks?: string;
@@ -48,6 +52,11 @@ export const JS_CHECK_TIMEOUT_MS = 8_000;
  * returns `{ checks, output }`. A `script` check runs the step's checks.js
  * with `ctx.code` and, when the plugin has a library, `ctx.lib` = its
  * `playground` object.
+ *
+ * With a `page` (the `dom` runner) the learner's code is a web page, not a
+ * script: it is rendered by a real browser engine outside QuickJS, and the
+ * check script asks about it through async host functions (`ctx.style`,
+ * `ctx.box`, `ctx.name`…, see `dom/ops.ts`).
  */
 export class JsEngine {
   private compiler: Promise<TsCompiler> | null = null;
@@ -58,6 +67,8 @@ export class JsEngine {
     private readonly timeoutMs = JS_CHECK_TIMEOUT_MS,
     /** Loads the TypeScript compiler (only asked for when `typesLib` is set). */
     private readonly loadTypeScript?: () => Promise<TypeScriptModule>,
+    /** The `dom` runner: where the learner's page is rendered and read. */
+    private readonly page?: PageHost,
   ) {}
 
   private typescript(): Promise<TsCompiler> {
@@ -78,6 +89,38 @@ export class JsEngine {
   }
 
   async check(step: JsStep, code: string): Promise<CheckRun> {
+    const page = this.page;
+    if (!page) return this.run(step, code);
+    const source = pageSource(step, code);
+    await page.open(source);
+    try {
+      return await this.run(step, code, {
+        functions: {
+          __dom: (op: unknown, args: unknown) =>
+            page.call(String(op), Array.isArray(args) ? (args as unknown[]) : []),
+        },
+        globals: {
+          __domOps: PAGE_OPS,
+          __page: {
+            html: source.html,
+            css: source.css,
+            files: Object.fromEntries(source.files.map((f) => [f.name, f.text])),
+          },
+        },
+      });
+    } finally {
+      await page.close().catch(() => undefined);
+    }
+  }
+
+  private async run(
+    step: JsStep,
+    code: string,
+    host: {
+      functions?: Record<string, (...args: unknown[]) => unknown>;
+      globals?: Record<string, unknown>;
+    } = {},
+  ): Promise<CheckRun> {
     const started = Date.now();
     const quickjs = await this.quickjs();
     const stepInfo = {
@@ -91,7 +134,7 @@ export class JsEngine {
     let run = code;
     let source: string | undefined;
     let diagnostics: unknown[] | undefined;
-    const functions: Record<string, (...args: unknown[]) => unknown> = {};
+    const functions: Record<string, (...args: unknown[]) => unknown> = { ...host.functions };
     const typeOutput: RunOutput[] = [];
     if (this.code.typesLib !== undefined) {
       const compiler = await this.typescript();
@@ -137,6 +180,12 @@ export class JsEngine {
           ctx.diagnostics = __diagnostics;
           ctx.typecheck = async (text) => __typecheck(text);
         }
+        if (globalThis.__domOps) {
+          for (const op of __domOps) ctx[op] = (...args) => __dom(op, args);
+          ctx.html = __page.html;
+          ctx.css = __page.css;
+          ctx.files = __page.files;
+        }
         await __exports.default(ctx, t);
         return { checks: t.results };
       })()`;
@@ -150,6 +199,7 @@ export class JsEngine {
       globals: {
         __step: stepInfo,
         __code: run,
+        ...host.globals,
         ...(source !== undefined ? { __source: source, __diagnostics: diagnostics } : {}),
       },
       functions,

@@ -1,0 +1,62 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+/* The page layout: a sidebar from 900px. This media query is right. */
+.layout {
+  display: grid;
+  gap: 24px;
+}
+
+@media (min-width: 900px) {
+  .layout {
+    grid-template-columns: 1fr 280px;
+  }
+}
+
+.slot {
+  container-type: inline-size;
+}
+
+.card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 12px;
+  border: 1px solid #2a3242;
+  border-radius: 12px;
+  background: #171c27;
+}
+
+.thumb {
+  height: 120px;
+  border-radius: 8px;
+  background: linear-gradient(135deg, #7896f8, #22306b);
+}
+
+.body h2 {
+  margin: 0 0 6px;
+  font-size: 1rem;
+}
+
+.body p {
+  margin: 0;
+  color: #a9b2c3;
+}
+
+/* The card: picture beside the text when its own slot has room. */
+@container (min-width: 400px) {
+  .card {
+    flex-direction: row;
+  }
+
+  .thumb {
+    flex: none;
+    width: 160px;
+    height: 100px;
+  }
+}

@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Job preferences – Job board</title>
+</head>
+<body>
+  <main>
+    <h1>Job preferences</h1>
+    <form>
+      <fieldset>
+        <legend>Where do you want to work?</legend>
+        <label><input type="radio" name="place" value="remote"> Remote</label>
+        <label><input type="radio" name="place" value="hybrid"> Hybrid</label>
+        <label><input type="radio" name="place" value="office"> Office</label>
+      </fieldset>
+
+      <fieldset>
+        <legend>Which skills do you have?</legend>
+        <label><input type="checkbox" name="skills" value="react"> React</label>
+        <label><input type="checkbox" name="skills" value="node"> Node.js</label>
+        <label><input type="checkbox" name="skills" value="sql"> SQL</label>
+      </fieldset>
+
+      <p>
+        <label for="notice">Notice period</label>
+        <select id="notice" name="notice">
+          <option value="">Choose…</option>
+          <option value="0">Immediately</option>
+          <option value="30">30 days</option>
+          <option value="60">60 days</option>
+        </select>
+      </p>
+      <button>Save preferences</button>
+    </form>
+  </main>
+</body>
+</html>

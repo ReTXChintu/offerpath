@@ -1,0 +1,32 @@
+{
+  "id": "css",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "CSS for interviews",
+  "summary": "The cascade, specificity and layers, the box model, units, positioning and stacking contexts, flexbox, grid, responsive design, theming, motion and the classic layout tasks. Checked on the real layout at phone, tablet and laptop widths, with a live preview.",
+  "topics": [
+    "css",
+    "css3",
+    "flexbox",
+    "css grid",
+    "responsive design",
+    "media queries",
+    "specificity",
+    "css animations"
+  ],
+  "notFor": ["tailwind", "bootstrap"],
+  "runtime": {
+    "kind": "dom",
+    "engine": "the app's own browser engine (sandboxed frames)",
+    "checkLib": "checks-lib.js",
+    "timeoutMs": 12000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "a responsive dashboard shell",
+  "dependsOn": [],
+  "recommends": ["html", "javascript", "react"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

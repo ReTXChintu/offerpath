@@ -1,0 +1,33 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.title {
+  margin: 0 0 8px;
+  font-size: 32px;
+}
+
+.lead {
+  margin: 0 0 20px;
+  font-size: 18px;
+  color: #a9b2c3;
+}
+
+.btn {
+  font: inherit;
+  font-size: 16px;
+  font-weight: 600;
+  padding: 8px 16px;
+  border: 0;
+  border-radius: 8px;
+  background: #7896f8;
+  color: #07102b;
+}
+
+.btn-large {
+  font-size: 24px;
+}

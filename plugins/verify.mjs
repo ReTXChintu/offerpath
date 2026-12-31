@@ -13,6 +13,13 @@
 // Node plugins (rest, testing, orm) run in Offerpath's Node helper
 // (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
 // dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
+// Page plugins (html, css; runtime "dom") are checked in a real browser engine:
+// Playwright's Chromium opens a blank page with the desktop's own Content
+// Security Policy, and the same page reader as the app renders each solution
+// and starter in sandboxed frames (docs/learn.md, "Pages in a real browser
+// engine"). Chromium must be installed
+// (pnpm --filter @offerpath/web exec playwright install chromium); a page that
+// tries to load anything fails the plugin.
 // A plugin that needs a tool this computer lacks (manifest `requires`: the .NET 8
 // SDK, a reachable AWS emulator) is skipped with a clear note, not failed, so CI
 // runs where the tool is missing; `--strict` makes a skip a failure.
@@ -28,7 +35,7 @@ import { fileURLToPath } from 'node:url';
 
 import { stretchPassed, withVariant } from '@offerpath/playgrounds';
 import { startHelper } from '@offerpath/playgrounds/node-helper/client';
-import { createNodeChecker } from '@offerpath/playgrounds/node';
+import { createBrowserPageHost, createNodeChecker } from '@offerpath/playgrounds/node';
 
 import { BUILT_IN, bundlePlugin } from './build.mjs';
 
@@ -143,6 +150,40 @@ async function createHelperChecker(id, plugin) {
   };
 }
 
+/**
+ * A page plugin's checker: Chromium, a blank page under the desktop's policy,
+ * and the app's page reader in it. `requests` lists what pages tried to load.
+ */
+async function createBrowserChecker(id, plugin) {
+  const install = 'pnpm --filter @offerpath/web exec playwright install chromium';
+  let chromium;
+  try {
+    ({ chromium } = await import('playwright'));
+  } catch {
+    throw new Error(
+      `plugins/${id} is checked in a real browser, and Playwright is missing. Run: pnpm install`,
+    );
+  }
+  if (!existsSync(chromium.executablePath())) {
+    throw new Error(
+      `plugins/${id} is checked in a real browser, and Playwright's Chromium is not on this computer. Run: ${install}`,
+    );
+  }
+  const tauri = JSON.parse(
+    readFileSync(join(here, '..', 'apps', 'desktop', 'src-tauri', 'tauri.conf.json'), 'utf8'),
+  );
+  const browser = await chromium.launch();
+  try {
+    const page = await browser.newPage();
+    const host = await createBrowserPageHost(page, { csp: tauri.app.security.csp });
+    const checker = await createNodeChecker(plugin, { page: host });
+    return { check: checker.check, requests: host.requests, close: () => browser.close() };
+  } catch (e) {
+    await browser.close();
+    throw e;
+  }
+}
+
 // aws: one at a time, since every run resets its lesson's resources on the shared emulator.
 // nextjs: one at a time, since every run writes into the one project its dev server serves.
 const DEFAULT_JOBS = { testing: 2, orm: 3, rest: 4, aws: 1, nextjs: 1 };
@@ -155,6 +196,7 @@ for (const id of only) {
   const started = Date.now();
   const { plugin } = await bundlePlugin(id);
   const node = plugin.manifest.runtime.kind === 'node';
+  const dom = plugin.manifest.runtime.kind === 'dom';
   const missing = await missingRequirement(id, plugin.manifest);
   if (missing) {
     console.log(`\n${id}: SKIPPED, ${missing}.`);
@@ -163,14 +205,18 @@ for (const id of only) {
   }
   let checker;
   try {
-    checker = node ? await createHelperChecker(id, plugin) : await createNodeChecker(plugin);
+    checker = node
+      ? await createHelperChecker(id, plugin)
+      : dom
+        ? await createBrowserChecker(id, plugin)
+        : await createNodeChecker(plugin);
   } catch (e) {
     console.log(`\n${id}: ${e.message}`);
     failed++;
     continue;
   }
   console.log(
-    `\n${id} ${plugin.manifest.version}: ready in ${((Date.now() - started) / 1000).toFixed(1)} s${node ? ' (Node helper)' : ''}`,
+    `\n${id} ${plugin.manifest.version}: ready in ${((Date.now() - started) / 1000).toFixed(1)} s${node ? ' (Node helper)' : dom ? ' (Chromium, under the desktop policy)' : ''}`,
   );
   const problems = [];
   let verified = 0;
@@ -250,6 +296,8 @@ for (const id of only) {
       while (queue.length) await verify(queue.shift());
     }),
   );
+  // The sandbox and the policy keep a page from loading anything; if one did, say so loudly.
+  for (const url of checker.requests ?? []) problems.push(`a page tried to load ${url}`);
   await checker.close();
   console.log(
     `${id}: ${verified}/${total} code steps and variants verified in ${((Date.now() - started) / 1000).toFixed(1)} s.`,

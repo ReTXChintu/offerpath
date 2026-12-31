@@ -1,0 +1,28 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+h1 {
+  margin: 0 0 16px;
+  font-size: 1.5rem;
+}
+
+.chips {
+  display: flex;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.chips li {
+  margin-right: 8px;
+  padding: 6px 12px;
+  border-radius: 99px;
+  background: #1d2434;
+  color: #a3b8fa;
+  white-space: nowrap;
+}

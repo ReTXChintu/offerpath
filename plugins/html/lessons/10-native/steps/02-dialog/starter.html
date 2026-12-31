@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Your application – Job board</title>
+  <style>
+    .btn { display: inline-block; padding: 8px 14px; border: 1px solid #888; border-radius: 6px; cursor: pointer; }
+    dialog { border: 1px solid #888; border-radius: 12px; padding: 20px; max-width: 320px; }
+    dialog::backdrop { background: rgb(0 0 0 / 0.6); }
+  </style>
+</head>
+<body>
+  <main>
+    <h1>Your application</h1>
+    <p>React developer at Acme Labs · sent 3 days ago</p>
+    <button id="open" type="button" onclick="openConfirm()">Withdraw application</button>
+
+    <div class="modal" style="display: none">
+      <div class="title">Withdraw your application?</div>
+      <p>The company will no longer see it.</p>
+      <div class="btn" onclick="keep()">Keep it</div>
+      <div class="btn" onclick="withdraw()">Withdraw</div>
+    </div>
+  </main>
+</body>
+</html>

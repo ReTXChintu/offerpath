@@ -1,0 +1,61 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Apply: Full-stack developer – Job board</title>
+</head>
+<body>
+  <header>
+    <a href="/">Job board</a>
+  </header>
+
+  <main>
+    <h1>Apply: Full-stack developer</h1>
+    <p>Acme Labs · Remote · ₹18–24 LPA</p>
+
+    <form>
+      <fieldset>
+        <legend>Your details</legend>
+        <p>
+          <label for="name">Full name</label>
+          <input id="name" name="name" type="text" autocomplete="name" required>
+        </p>
+        <p>
+          <label for="email">Email</label>
+          <input id="email" name="email" type="email" autocomplete="email" required>
+        </p>
+        <p>
+          <label for="phone">Phone</label>
+          <input id="phone" name="phone" type="tel" autocomplete="tel">
+        </p>
+        <p>
+          <label for="portfolio">Portfolio or GitHub</label>
+          <input id="portfolio" name="portfolio" type="url" autocomplete="url">
+        </p>
+      </fieldset>
+
+      <fieldset>
+        <legend>The role</legend>
+        <p>
+          <label for="years">Years of experience</label>
+          <input id="years" name="years" type="number" min="0" max="40" required>
+        </p>
+        <p>
+          <label for="resume">Resume (PDF)</label>
+          <input id="resume" name="resume" type="file" accept=".pdf" required>
+        </p>
+        <p>
+          <label for="note">Why this role?</label>
+          <textarea id="note" name="note" rows="4" maxlength="600" aria-describedby="note-hint"></textarea>
+        </p>
+        <p id="note-hint">Up to 600 characters.</p>
+      </fieldset>
+    </form>
+  </main>
+
+  <footer>
+    <p>© 2026 Job board</p>
+  </footer>
+</body>
+</html>

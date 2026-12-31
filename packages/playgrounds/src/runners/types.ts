@@ -1,3 +1,4 @@
+import type { PageHost } from '../dom/ops';
 import type { CheckRun, Step } from '../format';
 import type { NodeHost } from '../registry';
 
@@ -25,6 +26,8 @@ export interface RunnerOptions {
   createWorker?: () => Worker;
   /** The desktop's Node helper, for `node` plugins (none on the web). */
   nodeHost?: NodeHost | null;
+  /** Where a `dom` plugin's pages are rendered; the app's own page by default (tests pass fakes). */
+  pageHost?: PageHost;
 }
 
 /** A run that was stopped (too slow, or the runner died) as a check result. */

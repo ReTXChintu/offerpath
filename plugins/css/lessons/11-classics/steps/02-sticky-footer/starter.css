@@ -1,0 +1,32 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.top {
+  padding: 16px 24px;
+  background: #171c27;
+  font-weight: 700;
+}
+
+.content {
+  padding: 24px;
+}
+
+.content h1 {
+  margin: 0 0 8px;
+  font-size: 1.5rem;
+}
+
+.content p {
+  margin: 0;
+  color: #a9b2c3;
+}
+
+.foot {
+  padding: 16px 24px;
+  background: #171c27;
+  color: #a9b2c3;
+}

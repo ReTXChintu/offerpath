@@ -28,4 +28,16 @@ export default defineConfig(() => [
     clean: false,
     treeshake: true,
   },
+  {
+    // The page reader as one script (`dom-reader.global.js`) for a browser driven
+    // from Node: `createBrowserPageHost` serves it to Playwright's Chromium
+    // (`pnpm plugins:verify html css`). The app uses the reader from `browser`.
+    entry: { 'dom-reader': 'src/dom/inject.ts' },
+    format: ['iife'],
+    platform: 'browser',
+    noExternal: [/.*/],
+    dts: false,
+    sourcemap: false,
+    clean: false,
+  },
 ]);

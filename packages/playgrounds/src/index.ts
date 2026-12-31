@@ -9,6 +9,8 @@ export * from './loader';
 export { compareChecks, compareResults, type ResultSet } from './sql/compare';
 export { firstWord, isReadOnlyScript, splitSql, stripComments } from './sql/split';
 export { moduleToScript } from './quickjs/check-script';
+export * from './dom/files';
+export { PAGE_OPS, type PageHost, type PageOp } from './dom/ops';
 export * from './loop/days';
 export * from './loop/streak';
 export * from './loop/progress';

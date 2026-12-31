@@ -1,0 +1,73 @@
+/* The tokens. */
+:root {
+  color-scheme: dark;
+  --bg: #0f131b;
+  --surface: #171c27;
+  --text: #e6e9ef;
+  --muted: #a9b2c3;
+  --accent: #7896f8;
+  --on-accent: #07102b;
+}
+
+/* The system prefers light, and the user has not chosen a theme. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme]) {
+    color-scheme: light;
+    --bg: #f4f6fa;
+    --surface: #ffffff;
+    --text: #0f1626;
+    --muted: #465166;
+    --accent: #1f4fd8;
+    --on-accent: #ffffff;
+  }
+}
+
+/* The user's own choice. */
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #f4f6fa;
+  --surface: #ffffff;
+  --text: #0f1626;
+  --muted: #465166;
+  --accent: #1f4fd8;
+  --on-accent: #ffffff;
+}
+
+/* The components: they only use tokens. Don't change them. */
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+}
+
+.card {
+  padding: 20px;
+  border-radius: 12px;
+  background: var(--surface);
+}
+
+.card h1 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+}
+
+.meta {
+  margin: 0 0 12px;
+  color: var(--muted);
+}
+
+.link {
+  color: var(--accent);
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 18px;
+  border: 0;
+  border-radius: 8px;
+  background: var(--accent);
+  color: var(--on-accent);
+}

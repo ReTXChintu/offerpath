@@ -1,0 +1,31 @@
+body {
+  margin: 0;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.bar {
+  position: sticky;
+  top: 0;
+  padding: 16px 24px;
+  border-bottom: 1px solid #2a3242;
+  background: #171c27;
+  font-weight: 700;
+}
+
+main {
+  min-height: 2200px;
+  padding: 24px;
+}
+
+h1 {
+  margin: 0 0 16px;
+}
+
+.job {
+  margin: 0 0 12px;
+  padding: 20px;
+  border-radius: 12px;
+  background: #171c27;
+}

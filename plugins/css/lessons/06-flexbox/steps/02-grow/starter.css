@@ -1,0 +1,38 @@
+body {
+  margin: 0;
+  padding: 24px;
+  font-family: system-ui, sans-serif;
+  background: #0f131b;
+  color: #e6e9ef;
+}
+
+.toolbar {
+  display: flex;
+  gap: 12px;
+}
+
+.search {
+  width: 200px;
+  font: inherit;
+  padding: 10px 14px;
+  border: 1px solid #364055;
+  border-radius: 10px;
+  background: #171c27;
+  color: inherit;
+}
+
+.btn {
+  font: inherit;
+  font-weight: 600;
+  padding: 10px 16px;
+  border: 1px solid #364055;
+  border-radius: 10px;
+  background: #1d2434;
+  color: inherit;
+}
+
+.btn.primary {
+  border-color: #7896f8;
+  background: #7896f8;
+  color: #07102b;
+}

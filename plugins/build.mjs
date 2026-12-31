@@ -41,6 +41,8 @@ export const BUILT_IN = [
   'aws',
   'dotnet',
   'nextjs',
+  'html',
+  'css',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
 export const DEFAULT_INSTALLED = ['missions', 'sql', 'graphql', 'javascript', 'typescript'];
