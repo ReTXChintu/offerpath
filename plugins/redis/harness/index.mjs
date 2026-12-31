@@ -20,7 +20,7 @@
 // `t`: ok, pass, fail, info, equal, eq, verdict (as in the other plugins).
 // `ctx`: code, step, workDir; redis (the learner's ioredis client), admin (a
 // direct client for the checks, not counted), client(options), connection
-// (options for BullMQ), wire (commands, trips, count, reset, cut, crashAfter);
+// (options for BullMQ), wire (commands, trips, count, reset, cut, up, crashAfter, interleave);
 // load(names), another(names) (the same code as a second process would have
 // it), call(label, fn), attempt(fn), until(fn, ms), sleep(ms), queue(name),
 // events(name), cluster(), process(script), reset(), logs(), show(value), output(title, value).

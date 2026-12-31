@@ -24,6 +24,12 @@ export default async function check(ctx, t) {
   t.equal(await admin.exists('lock:report'), 1, 'And B still has the lock', 'A deleted the lock that belongs to B now. The next caller comes in while B is working.');
   t.equal(await release(redis, 'report', a), false, 'Trying again doesn’t help A');
 
+  // A's lease ends and B gets the lock right after the first command of A's release.
+  const old = await acquire(redis, 'swap', 5_000);
+  wire.interleave(() => admin.set('lock:swap', 'somebody-else', 'PX', 5_000));
+  await release(redis, 'swap', old);
+  t.equal(await admin.get('lock:swap'), 'somebody-else', 'Nobody can slip in between the comparing and the deleting', 'The lock changed hands after your look at it, and then you deleted the lock of the new holder.');
+
   ctx.expectBreaks();
   const dead = wire.crashAfter((name) => name !== 'multi');
   void ctx.attempt(() => acquire(ctx.client({ retryStrategy: null }), 'crash', 5_000), 1000);

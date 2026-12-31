@@ -51,6 +51,7 @@ export async function openWire({ port }) {
   let trips = 0;
   let down = false;
   let crash = null;
+  let between = null;
   let nextId = 1;
   const pairs = new Set();
 
@@ -72,6 +73,7 @@ export async function openWire({ port }) {
       if (HOUSEKEEPING.has(name)) return;
       own++;
       commands.push({ conn, name, args: args.slice(1), at: Date.now() });
+      if (between && !between.pair) between.pair = pair;
       if (crash?.when(name, args.slice(1)) && !crash.done) {
         // The process dies here: the command arrives, no answer comes back. What was sent
         // together with it still gets through (a pipeline, a transaction); anything the
@@ -94,9 +96,21 @@ export async function openWire({ port }) {
       }
       upstream.write(chunk);
     });
+    let held = null;
     upstream.on('data', (chunk) => {
       answered = true;
-      if (!pair.muted) client.write(chunk);
+      if (pair.muted) return;
+      if (held) held.push(chunk);
+      else if (between?.pair === pair) {
+        // The server has answered; somebody else is faster than the answer.
+        const { act } = between;
+        between = null;
+        held = [chunk];
+        void act().finally(() => {
+          for (const c of held) client.write(c);
+          held = null;
+        });
+      } else client.write(chunk);
     });
     const close = () => {
       pairs.delete(pair);
@@ -140,6 +154,10 @@ export async function openWire({ port }) {
       return new Promise((happened) => {
         crash = { when, happened, done: false };
       });
+    },
+    /** Runs `act` once: after the server did the next command (or what was sent together with it), and before the client gets the answer. */
+    interleave(act) {
+      between = { act, pair: null };
     },
     get crashed() {
       return Boolean(crash?.done);

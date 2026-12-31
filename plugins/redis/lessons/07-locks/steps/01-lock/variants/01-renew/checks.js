@@ -17,15 +17,8 @@ export default async function check(ctx, t) {
   t.equal(await admin.exists('lock:import'), 0, 'And it isn’t taken again');
 
   // Somebody else gets the lock right after the first command of renew.
-  let slipped = 0;
-  for (let i = 0; i < 10; i++) {
-    await admin.set('lock:race', 'mine', 'PX', 5_000);
-    wire.reset();
-    const renewing = renew(redis, 'race', 'mine', 60_000);
-    await ctx.until(() => wire.commands.length > 0, 500);
-    await admin.set('lock:race', 'theirs', 'PX', 5_000);
-    await renewing;
-    if ((await admin.get('lock:race')) !== 'theirs' || (await admin.pttl('lock:race')) > 5_000) slipped++;
-  }
-  t.equal(slipped, 0, 'Nobody can slip in between the look and the change', 'Another holder came in after your look, and you changed their lock.');
+  await admin.set('lock:swap', 'mine', 'PX', 5_000);
+  wire.interleave(() => admin.set('lock:swap', 'theirs', 'PX', 5_000));
+  await renew(redis, 'swap', 'mine', 60_000);
+  t.equal([await admin.get('lock:swap'), (await admin.pttl('lock:swap')) <= 5_000], ['theirs', true], 'Nobody can slip in between the look and the change', 'Another holder came in after your look, and you changed their lock.');
 }

@@ -154,6 +154,12 @@ describe('the wire', () => {
       assert.deepEqual([await direct.get('good'), (await direct.ttl('good')) > 90], ['1', true]);
     });
 
+    it('lets somebody in between a command and its answer, once', async () => {
+      await direct.set('who', 'me');
+      wire.interleave(() => direct.set('who', 'other'));
+      assert.deepEqual([await redis.get('who'), await redis.get('who')], ['me', 'other']);
+    });
+
     it('breaks connections, and lets new ones in again', async () => {
       assert.ok(await until(async () => (await redis.ping()) === 'PONG'));
       wire.cut({ stayDown: true });
