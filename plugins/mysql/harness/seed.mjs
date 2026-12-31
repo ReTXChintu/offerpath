@@ -103,5 +103,6 @@ export const ACCOUNTS_SQL = [
   "GRANT ALL ON `learn\\_%`.* TO 'learner'@'127.0.0.1'",
   "GRANT PROCESS ON *.* TO 'learner'@'127.0.0.1'",
   "GRANT SELECT ON performance_schema.* TO 'learner'@'127.0.0.1'",
+  "GRANT SELECT, EXECUTE ON sys.* TO 'learner'@'127.0.0.1'",
   "ALTER USER 'root'@'localhost' ACCOUNT LOCK",
 ];

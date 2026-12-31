@@ -374,7 +374,7 @@ function makeContext({ step, code, workDir }) {
     },
     /** EXPLAIN ANALYZE's text (it runs the query). */
     analyze: async (sql) => Object.values((await one(`EXPLAIN ANALYZE ${sql}`))[0])[0],
-    /** How many rows the server read to answer a statement: Rows_examined, as in the slow query log. */
+    /** How many rows the server read to answer a statement: Rows_examined, as in the slow query log (0 for a bare COUNT(*) of a whole table). */
     async rowsExamined(sql) {
       const s = await open('count');
       await s.conn.query({ sql, timeout: QUERY_TIMEOUT_MS });

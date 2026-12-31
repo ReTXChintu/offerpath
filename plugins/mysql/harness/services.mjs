@@ -29,20 +29,38 @@ function programOf(pid) {
   }
 }
 
-/** A helper that was killed can leave its server running: end it, but only if it is this plugin's own. */
+const alive = (pid) => {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (e) {
+    return e.code === 'EPERM';
+  }
+};
+
+/**
+ * A helper that was killed can leave its server running (on Windows the desktop's
+ * Job Object prevents that). Its folder is named after the helper's process id:
+ * when that helper is gone, end the server, if it really is this plugin's own.
+ */
 export function endLeftovers(root) {
   const runs = path.join(root, 'runs');
   if (!existsSync(runs)) return;
   const mine = path.resolve(root, 'pack-data', 'mysql', MYSQLD).toLowerCase();
   for (const name of readdirSync(runs).filter((n) => n.startsWith('mysql-'))) {
     const dir = path.join(runs, name);
+    if (alive(Number(name.split('-')[1]))) continue;
     try {
       const pid = Number(readFileSync(path.join(dir, 'server.pid'), 'utf8'));
       if (pid && path.resolve(programOf(pid)).toLowerCase() === mine) process.kill(pid, 'SIGKILL');
     } catch {
       /* no pid file: it never started, or it ended cleanly */
     }
-    rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    try {
+      rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+    } catch {
+      /* a file is still held: the next start tries again */
+    }
   }
 }
 
