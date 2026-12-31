@@ -18,7 +18,7 @@ export default async function check(ctx, t) {
   if (read.error?.code === 'KeyBasedAuthenticationNotPermitted' || cloud.requests.some((r) => r.code === 'KeyBasedAuthenticationNotPermitted'))
     return t.fail('It reads the report without a key', 'Azure answered 403 KeyBasedAuthenticationNotPermitted: this account refuses its own keys. Sign in with an identity instead.');
   if (read.error && /managed identity|no system-assigned/i.test(read.error.message))
-    return t.fail('It uses the user-assigned identity', `${ctx.describe(read.error).slice(0, 300)} The client id of the identity is in env.AZURE_CLIENT_ID.`);
+    return t.fail('It uses the user-assigned identity', 'The app has no system-assigned identity, so Azure can’t tell which identity you mean. The client id of the right one is in env.AZURE_CLIENT_ID.');
   if (!ctx.finished(t, read, 'It reads the report without a key')) return;
   t.equal(read.value, ['all good', 'all good'], 'It reads the report without a key');
   t.ok(cloud.requests.every((r) => r.principalId === worker.principalId), 'Every request was made as the identity id-files-dev');

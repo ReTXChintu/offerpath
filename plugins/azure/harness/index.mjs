@@ -22,6 +22,7 @@
 // functions(storage), bus(), cosmos(), bicep(params), kql(tables, now); with
 // virtualTime also clock, until(promise) and run(limits).
 // In a Bicep or KQL step the editor's text is not JavaScript: nothing is loaded.
+import { execFileSync } from 'node:child_process';
 import { randomBytes } from 'node:crypto';
 import diagnostics from 'node:diagnostics_channel';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -88,6 +89,7 @@ function describe(err, workDir) {
     } catch {
       /* not a table's JSON */
     }
+    if (!said.trim() || said === code) said = { 401: 'You are not signed in: no token, key or signature came with the request.', 403: 'No role assignment or signature allows this.', 404: 'It does not exist.' }[err.statusCode] ?? 'No more details.';
     return `Azure answered ${err.statusCode}${code ? ` ${code}` : ''}: ${said.slice(0, 300)}${where}`;
   }
   const name = err.name && err.name !== 'Error' && !err.message.startsWith(err.name) ? `${err.name}: ` : '';
@@ -310,6 +312,13 @@ export async function check({ step, code, workDir, services }) {
       const from = requests.length;
       const r = await ctx.attempt(fn);
       return { ...r, requests: requests.slice(from) };
+    },
+    /** Bytes of request bodies sent so far. */
+    sentBytes: () => requests.reduce((n, r) => n + Number(r.headers['content-length'] ?? 0), 0),
+    /** Writes JSON to a blob before it returns: "somebody else" inside a callback that can't wait. */
+    syncPut(url, storage, value) {
+      const put = 'fetch(process.argv[1], { method: "PUT", body: process.argv[2], headers: { "x-ms-blob-type": "BlockBlob" } }).then((r) => process.exit(r.ok ? 0 : 1))';
+      execFileSync(process.execPath, ['-e', put, `${url.split('?')[0]}?${storage.sas()}`, JSON.stringify(value)], { windowsHide: true, timeout: 8000 });
     },
     /** One red line when a call threw or never settled; true when it resolved. */
     finished(t, r, label) {
