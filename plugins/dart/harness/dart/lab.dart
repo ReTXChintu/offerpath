@@ -32,6 +32,8 @@
 //   pump([turns])                   lets the real event loop run (timers with no delay)
 //   fakeAsync((time) { ... })       virtual time: time.elapse(d), time.flushMicrotasks(),
 //                                   time.now (for an injected clock), time.pendingTimers
+//   await fakeAsyncSettled((time) { ... })   the same, then work that left for the real
+//                                   event loop is let finish (a stream's onDone)
 //
 // harness/dart/run.dart calls `runChecks`. Results go to stdout as one JSON
 // line per event after a marker that harness/index.mjs gives this run.

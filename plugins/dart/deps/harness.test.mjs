@@ -375,5 +375,39 @@ describe(
           /^Analyzer, line 7: The value of the local variable 'unused' isn't used\./,
         );
     });
+
+    it('lets a stream’s close that left for the real event loop arrive (fakeAsyncSettled)', async () => {
+      // Stream.periodic with take: its done event waits for a Future made outside the virtual clock.
+      const checks = `import 'dart:async';
+import 'lab.dart';
+import 'main.dart';
+
+void checks() {
+  check('two ticks, then closed', () async {
+    var closed = false;
+    final seen = <int>[];
+    await fakeAsyncSettled((time) {
+      ticks(2).listen(seen.add, onDone: () => closed = true);
+      time.elapse(const Duration(seconds: 2));
+    });
+    expect(seen, [0, 1], 'ticks');
+    expect(closed, true, 'closed');
+  });
+  check('a third tick that never comes keeps it open', () async {
+    var closed = false;
+    await fakeAsyncSettled((time) {
+      ticks(3).listen((_) {}, onDone: () => closed = true);
+      time.elapse(const Duration(seconds: 2));
+    });
+    expect(closed, false, 'closed after 2 of 3 seconds');
+  });
+}
+`;
+      const r = await run(
+        'Stream<int> ticks(int n) => Stream<int>.periodic(const Duration(seconds: 1), (i) => i).take(n);\n',
+        step({ 'checks.dart': checks }),
+      );
+      assert.equal(r.passed, true, JSON.stringify(r.checks));
+    });
   },
 );
