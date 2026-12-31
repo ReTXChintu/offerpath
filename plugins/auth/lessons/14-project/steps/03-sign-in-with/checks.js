@@ -70,27 +70,36 @@ export default async function check(ctx, t) {
     t.ok(!bad, label, `${bad} ${why ?? ''}`.trim());
   };
   await refused('Attack: the victim opens the attacker’s callback address', async (b) => b.page('https://evil.test').click(await start(open(), { stop: true })), 'The victim would work in the attacker’s account without noticing.');
+  let exchanges = idp.calls('/token').length;
   await refused('Attack: the same, while the victim’s own sign-in is waiting', async (b) => {
     await start(b, { stop: true });
     return b.page('https://evil.test').click(await start(open(), { stop: true }));
-  }, 'Compare the state.');
+  });
+  t.equal(idp.calls('/token').length, exchanges, 'The wrong state stops it before the token request', 'Your service sent the attacker’s code to the provider. Compare the state first.');
   await refused('The user says no at the provider', async (b) => ((idp.faults.authorize = 'access_denied'), start(b)));
   await refused('An ID token signed by somebody else', async (b) => ((idp.faults.key = 'attacker'), start(b)));
   await refused('An ID token for another app', async (b) => ((idp.faults.idToken = { aud: 'quiz' }), start(b)));
   await refused('An ID token with an old nonce', async (b) => ((idp.faults.idToken = { nonce: 'recorded-yesterday' }), start(b)));
   await refused('A token endpoint in trouble', async (b) => ((idp.faults.token = { status: 503, body: {} }), start(b)));
-  await refused('A callback after 11 minutes', async (b) => {
-    const url = await start(b, { stop: true });
-    ctx.clock.advance(11 * 60_000);
-    return b.page(idp.issuer).click(url);
-  });
+  /** The user thinks for a while on the provider's page, in a browser that never forgets a cookie. */
+  const slowly = async (b, minutes) => {
+    const { next } = await b.visit(`${APP}/signin`, { follow: false });
+    const { value } = b.cookie(APP, '__Host-tx') ?? {};
+    ctx.clock.advance(minutes * 60_000);
+    b.plant(APP, `__Host-tx=${value}; Path=/; Secure; HttpOnly; SameSite=Lax`);
+    return b.page(APP).click(next);
+  };
+  await refused('Somebody who comes back after 11 minutes', (b) => slowly(b, 11), 'The server must look at the age itself.');
+  t.equal(after(await slowly(open(), 9)), `${APP}/`, 'After 9 minutes it still works');
 
   const again = open();
   const url = await start(again, { stop: true });
+  const txCookie = again.cookie(APP, '__Host-tx').value;
   await again.page(idp.issuer).click(url, { follow: false });
-  const calls = idp.calls('/token').length;
+  exchanges = idp.calls('/token').length;
+  again.plant(APP, `__Host-tx=${txCookie}; Path=/; Secure; HttpOnly; SameSite=Lax`);
   const second = await again.page(idp.issuer).click(url, { follow: false });
-  t.equal([second.status, idp.calls('/token').length], [400, calls], 'The same callback address works once', 'The transaction was still there at the second visit.');
+  t.equal([second.status, idp.calls('/token').length], [400, exchanges], 'The same callback address works once', 'The transaction was still on the server at the second visit.');
 
   const away = [];
   for (const returnTo of ['https://evil.test/', '//evil.test', '/\\evil.test']) {

@@ -12,7 +12,9 @@
 //
 // Simplified: a site is the last two labels of a host (real browsers use the
 // Public Suffix List); a cookie without SameSite counts as Lax (Chrome does
-// that, without its two-minute exception for POST; not every browser does).
+// that, without its two-minute exception for POST; not every browser does);
+// each redirect to another site counts as a click there (browsers differ on
+// silent redirects, but a sign-in page has a button).
 import { send } from './http.mjs';
 
 const isIp = (host) => /^[\d.]+$/.test(host);
@@ -126,8 +128,8 @@ export function createBrowser(clock) {
       if (!location || res.status < 300 || res.status > 399) return { ...res, url, hops, stopped: false };
       const next = new URL(location, url).href;
       if (!follow || !portOf(next)) return { ...res, url, next, hops, stopped: true };
-      // The redirect of another site's page counts as coming from that site.
-      if (from === null || sameSite(from, url)) from = hops.length === 1 && from === null && sameSite(url, next) ? null : url;
+      // Coming back from another site counts as coming from there, as if the user had pressed a button on its page.
+      if (!sameSite(url, next)) from = url;
       if (res.status !== 307 && res.status !== 308) {
         method = 'GET';
         body = undefined;

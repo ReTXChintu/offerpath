@@ -114,7 +114,8 @@ Write `createApp({ provider, redirectUri, pending, users, tokens })`:
 - `provider` has `issuer`, `clientId` (a public client, no secret), `authorizeUrl`, `tokenUrl` and `jwksUrl`. `pending` is a `Map` for the transactions. `await users.findOrCreate({ key, name, email })` gives `{ id }`, with `key` as `<iss>|<sub>` and `email` only if verified, else `null`;
 - `GET /signin?returnTo=/path` starts, with the scope `openid email`. The cookie `__Host-tx` holds the id of the transaction;
 - `GET /callback` finishes: it sets the cookie `__Host-refresh` as in part 2 and redirects to `returnTo`, which must be a path of this site (else `/`);
-- anything wrong is a **400** without the refresh cookie and without a new user. A transaction works **once** and for **10 minutes**.
+- anything wrong is a **400** without the refresh cookie and without a new user. A wrong `state` stops **before** the token request;
+- a transaction works **once** and for **10 minutes**, whatever the browser does with its cookie: the server decides.
 
 `cookie-parser` and `jose` are there. The service runs at `https://app.test`.
 

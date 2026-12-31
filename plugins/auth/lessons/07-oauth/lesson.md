@@ -115,6 +115,8 @@ The callback address is **public**. Anybody can open it with any parameters, so 
 
 A code works once, and for about a minute.
 
+(A provider that enforces PKCE would refuse a foreign code even without your `state` check, because the verifier doesn't fit. Do both: the state costs one comparison, stops the request before it is sent, and doesn't rely on how careful the provider is.)
+
 ### interview
 In the callback I first compare the state with the one in the user's session, and check that a session exists at all. Then I look for an error, check the issuer, and exchange the code with the verifier in a server-to-server request. The transaction is used once. If anything doesn't match, I stop before calling the token endpoint.
 

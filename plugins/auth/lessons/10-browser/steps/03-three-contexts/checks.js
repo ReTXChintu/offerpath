@@ -41,6 +41,7 @@ export default async function check(ctx, t) {
   const targets = links.map((website) => render({ website }).page.find('a')[0]?.attrs.href);
   t.equal(targets, links.map(() => '#'), 'Link: anything that isn’t http or https becomes #', `One of them came through: ${ctx.show(targets.find((h) => h !== '#'))}.`);
   clean('Link: a quote in the address doesn’t end the attribute', { website: 'https://x.test/" onclick="alert(1)' });
-  const ended = clean('Script: </script> in a value doesn’t end the script', { bio: '</script><script>alert(1)</script>', name: '<!--<script>' }, 'The HTML parser looks for </script> first, and doesn’t know about JavaScript strings.');
-  t.equal(kept(ended), ended.profile, 'And window.profile still has the original text');
+  const ended = clean('Script: </script> in a value doesn’t end the script', { bio: '</script><script>alert(1)</script>' }, 'The HTML parser looks for </script> first, and doesn’t know about JavaScript strings.');
+  const comment = render({ name: '<!--<script>', bio: 'a \u2028 b \\u003c c' });
+  t.equal([kept(ended), kept(comment)], [ended.profile, comment.profile], 'And window.profile still has the original texts, also <!--<script>', 'The script of the page is broken, or a text in it was changed.');
 }

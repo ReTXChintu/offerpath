@@ -11,8 +11,8 @@ export default async function check(ctx, t) {
     return (await (await fetch(idp.endpoints.token, { method: 'POST', body })).json()).id_token;
   };
   const checkIt = mod.createIdTokenCheck({ issuer: idp.issuer, clientId: 'web', jwksUrl: idp.endpoints.jwks });
-  const run = async (token, nonce = 'nonce-1') => {
-    const r = await ctx.attempt(async () => checkIt(await token, nonce));
+  const run = async (token, ...kept) => {
+    const r = await ctx.attempt(async () => checkIt(await token, kept.length ? kept[0] : 'nonce-1'));
     return r.error ? 'refused' : r.value;
   };
   const lie = async (faults, nonce) => {
