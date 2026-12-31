@@ -47,6 +47,8 @@ export const BUILT_IN = [
   'cpp',
   'dart',
   'microservices',
+  'nestjs',
+  'mysql',
   'redis',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */

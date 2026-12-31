@@ -85,13 +85,17 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, Redis) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       # The Redis pack compiles Valkey from its official source with the runner's own cc and make.
+      # The MySQL server in the MySQL pack needs two small system libraries, which the pack build copies into the pack.
+      - name: Libraries for the MySQL pack
+        if: matrix.node == 22
+        run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libaio1t64 libnuma1
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices redis --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -118,6 +122,12 @@ jobs:
       - name: Learn's broker models (RabbitMQ and Kafka in-process, the virtual clock, network and database)
         if: matrix.node == 22
         run: node --test plugins/microservices/deps/harness.test.mjs
+      - name: Learn's NestJS harness (injection, compile errors on their line, silent routes, planted mistakes)
+        if: matrix.node == 22
+        run: node --test plugins/nestjs/deps/harness.test.mjs
+      - name: Learn's MySQL server and harness (two sessions, deadlocks, limits, no server left behind; the predict steps' facts)
+        if: matrix.node == 22
+        run: node --test plugins/mysql/deps/harness.test.mjs
       - name: Learn's Redis harness (a server per run, stopped with it; the wire proxy; BullMQ on it)
         if: matrix.node == 22
         run: node --test plugins/redis/deps/harness.test.mjs

@@ -70,7 +70,6 @@ pub const PLUGINS: &[PluginRef] = &[
             "sql",
             "postgresql",
             "postgres",
-            "mysql",
             "rdbms",
             "sql server",
             "t-sql",
@@ -220,6 +219,18 @@ pub const PLUGINS: &[PluginRef] = &[
             "event-driven",
             "event driven",
         ],
+    },
+    PluginRef {
+        id: "nestjs",
+        title: "NestJS",
+        available: true,
+        topics: &["nestjs", "nest.js", "nest"],
+    },
+    PluginRef {
+        id: "mysql",
+        title: "MySQL",
+        available: true,
+        topics: &["mysql", "innodb"],
     },
     PluginRef {
         id: "redis",
