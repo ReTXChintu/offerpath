@@ -141,7 +141,7 @@ describe('the Java runner through the Node helper', { skip: !hasPack && 'needs t
     const t = Date.now();
     const r = await run(body('while (n == 2) { try { n = n; } catch (Throwable e) { } } return 0;'), slow);
     assert.equal(r.stopped, true);
-    assert.match(r.checks[0].message, /Stopped after 1 second.*endless loop/);
+    assert.match(r.checks[0].message, /Stopped after \d seconds?\. .*endless loop/);
     assert.equal(r.checks[1].ok, true, 'the next check still runs');
     assert.ok(Date.now() - t < 15_000);
     assert.equal((await run(RIGHT)).passed, true);
@@ -196,6 +196,10 @@ describe('the Java runner through the Node helper', { skip: !hasPack && 'needs t
     const wrong = await run(test('assertEquals(7, Calc.twice(3));'), s);
     assert.match(red(wrong)[0].message, /expected: <7> but was: <6> \(your code, line 4\)/);
     assert.match(red(await run('class T { }', s))[0].message, /No tests found/);
+    const quick = { ...s, extra: { ...s.extra, 'runner.json': '{"checkMs": 1000}' } };
+    const stuck = red(await run(test('while (Calc.twice(1) == 2) { }'), quick));
+    assert.equal(stuck[0].label, 'Your tests finish');
+    assert.match(stuck[0].message, /^Stopped after \d seconds?\. Is there an endless loop\?$/);
   });
 
   const APP = `package app;

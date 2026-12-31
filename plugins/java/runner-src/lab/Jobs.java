@@ -2,6 +2,7 @@ package lab;
 
 import java.io.IOException;
 import java.lang.classfile.ClassFile;
+import java.lang.management.ManagementFactory;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.nio.file.Files;
@@ -192,8 +193,9 @@ final class Jobs {
         List<Tests.Outcome> out = new ArrayList<>();
         try {
             Throwable t = limited(loader, job.checkMs(), () -> Tests.run(loader, out));
-            if (t != null)
-                out.add(new Tests.Outcome("Your tests finish", false, t instanceof TimeUp ? t.getMessage() : Describe.full(t)));
+            // What the stopped test reported meanwhile says nothing.
+            if (t instanceof TimeUp) out.clear();
+            if (t != null) out.add(new Tests.Outcome(Tests.FINISH, false, t instanceof TimeUp ? t.getMessage() : Describe.full(t)));
         } finally {
             finish(loader);
         }
@@ -228,16 +230,20 @@ final class Jobs {
         t.setDaemon(true);
         t.setContextClassLoader(loader);
         Guard.set(false);
+        long started = System.nanoTime();
         t.start();
         try {
             t.join(limitMs);
+            // On a busy computer the code may hardly have run yet: then it gets up to three times as long.
+            for (int more = 0; more < 8 && t.isAlive() && starved(t, limitMs); more++) t.join(limitMs / 4);
             if (t.isAlive()) {
+                long seconds = Math.max(1, (System.nanoTime() - started) / 1_000_000_000L);
                 boolean blocked = t.getState() != Thread.State.RUNNABLE;
                 Guard.set(true);
                 t.interrupt();
                 t.join(1000);
                 if (t.isAlive()) stuck(t);
-                thrown[0] = new TimeUp("Stopped after " + limitMs / 1000 + (limitMs < 2000 ? " second. " : " seconds. ")
+                thrown[0] = new TimeUp("Stopped after " + seconds + (seconds == 1 ? " second. " : " seconds. ")
                         + (blocked
                                 ? "Your code was waiting for something that never came: a deadlock, a lock nobody releases, a queue nobody fills?"
                                 : "Is there an endless loop?"));
@@ -247,6 +253,13 @@ final class Jobs {
         }
         if (hasMemoryError(thrown[0])) poisoned = true;
         return thrown[0];
+    }
+
+    /** The thread wants to run and had less than half of its time, or the whole computer is at its limit. */
+    private static boolean starved(Thread t, int limitMs) {
+        long ran = ManagementFactory.getThreadMXBean().getThreadCpuTime(t.threadId()) / 1_000_000;
+        if (t.getState() == Thread.State.RUNNABLE) return ran < limitMs / 2;
+        return ManagementFactory.getOperatingSystemMXBean() instanceof com.sun.management.OperatingSystemMXBean os && os.getCpuLoad() > 0.9;
     }
 
     private static boolean hasMemoryError(Throwable t) {

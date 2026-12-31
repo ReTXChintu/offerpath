@@ -109,7 +109,8 @@ export function buildJob(step, code) {
     checks,
     resources,
     spring: settings.spring ?? null,
-    checkMs: settings.checkMs ?? (settings.spring ? 20_000 : 5000),
+    // All of the learner's tests together count as one check.
+    checkMs: settings.checkMs ?? (settings.spring ? 20_000 : checks ? 5000 : 10_000),
     mutants: mutants.map((m) => {
       const file = m.file ?? Object.keys(given)[0];
       const original = given[file];
@@ -177,6 +178,8 @@ function testLines(r, mutants) {
         message: 'No tests found. Mark each test method with @Test or @ParameterizedTest.',
       }),
     );
+  else if (failed.some((t) => t.name === 'Your tests finish'))
+    out.push(line('finish', 'Your tests finish', false, { message: failed.at(-1).message }));
   else if (failed.length)
     for (const [i, t] of failed.slice(0, 5).entries())
       out.push(

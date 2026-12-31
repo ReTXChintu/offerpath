@@ -17,6 +17,9 @@ import org.junit.platform.launcher.core.LauncherFactory;
 final class Tests {
     private Tests() {}
 
+    /** The outcome of the run as a whole when it was stopped (harness/index.mjs knows the name). */
+    static final String FINISH = "Your tests finish";
+
     record Outcome(String name, boolean ok, String message) {}
 
     static void run(LabLoader loader, List<Outcome> out) throws ClassNotFoundException {
