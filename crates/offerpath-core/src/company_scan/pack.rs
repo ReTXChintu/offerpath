@@ -150,8 +150,6 @@ pub const PLUGINS: &[PluginRef] = &[
             "dockerfile",
             "docker compose",
             "containers",
-            "kubernetes",
-            "k8s",
             "ci/cd",
             "cicd",
             "github actions",
@@ -233,6 +231,54 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["mysql", "innodb"],
     },
     PluginRef {
+        id: "redis",
+        title: "Redis and BullMQ",
+        available: true,
+        topics: &[
+            "redis",
+            "valkey",
+            "bullmq",
+            "job queues",
+            "job queue",
+            "background jobs",
+            "distributed locks",
+        ],
+    },
+    PluginRef {
+        id: "kubernetes",
+        title: "Kubernetes for interviews",
+        available: true,
+        topics: &[
+            "kubernetes",
+            "k8s",
+            "kubectl",
+            "helm",
+            "kustomize",
+            "container orchestration",
+        ],
+    },
+    PluginRef {
+        id: "azure",
+        title: "Azure",
+        available: true,
+        topics: &[
+            "azure",
+            "microsoft azure",
+            "azure functions",
+            "azure service bus",
+            "cosmos db",
+            "entra id",
+            "application insights",
+            "bicep",
+        ],
+    },
+    PluginRef {
+        id: "angular",
+        title: "Angular for React developers",
+        available: true,
+        topics: &["angular", "angularjs", "rxjs"],
+    },
+    PluginRef {
         id: "ai",
         title: "LLM and RAG integration",
         available: true,
@@ -291,11 +337,12 @@ pub const PLUGINS: &[PluginRef] = &[
         available: false,
         topics: &["django", "flask"],
     },
+    // No bare "cloud": it is longer than "aws", so "AWS cloud" would land here.
     PluginRef {
-        id: "cloud",
-        title: "Azure and Google Cloud",
+        id: "gcp",
+        title: "Google Cloud",
         available: false,
-        topics: &["azure", "gcp", "google cloud", "cloud"],
+        topics: &["gcp", "google cloud"],
     },
     PluginRef {
         id: "iac",
@@ -309,12 +356,6 @@ pub const PLUGINS: &[PluginRef] = &[
         title: "Tailwind CSS and Bootstrap",
         available: false,
         topics: &["tailwind", "tailwind css", "tailwindcss", "bootstrap"],
-    },
-    PluginRef {
-        id: "angular",
-        title: "Angular",
-        available: false,
-        topics: &["angular", "angularjs", "rxjs"],
     },
 ];
 
@@ -517,7 +558,18 @@ mod tests {
         assert_eq!(sql.plugin_id.as_deref(), Some("sql"));
         assert!(sql.available);
         let k8s = links.iter().find(|l| l.gap == "Kubernetes").unwrap();
-        assert_eq!(k8s.plugin_id.as_deref(), Some("docker"));
+        assert_eq!(k8s.plugin_id.as_deref(), Some("kubernetes"));
+        for (gap, id) in [
+            ("Microsoft Azure", "azure"),
+            ("Azure Cosmos DB", "azure"),
+            ("AWS cloud", "aws"),
+        ] {
+            let link = &gap_links(&[&job("5", &[gap], "India")])[0];
+            assert_eq!(
+                (link.plugin_id.as_deref(), link.available),
+                (Some(id), true)
+            );
+        }
         let later = gap_links(&[&job("4", &["Terraform"], "India")]);
         assert_eq!(later[0].plugin_id.as_deref(), Some("iac"));
         assert!(!later[0].available);

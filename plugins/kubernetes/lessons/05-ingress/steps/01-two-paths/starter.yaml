@@ -1,0 +1,19 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: shop
+spec:
+  ingressClassName: traefik
+  # TODO: HTTPS with the certificate in the Secret shop-tls
+  rules:
+    - host: shop.example.com
+      http:
+        paths:
+          # TODO: /api goes to the Service api
+          - path: /
+            pathType: Exact
+            backend:
+              service:
+                name: web
+                port:
+                  number: 3000

@@ -43,7 +43,7 @@ const PREP = {
   plan: null,
   fit: null,
   companyBrief: null,
-  lessons: [lesson('l1', 0, 'Window functions'), lesson('l2', 1, 'Cache stampede')],
+  lessons: [lesson('l1', 0, 'Window functions'), lesson('l2', 1, 'Elasticsearch relevance')],
   jdSource: null,
   applicationId: null,
   questions: [],
@@ -107,7 +107,9 @@ describe('Learn tracks', () => {
     const hands = await screen.findByRole('group', { name: 'Learn lessons' });
     expect(within(hands).getByText('SQL (PostgreSQL) · Window functions')).toBeInTheDocument();
     const written = screen.getByRole('region', { name: 'Written for this interview' });
-    expect(within(written).getByRole('button', { name: /Cache stampede/ })).toBeInTheDocument();
+    expect(
+      within(written).getByRole('button', { name: /Elasticsearch relevance/ }),
+    ).toBeInTheDocument();
     expect(screen.getByText('0/2 done')).toBeInTheDocument();
     // Questions 40% (5 of 10 at 8/10), track 0%: half each.
     expect(screen.getByText('20%')).toBeInTheDocument();
@@ -151,7 +153,7 @@ describe('Learn tracks', () => {
     const t = await screen.findByRole('region', { name: 'Track: Gravity interview' });
     expect(within(t).getByText('0 of 2 lessons · 0%')).toBeInTheDocument();
     // The written lesson was opened (READY): it comes first.
-    expect(within(t).getByText('Next: Cache stampede')).toBeInTheDocument();
+    expect(within(t).getByText('Next: Elasticsearch relevance')).toBeInTheDocument();
   });
 
   it('the one Progress page has the interviews, learning and the hunt', async () => {
