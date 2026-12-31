@@ -85,12 +85,12 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, NestJS) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart nestjs --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -114,6 +114,9 @@ jobs:
       - name: Learn's Dart harness (finding the SDK, compile errors, endless loop, memory cap, virtual time)
         if: matrix.node == 22
         run: node --test plugins/dart/deps/harness.test.mjs
+      - name: Learn's NestJS harness (injection, compile errors on their line, silent routes, planted mistakes)
+        if: matrix.node == 22
+        run: node --test plugins/nestjs/deps/harness.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs
