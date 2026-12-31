@@ -142,6 +142,7 @@ function parse(toks) {
   const blank = () => {
     while (eat('\n'));
   };
+  const noBreak = () => is('\n') && bad('Bicep has no comma at the end of a line. Leave it out: a new line is enough.');
 
   const text = (tok) => {
     const parts = tok.v.map((p) => (typeof p === 'string' ? p : parse([...p, { t: 'nl', v: '\n', line: tok.line }, { t: 'end', v: 'the end of the string', line: tok.line }]).only()));
@@ -162,7 +163,7 @@ function parse(toks) {
         need(':', `after the property "${typeof key.parts[0] === 'string' ? key.parts[0] : ''}"`);
         props.push({ key, value: value(), line: tok.line });
       }
-      if (eat(',')) blank();
+      if (eat(',')) noBreak();
       else if (!is('}')) need('\n', 'after a property (one property per line)');
       blank();
     }
@@ -196,7 +197,8 @@ function parse(toks) {
     blank();
     while (!eat(']')) {
       items.push(eat('...') ? { spread: ternary() } : ternary());
-      if (!eat(',') && !is(']')) need('\n', 'between the items of an array');
+      if (eat(',')) noBreak();
+      else if (!is(']')) need('\n', 'between the items of an array');
       blank();
     }
     return { k: 'arr', items, line };
@@ -228,9 +230,7 @@ function parse(toks) {
       }
       if (eat(')') && eat('=>')) return { k: 'fn', params, body: ternary(), line: tok.line };
       i = at;
-      blank();
       const e = ternary();
-      blank();
       need(')');
       return e;
     }
@@ -287,7 +287,6 @@ function parse(toks) {
       const op = LEVELS[level].find((o) => is(o));
       if (!op) return l;
       const line = toks[i++].line;
-      blank();
       l = { k: 'bin', op, l, r: binary(level + 1), line };
     }
   }
@@ -299,11 +298,9 @@ function parse(toks) {
       i = at;
       return cond;
     }
-    blank();
     const yes = ternary();
     blank();
     need(':', 'in the condition (a ? b : c)');
-    blank();
     return { k: 'cond', cond, yes, no: ternary(), line: cond.line };
   }
 
@@ -555,9 +552,22 @@ function runtimeProperty(r, path) {
   const [first, ...rest] = path;
   if (/^list(Keys|AccountSas|ServiceSas)?$/i.test(first)) return new Runtime(`${r.symbol}.${path.join('.')}`, r.symbol, true);
   if (r.type === 'Microsoft.Storage/storageAccounts' && first === 'properties' && rest[0] === 'primaryEndpoints' && rest.length === 2)
-    return `https://${r.fullName}.${rest[1]}.${SUFFIX}/`;
-  if (r.type === 'Microsoft.KeyVault/vaults' && path.join('.') === 'properties.vaultUri') return `https://${r.fullName}.vault.azure.net/`;
+    return later(`https://${r.fullName}.${rest[1]}.${SUFFIX}/`);
+  if (r.type === 'Microsoft.KeyVault/vaults' && path.join('.') === 'properties.vaultUri') return later(`https://${r.fullName}.vault.azure.net/`);
   return new Runtime(`${r.symbol}.${path.join('.')}`, r.symbol);
+}
+
+/** Addresses that are worked out here, although Azure only knows them during the deployment. */
+const runtimeTexts = new Set();
+const later = (text) => {
+  runtimeTexts.add(text);
+  return text;
+};
+/** Does a value need something that exists only during the deployment? */
+function isRuntime(v) {
+  if (v instanceof Runtime) return true;
+  if (typeof v === 'string') return v.includes('⟦') || [...runtimeTexts].some((x) => v.includes(x));
+  return Boolean(v) && typeof v === 'object' && !(v instanceof ResourceRef) && Object.values(v).some(isRuntime);
 }
 
 /** Stands for a resource in expressions until a property is asked for. */
@@ -572,6 +582,7 @@ const settle = (v) => (v instanceof ResourceRef ? (v.path.length ? runtimeProper
 
 export function compileBicep(source, { params: given = {}, group: intoGroup = GROUP } = {}) {
   groupName = intoGroup;
+  runtimeTexts.clear();
   group = `/subscriptions/${SUBSCRIPTION}/resourceGroups/${intoGroup}`;
   const errors = [];
   const result = { ok: false, errors, targetScope: 'resourceGroup', params: [], resources: [], modules: [], outputs: {} };
@@ -634,7 +645,7 @@ export function compileBicep(source, { params: given = {}, group: intoGroup = GR
       case 'arr':
         return e.items.flatMap((x) => (x.spread ? go(x.spread) : [whole(go(x), e.line)]));
       case 'for': {
-        const list = go(e.list);
+        const list = early(go(e.list), 'The list of a loop', e.line);
         if (!Array.isArray(list)) throw new BicepError(`A loop goes over an array, not ${typeName(list)}.`, e.line);
         return list.map((v, k) => go2(e.body, { ...scope, [e.item]: v, ...(e.index ? { [e.index]: k } : {}) }));
       }
@@ -694,7 +705,10 @@ export function compileBicep(source, { params: given = {}, group: intoGroup = GR
         const f = FUNCTIONS[e.fn] ?? ONLY_IN_DEFAULTS[e.fn];
         if (!f) throw new BicepError(`There is no function "${e.fn}" in this lab's Bicep.${guess(e.fn, Object.keys(FUNCTIONS))}`, e.line);
         try {
-          return f(...e.args.map((a) => whole(fn(a), e.line)));
+          const args = e.args.map((a) => whole(fn(a), e.line));
+          const out = f(...args);
+          // A hash of something unknown is unknown too.
+          return ['guid', 'uniqueString', 'base64'].includes(e.fn) && args.some(isRuntime) ? later(out) : out;
         } catch (err) {
           throw err instanceof BicepError && err.line ? err : new BicepError(err instanceof BicepError ? err.message : `${e.fn}() can't work with these values: ${err.message}`, e.line);
         }
@@ -791,13 +805,17 @@ export function compileBicep(source, { params: given = {}, group: intoGroup = GR
   }
 
   /** A resource or module declaration as one ResourceRef, or an array of them for a loop. */
+  const early = (v, what, line) => {
+    if (isRuntime(v)) throw new BicepError(`${what} must be known before the deployment starts. This one needs a value that exists only when a resource is there. (The id and the name of a resource are known.)`, line);
+    return v;
+  };
   function resources(s, parent = null) {
     if (s.value.k !== 'for') {
       const r = build(s, parent, s.line);
       return new ResourceRef(r);
     }
     const loop = s.value;
-    const list = settle(ev(loop.list));
+    const list = early(settle(ev(loop.list)), 'The list of a loop', loop.line);
     if (!Array.isArray(list)) throw new BicepError(`A loop goes over an array, not ${typeName(list)}.`, loop.line);
     return list.map((v, k) => new ResourceRef(build(s, parent, s.line, loop.body, { [loop.item]: v, ...(loop.index ? { [loop.index]: k } : {}) }, k)));
   }
@@ -812,7 +830,7 @@ export function compileBicep(source, { params: given = {}, group: intoGroup = GR
     try {
       let body = value;
       if (body.k === 'if') {
-        r.condition = Boolean(settle(ev(body.cond, scope)));
+        r.condition = Boolean(early(settle(ev(body.cond, scope)), 'A condition', body.line));
         body = body.body;
       }
       if (body.k !== 'obj') throw new BicepError(`"${s.name}" needs a body in braces: { … }`, s.line);
@@ -841,6 +859,7 @@ export function compileBicep(source, { params: given = {}, group: intoGroup = GR
       if (!/^[\w.]+\/[\w/]+$/.test(type)) throw new BicepError(`'${s.target}' is not a full resource type. It starts with a provider, such as Microsoft.Storage/…`, s.line);
       r.type = type;
       r.name = str(whole(settle(from('name')), prop('name').line));
+      if (!r.existing) early(r.name, 'The name of a resource', prop('name').line);
       if (above) {
         note(above.resource);
         r.parent = above.resource;

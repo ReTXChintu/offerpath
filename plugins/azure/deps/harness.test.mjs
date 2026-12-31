@@ -32,6 +32,11 @@ function pinnedNode() {
   return bin && existsSync(bin) ? bin : process.execPath;
 }
 
+/** The environment the desktop gives the helper (`minimal_env` in crates/offerpath-playgrounds/src/helper.rs): no TEMP, no home. */
+const desktopEnv = Object.fromEntries(
+  Object.entries(process.env).filter(([k]) => ['PATH', 'SYSTEMROOT', 'WINDIR', 'COMSPEC', 'PATHEXT', 'LANG'].includes(k.toUpperCase())),
+);
+
 it('has the same clock as the Microservices plugin', () => {
   const body = (id) => readFileSync(join(repo, 'plugins', id, 'harness', 'clock.mjs'), 'utf8').replace(/\r\n/g, '\n').split('\n').slice(1).join('\n');
   assert.equal(body('azure'), body('microservices'));
@@ -372,7 +377,7 @@ describe('checks through the Node helper', () => {
   let helper;
   before(async () => {
     assert.ok(existsSync(join(root, 'node_modules', '@azure', 'storage-blob')), 'build the pack first: node scripts/playgrounds/build-packs.mjs azure --install');
-    helper = await startHelper({ node: pinnedNode(), roots: [root] });
+    helper = await startHelper({ node: pinnedNode(), roots: [root], env: desktopEnv });
   });
   after(() => helper?.stop());
 

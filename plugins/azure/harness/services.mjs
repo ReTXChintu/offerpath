@@ -3,6 +3,7 @@
 // memory only. Each check gets its own storage account in it (azurite-child.mjs),
 // so checks can run side by side and nobody has to clean up first.
 import { fork } from 'node:child_process';
+import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
@@ -12,8 +13,20 @@ const START_TIMEOUT_MS = 60_000;
 let child = null;
 
 export async function start({ root }) {
+  // The desktop starts the helper with PATH, SystemRoot and little else. Without a
+  // temporary and a home folder, a program on Windows ends up writing to C:\Windows,
+  // so Azurite gets folders of its own inside the plugin's.
+  const own = join(root, 'runs', 'azurite');
+  const folder = (name) => {
+    mkdirSync(join(own, name), { recursive: true });
+    return join(own, name);
+  };
+  const tmp = folder('tmp');
+  const home = folder('home');
+  const env = { ...process.env, TEMP: tmp, TMP: tmp, TMPDIR: tmp, HOME: home, USERPROFILE: home, APPDATA: home, LOCALAPPDATA: home };
   child = fork(CHILD, [join(root, 'node_modules', '.azure-lab', 'azurite.mjs')], {
-    cwd: root,
+    cwd: own,
+    env,
     execArgv: ['--max-old-space-size=512'],
     stdio: ['ignore', 'ignore', 'pipe', 'ipc'],
     windowsHide: true,
