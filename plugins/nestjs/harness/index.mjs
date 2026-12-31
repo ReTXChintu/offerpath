@@ -13,6 +13,8 @@
 //   }
 //
 // ctx: code, step, workDir; load(...names) (the learner's exports, fresh);
+// loadMutant({ file, find, replace }, ...names) (the same with a mistake planted
+// in a given file: a test the learner writes must fail on it);
 // app(module or metadata, { setup, override, quiet }) → { app, http, get },
 // a listening Nest app on a free port of 127.0.0.1 and a supertest agent, closed
 // after the checks; testing(metadata, override) → a compiled TestingModule;
@@ -216,12 +218,14 @@ export async function check({ step, code, workDir }) {
   };
 
   const files = splitFiles(code);
-  let compiled;
-  try {
-    compiled = files.map((f) => ({
+  const compileAll = (list) =>
+    list.map((f) => ({
       name: f.name.replace(/\.ts$/, '.js'),
       js: compile(f.text, f.name.split('/').pop()),
     }));
+  let compiled;
+  try {
+    compiled = compileAll(files);
   } catch (e) {
     if (!(e instanceof CompileError)) throw e;
     const message = `Your code has a ${e.message}`;
@@ -230,17 +234,17 @@ export async function check({ step, code, workDir }) {
   }
 
   let version = 0;
-  /** The learner's exports, loaded fresh; every name asked for must be there. */
-  const load = (...names) => {
+  /** A set of compiled files as one object of exports, loaded fresh; every name asked for must be there. */
+  const loadFiles = (set, names) => {
     version += 1;
     const dir = join(workDir, `load-${version}`);
-    for (const f of compiled) {
+    for (const f of set) {
       mkdirSync(dirname(join(dir, f.name)), { recursive: true });
       writeFileSync(join(dir, f.name), f.js);
     }
     const exported = {};
     try {
-      for (const f of compiled) Object.assign(exported, require(join(dir, f.name)));
+      for (const f of set) Object.assign(exported, require(join(dir, f.name)));
     } catch (e) {
       const line = e instanceof SyntaxError ? lineOfNodeSyntaxError(e) : null;
       throw new LabError(
@@ -257,6 +261,21 @@ export async function check({ step, code, workDir }) {
         `The checks need ${missing.join(' and ')}. Keep the name from the task, with "export" in front.`,
       );
     return exported;
+  };
+  const load = (...names) => loadFiles(compiled, names);
+  /**
+   * The learner's files with one mistake planted in a file they were given: for
+   * the steps where the learner writes the test, and the test has to notice.
+   */
+  const loadMutant = ({ file, find, replace }, ...names) => {
+    const target = files.find((f) => f.name === file);
+    if (target?.text.split(find).length !== 2)
+      throw new LabError(
+        `${file} is as it was given`,
+        `The checks plant mistakes in ${file} to see if your test notices them, and can't find their place. Put that file back as it was (Reset) and write only the test.`,
+      );
+    const changed = files.map((f) => (f === target ? { ...f, text: f.text.replace(find, () => replace) } : f));
+    return loadFiles(compileAll(changed), names);
   };
 
   const metadataOf = (m) => (typeof m === 'function' ? { imports: [m] } : m);
@@ -314,6 +333,7 @@ export async function check({ step, code, workDir }) {
     step,
     workDir,
     load,
+    loadMutant,
     testing: (metadata, override) => start(() => compileModule(metadata, override)),
     app: (metadata, { setup, override, quiet } = {}) =>
       start(async () => {
