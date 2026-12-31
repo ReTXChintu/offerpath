@@ -23,7 +23,7 @@
 // (options for BullMQ), wire (commands, trips, count, reset, cut, crashAfter);
 // load(names), another(names) (the same code as a second process would have
 // it), call(label, fn), attempt(fn), until(fn, ms), sleep(ms), queue(name),
-// events(name), process(script), reset(), logs(), show(value), output(title, value).
+// events(name), cluster(), process(script), reset(), logs(), show(value), output(title, value).
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -38,6 +38,7 @@ const CALL_TIMEOUT_MS = 5_000;
 const LEARNER = 'main.mjs';
 
 let server;
+let cluster;
 let wire;
 let Redis;
 let admin;
@@ -134,7 +135,7 @@ const withTimeout = (promise, ms, message) => {
   ]).finally(() => clearTimeout(timer));
 };
 
-export async function check({ step, code, workDir }) {
+export async function check({ step, code, workDir, root }) {
   const logs = [];
   const log = (level, args) => {
     logs.push(
@@ -278,6 +279,17 @@ export async function check({ step, code, workDir }) {
       await e.waitUntilReady();
       return e;
     },
+    /** A client for a second server in cluster mode, alone and holding all slots: it refuses what a cluster refuses. */
+    async cluster() {
+      cluster = await startServer({ root, dir: workDir, config: ['cluster-enabled yes'] });
+      secrets.push(cluster.password);
+      const c = new Redis({ host: '127.0.0.1', port: cluster.port, password: cluster.password });
+      c.on('error', () => undefined);
+      clients.add(c);
+      await c.call('CLUSTER', 'ADDSLOTSRANGE', '0', '16383');
+      await ctx.until(async () => (await c.call('CLUSTER', 'INFO')).includes('cluster_state:ok'), 5000);
+      return c;
+    },
     /**
      * A real second process: `script` is an ES module next to main.mjs. It finds
      * the connection in `process.env.REDIS` (JSON) and can `process.send(...)`.
@@ -339,6 +351,7 @@ export async function check({ step, code, workDir }) {
   admin.disconnect();
   wire.close();
   server.stop();
+  cluster?.stop();
 
   if (logs.length) output.push({ type: 'logs', lines: logs.slice(-200) });
   return { checks: t.results, output };
