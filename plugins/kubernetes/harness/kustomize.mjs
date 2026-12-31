@@ -27,7 +27,8 @@ export function strategicMerge(schemas, type, base, patch) {
   const merge = (schema, a, b) => {
     if (!isMap(b)) return b;
     if (b.$patch === 'replace') {
-      const { $patch, ...rest } = b;
+      const rest = { ...b };
+      delete rest.$patch;
       return rest;
     }
     const out = isMap(a) ? { ...a } : {};
@@ -69,8 +70,11 @@ function json6902(object, ops) {
       at = at[k];
     }
     if (op !== 'add' && at?.[last] === undefined) throw new Problem(`${op} operation does not apply: doc is missing key: ${path}: missing value`);
-    if (op === 'remove') Array.isArray(at) ? at.splice(Number(last), 1) : delete at[last];
-    else if (op === 'add' && Array.isArray(at)) last === '-' ? at.push(value) : at.splice(Number(last), 0, value);
+    if (op === 'remove') {
+      if (Array.isArray(at)) at.splice(Number(last), 1);
+      else delete at[last];
+    }
+    else if (op === 'add' && Array.isArray(at)) at.splice(last === '-' ? at.length : Number(last), 0, value);
     else at[last] = value;
   }
   return out;
@@ -168,7 +172,6 @@ function build(files, dir, ctx) {
   }
 
   // Generators.
-  const suffixes = new Map();
   const options = k.generatorOptions ?? {};
   for (const [field, kind] of [['configMapGenerator', 'ConfigMap'], ['secretGenerator', 'Secret']])
     for (const [i, g] of (k[field] ?? []).entries()) {
