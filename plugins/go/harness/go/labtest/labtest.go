@@ -101,11 +101,11 @@ func (deps) SetPanicOnExit0(bool)                        {}
 func (deps) CoordinateFuzzing(time.Duration, int64, time.Duration, int64, int, []corpusEntry, []reflect.Type, string, string) error {
 	return errNo
 }
-func (deps) RunFuzzWorker(func(corpusEntry) error) error                   { return errNo }
-func (deps) ReadCorpus(string, []reflect.Type) ([]corpusEntry, error)      { return nil, errNo }
-func (deps) CheckCorpus([]any, []reflect.Type) error                       { return nil }
-func (deps) ResetCoverage()                                                {}
-func (deps) SnapshotCoverage()                                             {}
+func (deps) RunFuzzWorker(func(corpusEntry) error) error              { return errNo }
+func (deps) ReadCorpus(string, []reflect.Type) ([]corpusEntry, error) { return nil, errNo }
+func (deps) CheckCorpus([]any, []reflect.Type) error                  { return nil }
+func (deps) ResetCoverage()                                           {}
+func (deps) SnapshotCoverage()                                        {}
 func (deps) InitRuntimeCoverage() (mode string, tearDown func(string, string) (string, error), snapcov func() float64) {
 	return
 }

@@ -8,7 +8,7 @@ import (
 var errDisk = errors.New("disk error")
 
 type labDisk struct {
-	lines               map[string]int
+	lines              map[string]int
 	open, most, opened int
 }
 

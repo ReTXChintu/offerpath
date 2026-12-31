@@ -303,10 +303,17 @@ func Panicked(f func()) (value any) {
 // deadlines take no real time. It fails the check when every goroutine of the
 // bubble is blocked for good, also when f is over but left goroutines behind.
 func (t *T) Bubble(f func()) {
+	var crash any
+	var stack []byte
 	defer func() {
 		r := recover()
 		if r == nil {
 			return
+		}
+		if crash != nil {
+			// The panic is the story; the goroutines it left behind are only its result.
+			t.fail(result{Message: panicMessage(crash, stack)})
+			runtime.Goexit()
 		}
 		err, ok := r.(error)
 		if !ok || !strings.HasPrefix(err.Error(), "deadlock:") {
@@ -320,8 +327,6 @@ func (t *T) Bubble(f func()) {
 		}
 		runtime.Goexit()
 	}()
-	var crash any
-	var stack []byte
 	synctest.Run(func() {
 		defer func() {
 			if crash = recover(); crash != nil {
