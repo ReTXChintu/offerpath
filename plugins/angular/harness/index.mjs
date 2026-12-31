@@ -84,6 +84,9 @@ function whereIn(err) {
 }
 
 function describeError(err) {
+  // HttpErrorResponse has an error's name and message, and is none.
+  if (err && typeof err === 'object' && !(err instanceof Error) && err.name && err.message)
+    return `${err.name}: ${err.message}`;
   if (!(err instanceof Error)) return `it threw ${show(err)} (throw an Error, not a plain value)`;
   const said = err.message
     .split(/\n\s*\n| Find more at /)[0]
@@ -224,7 +227,7 @@ const fmt = (args) =>
 function captureConsole() {
   for (const level of ['log', 'info', 'warn', 'error', 'debug'])
     console[level] = (...args) => {
-      if (level === 'error' && args[0] === 'ERROR' && args[1] instanceof Error)
+      if (level === 'error' && args[0] === 'ERROR' && args.length > 1)
         unhandled.push(args.splice(0, 2)[1]);
       const line = fmt(args);
       if (!line) return;
@@ -582,6 +585,7 @@ export async function check({ step, code, workDir, services }) {
     },
     clock: () => {
       clock ??= FakeTimers.install({
+        now: Date.now(),
         toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'],
       });
       return {
@@ -623,6 +627,7 @@ export async function check({ step, code, workDir, services }) {
             teardown: () => TestBed.resetTestingModule(),
           }),
         );
+        await settle();
         // A crash a planted mistake causes is that run's failure, not the learner's.
         if (runs.length > 1) {
           crashed = null;

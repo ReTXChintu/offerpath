@@ -52,7 +52,7 @@ export const vi = {
   clearAllMocks: () => (clearAllMocks(), vi),
   restoreAllMocks: () => (restoreAllMocks(), vi),
   useFakeTimers: () => {
-    clock ??= FakeTimers.install({ toFake: FAKED });
+    clock ??= FakeTimers.install({ now: Date.now(), toFake: FAKED });
     return vi;
   },
   useRealTimers: () => {
