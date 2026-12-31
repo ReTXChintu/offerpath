@@ -179,6 +179,18 @@
           "installedSize": 599
         }
       }
+    },
+    "microservices": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "microservices-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "e441c2c8443cdeaa86542ffa8e1eb9df68962976a74fcdc76a1534f04291749e",
+          "size": 385,
+          "installedSize": 588
+        }
+      }
     }
   },
   "comment": "Written by scripts/playgrounds/build-packs.mjs: the dependency packs of the Node plugins, per OS. The archives are published to the server (docs/learn.md), not committed.",
