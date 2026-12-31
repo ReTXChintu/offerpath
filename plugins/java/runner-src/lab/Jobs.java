@@ -92,7 +92,7 @@ final class Jobs {
         List<Map<String, Object>> lines = new ArrayList<>();
         String type = loader.classesNamed("Checks");
         try {
-            Class<?> checks = Class.forName(type, true, loader);
+            Class<?> checks = Class.forName(type, false, loader);
             List<Method> methods = inOrder(checks, loader);
             Object[] instance = new Object[1];
             for (Method m : methods) {
@@ -199,11 +199,10 @@ final class Jobs {
         }
     }
 
-    private static ThreadGroup group;
+    private static ThreadGroup group = new ThreadGroup("learner");
 
     /** Runs the code on a thread of its own; returns what it threw, or TimeUp. */
     private static Throwable limited(ClassLoader loader, int limitMs, Expect.Code code) {
-        if (group == null) group = new ThreadGroup("learner");
         Throwable[] thrown = new Throwable[1];
         Thread t = new Thread(
                 group,
@@ -265,7 +264,7 @@ final class Jobs {
             if (t.isAlive()) stuck(t);
         }
         // Whatever still lives stays in the old group.
-        group = null;
+        group = new ThreadGroup("learner");
         try {
             loader.close();
         } catch (IOException e) {
