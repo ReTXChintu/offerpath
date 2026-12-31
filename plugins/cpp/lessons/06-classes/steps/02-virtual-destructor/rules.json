@@ -1,0 +1,12 @@
+[
+  {
+    "pattern": "double\\s+area\\s*\\(\\s*\\)\\s*const\\s+override",
+    "label": "Rectangle::area is marked override",
+    "message": "Write Rectangle's area as: double area() const override. The word override makes the compiler check that it really overrides Shape::area."
+  },
+  {
+    "pattern": "name\\s*\\(\\s*\\)\\s*const\\s+override",
+    "label": "Rectangle::name is marked override",
+    "message": "Add override to Rectangle's name() as well."
+  }
+]

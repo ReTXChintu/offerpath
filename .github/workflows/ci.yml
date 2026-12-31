@@ -77,11 +77,12 @@ jobs:
         if: matrix.node == 22
         with:
           dotnet-version: 8.0.x
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
+      # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -96,6 +97,12 @@ jobs:
       - name: Learn's .NET runner (start, checks, compile errors, endless loop, restart)
         if: matrix.node == 22
         run: node --test plugins/dotnet/deps/harness.test.mjs
+      - name: Learn's C and C++ runner (the two harness copies match; compile errors, the checked heap, UB, the sandbox, exceptions)
+        if: matrix.node == 22
+        run: |
+          node scripts/playgrounds/c-toolchain/sync-harness.mjs --check
+          node --test plugins/c/deps/harness.test.mjs
+          node --test plugins/cpp/deps/harness.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs

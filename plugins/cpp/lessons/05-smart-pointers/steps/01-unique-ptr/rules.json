@@ -1,0 +1,8 @@
+[
+  {
+    "pattern": "\\bnew\\b|\\bdelete\\b",
+    "absent": true,
+    "label": "No new and no delete",
+    "message": "Create the shapes with std::make_unique and let the unique_ptrs delete them: the code needs neither new nor delete."
+  }
+]

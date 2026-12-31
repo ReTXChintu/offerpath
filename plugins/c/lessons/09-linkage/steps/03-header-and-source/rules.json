@@ -1,0 +1,17 @@
+[
+  {
+    "pattern": "#\\s*ifndef\\s+\\w+\\s*\\n\\s*#\\s*define\\s+\\w+|#\\s*pragma\\s+once",
+    "label": "counter.h has an include guard",
+    "message": "Wrap counter.h in an include guard: #ifndef COUNTER_H, #define COUNTER_H at the top, #endif at the bottom."
+  },
+  {
+    "pattern": "extern\\s+int\\s+counter_total\\s*;",
+    "label": "The header declares counter_total with extern",
+    "message": "In counter.h, declare the variable: extern int counter_total; with no value. Define it once, in counter.c."
+  },
+  {
+    "pattern": "static\\s+int\\s+clamp\\s*\\(",
+    "label": "clamp is private to counter.c",
+    "message": "Put static in front of clamp's definition in counter.c, and remove its prototype from counter.h."
+  }
+]

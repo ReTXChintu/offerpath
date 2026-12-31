@@ -1,0 +1,7 @@
+{
+  "name": "offerpath-plugin-c-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The C plugin's dependency pack (scripts/playgrounds/build-packs.mjs): no npm packages; deps/build-pack.mjs adds the pinned Zig (clang 22, wasm-ld) with the C headers and libraries for wasm32-wasi in pack-data/.",
+  "type": "module"
+}

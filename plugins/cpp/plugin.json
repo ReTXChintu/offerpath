@@ -1,0 +1,41 @@
+{
+  "id": "cpp",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Modern C++ for interviews",
+  "summary": "C++17 with some C++20 for a TypeScript developer: references and const, RAII, the rule of 0/3/5, move semantics, smart pointers, virtual functions, templates, STL containers and iterator invalidation, lambdas, optional and variant, exception safety, threads and an LRU cache.",
+  "topics": [
+    "c++",
+    "cpp",
+    "c++17",
+    "c++20",
+    "modern c++",
+    "stl",
+    "raii",
+    "smart pointers",
+    "move semantics",
+    "templates",
+    "object oriented programming"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + clang 22 (Zig 0.17.1) to wasm32-wasi with libc++ and exceptions, run in a WebAssembly sandbox with a checked heap",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 60000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "an LRU cache",
+  "dependsOn": [],
+  "recommends": [
+    "c",
+    "dsa"
+  ],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

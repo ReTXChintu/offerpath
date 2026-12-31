@@ -78,6 +78,99 @@ const graphqlParser: StreamParser<{ inBlockString: boolean }> = {
   languageData: { commentTokens: { line: '#' } },
 };
 
+// A small C and C++ highlighter (the C and C++ plugins): comments, strings,
+// numbers, preprocessor lines, keywords and types. It also counts braces, so
+// Enter indents the next line.
+const C_KEYWORDS = new Set(
+  (
+    'alignas alignof auto break case catch class const const_cast consteval constexpr constinit ' +
+    'continue co_await co_return co_yield decltype default delete do dynamic_cast else enum explicit ' +
+    'export extern false final for friend goto if inline mutable namespace new noexcept nullptr ' +
+    'operator override private protected public register reinterpret_cast requires restrict return ' +
+    'sizeof static static_assert static_cast struct switch template this thread_local throw true try ' +
+    'typedef typeid typename union using virtual volatile while concept NULL'
+  ).split(' '),
+);
+const C_TYPES = new Set(
+  (
+    'bool char char8_t char16_t char32_t double float int long short signed unsigned void wchar_t ' +
+    'size_t ssize_t ptrdiff_t intptr_t uintptr_t int8_t int16_t int32_t int64_t uint8_t uint16_t ' +
+    'uint32_t uint64_t FILE'
+  ).split(' '),
+);
+
+export interface CState {
+  inComment: boolean;
+  /** Right after `#include`: `<vector>` is a header name, not two operators. */
+  afterInclude: boolean;
+  depth: number;
+}
+
+export const cParser: StreamParser<CState> = {
+  name: 'c',
+  startState: () => ({ inComment: false, afterInclude: false, depth: 0 }),
+  token(stream, state) {
+    if (state.inComment) {
+      if (stream.skipTo('*/')) {
+        stream.match('*/');
+        state.inComment = false;
+      } else stream.skipToEnd();
+      return 'comment';
+    }
+    if (stream.sol()) state.afterInclude = false;
+    if (stream.eatSpace()) return null;
+    if (stream.match('//')) {
+      stream.skipToEnd();
+      return 'comment';
+    }
+    if (stream.match('/*')) {
+      if (stream.skipTo('*/')) stream.match('*/');
+      else {
+        stream.skipToEnd();
+        state.inComment = true;
+      }
+      return 'comment';
+    }
+    if (stream.string.slice(0, stream.pos).trim() === '') {
+      const directive = stream.match(/^#\s*[A-Za-z_]+/) as RegExpMatchArray | null;
+      if (directive) {
+        state.afterInclude = /include/.test(directive[0]);
+        return 'meta';
+      }
+    }
+    if (state.afterInclude && stream.match(/^<[^>\n]*>/)) {
+      state.afterInclude = false;
+      return 'string';
+    }
+    if (stream.match(/^(?:u8|[uUL])?R?"(?:[^"\\]|\\.)*"?/)) return 'string';
+    if (stream.match(/^'(?:[^'\\]|\\.)*'?/)) return 'string';
+    if (stream.match(/^(?:0[xXbB][\da-fA-F']+|\d[\d']*(?:\.\d*)?(?:[eE][+-]?\d+)?)[uUlLfFzZ]*/))
+      return 'number';
+    const word = stream.match(/^[A-Za-z_]\w*/) as RegExpMatchArray | null;
+    if (word) {
+      const w = word[0];
+      if (C_KEYWORDS.has(w)) return 'keyword';
+      if (C_TYPES.has(w)) return 'typeName';
+      if (stream.match(/^\s*\(/, false)) return 'variableName.function';
+      if (/^[A-Z][a-z]/.test(w)) return 'typeName';
+      return 'variableName';
+    }
+    const ch = stream.next();
+    if (ch === '{') state.depth++;
+    else if (ch === '}') state.depth = Math.max(0, state.depth - 1);
+    return ch && '+-*/%=<>!&|^~?:'.includes(ch) ? 'operator' : 'punctuation';
+  },
+  indent(state, textAfter, context) {
+    if (state.inComment) return null;
+    const closing = /^\s*\}/.test(textAfter) ? 1 : 0;
+    return Math.max(0, state.depth - closing) * context.unit;
+  },
+  languageData: {
+    commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
+    indentOnInput: /^\s*\}$/,
+  },
+};
+
 function languageFor(lang: string | undefined): Extension {
   switch (lang) {
     case 'sql':
@@ -88,6 +181,10 @@ function languageFor(lang: string | undefined): Extension {
       return html();
     case 'css':
       return css();
+    case 'c':
+    case 'cpp':
+    case 'c++':
+      return StreamLanguage.define(cParser);
     case 'javascript':
     case 'js':
     case 'jsx':
