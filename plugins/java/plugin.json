@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "format": 1,
   "title": "Java and Spring Boot for interviews",
-  "summary": "Java 25 for a TypeScript developer: equals and hashCode, records and sealed types, generics, collections, streams, exceptions, memory, threads and CompletableFuture, JUnit; then real Spring Boot 4: beans, REST, validation, JPA and transactions, security with JWT, configuration, with a job tracker API as the project.",
+  "summary": "Java 25 for a TypeScript developer: equals and hashCode, records, sealed types, generics, collections, streams, memory, threads, JUnit. Then real Spring Boot 4: beans, REST, validation, JPA, transactions, JWT security and configuration, with a job tracker API as the project.",
   "topics": [
     "java",
     "spring",

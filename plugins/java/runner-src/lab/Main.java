@@ -32,11 +32,11 @@ public final class Main {
         String line;
         while ((line = in.readLine()) != null) {
             if (line.isBlank()) continue;
-            Jobs.Job job = JSON.readValue(line, Jobs.Job.class);
             long t = System.nanoTime();
             Map<String, Object> answer = new LinkedHashMap<>();
-            answer.put("id", job.id());
             try {
+                Jobs.Job job = JSON.readValue(line, Jobs.Job.class);
+                answer.put("id", job.id());
                 if ("warm-spring".equals(job.action())) Warm.spring();
                 else answer.put("result", Jobs.run(job));
             } catch (Throwable e) {
