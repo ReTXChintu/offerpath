@@ -1,6 +1,6 @@
 ---
 id: testing
-title: Testing with TestBed
+title: "TestBed: tests for components and services"
 order: 12
 minutes: 18
 interviewWeight: 3
@@ -67,7 +67,7 @@ I create the component with TestBed, set inputs with bindings or setInput, await
 The tests passed on the correct component and failed on each planted mistake. That second half is what tells you a test is worth having.
 
 ## step http-test
-title: Test a service that talks HTTP
+title: Test a service against a fake backend
 kind: code
 lang: typescript
 check: script

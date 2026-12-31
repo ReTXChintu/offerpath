@@ -1,6 +1,6 @@
 ---
 id: dependency-injection
-title: Dependency injection, services and state
+title: "inject(): services, tokens and shared state"
 order: 6
 minutes: 19
 interviewWeight: 3

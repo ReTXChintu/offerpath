@@ -1,6 +1,6 @@
 ---
 id: older-code
-title: NgModules, migration and performance
+title: "NgModules, migration and slow pages"
 order: 13
 minutes: 18
 interviewWeight: 3

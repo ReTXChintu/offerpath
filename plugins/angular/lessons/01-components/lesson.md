@@ -8,7 +8,7 @@ topics: [angular, angular components, angular templates, angular data binding]
 ---
 
 ## step start-here
-title: What this lab runs, and a map from React
+title: What this lab runs, and a map of Angular
 kind: read
 minutes: 4
 

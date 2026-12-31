@@ -81,8 +81,8 @@ It returns an observable or a promise of null or an error object, runs only afte
 ### 23. Scenario: the address changes from /jobs/1 to /jobs/2, but the page still shows job 1. Why?
 The router reuses the component when only a parameter changes, so the constructor and ngOnInit don't run again, and a value read from the snapshot stays. I bind the parameter to an input with withComponentInputBinding and derive the rest with computed, or use the paramMap observable with switchMap.
 
-### 24. How do you protect a page, and is that enough?
-With a guard: a function that returns true, or a UrlTree to the login with the wanted address as a query parameter. canMatch also keeps the lazy bundle from loading. It isn't security, because all of it runs in the browser. The API has to authorise every request itself.
+### 24. Scenario: a user without the role types the address of the admin page. What stops them?
+A guard on the route: a function that returns true, or a UrlTree to the login with the wanted address as a query parameter. canMatch also keeps the lazy bundle from loading. It isn't security, because all of it runs in the browser. The API has to authorise every request itself.
 
 ### 25. Scenario: you join a team with an Angular 14 app and are asked to modernise it. How do you start?
 With the tests and ng update, one major version at a time, released in between. Then the official schematics, feature by feature: standalone components, the new control flow, signal inputs. After that OnPush, which shows the components that change plain fields silently, and zoneless at the very end. Old and new work side by side, so there is no need for a big rewrite.

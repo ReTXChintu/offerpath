@@ -1,6 +1,6 @@
 ---
 id: routing
-title: Routing, guards and lazy loading
+title: "The router: parameters, guards, lazy pages"
 order: 10
 minutes: 20
 interviewWeight: 3

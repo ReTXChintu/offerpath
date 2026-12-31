@@ -1,6 +1,6 @@
 ---
 id: http
-title: HTTP, errors and interceptors
+title: "HttpClient, errors and interceptors"
 order: 8
 minutes: 20
 interviewWeight: 3

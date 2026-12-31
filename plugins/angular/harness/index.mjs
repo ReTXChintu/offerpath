@@ -153,7 +153,7 @@ async function setupDom() {
     Object.defineProperty(window, key, {
       configurable: true,
       get: () => globalThis[key],
-      set: () => undefined,
+      set() {},
     });
 }
 

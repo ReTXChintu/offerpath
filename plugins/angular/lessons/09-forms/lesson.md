@@ -1,6 +1,6 @@
 ---
 id: forms
-title: Forms and validation
+title: "FormGroup, validators and the signal form"
 order: 9
 minutes: 22
 interviewWeight: 3
@@ -123,7 +123,7 @@ The template with its messages is given.
 One request for three quick keys, and the form was pending while it ran. The failing request let the address through: a broken check must not lock the user out, because the server decides in the end.
 
 ## step signal-form
-title: The same with signal forms
+title: The same as a signal form
 kind: code
 lang: typescript
 check: script

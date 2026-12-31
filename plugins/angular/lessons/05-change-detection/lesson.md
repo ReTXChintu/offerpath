@@ -119,7 +119,7 @@ Make the page follow the feed. `PriceFeed` is given; leave it as it is.
 Nobody clicked, and no input changed. The signal told the template that reads it, and only that component was checked.
 
 ## step after-checked
-title: "\"Expression has changed after it was checked\""
+title: The "expression has changed" error
 kind: code
 lang: typescript
 check: script

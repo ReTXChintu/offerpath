@@ -22,7 +22,6 @@ import {
   statSync,
   writeFileSync,
 } from 'node:fs';
-import { createRequire } from 'node:module';
 import { dirname, join, relative } from 'node:path';
 
 import { transformAsync } from '@babel/core';
@@ -286,8 +285,6 @@ const addLib = (name) => {
 ['es2023', 'dom', 'dom.iterable'].forEach(addLib);
 
 // Every package that went in, with its licence.
-const require = createRequire(import.meta.url);
-void require;
 const used = new Set(
   [...Object.keys(runtime.metafile.inputs), ...Object.keys(compilerCli.metafile.inputs)]
     .map((p) => /.*node_modules\/((?:@[^/]+\/)?[^/]+)/.exec(p))
