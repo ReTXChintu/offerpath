@@ -10,28 +10,26 @@
 // The harness (harness/index.mjs) starts the program once per check, so a
 // crash, a stuck goroutine or a changed package variable never reaches the
 // next one. Results go to stdout as JSON after a mark only the harness knows.
+//
+// Every program links this package, so it stays small: no encoding/json, no
+// regexp, no testing, no net/http (a small program links and starts faster).
+// Package labtest runs tests and benchmarks, package labhttp serves HTTP.
 package lab
 
 import (
-	"encoding/json"
-	"flag"
 	"fmt"
 	"internal/race"
 	"internal/synctest"
 	"io"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path"
 	"reflect"
-	"regexp"
 	"runtime"
 	"runtime/debug"
 	"runtime/metrics"
 	"strconv"
 	"strings"
 	"sync"
-	"testing"
 	"time"
 )
 
@@ -73,13 +71,41 @@ type T struct {
 }
 
 type result struct {
-	OK       bool   `json:"ok"`
-	Message  string `json:"message,omitempty"`
-	Expected string `json:"expected,omitempty"`
-	Got      string `json:"got,omitempty"`
-	Info     string `json:"info,omitempty"`
-	Stopped  bool   `json:"stopped,omitempty"`
-	Race     bool   `json:"race,omitempty"`
+	OK, Stopped, Race            bool
+	Message, Expected, Got, Info string
+}
+
+func (r result) json() string {
+	var b strings.Builder
+	fmt.Fprintf(&b, `{"ok":%t,"stopped":%t,"race":%t`, r.OK, r.Stopped, r.Race)
+	for _, f := range [][2]string{{"message", r.Message}, {"info", r.Info}} {
+		if f[1] != "" {
+			b.WriteString(`,"` + f[0] + `":` + quote(f[1]))
+		}
+	}
+	if r.Expected != "" || r.Got != "" {
+		b.WriteString(`,"expected":` + quote(r.Expected) + `,"got":` + quote(r.Got))
+	}
+	return b.String() + "}"
+}
+
+// quote writes a JSON string.
+func quote(s string) string {
+	var b strings.Builder
+	b.WriteByte('"')
+	for _, r := range s {
+		switch {
+		case r == '"' || r == '\\':
+			b.WriteByte('\\')
+			b.WriteRune(r)
+		case r < 0x20:
+			fmt.Fprintf(&b, "\\u%04x", r)
+		default:
+			b.WriteRune(r)
+		}
+	}
+	b.WriteByte('"')
+	return b.String()
 }
 
 func (t *T) fail(r result) {
@@ -166,8 +192,28 @@ func isNumber(k reflect.Kind) bool {
 	return k >= reflect.Int && k <= reflect.Float64 && k != reflect.Uintptr
 }
 
-// packagePrefix is the learner's own package name, left out of the values shown.
-var packagePrefix = regexp.MustCompile(`\bstep\.`)
+// packagePrefix is the learner's own package name and a dot, left out of the values shown.
+var packagePrefix = "step."
+
+// withoutPrefix drops the learner's package name where a type name starts: step.Item → Item.
+func withoutPrefix(s string) string {
+	var b strings.Builder
+	for {
+		i := strings.Index(s, packagePrefix)
+		if i < 0 {
+			return b.String() + s
+		}
+		b.WriteString(s[:i])
+		if i > 0 && isWord(s[i-1]) {
+			b.WriteString(packagePrefix)
+		}
+		s = s[i+len(packagePrefix):]
+	}
+}
+
+func isWord(c byte) bool {
+	return c == '_' || c == '.' || c >= '0' && c <= '9' || c >= 'a' && c <= 'z' || c >= 'A' && c <= 'Z'
+}
 
 // Show writes a value the way Go code would, for expected and got.
 func Show(v any) string {
@@ -199,7 +245,7 @@ func Show(v any) string {
 		return fmt.Sprintf("%v", v)
 	}
 	s := fmt.Sprintf("%#v", v)
-	return cut(packagePrefix.ReplaceAllString(strings.ReplaceAll(s, "interface {}", "any"), ""), 600)
+	return cut(withoutPrefix(strings.ReplaceAll(s, "interface {}", "any")), 600)
 }
 
 func cut(s string, max int) string {
@@ -242,9 +288,6 @@ func Panicked(f func()) (value any) {
 	f()
 	return nil
 }
-
-// Allocs is how many heap allocations one call of f makes, on average.
-func Allocs(f func()) float64 { return testing.AllocsPerRun(200, f) }
 
 // Bubble runs f on virtual time (testing/synctest): sleeps, timers and
 // deadlines take no real time. It fails the check when every goroutine of the
@@ -296,50 +339,6 @@ func (t *T) over() bool {
 
 // Settle waits until every other goroutine of the bubble is blocked.
 func Settle() { synctest.Wait() }
-
-type tb struct {
-	testing.TB
-	t *T
-}
-
-func (b tb) Helper()                           {}
-func (b tb) Cleanup(f func())                  { b.t.Cleanup(f) }
-func (b tb) Errorf(format string, args ...any) { b.t.Failf(format, args...) }
-func (b tb) Logf(format string, args ...any)   {}
-func (b tb) Fatalf(format string, args ...any) { b.t.Fatalf(format, args...) }
-
-// Server starts a handler on an in-memory network, which also works in a
-// Bubble. Close it before the bubble ends.
-func (t *T) Server(handler http.Handler) *httptest.Server {
-	return httptest.NewTestServer(tb{t: t}, handler)
-}
-
-// Tests are the learner's own tests; the harness fills them in.
-var Tests []testing.InternalTest
-
-// RunTests runs the learner's tests and returns whether they passed, and what `go test -v` would print.
-func RunTests() (passed bool, output string) {
-	testFlags()
-	flag.Set("test.v", "true")
-	output = Output(func() {
-		passed = testing.RunTests(func(pat, str string) (bool, error) { return true, nil }, Tests)
-	})
-	return passed, output
-}
-
-// Bench runs a benchmark for a fixed number of rounds.
-func Bench(rounds int, f func(b *testing.B)) testing.BenchmarkResult {
-	testFlags()
-	flag.Set("test.benchtime", strconv.Itoa(rounds)+"x")
-	return testing.Benchmark(f)
-}
-
-func testFlags() {
-	if flag.Lookup("test.v") == nil {
-		testing.Init()
-		flag.CommandLine.Parse(nil)
-	}
-}
 
 // ------------------------------------------------------------ where goroutines are
 
@@ -412,7 +411,14 @@ var waits = []struct{ state, words string }{
 	{"runnable", "is still running"},
 }
 
-var header = regexp.MustCompile(`^goroutine \d+ (?:gp=\S+ m=\S+ (?:mp=\S+ )?)?\[(.*)\]:$`)
+// state is what the header of a goroutine's trace has in brackets: "goroutine 7 [chan receive]:".
+func state(header string) string {
+	_, s, ok := strings.Cut(header, "[")
+	if !ok || !strings.HasPrefix(header, "goroutine ") {
+		return ""
+	}
+	return strings.TrimSuffix(s, "]:")
+}
 
 // describe says what the learner's goroutines are doing. bubble: only those of a synctest bubble.
 func describe(bubble bool) string {
@@ -422,17 +428,17 @@ func describe(bubble bool) string {
 	var order []string
 	for _, g := range strings.Split(string(buf), "\n\n") {
 		head, trace, _ := strings.Cut(g, "\n")
-		m := header.FindStringSubmatch(head)
-		if m == nil || bubble && !strings.Contains(m[1], "synctest bubble") {
+		doing := state(head)
+		if doing == "" || bubble && !strings.Contains(doing, "synctest bubble") {
 			continue
 		}
 		p := firstPlace(trace)
 		if p == "" {
 			continue
 		}
-		words := "is waiting (" + m[1] + ")"
+		words := "is waiting (" + doing + ")"
 		for _, w := range waits {
-			if strings.HasPrefix(m[1], w.state) {
+			if strings.HasPrefix(doing, w.state) {
 				words = w.words
 				break
 			}
@@ -459,9 +465,8 @@ func describe(bubble bool) string {
 
 // ------------------------------------------------------------ one run
 
-func emit(event string, value any) {
-	b, _ := json.Marshal(value)
-	fmt.Fprintf(stdout, "\n%s%s%s\n", mark, event, b)
+func emit(event, json string) {
+	fmt.Fprintf(stdout, "\n%s%s%s\n", mark, event, json)
 }
 
 // finish reports the check's result, once, and ends the program.
@@ -473,7 +478,7 @@ func finish(r result) {
 				r = result{Race: true, Message: "The race detector found a data race: two goroutines use the same memory at the same time, and at least one of them writes."}
 			}
 		}
-		emit("end", r)
+		emit("end", r.json())
 		os.Exit(0)
 	})
 	select {} // another goroutine is reporting
@@ -494,7 +499,7 @@ func watchMemory() {
 // Main runs one check: `<program> <mark> <index> <limit in ms>`. Index 0 also reports the list of checks.
 func Main(register func(), packageName string, learnerFiles ...string) {
 	files = learnerFiles
-	packagePrefix = regexp.MustCompile(`\b` + packageName + `\.`)
+	packagePrefix = packageName + "."
 	if len(os.Args) != 4 {
 		fmt.Fprintln(os.Stderr, "This program is started by Offerpath's Go lab.")
 		os.Exit(2)
@@ -508,9 +513,9 @@ func Main(register func(), packageName string, learnerFiles ...string) {
 	if index == 0 {
 		labels := make([]string, len(checks))
 		for i, c := range checks {
-			labels[i] = c.label
+			labels[i] = quote(c.label)
 		}
-		emit("plan", labels)
+		emit("plan", "["+strings.Join(labels, ",")+"]")
 	}
 	if index >= len(checks) {
 		return

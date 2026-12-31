@@ -261,7 +261,7 @@ async function buildProgram(job, go, settings, files) {
 
   const planned = plan(files, settings.module ?? 'step');
   if (planned.error) return { checks: [line('files', 'Your code compiles', false, { message: planned.error })], output: [] };
-  const library = libraryFiles(go, mode, { lab: job.services.lab[mode] });
+  const library = libraryFiles(go, mode, job.services.lab[mode]);
   const root = planned.packages.at(-1);
   const packageName = root.files.map((f) => packageOf(f.text)).find(Boolean) ?? 'step';
 
@@ -288,7 +288,7 @@ async function buildProgram(job, go, settings, files) {
   if (tests.length)
     add(
       'lab_tests.go',
-      `package step\n\nimport (\n\t"lab"\n\t"testing"\n)\n\nfunc init() {\n\tlab.Tests = []testing.InternalTest{\n${tests.map((t) => `\t\t{Name: ${JSON.stringify(t)}, F: ${t}},\n`).join('')}\t}\n}\n`,
+      `package step\n\nimport (\n\t"labtest"\n\t"testing"\n)\n\nfunc init() {\n\tlabtest.Tests = []testing.InternalTest{\n${tests.map((t) => `\t\t{Name: ${JSON.stringify(t)}, F: ${t}},\n`).join('')}\t}\n}\n`,
     );
 
   const output = [];
@@ -304,7 +304,8 @@ async function buildProgram(job, go, settings, files) {
       cfg: `cfg/${i}`,
       out,
       race,
-      flags: settings.escapes ? ['-m'] : [],
+      // Without inlining, every line in a race report is the one that was written.
+      flags: [...(settings.escapes ? ['-m'] : []), ...(race ? ['-l'] : [])],
       trim: 'step',
     });
     const text = r.stdout + r.stderr;
@@ -344,7 +345,6 @@ async function buildProgram(job, go, settings, files) {
       checks: [line('link', 'Your code links', false, { message: (l.error ?? (l.stdout + l.stderr).trim().slice(0, 1500)) || 'The linker stopped.' })],
       output,
     };
-  delete library.lab;
   return { exe, env, output, tests, vetFiles: root.files.map((f) => f.name), library, root };
 }
 
@@ -393,7 +393,7 @@ export async function check(job) {
     name: built.root.path,
     // The step's own files belong to the package too: without them the learner's may not type-check.
     files: [...built.vetFiles, CHECKS, ...Object.keys(job.step.extra ?? {}).filter((n) => n.endsWith('.go') && n !== 'checks.go' && !Object.values(settings.swap ?? {}).includes(n))],
-    library: { ...built.library, lab: job.services.lab[settings.race ? 'race' : 'plain'] },
+    library: built.library,
   });
 
   const checkMs = Math.min(Math.max(Number(settings.checkMs) || CHECK_MS, 500), 30_000);
