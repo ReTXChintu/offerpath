@@ -23,7 +23,7 @@
     "services": "harness/services.mjs",
     "node": 22,
     "deps": "1.0.0",
-    "timeoutMs": 90000,
+    "timeoutMs": 120000,
     "memoryMb": 128
   },
   "offline": false,

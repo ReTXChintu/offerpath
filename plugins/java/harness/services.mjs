@@ -313,6 +313,9 @@ let current = null;
 /** Called by the Node helper once: starts the runner and returns how runs reach it. */
 export async function start({ root }) {
   current = await createSupervisor({ root });
+  // The helper gives services minutes to start, but a run only one: wait for Java here.
+  // If it can't start, the run says why.
+  await current.runner.start().catch(() => undefined);
   return { port: current.port, token: current.token };
 }
 

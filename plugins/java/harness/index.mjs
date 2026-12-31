@@ -36,9 +36,19 @@ async function call(services, path, body, timeoutMs) {
 
 const settingsOf = (step) => parseJson(step.extra?.['runner.json'], 'runner.json') ?? {};
 
+/** The app gives a run 60 s to get ready; the first Spring start on a busy computer can take that long. */
+const READY_LIMIT_MS = 50_000;
+export const STILL_STARTING =
+  'Spring Boot is still starting. The first time after opening Learn takes a while, longest right after the install and on a busy computer. It goes on in the background: wait a moment and press Check again.';
+
 /** Waits for Java (and for a Spring step, for Spring) to be warm, before the run's time limit starts. */
-export async function prepare(job) {
-  ready = await call(job.services, '/ready', { spring: !!settingsOf(job.step).spring }, 150_000);
+export async function prepare(job, limitMs = READY_LIMIT_MS) {
+  try {
+    ready = await call(job.services, '/ready', { spring: !!settingsOf(job.step).spring }, limitMs);
+  } catch (e) {
+    if (e?.name !== 'TimeoutError') throw e;
+    ready = { ok: false, starting: true, message: STILL_STARTING };
+  }
 }
 
 const line = (id, label, ok, extra = {}) => ({ id, label, ok, ...extra });
@@ -205,11 +215,11 @@ function ruleLines(step, code) {
   });
 }
 
-export async function check(job) {
+export async function check(job, againMs = 60_000) {
   const { step, code } = job;
-  if (!ready) {
+  if (!ready || ready.starting) {
     try {
-      await prepare(job);
+      await prepare(job, againMs);
     } catch (e) {
       return one('runner', 'Java starts', String(e?.message ?? e));
     }

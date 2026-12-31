@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 
 import { startHelper } from '@offerpath/playgrounds/node-helper/client';
 
-import { buildJob } from '../harness/index.mjs';
+import { buildJob, check, prepare, STILL_STARTING } from '../harness/index.mjs';
 import { ARCHIVE } from '../harness/runtime.mjs';
 import { createSupervisor, Runner } from '../harness/services.mjs';
 
@@ -87,7 +87,7 @@ describe('the Java runner through the Node helper', { skip: !hasPack && 'needs t
       content: root,
       harness: 'harness/index.mjs',
       services: 'harness/services.mjs',
-      timeoutMs: 90_000,
+      timeoutMs: 120_000,
       memoryMb: 128,
       setupTimeoutMs: 150_000,
       step: s,
@@ -269,6 +269,19 @@ describe('the runner’s own life', { skip: !hasPack && 'needs the java pack', t
       const res = await fetch(`http://127.0.0.1:${s.port}/ready`, { method: 'POST', headers: { 'x-offerpath-token': s.token }, body: '{}' });
       assert.match((await res.json()).message, /install it again/);
       assert.equal((await fetch(`http://127.0.0.1:${s.port}/ready`, { method: 'POST' })).status, 403);
+    } finally {
+      await s.close();
+    }
+  });
+
+  it('says that Spring is still starting instead of running into the app’s limit', async () => {
+    const s = await createSupervisor({ root, env: minimalEnv() });
+    const job = { step: step({ 'runner.json': '{"spring": ["web"]}' }), code: RIGHT, services: { port: s.port, token: s.token } };
+    try {
+      await prepare(job, 50);
+      assert.equal((await check(job, 50)).checks[0].message, STILL_STARTING);
+      // It went on in the background, and a check waits for it.
+      assert.equal((await check(job, 120_000)).checks.every((c) => c.ok), true);
     } finally {
       await s.close();
     }
