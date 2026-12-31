@@ -9,7 +9,7 @@ import {
   type Step,
   type TailwindResult,
 } from '@offerpath/playgrounds';
-import { guardPreviewDocument, previewIsOurs } from '@offerpath/playgrounds/browser';
+import { emulateScheme, guardPreviewDocument, previewIsOurs } from '@offerpath/playgrounds/browser';
 import { IconButton, SegmentedControl, useTheme } from '@offerpath/ui';
 import { useEffect, useMemo, useRef, useState } from 'react';
 
@@ -142,6 +142,8 @@ export function PagePreview({
     if (!win || !doc) return;
     // Links stay on the page and forms are never sent (the guard runs from out here).
     guardPreviewDocument(doc);
+    // `dark:` classes follow the switch above, whatever this computer is set to.
+    if (tailwind) emulateScheme(doc, scheme);
     win.scrollTo(0, scrolled.current);
     win.addEventListener(
       'scroll',
@@ -206,8 +208,8 @@ export function PagePreview({
       {tailwind && !made.result?.error && !!made.result?.unknown.length && (
         <p className="t-small lp-muted lp-preview-note" role="status">
           No CSS for: <code>{made.result.unknown.join(' ')}</code>. Tailwind itself says nothing
-          about such a class: it is a typo, a token the theme doesn&apos;t have, or a name the
-          scanner never saw.
+          about such a class. It is fine for a name that only marks an element. Otherwise it is a
+          typo, a token the theme doesn&apos;t have, or a name the scanner never saw.
         </p>
       )}
       {tailwind && utilities && (

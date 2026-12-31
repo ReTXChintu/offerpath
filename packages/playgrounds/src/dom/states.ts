@@ -39,8 +39,11 @@ export interface SystemSettings {
 const YES = '(min-width: 0px)';
 const NO = '(max-width: 0px) and (min-width: 1px)';
 
-/** A media query with the system's features answered by `settings` instead of by the computer. */
-export function emulateMedia(query: string, settings: SystemSettings): string {
+/**
+ * A media query with the system's features answered by `settings` instead of
+ * by the computer; with `only`, just the features it names.
+ */
+export function emulateMedia(query: string, settings: SystemSettings, only?: string[]): string {
   const touch = settings.pointer === 'touch';
   const values: Record<string, string> = {
     'prefers-color-scheme': settings.scheme ?? 'light',
@@ -52,8 +55,9 @@ export function emulateMedia(query: string, settings: SystemSettings): string {
     'any-pointer': touch ? 'coarse' : 'fine',
   };
   return query.replace(/\(\s*([a-z-]+)\s*(?::\s*([a-z-]+)\s*)?\)/gi, (all, name, value) => {
-    const now = values[String(name).toLowerCase()];
-    if (now === undefined) return all;
+    const feature = String(name).toLowerCase();
+    const now = values[feature];
+    if (now === undefined || (only && !only.includes(feature))) return all;
     // Without a value the feature asks "is there one": `(hover)`, `(prefers-reduced-motion)`.
     const yes =
       value === undefined
@@ -72,6 +76,15 @@ export function forceableSelector(selector: string): string {
       ? `:is(:${name}, [${PAGE_STATE_ATTR}~="${name}"])`
       : part;
   });
+}
+
+/**
+ * The live preview's dark mode: `prefers-color-scheme` answers for the switch
+ * above the preview, in every engine. Hover, motion and the rest stay the
+ * person's own. Call it on each `load` of the preview's frame.
+ */
+export function emulateScheme(doc: Document, scheme: 'light' | 'dark'): void {
+  new PageStates(doc, Array.from(doc.styleSheets)).emulate({ scheme }, ['prefers-color-scheme']);
 }
 
 const kindOf = (value: unknown) => Object.prototype.toString.call(value).slice(8, -1);
@@ -106,9 +119,9 @@ export class PageStates {
   }
 
   /** Answers the page's media queries about the system; what is not given is the default. */
-  emulate(settings: SystemSettings): void {
+  emulate(settings: SystemSettings, only?: string[]): void {
     for (const { list, text } of this.media) {
-      const next = emulateMedia(text, settings);
+      const next = emulateMedia(text, settings, only);
       if (list.mediaText !== next) list.mediaText = next;
     }
     this.settle();

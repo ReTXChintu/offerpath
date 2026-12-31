@@ -13,6 +13,7 @@ import type { PluginRunner, RunnerOptions } from './runners/types';
 
 export { guardPreviewDocument, previewIsOurs } from './dom/preview';
 export { PageReader } from './dom/reader';
+export { emulateScheme } from './dom/states';
 export type { Box, ElementInfo, RuleInfo, ViewOptions } from './dom/reader';
 export { createDomRunner, PAGE_TOO_SLOW } from './runners/dom';
 export { createJsRunner, JS_TOO_SLOW } from './runners/js';

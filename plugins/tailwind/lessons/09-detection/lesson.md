@@ -20,7 +20,8 @@ Tailwind doesn't run your code and doesn't parse it. It reads your files as **pl
 It is also the reason for the most famous Tailwind bug:
 
 ```js
-`text-${size}`                  // the text "text-xl" is nowhere in the file
+// The text "text-xl" is nowhere in this file:
+const classes = `text-${size}`;
 ```
 
 The scanner sees `text-` and `size`, and neither is a class. The browser gets `class="text-xl"`, but there is no CSS for it.

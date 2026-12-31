@@ -190,6 +190,13 @@ test('a Tailwind step: compiled in the app, offline, and checked on the rendered
   await page.getByText('The CSS Tailwind made from your classes').click();
   await expect(page.getByLabel('Generated CSS')).toContainText('width >= 48rem');
 
+  // dark: follows the switch above the preview, not the computer (Playwright's is light).
+  await typeOver(page, '<p id="p" class="p-1 dark:p-3">Hello</p>');
+  const hello = page.frameLocator(PREVIEW).locator('#p');
+  await expect(hello).toHaveCSS('padding-left', '12px');
+  await page.getByRole('button', { name: /Switch to light/ }).click();
+  await expect(hello).toHaveCSS('padding-left', '4px');
+
   // A class that doesn't exist is named; Tailwind itself would say nothing.
   await typeOver(page, '<p class="p-4 text-gren-500">Hello</p>');
   await expect(page.getByText('No CSS for: text-gren-500')).toBeVisible();

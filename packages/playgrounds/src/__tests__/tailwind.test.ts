@@ -211,5 +211,9 @@ describe('forced states and system settings', () => {
     );
     expect(emulateMedia('(hover)', { pointer: 'touch' })).toBe(no);
     expect(emulateMedia('(width >= 48rem)', {})).toBe('(width >= 48rem)');
+    // The preview only answers for its own dark mode switch.
+    const only = ['prefers-color-scheme'];
+    expect(emulateMedia('(prefers-color-scheme: dark)', { scheme: 'dark' }, only)).toBe(yes);
+    expect(emulateMedia('(hover: hover)', { scheme: 'dark' }, only)).toBe('(hover: hover)');
   });
 });

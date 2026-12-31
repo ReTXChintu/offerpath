@@ -107,36 +107,6 @@ describe.skipIf(!run)('a Tailwind page in Chromium', () => {
     expect(await call('contrast', 'b')).toMatchObject({ aa: false });
   });
 
-  it('follows the frame’s colour scheme in the preview', async () => {
-    const { css } = await compileTailwind({
-      html: '<p class="p-1 dark:p-2">x</p>',
-      css: null,
-      files: [],
-    });
-    const doc = buildPageDocument(
-      { html: '<p class="p-1 dark:p-2">x</p>', css, files: [] },
-      { scheme: 'dark' },
-    );
-    const padding = await b.page.evaluate(async (srcdoc) => {
-      const read = async (scheme: string) => {
-        const frame = document.createElement('iframe');
-        frame.setAttribute('sandbox', 'allow-same-origin');
-        frame.style.colorScheme = scheme;
-        frame.srcdoc = srcdoc;
-        await new Promise((r) => {
-          frame.onload = r;
-          document.body.append(frame);
-        });
-        const p = frame.contentDocument!.querySelector('p')!;
-        const value = frame.contentWindow!.getComputedStyle(p).paddingLeft;
-        frame.remove();
-        return value;
-      };
-      return { dark: await read('dark'), light: await read('light') };
-    }, doc);
-    expect(padding).toEqual({ dark: '8px', light: '4px' });
-  });
-
   it('checks a step end to end, and makes a CSS mistake one red line', async () => {
     const plugin = loadPlugin({
       'plugin.json': JSON.stringify({
