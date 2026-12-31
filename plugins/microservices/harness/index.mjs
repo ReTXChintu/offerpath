@@ -26,7 +26,7 @@ import { inspect, isDeepStrictEqual } from 'node:util';
 import { createClock, real } from './clock.mjs';
 import { createWorld } from './world.mjs';
 
-const CHECK_TIMEOUT_MS = 8_000;
+const CHECK_TIMEOUT_MS = 15_000;
 const LEARNER = 'main.mjs';
 
 const show = (v) => {

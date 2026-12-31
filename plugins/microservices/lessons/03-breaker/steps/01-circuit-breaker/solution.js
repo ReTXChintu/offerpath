@@ -5,31 +5,33 @@ export function createBreaker(call, { maxFailures, coolDownMs }) {
   let openedAt = null;
   let trialRunning = false;
 
-  const close = () => {
-    failures = 0;
-    openedAt = null;
-  };
+  /** Takes note of how a call ended. */
+  function note(failed, isTrial) {
+    if (isTrial) trialRunning = false;
+    // A late answer to a call from before the circuit opened says nothing new.
+    else if (openedAt !== null) return;
+
+    if (!failed) {
+      failures = 0;
+      openedAt = null;
+    } else if (isTrial || ++failures >= maxFailures) {
+      openedAt = Date.now();
+    }
+  }
 
   return async (...args) => {
     const isTrial = openedAt !== null;
     if (isTrial && (trialRunning || Date.now() - openedAt < coolDownMs)) {
       throw Object.assign(new Error('The circuit is open'), { code: 'CIRCUIT_OPEN' });
     }
-    trialRunning = isTrial;
+    if (isTrial) trialRunning = true;
     try {
       const result = await call(...args);
-      close();
+      note(false, isTrial);
       return result;
     } catch (error) {
-      if (isFailure(error)) {
-        failures += 1;
-        if (isTrial || failures >= maxFailures) openedAt = Date.now();
-      } else {
-        close();
-      }
+      note(isFailure(error), isTrial);
       throw error;
-    } finally {
-      if (isTrial) trialRunning = false;
     }
   };
 }

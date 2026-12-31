@@ -24,7 +24,7 @@
 // timeout; a handler that throws is treated as the crash it would be in Node.
 import { EventEmitter } from 'node:events';
 
-import { createHooks, neutral, never } from './shared.mjs';
+import { neutral, never } from './shared.mjs';
 
 const HOP_MS = 1;
 
@@ -48,7 +48,6 @@ export function topicMatches(pattern, key) {
 
 export function createRabbit(clock) {
   const outside = neutral();
-  const hooks = createHooks();
   const exchanges = new Map([['', { name: '', type: 'direct', durable: true, bindings: [] }]]);
   const queues = new Map();
   const connections = new Set();
@@ -266,7 +265,6 @@ export function createRabbit(clock) {
           if (confirmed) confirm.then(() => confirmed(null), confirmed);
           unconfirmed.push(confirm);
         }
-        hooks.fire('afterPublish', { exchange, routingKey });
         return true;
       },
       sendToQueue(queue, content, options, confirmed) {
@@ -331,7 +329,6 @@ export function createRabbit(clock) {
   };
   return {
     connect,
-    once: hooks.once,
     /** What sits in a queue: `{ ready, unacked, consumers, delivered }`; `ready` has the messages, parsed. */
     queue(name) {
       const q = queues.get(name);
