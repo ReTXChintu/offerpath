@@ -1,0 +1,46 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: shop-api
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: shop-api
+  template:
+    metadata:
+      labels:
+        app: shop-api
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 1000
+      containers:
+        - name: shop-api
+          image: ghcr.io/acme/shop-api:2.0.0
+          ports:
+            - containerPort: 3000
+          env:
+            - name: LOG_LEVEL
+              value: info
+            - name: PAGE_SIZE
+              value: "50"
+            - name: DATABASE_URL
+              value: postgres://shop:mug-4-you@db.shop.internal:5432/shop
+          readinessProbe:
+            httpGet:
+              path: /health/ready
+              port: 3000
+            periodSeconds: 5
+          livenessProbe:
+            httpGet:
+              path: /health/live
+              port: 3000
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 100m
+              memory: 200Mi
+            limits:
+              memory: 256Mi
+# TODO: a ConfigMap, a Secret, a Service and an Ingress
