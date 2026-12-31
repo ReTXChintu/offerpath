@@ -233,6 +233,20 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["mysql", "innodb"],
     },
     PluginRef {
+        id: "java",
+        title: "Java and Spring Boot",
+        available: true,
+        topics: &[
+            "java",
+            "spring",
+            "spring boot",
+            "spring mvc",
+            "hibernate",
+            "jpa",
+            "junit",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
@@ -256,12 +270,6 @@ pub const PLUGINS: &[PluginRef] = &[
             "caching",
             "message queues",
         ],
-    },
-    PluginRef {
-        id: "java",
-        title: "Java and Spring",
-        available: false,
-        topics: &["java", "spring", "spring boot"],
     },
     PluginRef {
         id: "django",

@@ -28,6 +28,8 @@ export function minimalEnv() {
   const env = {};
   for (const k of ['PATH', 'Path', 'SystemRoot', 'SYSTEMROOT', 'windir', 'COMSPEC', 'PATHEXT', 'LANG'])
     if (process.env[k] !== undefined) env[k] = process.env[k];
+  // Node on Windows hands a child these from its own environment unless they are set: empty is "not there".
+  if (process.platform === 'win32') for (const k of ['TEMP', 'TMP', 'USERPROFILE', 'HOMEDRIVE', 'HOMEPATH', 'USERNAME', 'USERDOMAIN']) env[k] = '';
   return env;
 }
 
@@ -258,6 +260,19 @@ describe('the runner’s own life', { skip: !hasPack && 'needs the java pack', t
       extra: [`-XX:AOTCache=${join(root, 'pack-data', 'lab.aot')}`, '-XX:AOTMode=on'],
     });
     await runner.start();
+    assert.equal(runner.extra.length, 2, 'it started with the cache, not without it as a fallback');
+    await runner.stop();
+  });
+
+  it('starts without the cache when Java can’t start with it', async () => {
+    const runner = new Runner({
+      packData: join(root, 'pack-data'),
+      workDir: join(root, 'runs', 'aot-test'),
+      env: minimalEnv(),
+      extra: [`-XX:AOTCache=${join(root, 'plugin.json')}`, '-XX:AOTMode=on'],
+    });
+    await runner.start();
+    assert.deepEqual(runner.extra, []);
     await runner.stop();
   });
 

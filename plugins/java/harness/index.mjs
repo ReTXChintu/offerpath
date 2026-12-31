@@ -152,8 +152,8 @@ const checkLines = (r) =>
   (r.checks ?? []).map((c, i) =>
     line(slug(c.name, i), c.name, c.ok === true, {
       ...(c.message && !c.ok ? { message: c.message } : {}),
-      ...(c.expected != null && !c.ok ? { expected: c.expected } : {}),
-      ...(c.got != null && !c.ok ? { got: c.got } : {}),
+      ...(typeof c.expected === 'string' && !c.ok ? { expected: c.expected } : {}),
+      ...(typeof c.got === 'string' && !c.ok ? { got: c.got } : {}),
     }),
   );
 

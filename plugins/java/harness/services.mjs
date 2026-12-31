@@ -140,6 +140,12 @@ export class Runner {
         if (this.proc !== proc) return;
         this.reset();
         const why = said.trim() ? '\n' + said.trim().slice(-800) : '';
+        if (!isReady && this.extra.length) {
+          // Java normally ignores a cache that doesn't fit this computer; if it can't even start with it, do without.
+          this.extra = [];
+          this.start().then(resolve, reject);
+          return;
+        }
         if (!isReady) reject(new FriendlyError('crash', `Java stopped while starting (exit code ${code}).${why}`));
         if (this.pending) {
           const p = this.pending;

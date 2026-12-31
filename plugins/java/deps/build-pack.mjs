@@ -125,7 +125,7 @@ function runtime(home) {
   const exe = WIN ? '.exe' : '';
   run(join(home, 'bin', `jlink${exe}`), [
     '--add-modules', MODULES.join(','),
-    '--strip-debug', '--no-header-files', '--no-man-pages',
+    '--strip-java-debug-attributes', '--no-header-files', '--no-man-pages',
     '--compress', 'zip-0', // the pack is compressed as a whole; plain classes start faster
     '--generate-cds-archive',
     '--output', out,
@@ -170,9 +170,11 @@ async function train() {
   const { buildJob } = await import(pathToFileURL(join(process.cwd(), 'harness', 'index.mjs')).href);
   const aot = join(packData, AOT_CACHE);
   const workDir = join(process.cwd(), 'train');
-  const trainer = new Runner({ packData, workDir, extra: [`-XX:AOTCacheOutput=${aot}`] });
+  const trainer = new Runner({ packData, workDir, extra: [`-XX:AOTCacheOutput=${aot}`, '-XX:-AOTClassLinking', '-Dlab.maxMetaspaceMb=4000'] });
+  // Recording is slow (a minute for the first Spring start), and slower on a busy computer.
+  const patient = 15 * 60_000;
   await trainer.start();
-  await trainer.warmSpring();
+  await trainer.send({ action: 'warm-spring' }, patient);
   let steps = 0;
   const lessons = join(plugin, 'lessons');
   const solutions = filesIn(lessons).filter((f) => /[\\/]steps[\\/][^\\/]+[\\/]solution\.java$/.test(f)).sort();
@@ -181,11 +183,12 @@ async function train() {
     const extra = {};
     for (const n of readdirSync(dir, { withFileTypes: true }))
       if (n.isFile() && !/^(starter|solution)\./.test(n.name)) extra[n.name] = readFileSync(join(dir, n.name), 'utf8');
-    const answer = await trainer.send(buildJob({ extra }, readFileSync(f, 'utf8')));
+    const answer = await trainer.send(buildJob({ extra }, readFileSync(f, 'utf8')), patient);
     if (answer.crashed || answer.stopped || answer.result?.error)
       console.warn(`java: training step ${dir}: ${answer.crashed ?? answer.stopped ?? answer.result.error}`);
     steps++;
   }
+  if (trainer.restarts) throw new Error('The training runner was started again: its cache would miss what came before.');
   // The end of stdin ends the runner, which then writes the cache (about a minute).
   const proc = trainer.proc;
   const gone = new Promise((r) => proc.once('exit', r));
