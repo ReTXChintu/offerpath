@@ -89,4 +89,15 @@ writeFileSync(
     2,
   ) + '\n',
 );
+// Every stack starts from the finished pack, or the build fails (something left out was needed).
+for (const stack of ['plain', 'fastapi', 'settings', 'sql', 'fulltest', 'django', 'djangotest', 'flask', 'alembic']) {
+  const t = Date.now();
+  const said = execFileSync(
+    path.join(packData, 'python', exe),
+    ['-I', '-S', '-X', 'utf8', path.join(here, 'harness', 'py', 'boot.py'), packData, stack],
+    { input: '', encoding: 'utf8', env: { ...process.env, PYTHONHASHSEED: '0' } },
+  );
+  if (!said.includes('"ready"')) throw new Error(`The stack "${stack}" does not start.`);
+  console.log(`[pyweb pack] stack ${stack} ready in ${Date.now() - t} ms`);
+}
 console.log(`[pyweb pack] done in ${((Date.now() - started) / 1000).toFixed(0)} s`);

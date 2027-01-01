@@ -69,12 +69,12 @@ function serve(socket) {
       child = launch(stack);
     }
     socket.pipe(child.stdin);
-    child.stdout.pipe(socket);
+    child.stdout.pipe(socket, { end: false });
     let said = '';
     child.stderr.on('data', (d) => {
       if (said.length < 4000) said += d;
     });
-    child.once('exit', (code) => {
+    child.once('close', (code) => {
       if (code && !socket.destroyed)
         socket.end(JSON.stringify({ type: 'died', value: { code, said } }) + '\n');
       else socket.end();

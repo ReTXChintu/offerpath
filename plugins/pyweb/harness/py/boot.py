@@ -16,7 +16,7 @@ import mmap
 import os
 import sys
 import threading
-from importlib.machinery import SourceFileLoader
+from importlib.machinery import ModuleSpec, SourceFileLoader
 from importlib.util import spec_from_file_location
 
 PACK, STACK = sys.argv[1], sys.argv[2]
@@ -37,6 +37,7 @@ STACKS = {
     ],
     "django": ["djangolab"],
     "djangotest": ["pytest", "djangolab"],
+    "alembic": ["sqlalchemy", "sqlalchemy.orm", "sqlalchemy.dialects.sqlite", "alembic.command", "alembic.config", "web"],
     "flask": ["flask", "flask.testing", "web"],
 }
 
@@ -57,6 +58,11 @@ class Finder:
     @staticmethod
     def find_spec(name, path=None, target=None):
         entry = index.get(name)
+        if name in folders:
+            # A folder without an __init__.py (opentelemetry): a namespace package.
+            spec = ModuleSpec(name, None, is_package=True)
+            spec.submodule_search_locations = [os.path.join(SITE, *name.split("."))]
+            return spec
         if entry is None:
             return None
         start, size, package, kind, rel = entry
@@ -71,6 +77,7 @@ class Finder:
 
 with open(os.path.join(PACK, "modules.idx"), "rb") as f:
     index = marshal.load(f)
+folders = {name.rpartition(".")[0] for name in index} - index.keys() - {""}
 with open(os.path.join(PACK, "modules.bin"), "rb") as f:
     blob = memoryview(mmap.mmap(f.fileno(), 0, access=mmap.ACCESS_READ))
 sys.meta_path.insert(0, Finder)

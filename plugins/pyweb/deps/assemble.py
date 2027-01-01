@@ -21,7 +21,7 @@ WINDOWS = sys.platform == "win32"
 SKIP_SITE = [
     "*.pyi", "*/py.typed", "*.c", "*.pyx", "*.pxd", "*.h",
     "*.data/*", "*.dist-info/RECORD", "*.dist-info/WHEEL",
-    "django/contrib/gis/*", "django/contrib/admindocs/*", "django/contrib/postgres/*",
+    "django/contrib/gis/*", "django/contrib/postgres/*",
     "django/contrib/flatpages/*", "django/contrib/sitemaps/*", "django/contrib/syndication/*",
     "django/contrib/redirects/*", "django/contrib/humanize/*",
     "django/contrib/*/static/*", "rest_framework/static/*",
@@ -38,7 +38,7 @@ KEEP_LOCALE = ["django/conf/locale/en/*", "django/conf/locale/__init__.py", "*/l
 LISTED = ["*/management/*", "*/migrations/*", "*/templatetags/*", "alembic/templates/*"]
 SKIP_STDLIB = {
     "__pycache__", "site-packages", "idlelib", "tkinter", "turtledemo", "turtle.py", "ensurepip", "venv", "test",
-    "pydoc_data", "lib2to3", "__phello__", "_pyrepl", "config-3.14-x86_64-linux-gnu", "lib-dynload-unused",
+    "pydoc_data", "lib2to3", "__phello__", "config-3.14-x86_64-linux-gnu", "lib-dynload-unused",
 }
 SKIP_DLLS = ["_test*", "_ctypes_test*", "xxlimited*", "_tkinter*", "tcl*", "libtommath*", "winsound*", "zlib1.dll"]
 
