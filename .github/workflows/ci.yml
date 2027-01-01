@@ -89,7 +89,7 @@ jobs:
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       # The Java pack downloads the pinned Temurin JDK and the Spring Boot jars and writes Java's class archive (a few minutes).
-      # The Linux pack installs a Debian of its own in an emulator, from pinned packages (ten minutes or so, then cached; no root, no Docker).
+      # The Linux pack installs a Debian of its own in an emulator, from pinned packages (five to ten minutes, then cached; no root, no Docker).
       # The Redis pack compiles Valkey from its official source with the runner's own cc and make.
       # The Go pack downloads the pinned Go and compiles its standard library twice (the race detector's build uses the runner's cc).
       # The MySQL server in the MySQL pack needs two small system libraries, which the pack build copies into the pack.
