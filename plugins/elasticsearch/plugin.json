@@ -1,0 +1,35 @@
+{
+  "id": "elasticsearch",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Elasticsearch and search",
+  "summary": "Inverted indexes, mappings, analyzers, the query language, relevance and BM25, facets, paging, nested data, bulk writes, keeping search in step with the database, reindexing behind an alias, shards, vectors. The official client against a tested model of Elasticsearch 9.",
+  "topics": [
+    "elasticsearch",
+    "elastic search",
+    "opensearch",
+    "elastic stack",
+    "elk",
+    "elk stack",
+    "lucene",
+    "full-text search",
+    "bm25"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + @elastic/elasticsearch 9.6 against a model of Elasticsearch 9.6 (no Java, no server)",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job search: facets, typo tolerance, autocomplete and a reindex nobody notices",
+  "dependsOn": [],
+  "recommends": ["node", "mongodb", "sql", "system-design"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

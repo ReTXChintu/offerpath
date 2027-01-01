@@ -3,7 +3,7 @@
 // plugins"), for this computer's OS and CPU, with the pinned Node from
 // plugins/runtime-node.json (so native modules match the desktop's Node):
 //
-//   node scripts/playgrounds/build-packs.mjs [rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular] [--keep]
+//   node scripts/playgrounds/build-packs.mjs [rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular elasticsearch] [--keep]
 //
 // For each plugin: `npm ci` (or `npm install` the first time, which writes
 // deps/package-lock.json to commit) in a staging folder, the plugin's own
@@ -62,6 +62,7 @@ const only = ids.length
       'kubernetes',
       'azure',
       'angular',
+      'elasticsearch',
     ];
 
 const pin = JSON.parse(readFileSync(join(REPO, 'plugins', 'runtime-node.json'), 'utf8'));
