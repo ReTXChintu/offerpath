@@ -2,8 +2,8 @@ export async function revenuePerMonth(client, { from, to, timeZone }) {
   const res = await client.search({
     index: 'orders',
     size: 0,
-    // `lte` with a month means: until the last moment of that month.
-    query: { range: { placed: { gte: from, lte: to, format: 'yyyy-MM', time_zone: timeZone } } },
+    // Before the month after `to`: "2026-06||+1M" is 1 July.
+    query: { range: { placed: { gte: from, lt: `${to}||+1M`, time_zone: timeZone } } },
     aggs: {
       months: {
         date_histogram: {

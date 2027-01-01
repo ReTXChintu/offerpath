@@ -95,7 +95,8 @@ export async function search(client, text) {
         score_mode: 'sum',
         boost_mode: 'multiply',`]));
   passes('aggregations/facets', 'the average in a bool filter, hits with post_filter only when needed', swap(['post_filter: chosen,', '...(brand ? { post_filter: { bool: { filter: [chosen] } } } : {}),']));
-  passes('aggregations/months', 'less than the next month', swap(["{ gte: from, lte: to, format: 'yyyy-MM', time_zone: timeZone }", "{ gte: `${from}-01`, lt: `${to}-01||+1M`, time_zone: timeZone }"]));
+  passes('aggregations/months', 'up to the end of the month by rounding', swap(["{ gte: from, lt: `${to}||+1M`, time_zone: timeZone }", "{ gte: `${from}-01`, lte: `${to}-01||/M`, time_zone: timeZone }"]));
+  passes('queries/filters/new-arrivals', 'one bool for each brand, match_all in must', swap(['must_not: [{ terms: { brand: withoutBrands } }]', 'must_not: withoutBrands.map((brand) => ({ term: { brand } }))']));
   passes('aggregations/months', 'empty months added in JavaScript', (s) => s.replace("          extended_bounds: { min: from, max: to },\n", '').replace(/  return res[\s\S]*$/, `  const rows = new Map(res.aggregations.months.buckets.map((b) => [b.key_as_string, b]));
   const out = [];
   for (let d = new Date(from + '-01T00:00:00Z'); d.toISOString().slice(0, 7) <= to; d.setUTCMonth(d.getUTCMonth() + 1)) {
@@ -161,6 +162,7 @@ describe('likely mistakes', () => {
   fails('queries/all-the-words', 'always all words', swap(["minimum_should_match: '2<-1'", "operator: 'and'"]), /With four words, one may be missing/);
   fails('queries/filters', 'filters in must', swap(['must: [text ? { match: { name: text } } : { match_all: {} }],\n        filter,', 'must: [text ? { match: { name: text } } : { match_all: {} }, ...filter],']), /The filters leave the score alone/);
   fails('queries/filters', 'a maximum of 0 forgotten', swap(['maxPrice !== undefined', 'maxPrice']), /A maximum price of 0/);
+  fails('queries/filters/new-arrivals', 'the last day cut off', swap(['lte: to', 'lt: to']), /Both days are included/);
   fails('queries/typos', 'typos, but no phrase', swap([/\n\s+should: .*/, '']), /The exact phrase comes first/);
   fails('queries/typos', 'always two edits', swap(["fuzziness: 'AUTO'", 'fuzziness: 2']), /Very short words/);
   fails('relevance/bm25', 'the brackets', swap(['freq / (freq + k1 * (1 - b + b * (length / averageLength)))', 'freq / freq + k1 * (1 - b + b * (length / averageLength))']), /./);
@@ -170,9 +172,10 @@ describe('likely mistakes', () => {
   fails('aggregations/facets', 'the brand in the query', swap(['query: { match: { name: text } },\n    post_filter: chosen,', 'query: { bool: { must: [{ match: { name: text } }], filter: [chosen] } },']), /But the other brands can still be chosen/);
   fails('aggregations/facets', 'the average of all brands', swap(['        filter: chosen,', '        filter: { match_all: {} },']), /The average price follows the choice/);
   fails('aggregations/facets/cheapest', 'ten categories', swap(['size: 100, ', '']), /categories are there/);
-  fails('aggregations/months', 'no time zone in the filter', swap([", time_zone: timeZone } } }", ' } } }']), /./);
+  fails('aggregations/months', 'up to an incomplete date', swap(['lt: `${to}||+1M`', 'lte: to']), /June is complete/);
+  fails('aggregations/months', 'no time zone in the filter', swap([", time_zone: timeZone } } }", ' } } }']), /midnight in India/);
   fails('aggregations/months', 'no time zone in the buckets', swap(['          time_zone: timeZone,\n', '']), /./);
-  fails('aggregations/months', 'no empty months at the end', swap(['          extended_bounds: { min: from, max: to },\n', '']), /also the empty ones at the end/);
+  fails('aggregations/months', 'no empty months at the end', swap(['          extended_bounds: { min: from, max: to },\n', '']), /A period without any order still has all its months/);
   fails('paging/export', 'without a point in time', (s) => s.replace(/let \{ id \} = .*/, 'let id;').replace("pit: { id, keep_alive: '1m' }", "index: 'events'").replace('await client.closePointInTime({ id });', '').replace("sort: [{ created: 'asc' }]", "sort: [{ created: 'asc' }, { id: 'asc' }]"), /Every event from the start arrives|Events added later|as they were at the start/);
   fails('paging/export', 'never closed after an error', (s) => s.replace('if (!hits.length) return count;', 'if (!hits.length) {\n        await client.closePointInTime({ id });\n        return count;\n      }').replace('} finally {\n    await client.closePointInTime({ id });\n  }', '} finally {\n  }'), /And the point in time is closed then, too/);
   fails('nested/cross-match', 'a nested query for each condition', swap([/query: \{\n      nested: \{[\s\S]*?\n      \},\n    \},\n  \}\);/, `query: { bool: { filter: [

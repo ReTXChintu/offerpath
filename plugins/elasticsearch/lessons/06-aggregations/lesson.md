@@ -71,16 +71,18 @@ minutes: 8
 ### concept
 `date_histogram` makes a bucket for each period. `calendar_interval: 'month'` knows that months differ in length; `fixed_interval: '30d'` doesn't.
 
-Three details decide whether the chart is right:
+Four details decide whether the chart is right:
 
 - **Time zone.** Dates are stored in UTC. An order on 1 February at 02:00 in India is 31 January, 20:30, in UTC. Without `time_zone`, it lands in January.
 - **Empty periods.** Gaps in the middle are filled with 0. Before the first and after the last document there is **nothing**, unless you ask for it with `extended_bounds`.
 - **Format.** `format: 'yyyy-MM'` gives you `key_as_string` ready for the chart.
 
+- **The end of the period.** An incomplete date stands for its **first** day. `lte: '2026-06'` ends on 1 June at 23:59:59, and the rest of June is missing. Ask for everything *before* the next month instead. Date math helps: `'2026-06||+1M'` is 1 July, and `/M` behind it would round down to the beginning of the month.
+
 The range filter needs the same time zone as the buckets. `range` has a `time_zone` too.
 
 ### interview
-For a chart by month I use a date_histogram with a calendar interval, and I set the time zone, otherwise orders around midnight are counted in the wrong month. Extended bounds make sure that empty months at the edges appear with zero, so the chart has no holes. The range filter gets the same time zone.
+For a chart by month I use a date_histogram with a calendar interval, and I set the time zone, otherwise orders around midnight are counted in the wrong month. Extended bounds make sure that empty months at the edges appear with zero, so the chart has no holes. The range filter gets the same time zone, and I write the end as "less than the first day of the next month", because an incomplete date means its first day.
 
 ### task
 Write `revenuePerMonth(client, { from, to, timeZone })`. The index `orders` has documents like `{ placed: '2026-01-31T20:30:00Z', total: 49.5 }`. `from` and `to` are months such as `'2026-01'`, both included.
@@ -95,7 +97,7 @@ Months begin and end at midnight in `timeZone`, for example `'Asia/Kolkata'`.
 
 ### hints
 1. First get the months right without thinking about the time zone. Then look for every place in the request where a date is turned into a moment: there are two.
-2. "Up to and including June" ends where July begins. Elasticsearch can do this arithmetic for you, or it rounds an incomplete date up when you use the right comparison.
+2. "Up to and including June" ends where July begins. Elasticsearch can do this arithmetic for you, behind two vertical bars after the date.
 3. A month without orders at the end of the period has no document that could make a bucket. Say in the aggregation which period you want to see.
 
 ## step approximate

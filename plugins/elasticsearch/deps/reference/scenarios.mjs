@@ -662,6 +662,12 @@ export const scenarios = [
     search({ query: { term: { d: '2026-01' } }, _source: false }, 'dt'),
     search({ query: { match: { d: '2026-01-15' } }, _source: false }, 'dt'),
   ] },
+  { name: 'decimals in ranges', calls: [
+    ...simple('fl', { f: { type: 'float' }, d: { type: 'double' }, s: { type: 'scaled_float', scaling_factor: 10 }, i: { type: 'integer' } }, [4.5, 4.6, 4.7].map((n) => ({ f: n, d: n, s: n, i: n }))),
+    ...[{ f: { gte: 4.6 } }, { f: { gt: 4.6 } }, { f: { lte: 4.6 } }, { d: { gte: 4.6 } }, { s: { gte: 4.6 } }, { s: { gte: 4.55 } }, { s: { lte: 4.65 } }, { s: { gt: 4.6 } }, { i: { gte: 4.5 } }, { i: { lte: 4.5 } }, { i: { gt: 3.5 } }, { i: { gte: '4' } }].map((r) => search({ query: { range: r }, _source: false }, 'fl')),
+    ...[{ f: 4.6 }, { s: 4.6 }, { i: 4.6 }, { i: '4.0' }].map((r) => search({ query: { term: r }, _source: false }, 'fl')),
+    search({ size: 0, aggs: { a: { terms: { field: 'f' } }, b: { avg: { field: 'f' } }, c: { terms: { field: 's' } } } }, 'fl'),
+  ] },
   { name: 'lesson: what is left of C++', calls: [an({ analyzer: 'standard', text: 'Node.js & C++ developers (Wi-Fi)' }), an({ analyzer: 'standard', text: 'The Quick-Brown Fox' }), an({ tokenizer: 'keyword', filter: ['porter_stem'], text: ['universities', 'universe'] })] },
   { name: 'lesson: the first document decides', calls: [
     ['PUT', '/readings/_doc/1', { room: 'kitchen', value: 21 }],

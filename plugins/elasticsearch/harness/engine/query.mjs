@@ -734,7 +734,7 @@ function make(node, index, { scope = '', boost = 1, names = [], inner = [] }) {
       searchable(f);
       let read = (v) => String(v);
       if (f.type === 'date') read = (v, upper) => dates(f, v, upper, o);
-      else if (isNumber(f.type)) read = (v) => (['long', 'integer', 'short', 'byte'].includes(f.type) && typeof v === 'number' ? v : value(f.type === 'float' ? { ...f, type: 'double' } : f, v));
+      else if (isNumber(f.type)) read = (v) => (['long', 'integer', 'short', 'byte'].includes(f.type) && typeof v === 'number' ? v : value(f.type === 'scaled_float' ? { ...f, type: 'double' } : f, v));
       else if (f.type === 'boolean') read = (v) => String(value(f, v));
       const from = o.gte !== undefined && o.gte !== null ? read(o.gte, false) : o.gt !== undefined && o.gt !== null ? read(o.gt, true) : undefined;
       const to = o.lte !== undefined && o.lte !== null ? read(o.lte, true) : o.lt !== undefined && o.lt !== null ? read(o.lt, false) : undefined;
