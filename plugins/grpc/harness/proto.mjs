@@ -145,9 +145,11 @@ function read(text, file) {
     const nameTok = name('field name');
     if (!eat('=')) fail('Missing field number.', nameTok);
     const number = int('field number');
+    const from = at;
     if (eat('[')) skipTo(']');
+    const options = list.slice(from, at).map((tok) => tok.t).join('');
     expect(';');
-    into.fields.push({ name: nameTok.t, number, type: typeTok.t, label, map, oneof: oneof ?? null, line: nameTok.line, typeLine: typeTok.line });
+    into.fields.push({ name: nameTok.t, number, type: typeTok.t, label, map, oneof: oneof ?? null, deprecated: /\bdeprecated=true\b/.test(options), line: nameTok.line, typeLine: typeTok.line });
   };
   const readEnum = () => {
     const nameTok = name('enum name');
