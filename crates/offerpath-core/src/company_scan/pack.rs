@@ -116,7 +116,7 @@ pub const PLUGINS: &[PluginRef] = &[
         id: "python",
         title: "Python",
         available: true,
-        topics: &["python", "python3", "fastapi", "pytest", "asyncio"],
+        topics: &["python", "python3", "pytest", "asyncio"],
     },
     PluginRef {
         id: "aws",
@@ -392,10 +392,19 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
-        id: "django",
-        title: "Django and Flask",
-        available: false,
-        topics: &["django", "flask"],
+        id: "pyweb",
+        title: "FastAPI and Django",
+        available: true,
+        topics: &[
+            "fastapi",
+            "django",
+            "flask",
+            "django rest framework",
+            "drf",
+            "pydantic",
+            "sqlalchemy",
+            "celery",
+        ],
     },
     // No bare "cloud": it is longer than "aws", so "AWS cloud" would land here.
     PluginRef {
@@ -619,6 +628,8 @@ mod tests {
             ("Experience with OpenSearch", "elasticsearch"),
             ("ELK stack", "elasticsearch"),
             ("JWT and OAuth 2.0", "auth"),
+            ("FastAPI", "pyweb"),
+            ("Django REST Framework", "pyweb"),
             ("Go", "go"),
             ("Golang", "go"),
         ] {
