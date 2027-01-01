@@ -144,10 +144,16 @@ jobs:
         run: node --test plugins/angular/deps/harness.test.mjs
       - name: Learn's Authentication harness (the model browser, the OpenID provider) and wrong and alternative answers
         if: matrix.node == 22
-        run: node --test plugins/auth/deps/harness.test.mjs plugins/auth/deps/answers.test.mjs
+        # One after the other: each starts a helper, which clears the plugin's runs/ folder.
+        run: |
+          node --test plugins/auth/deps/harness.test.mjs
+          node --test plugins/auth/deps/answers.test.mjs
       - name: Learn's AI harness (the scripted model over local HTTP, the virtual clock, nothing leaves the computer) and wrong and alternative answers
         if: matrix.node == 22
-        run: node --test plugins/ai/deps/harness.test.mjs plugins/ai/deps/answers.test.mjs
+        # One after the other, for the same reason.
+        run: |
+          node --test plugins/ai/deps/harness.test.mjs
+          node --test plugins/ai/deps/answers.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs

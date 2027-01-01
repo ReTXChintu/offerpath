@@ -5,7 +5,7 @@
 //   - another correct way to write a step (deps/answers/<lesson>.<step>.ok-*.js) is green.
 //
 //   node scripts/playgrounds/build-packs.mjs ai --install
-//   node --test plugins/ai/deps/answers.test.mjs
+//   node --test plugins/ai/deps/answers.test.mjs   (not together with harness.test.mjs: a starting helper clears runs/)
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { dirname, join } from 'node:path';
