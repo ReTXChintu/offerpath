@@ -209,7 +209,7 @@ describe('the harness, through the Node helper', { skip: !existsSync(join(root, 
   });
   it('an error of Elasticsearch is its status, type and reason, with the line', async () => {
     const check = body("const { go } = await ctx.load(['go']); await ctx.products(); await ctx.call('go runs', () => go(ctx.client));");
-    const go = (q) => `export async function go(client) {\n  return client.search({ index: 'products', query: ${q} });\n}`;
+    const go = (q) => `export async function go(client) {\n  return await client.search({ index: 'products', query: ${q} });\n}`;
     assert.match(red(await run(go('{ nope: {} }'), check)).join(), /^go runs: It threw: Elasticsearch answered 400 parsing_exception: unknown query \[nope\] \(your code, line 2\)$/);
     assert.match(red(await run(go('{ bool: { must: [{ nope: {} }] } }'), check)).join(), /400 parsing_exception: unknown query \[nope\] \(your code, line 2\)$/);
     assert.match(red(await run(go('{ bool: { must: [{}] } }'), check)).join(), /\[bool\] failed to parse field \[must\] \(query malformed, empty clause found/);

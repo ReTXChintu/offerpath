@@ -663,6 +663,7 @@ export function createCluster() {
         if (REAL_APIS.test(path)) throw notModelled(`the API ${method} ${path}`);
         return { status: 400, body: { error: `no handler found for uri [${path}] and method [${method}]` } };
       }
+      if (p.index?.startsWith('_') && REAL_APIS.test(path)) throw notModelled(`the API ${method} ${path}`);
       for (const k of Object.keys(query)) {
         if (['pretty', 'human', 'error_trace', 'format'].includes(k) || r.params.includes(k)) continue;
         if (Object.hasOwn(REAL_PARAMS, k)) throw notModelled(`the URL parameter [${k}]`, REAL_PARAMS[k]);
