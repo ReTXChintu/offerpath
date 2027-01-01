@@ -44,8 +44,8 @@ An interface value is a pair of type and value, and it is nil only when both are
 ### 14. How do you handle errors? What do %w, errors.Is and errors.As do?
 I check each error where it happens, add what I was doing with `fmt.Errorf("load user %d: %w", id, err)`, and return it. `%w` keeps the original inside. `errors.Is` looks for a known value in the chain, `errors.As` for a type, and gives me its fields. I log once, at the top, and turn errors into status codes there.
 
-### 15. When is panic acceptable, and what does recover do?
-For programmer mistakes and for a start that can't go on, not for expected failures. `recover` works only in a deferred function, and only for its own goroutine. I use it at borders such as HTTP middleware or a worker, so one bad job doesn't end the process. A goroutine that I start in a handler needs its own.
+### 15. Scenario: your server has a middleware with recover, and still one bad request ends the whole process. How?
+`recover` works only in a deferred function and only for its own goroutine. The handler, or a library, started a goroutine for the request, and the panic happened in there, so no recover of the handler's goroutine could catch it, and an unrecovered panic ends the program. Each goroutine I start needs its own recover at its top, or goes through a helper that adds one and turns the panic into an error. In general a panic is for programmer mistakes, not for expected failures; I recover at borders, and log the stack so the mistake gets repaired.
 
 ### 16. Scenario: a handler calls three services, and one is slow. What do you do?
 I call them at the same time with the request's context, give each a timeout with `context.WithTimeout`, and decide which are required. When a required one fails, I return at once and the deferred cancel stops the others. An optional one that is too slow is left out, and the page comes without it. errgroup does the bookkeeping. If the service stays slow, a circuit breaker and a cached value are the next step.
@@ -59,8 +59,8 @@ It runs a call when the surrounding function returns, on every path, last in fir
 ### 19. Scenario: you deploy a new version, and some users get connection errors. What is missing?
 A graceful shutdown. On SIGTERM the process has to stop accepting, let running requests finish with `srv.Shutdown` and a fresh context with a grace period, and then drain the workers and close the database. Common mistakes are that `main` returns as soon as `Serve` returns, or that the already cancelled context is used for `Shutdown`. In Kubernetes I also wait a few seconds before I stop, so the endpoint is taken out of the load balancer first.
 
-### 20. Which timeouts do you set on an HTTP server and a client?
-Go's defaults are none, so I set them. On the server `ReadHeaderTimeout` against slow clients, `IdleTimeout`, and a write or handler limit that fits the routes. On the client `http.Client{Timeout: …}` or a context per request, one client reused for all requests, and `defer res.Body.Close()`, otherwise connections aren't reused.
+### 20. Scenario: a partner's API hangs, and soon your own service answers nobody any more. What is missing?
+Timeouts. `http.DefaultClient` has none, so every request that calls the partner waits for ever and keeps its goroutine, memory and connection. I use one client for all requests with `Timeout` set, or a context with a deadline per call, and close every response body so that connections are reused. My own server needs limits too: `ReadHeaderTimeout`, `IdleTimeout` and a limit for the handlers. If the partner stays down, a circuit breaker and a limit on how many calls may wait keep the rest of the service healthy.
 
 ### 21. Scenario: under load your service uses more and more memory and answers more slowly. Every request starts a goroutine that resizes an image. What do you change?
 I put a limit on it: a fixed pool of workers, about one per core because the work is CPU-bound, with a bounded queue in front. When the queue is full, the API answers 503 with Retry-After instead of accepting work it can't do. Each job gets a timeout through its context. If jobs must survive a restart, the queue belongs outside the process, for example in Redis or a broker.
