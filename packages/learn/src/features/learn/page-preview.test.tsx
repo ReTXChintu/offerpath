@@ -1,5 +1,6 @@
 import { allPassed, PAGE_CSP, type CheckRun, type LearnSummary } from '@offerpath/playgrounds';
-import type { PluginRunner } from '@offerpath/playgrounds/browser';
+import type { PluginRunner, TailwindService } from '@offerpath/playgrounds/browser';
+import { EditorView } from '@codemirror/view';
 import { act, fireEvent, screen, waitFor, within } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -227,6 +228,82 @@ describe('a page step (HTML, CSS)', () => {
     );
     await waitFor(() => expect(runner.calls.length).toBeGreaterThan(0));
     expect(runner.calls.at(-1)).toBe(files['lessons/01-flex/steps/02-both/starter.html']);
+  });
+});
+
+/** The Tailwind plugin: the same steps with `runtime.styles`, and a file to read beside them. */
+const tailwindFiles: Record<string, string> = {
+  ...files,
+  'plugin.json': files['plugin.json']!.replace('"kind":"dom"', '"kind":"dom","styles":"tailwind"'),
+  'lessons/01-flex/steps/01-row/panel.js': "export const panel = 'p-4';\n",
+};
+
+/** A compiler that knows one mistake, one unknown class and one utility. */
+function fakeTailwind() {
+  const released = vi.fn();
+  const service: TailwindService = {
+    warm: () => undefined,
+    release: released,
+    async compile(source) {
+      if (source.css?.includes('oops'))
+        return { css: '', error: 'Cannot apply unknown utility class `oops`', unknown: [] };
+      return {
+        css: `@layer utilities {\n  .p-4 {\n    padding: 1rem;\n  }\n}\n/* made from: ${source.css?.trim()} */`,
+        unknown: source.css?.includes('flex') ? [] : ['row'],
+      };
+    },
+  };
+  return { service, released };
+}
+
+describe('a Tailwind step', () => {
+  function renderTailwind() {
+    const tailwind = fakeTailwind();
+    const runner = fakeRunner();
+    const view = renderLearn(
+      <LearnDepsProvider
+        deps={{
+          loadFiles: async () => tailwindFiles,
+          createRunner: () => runner,
+          acquireTailwind: () => tailwind.service,
+        }}
+      >
+        <LearnStepPage pluginId="css" lessonId="flex" stepId="row" />
+      </LearnDepsProvider>,
+      { request: routes() },
+    );
+    return { ...tailwind, view };
+  }
+
+  it('previews the compiled CSS, shows it, and names a class without CSS', async () => {
+    const { released, view } = renderTailwind();
+    await screen.findByRole('heading', { name: 'A row of cards' });
+    await waitFor(() => expect(frame().getAttribute('srcdoc')).toContain('padding: 1rem;'));
+    const doc = frame().getAttribute('srcdoc')!;
+    expect(doc).toContain(PAGE_CSP);
+    expect(doc).toContain('<style data-file="styles.css">\n@layer utilities');
+    expect(screen.getByLabelText('Generated CSS').textContent).toBe('.p-4 {\n  padding: 1rem;\n}');
+    expect(screen.getByText(/No CSS for:/)).toHaveTextContent('No CSS for: row.');
+    // A file the step only shows is a tab to read.
+    const tabs = screen.getByRole('tablist', { name: 'Files of this step' });
+    expect(within(tabs).getByRole('tab', { name: 'panel.js · to read' })).toBeInTheDocument();
+    view.unmount();
+    expect(released).toHaveBeenCalledTimes(1);
+  });
+
+  it('keeps the last good page while the CSS has a mistake', async () => {
+    localStorage.clear();
+    renderTailwind();
+    await screen.findByRole('heading', { name: 'A row of cards' });
+    await waitFor(() => expect(frame().getAttribute('srcdoc')).toContain('padding: 1rem;'));
+    const editor = screen.getByRole('textbox', { name: 'A row of cards: styles.css' });
+    const view = EditorView.findFromDOM(editor)!;
+    act(() => view.dispatch({ changes: { from: 0, insert: '.a { @apply oops; }\n' } }));
+    await settle();
+    expect(await screen.findByText(/Cannot apply unknown utility class/)).toBeInTheDocument();
+    expect(frame().getAttribute('srcdoc')).toContain('padding: 1rem;');
+    expect(frame().getAttribute('srcdoc')).not.toContain('oops');
+    expect(screen.queryByText(/No CSS for:/)).toBeNull();
   });
 });
 

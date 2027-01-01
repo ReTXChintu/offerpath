@@ -1,0 +1,6 @@
+@import "tailwindcss";
+
+.tap-area {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}

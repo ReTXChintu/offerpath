@@ -1,0 +1,3 @@
+export function compareRuns(a, b, { passMark }) { const out = { ship: true, passRate: 0, fixed: [], broken: [], reasons: [] }; const old = Object.fromEntries(a.map((c) => [c.id, c])); let n = 0;
+  for (const c of b) { if (c.pass) n++; const o = old[c.id]; delete old[c.id]; if (o && o.pass !== c.pass) (c.pass ? out.fixed : out.broken).push(c.id); if (!c.pass && c.critical) out.reasons.push('critical ' + c.id); }
+  out.passRate = b.length ? n / b.length : 0; if (out.passRate < passMark) out.reasons.push('rate'); const m = Object.keys(old); if (m.length) out.reasons.push('missing ' + m); out.fixed.sort(); out.broken.sort(); out.ship = !out.reasons.length; return out; }

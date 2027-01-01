@@ -276,6 +276,66 @@
         }
       }
     },
+    "ai": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "ai-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "1358bc13b7ce722640b1c14b259bdca4ef8fe1cd52521d5a28e2467666827967",
+          "size": 391,
+          "installedSize": 565
+        }
+      }
+    },
+    "java": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "java-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "34cce0294d6440c5674e1352d761825dfb23e37e58b83e8fb9807cca60a454cb",
+          "size": 131581677,
+          "installedSize": 310763170
+        }
+      }
+    },
+    "vue": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "vue-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "53138da8e19dc196f73315b2ac5d725eee3a4e97dd697f623e575c683939bfcb",
+          "size": 4064483,
+          "installedSize": 23284524
+        }
+      }
+    },
+    "go": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "go-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "bbcc8cc043e22a101ee103f0afe2b7a087c174136c0f827f90c6b64b991c0120",
+          "size": 61781603,
+          "installedSize": 226355534
+        }
+      }
+    },
+    "elasticsearch": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "elasticsearch-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "be720110f60907c8092c6e531a0227df5322c9e391031b1b797122bbc47adc73",
+          "size": 272838,
+          "installedSize": 1293684
+        }
+      }
+    },
     "pyweb": {
       "deps": "1.0.0",
       "node": 22,

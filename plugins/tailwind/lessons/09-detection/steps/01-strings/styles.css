@@ -1,0 +1,5 @@
+@import "tailwindcss" source(none);
+
+/* Only the component is scanned: index.html is what the server made from it. */
+@source "./component.js";
+@source inline("flex gap-3 bg-slate-950 p-6 text-white");

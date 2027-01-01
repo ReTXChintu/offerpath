@@ -1,0 +1,10 @@
+@import "tailwindcss" source(none);
+
+/* What our own templates use. */
+@source inline("grid gap-4 bg-slate-950 p-6 text-white rounded-lg p-4");
+
+/* The UI package: node_modules is ignored unless it is named. */
+@source "../node_modules/@acme/ui/panel.js";
+
+/* Chosen by editors in the CMS, so written in none of our files. */
+@source inline("bg-{green,amber,red}-700");

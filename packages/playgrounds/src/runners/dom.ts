@@ -2,8 +2,10 @@ import type { PageSource } from '../dom/files';
 import type { PageHost } from '../dom/ops';
 import { PageReader } from '../dom/reader';
 import type { CheckRun, Plugin, Step } from '../format';
+import { withTailwind } from '../tailwind/page';
 
 import { defaultJsWorker, toJsStep } from './js';
+import { acquireTailwind } from './tailwind';
 import { latestOnly, stoppedRun, type PluginRunner, type RunnerOptions } from './types';
 import { TimeoutError, WorkerRpc } from './worker-rpc';
 
@@ -28,7 +30,11 @@ type PageEvent = {
 export function createDomRunner(plugin: Plugin, options: RunnerOptions = {}): PluginRunner {
   const timeoutMs = plugin.manifest.runtime.timeoutMs ?? 12_000;
   const code = { checkLib: plugin.files[plugin.manifest.runtime.checkLib ?? ''] };
-  const page: PageHost = options.pageHost ?? new PageReader(document);
+  const reader: PageHost = options.pageHost ?? new PageReader(document);
+  // Tailwind plugins: the page's CSS is compiled first, in a worker of its own.
+  const tailwind =
+    plugin.manifest.runtime.styles === 'tailwind' ? (options.tailwind ?? acquireTailwind()) : null;
+  const page = tailwind ? withTailwind(reader, (source) => tailwind.compile(source)) : reader;
 
   const answer = (event: PageEvent) => {
     const { call, method, op, args = [] } = event;
@@ -80,10 +86,12 @@ export function createDomRunner(plugin: Plugin, options: RunnerOptions = {}): Pl
   return {
     check: latestOnly(run),
     warm() {
+      tailwind?.warm();
       void rpc.ensure().catch(() => undefined);
     },
     dispose() {
       rpc.kill();
+      tailwind?.release();
       void page.close().catch(() => undefined);
     },
   };

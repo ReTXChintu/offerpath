@@ -237,6 +237,19 @@ pub const PLUGINS: &[PluginRef] = &[
             "distributed locks",
         ],
     },
+    // Not the CSS plugin: "Tailwind CSS" is a longer match than "css".
+    PluginRef {
+        id: "tailwind",
+        title: "Tailwind CSS",
+        available: true,
+        topics: &[
+            "tailwind",
+            "tailwind css",
+            "tailwindcss",
+            "tailwind v4",
+            "bootstrap",
+        ],
+    },
     PluginRef {
         id: "kubernetes",
         title: "Kubernetes for interviews",
@@ -272,6 +285,12 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["angular", "angularjs", "rxjs"],
     },
     PluginRef {
+        id: "vue",
+        title: "Vue for React developers",
+        available: true,
+        topics: &["vue", "vue.js", "vuejs", "pinia", "vuex", "nuxt", "nuxt.js"],
+    },
+    PluginRef {
         id: "auth",
         title: "Authentication and web security",
         available: true,
@@ -290,6 +309,47 @@ pub const PLUGINS: &[PluginRef] = &[
             "owasp",
             "web security",
             "application security",
+        ],
+    },
+    PluginRef {
+        id: "ai",
+        title: "LLM and RAG integration",
+        available: true,
+        topics: &[
+            "llm",
+            "llms",
+            "large language models",
+            "generative ai",
+            "genai",
+            "rag",
+            "retrieval augmented generation",
+            "retrieval-augmented generation",
+            "embeddings",
+            "vector search",
+            "vector database",
+            "vector databases",
+            "semantic search",
+            "prompt engineering",
+            "ai agents",
+        ],
+    },
+    PluginRef {
+        id: "go",
+        title: "Go for Node developers",
+        available: true,
+        topics: &["go", "golang", "goroutines"],
+    },
+    PluginRef {
+        id: "elasticsearch",
+        title: "Elasticsearch and search",
+        available: true,
+        topics: &[
+            "elasticsearch",
+            "elastic search",
+            "elastic stack",
+            "elk",
+            "opensearch",
+            "lucene",
         ],
     },
     PluginRef {
@@ -319,9 +379,17 @@ pub const PLUGINS: &[PluginRef] = &[
     },
     PluginRef {
         id: "java",
-        title: "Java and Spring",
-        available: false,
-        topics: &["java", "spring", "spring boot"],
+        title: "Java and Spring Boot",
+        available: true,
+        topics: &[
+            "java",
+            "spring",
+            "spring boot",
+            "spring mvc",
+            "hibernate",
+            "jpa",
+            "junit",
+        ],
     },
     PluginRef {
         id: "pyweb",
@@ -350,13 +418,6 @@ pub const PLUGINS: &[PluginRef] = &[
         title: "Terraform and Jenkins",
         available: false,
         topics: &["terraform", "jenkins", "ansible"],
-    },
-    // Not the CSS plugin: "Tailwind CSS" is a longer match than "css".
-    PluginRef {
-        id: "tailwind",
-        title: "Tailwind CSS and Bootstrap",
-        available: false,
-        topics: &["tailwind", "tailwind css", "tailwindcss", "bootstrap"],
     },
 ];
 
@@ -564,9 +625,13 @@ mod tests {
             ("Microsoft Azure", "azure"),
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
+            ("Experience with OpenSearch", "elasticsearch"),
+            ("ELK stack", "elasticsearch"),
             ("JWT and OAuth 2.0", "auth"),
             ("FastAPI", "pyweb"),
             ("Django REST Framework", "pyweb"),
+            ("Go", "go"),
+            ("Golang", "go"),
         ] {
             let link = &gap_links(&[&job("5", &[gap], "India")])[0];
             assert_eq!(

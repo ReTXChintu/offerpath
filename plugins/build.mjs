@@ -54,6 +54,12 @@ export const BUILT_IN = [
   'azure',
   'angular',
   'auth',
+  'ai',
+  'java',
+  'tailwind',
+  'vue',
+  'go',
+  'elasticsearch',
   'pyweb',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */

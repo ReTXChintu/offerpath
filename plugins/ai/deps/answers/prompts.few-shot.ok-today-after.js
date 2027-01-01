@@ -1,0 +1,1 @@
+export function classifyMessages(o, text) { const out = [{ role: 'system', content: o.rules }]; for (const e of o.examples) { out.push({ role: 'user', content: e.input }); out.push({ role: 'assistant', content: e.label }); } out.push({ role: 'user', content: `${text}\n(${o.user.plan} / ${o.today})` }); return out; }

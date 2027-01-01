@@ -1,0 +1,1 @@
+{ "swap": { "pool.go": "pool_versions.go" }, "checkMs": 8000, "needs": "Keep package thumbs, and write the tests in pool_test.go as func TestXxx(t *testing.T)." }

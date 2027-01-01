@@ -1,0 +1,1 @@
+export const search = (rows, q, o) => rows.filter(o.allowed).map((r) => ({ id: r.id, score: q.reduce((s, x, i) => s + x * r.vector[i], 0) })).filter((r) => !(r.score < o.minScore)).toSorted((a, b) => b.score - a.score || a.id.localeCompare(b.id)).slice(0, o.k);

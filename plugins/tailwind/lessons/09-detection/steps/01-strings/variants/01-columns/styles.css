@@ -1,0 +1,4 @@
+@import "tailwindcss" source(none);
+
+@source "./component.js";
+@source inline("bg-slate-950 p-6 text-white");

@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-go-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Go plugin's dependency pack (scripts/playgrounds/build-packs.mjs). No npm packages: build-pack.mjs puts a trimmed, pinned Go toolchain into pack-data/ (compiler, linker, vet and the compiled standard library, also with the race detector).",
+  "type": "module",
+  "dependencies": {}
+}
