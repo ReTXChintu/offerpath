@@ -40,8 +40,10 @@ function tokens(text, file) {
   let i = 0;
   while (i < text.length) {
     const c = text[i];
-    if (c === '\n') line++, i++;
-    else if (/\s/.test(c)) i++;
+    if (c === '\n') {
+      line++;
+      i++;
+    } else if (/\s/.test(c)) i++;
     else if (text.startsWith('//', i)) while (i < text.length && text[i] !== '\n') i++;
     else if (text.startsWith('/*', i)) {
       const end = text.indexOf('*/', i + 2);
@@ -161,7 +163,7 @@ function read(text, file) {
       if (eat('option')) {
         if (peek()?.t === 'allow_alias' && list[at + 2]?.t === 'true') e.alias = true;
         skipTo(';');
-      } else if (peek().t === 'reserved') at++, reserved(e, 'enum number range');
+      } else if (eat('reserved')) reserved(e, 'enum number range');
       else {
         const v = name('enum constant name');
         if (!eat('=')) fail('Missing numeric value for enum constant.', v);
@@ -182,10 +184,10 @@ function read(text, file) {
       const t = peek().t;
       const follows = list[at + 1];
       if (eat(';')) continue;
-      if (t === 'message' && isName(follows) && list[at + 2]?.t === '{') at++, m.nested.push(readMessage());
-      else if (t === 'enum' && isName(follows) && list[at + 2]?.t === '{') at++, m.nested.push(readEnum());
-      else if (t === 'option') at++, skipTo(';');
-      else if (t === 'reserved') at++, reserved(m, 'field name or number range');
+      if (t === 'message' && isName(follows) && list[at + 2]?.t === '{') m.nested.push((at++, readMessage()));
+      else if (t === 'enum' && isName(follows) && list[at + 2]?.t === '{') m.nested.push((at++, readEnum()));
+      else if (eat('option')) skipTo(';');
+      else if (eat('reserved')) reserved(m, 'field name or number range');
       else if (t === 'oneof' && isName(follows) && list[at + 2]?.t === '{') {
         at++;
         const o = name('oneof name');

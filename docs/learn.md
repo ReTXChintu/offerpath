@@ -334,7 +334,7 @@ A Node plugin's manifest names its harness:
   - **What grpc-js really does** was measured and is taught, because it surprises: `call.destroy(error)` on the server sends the client nothing (`call.emit('error', …)` does), a client stream that breaks off still emits `end` before `cancelled`, `cancelled` also comes after a call that ended well, and keepalive pings stop while a channel has no calls. The harness test asserts the first three, a wrong answer without keepalive the last.
   - **Rejected**: `protoc` or `buf` in the pack (native programs of tens of megabytes per system; the lab loads `.proto` files at run time and says that TypeScript projects usually generate code); `@bufbuild/protobuf` and Connect's packages (the gateway step writes Connect's unary rules by hand instead); a fake socket layer (simpler, but backpressure, half-open connections and HTTP/2 flow control would not be the real thing).
   - **The pack is bundled** (`deps/build-pack.mjs`, esbuild): grpc-js, proto-loader, protobufjs and ws took 22 s to load as installed the first time (the virus scanner) and 0.7–0.9 s bundled, later 0.1–0.2 s from V8's compile cache (`runs/compile-cache`). The licences are in `node_modules/.grpc-lab/LICENSES.txt`. A package a new lesson wants to import must be added to `PACKAGES` there.
-  - MEASURED
+  - MEASURED_
 - `plugins:verify` runs them in the same helper (with the pinned Node from `.cache/`, since the packs' native modules need it), with `plugins/<id>/` as the root, after `build-packs.mjs <id> --install`. For Node plugins it also checks that the solution's demo output has no errors and that every Testing step has at least two mutants, all killed by the solution.
 
 ### The C and C++ runner

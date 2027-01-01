@@ -75,7 +75,10 @@ export async function createLine(clock, target) {
       return pairs.size;
     },
     cut() {
-      for (const p of pairs) p.near.destroy(), p.far.destroy();
+      for (const p of pairs) {
+        p.near.destroy();
+        p.far.destroy();
+      }
     },
     freeze() {
       for (const p of pairs) p.frozen = true;
@@ -92,7 +95,10 @@ export async function createLine(clock, target) {
     },
     slow(on) {
       isSlow = on;
-      for (const p of pairs) on ? hold(p) : p.held && p.release();
+      for (const p of pairs) {
+        if (on) hold(p);
+        else if (p.held) p.release();
+      }
     },
     close() {
       this.cut();
