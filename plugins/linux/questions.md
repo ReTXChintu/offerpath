@@ -24,7 +24,7 @@ An unquoted variable is split at spaces, and stars in it are expanded to file na
 ### 6. What do the modes 640 and 755 mean, and what does x mean on a folder?
 640 means the owner reads and writes, the group reads, others get nothing: right for a secret that a service reads through its group. 755 means the owner can do everything, and everyone else can read and run it. On a folder, x is the right to go into it and reach the files. To delete a file, you need w on its folder, not on the file.
 
-### 7. A service says "Permission denied" for a file. How do you go about it?
+### 7. Scenario: a service can't start and logs "Permission denied" for its configuration file. How do you go about it?
 I find out which user the service runs as, and try the same access as that user with `sudo -u`. Then I look at owner, group and mode of the file and of every folder on the way, with `namei -l`. I give exactly the missing right, usually through the group. I don't use 777.
 
 ### 8. What are setuid, setgid and the sticky bit?
@@ -41,8 +41,8 @@ SIGTERM asks the process to stop, and the program can catch it to finish its req
 ### 11. What is a zombie process, and how do you get rid of it?
 It has ended, but its parent hasn't read its exit code yet, so only the entry in the process table is left. You can't kill it. I find the parent and fix or restart that. Then PID 1 adopts the zombies and cleans them up.
 
-### 12. Why does `docker stop` sometimes take ten seconds?
-Because the SIGTERM doesn't reach the app. Often a shell is PID 1, from an entrypoint script or the shell form of CMD, and it doesn't pass the signal on. And for PID 1 a signal without a handler is ignored. I use the exec form, or `exec` at the end of the script, and the app handles SIGTERM itself.
+### 12. Scenario: each deploy takes ten seconds longer than it should, because `docker stop` hangs. Why?
+Most likely the SIGTERM doesn't reach the app. Often a shell is PID 1, from an entrypoint script or the shell form of CMD, and it doesn't pass the signal on. And for PID 1 a signal without a handler is ignored. I use the exec form, or `exec` at the end of the script, and the app handles SIGTERM itself.
 
 ### 13. What belongs in a systemd unit for a Node app?
 Its own user, an absolute ExecStart, an EnvironmentFile, `Restart=on-failure` with a short pause, and `WantedBy=multi-user.target`, so that it starts at boot once it's enabled. The app writes to stdout, and journalctl has the log. After a change to the file: daemon-reload, then restart.

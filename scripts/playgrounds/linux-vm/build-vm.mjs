@@ -17,7 +17,16 @@
 // Needs no Linux, no Docker and no administrator rights.
 /* eslint-disable no-console -- a command-line script */
 import { createHash } from 'node:crypto';
-import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  readdirSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants, zstdCompressSync } from 'node:zlib';
@@ -41,7 +50,8 @@ const BIOS = {
 };
 /** 2026-11-06 is a Friday. The machine always wakes up at this minute. */
 const CLOCK = '2026-11-06 09:00:00 UTC';
-const CMDLINE = 'console=ttyS0 panic=-1 tsc=reliable mitigations=off random.trust_cpu=on audit=0 apparmor=0 loglevel=3';
+const CMDLINE =
+  'console=ttyS0 panic=-1 tsc=reliable mitigations=off random.trust_cpu=on audit=0 apparmor=0 loglevel=3';
 
 /** The start of the small file system's only program: the disk, at the lab's date. */
 const START = `#!/usr/bin/bash
@@ -68,11 +78,13 @@ sleep 1000
 `;
 
 /** Files no check needs. Licences (usr/share/doc/<package>/copyright) stay. */
-const DROP = /^usr\/share\/(man(?!\/man7\/bash-builtins)|locale|info|lintian|bug|doc-base|gtk-doc)(\/|$)/;
+const DROP =
+  /^usr\/share\/(man(?!\/man7\/bash-builtins)|locale|info|lintian|bug|doc-base|gtk-doc)(\/|$)/;
 const MODULES =
   /\/kernel\/(block|lib|crypto|arch|fs\/(ext4|jbd2|mbcache|autofs|configfs|overlayfs)|net\/(netfilter|ipv4|ipv6|packet|unix)|drivers\/(ata\/(libata|ata_piix|ata_generic)|scsi\/(scsi_mod|scsi_common|sd_mod)|block\/loop|net\/(dummy|veth)|virtio|char\/(virtio_console|hw_random)))/;
 
-const log = (started) => (text) => console.log(`[linux vm ${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s] ${text}`);
+const log = (started) => (text) =>
+  console.log(`[linux vm ${((Date.now() - started) / 1000).toFixed(0).padStart(4)} s] ${text}`);
 
 const ab = (buf) => {
   const copy = new Uint8Array(buf.length);
@@ -85,7 +97,9 @@ async function biosFiles() {
   for (const [name, sum] of Object.entries(BIOS.files)) {
     const file = join(cache, name);
     if (!existsSync(file) || sha256(readFileSync(file)) !== sum) {
-      const res = await fetch(`https://raw.githubusercontent.com/copy/v86/${BIOS.commit}/bios/${name}`);
+      const res = await fetch(
+        `https://raw.githubusercontent.com/copy/v86/${BIOS.commit}/bios/${name}`,
+      );
       if (!res.ok) throw new Error(`${name}: HTTP ${res.status}`);
       const buf = Buffer.from(await res.arrayBuffer());
       if (sha256(buf) !== sum) throw new Error(`${name}: sha256 ${sha256(buf)}, expected ${sum}`);
@@ -106,22 +120,34 @@ function unpackAll(packages) {
     if (p.name.startsWith('linux-image')) {
       for (const f of files) {
         if (f.path.startsWith('boot/vmlinuz')) kernel = f.data;
-        if (/^(usr\/)?lib\/modules/.test(f.path) && (f.type === 'file' ? MODULES.test(f.path) || /modules\.(order|builtin)/.test(f.path) : f.type !== 'dir'))
+        if (
+          /^(usr\/)?lib\/modules/.test(f.path) &&
+          (f.type === 'file'
+            ? MODULES.test(f.path) || /modules\.(order|builtin)/.test(f.path)
+            : f.type !== 'dir')
+        )
           tree.set(f);
       }
       continue;
     }
-    const text = control.find((c) => c.path === 'control').data.toString().trim();
+    const text = control
+      .find((c) => c.path === 'control')
+      .data.toString()
+      .trim();
     const arch = /^Architecture: (.*)$/m.exec(text)[1];
     const name = /^Multi-Arch: same$/m.test(text) ? `${p.name}:${arch}` : p.name;
     status += `${text.replace('\n', '\nStatus: install ok unpacked\n')}\n\n`;
     for (const c of control)
       if (c.type === 'file' && c.path !== 'control')
         tree.set({ ...c, path: `var/lib/dpkg/info/${name}.${c.path}` });
-    tree.file(`var/lib/dpkg/info/${name}.list`, `/.\n${files.map((f) => `/${f.path}`).join('\n')}\n`);
+    tree.file(
+      `var/lib/dpkg/info/${name}.list`,
+      `/.\n${files.map((f) => `/${f.path}`).join('\n')}\n`,
+    );
     for (const f of files) {
       if (DROP.test(f.path)) continue;
-      if (f.path.startsWith('usr/share/doc/') && f.type !== 'dir' && !f.path.endsWith('/copyright')) continue;
+      if (f.path.startsWith('usr/share/doc/') && f.type !== 'dir' && !f.path.endsWith('/copyright'))
+        continue;
       tree.set(f);
     }
   }
@@ -160,7 +186,15 @@ function watch(machine, say, { done, failed, minutes }) {
   return new Promise((resolve, reject) => {
     const last = [];
     let line = '';
-    const timer = setTimeout(() => reject(new Error(`The machine was not ready in ${minutes} minutes:\n${last.join('\n')}\n${line}`)), minutes * 60_000);
+    const timer = setTimeout(
+      () =>
+        reject(
+          new Error(
+            `The machine was not ready in ${minutes} minutes:\n${last.join('\n')}\n${line}`,
+          ),
+        ),
+      minutes * 60_000,
+    );
     machine.emulator.add_listener('serial0-output-byte', (b) => {
       if (b === 13) return;
       if (b !== 10) {
@@ -187,7 +221,9 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   const say = log(Date.now());
   const loud = verbose ? say : () => undefined;
   mkdirSync(cache, { recursive: true });
-  const { connect, startMachine } = await import(pathToFileURL(join(REPO, 'plugins', 'linux', 'harness', 'vm.mjs')).href);
+  const { connect, startMachine } = await import(
+    pathToFileURL(join(REPO, 'plugins', 'linux', 'harness', 'vm.mjs')).href
+  );
   const bios = await biosFiles();
   const lock = JSON.parse(readFileSync(join(here, 'packages.json'), 'utf8'));
   const engine = {
@@ -199,7 +235,9 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
 
   // 1. The packages.
   await fetchDebs(lock, join(cache, 'debs'));
-  const key1 = sha256(JSON.stringify(lock) + String(MODULES) + String(DROP) + readFileSync(join(here, 'debs.mjs'))).slice(0, 16);
+  const key1 = sha256(
+    JSON.stringify(lock) + String(MODULES) + String(DROP) + readFileSync(join(here, 'debs.mjs')),
+  ).slice(0, 16);
   const base = join(cache, `base-${key1}.cpio`);
   const small = join(cache, `start-${sha256(key1 + String(startFs)).slice(0, 16)}.cpio`);
   const kernelFile = join(cache, `vmlinuz-${key1}`);
@@ -225,7 +263,11 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
       cmdline: `${CMDLINE} rdinit=/init`,
       hda: { buffer: disk.buffer },
     });
-    const done = watch(machine, loud, { done: /^INSTALL-DONE/, failed: /^INSTALL-FAILED|Kernel panic/, minutes });
+    const done = watch(machine, loud, {
+      done: /^INSTALL-DONE/,
+      failed: /^INSTALL-FAILED|Kernel panic/,
+      minutes,
+    });
     machine.emulator.run();
     await done;
     await machine.emulator.stop();
@@ -251,7 +293,11 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   ours.file('init', START + LAB_INIT, 0o755);
   ours.file('setup.sh', text('setup.sh'), 0o755);
   const oursCpio = ours.cpio();
-  const key3 = createHash('sha256').update(key2 + String(startFs)).update(oursCpio).digest('hex').slice(0, 16);
+  const key3 = createHash('sha256')
+    .update(key2 + String(startFs))
+    .update(oursCpio)
+    .digest('hex')
+    .slice(0, 16);
   const diskFile = join(cache, `disk-${key3}.img`);
   if (!existsSync(diskFile) || fresh) {
     for (const f of readdirSync(cache)) if (/^disk-/.test(f)) rmSync(join(cache, f));
@@ -264,7 +310,11 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   // 3. The running machine.
   say('starting it');
   const start = new Tree();
-  start.file('init', `${START}mount --move /dev /mnt/dev; mount --move /proc /mnt/proc\nexec switch_root /mnt /sbin/init\n`, 0o755);
+  start.file(
+    'init',
+    `${START}mount --move /dev /mnt/dev; mount --move /proc /mnt/proc\nexec switch_root /mnt /sbin/init\n`,
+    0o755,
+  );
   const machine = await startMachine({
     ...engine,
     memory_size: MEMORY_MB * MB,
@@ -273,12 +323,17 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
     cmdline: `${CMDLINE} rdinit=/init`,
     hda: { url: diskFile, async: true, size: DISK_MB * MB },
   });
-  const ready = watch(machine, loud, { done: /^MACHINE-READY/, failed: /Kernel panic|^MACHINE-FAILED/, minutes: 20 });
+  const ready = watch(machine, loud, {
+    done: /^MACHINE-READY/,
+    failed: /Kernel panic|^MACHINE-FAILED/,
+    minutes: 20,
+  });
   machine.emulator.run();
   await ready;
   // The agent answers, and waits again: freeze.
   const said = await connect(machine).exec('sync; echo ready');
-  if (said.out !== 'ready\n') throw new Error(`The machine’s agent doesn’t work: ${JSON.stringify(said)}`);
+  if (said.out !== 'ready\n')
+    throw new Error(`The machine’s agent doesn’t work: ${JSON.stringify(said)}`);
   const now = machine.now();
   const state = new Uint8Array(await machine.emulator.save_state());
   await machine.emulator.destroy();
@@ -290,10 +345,17 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
 export function writeMachine({ state, now, diskFile, bios }, dir) {
   mkdirSync(dir, { recursive: true });
   const lock = JSON.parse(readFileSync(join(here, 'packages.json'), 'utf8'));
-  writeFileSync(join(dir, 'state.zst'), zstdCompressSync(state, { params: { [constants.ZSTD_c_compressionLevel]: 12 } }));
+  writeFileSync(
+    join(dir, 'state.zst'),
+    zstdCompressSync(state, { params: { [constants.ZSTD_c_compressionLevel]: 12 } }),
+  );
   copyFileSync(diskFile, join(dir, 'disk.img'));
-  for (const [name, data] of Object.entries(bios)) writeFileSync(join(dir, name), new Uint8Array(data));
-  writeFileSync(join(dir, 'machine.json'), JSON.stringify({ memory: MEMORY_MB * MB, disk: DISK_MB * MB, now, clock: CLOCK }, null, 2));
+  for (const [name, data] of Object.entries(bios))
+    writeFileSync(join(dir, name), new Uint8Array(data));
+  writeFileSync(
+    join(dir, 'machine.json'),
+    JSON.stringify({ memory: MEMORY_MB * MB, disk: DISK_MB * MB, now, clock: CLOCK }, null, 2),
+  );
   writeFileSync(
     join(dir, 'LICENSES.txt'),
     [
@@ -312,7 +374,10 @@ export function writeMachine({ state, now, diskFile, bios }, dir) {
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
   const [v86, out] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
-  writeMachine(await buildMachine({ v86, fresh: process.argv.includes('--fresh'), verbose: true }), out);
+  writeMachine(
+    await buildMachine({ v86, fresh: process.argv.includes('--fresh'), verbose: true }),
+    out,
+  );
   console.log('MACHINE WRITTEN');
   process.exit(0);
 }

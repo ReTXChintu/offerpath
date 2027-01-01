@@ -5,7 +5,7 @@
 /* eslint-disable no-console -- a command-line script */
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 export const sha256 = (buf) => createHash('sha256').update(buf).digest('hex');
@@ -43,8 +43,11 @@ export async function fetchDebs({ snapshot, packages }, dir) {
 /** The members of an `ar` archive, which is what a .deb is. */
 function arMembers(buf) {
   const out = {};
-  for (let at = 8; at + 60 <= buf.length; ) {
-    const name = buf.toString('latin1', at, at + 16).trim().replace(/\/$/, '');
+  for (let at = 8; at + 60 <= buf.length;) {
+    const name = buf
+      .toString('latin1', at, at + 16)
+      .trim()
+      .replace(/\/$/, '');
     const size = Number(buf.toString('latin1', at + 48, at + 58).trim());
     out[name] = buf.subarray(at + 60, at + 60 + size);
     at += 60 + size + (size % 2);
@@ -57,7 +60,8 @@ function plainTar(data, tmp) {
   const file = join(tmp, 'member.tar.xz');
   writeFileSync(file, data);
   try {
-    if (process.platform === 'linux') return execFileSync('xz', ['-dc', file], { maxBuffer: 1 << 30 });
+    if (process.platform === 'linux')
+      return execFileSync('xz', ['-dc', file], { maxBuffer: 1 << 30 });
     const tar =
       process.platform === 'win32'
         ? join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe')
@@ -78,7 +82,7 @@ export function readTar(buf) {
   let longLink = null;
   const str = (at, len) => buf.toString('utf8', at, at + len).replace(/\0[\s\S]*$/, '');
   const oct = (at, len) => parseInt(str(at, len).trim() || '0', 8);
-  for (let at = 0; at + 512 <= buf.length; ) {
+  for (let at = 0; at + 512 <= buf.length;) {
     if (buf[at] === 0) break;
     const size = oct(at + 124, 12);
     const type = String.fromCharCode(buf[at + 156] || 48);
@@ -116,14 +120,28 @@ export function readTar(buf) {
 export function readDeb(buf, tmp) {
   const members = arMembers(buf);
   const pick = (prefix) => Object.entries(members).find(([n]) => n.startsWith(prefix))[1];
-  return { control: readTar(plainTar(pick('control.tar'), tmp)), files: readTar(plainTar(pick('data.tar'), tmp)) };
+  return {
+    control: readTar(plainTar(pick('control.tar'), tmp)),
+    files: readTar(plainTar(pick('data.tar'), tmp)),
+  };
 }
 
 /** A root file system in memory. Debian 12 keeps /bin, /sbin and /lib as links into /usr. */
 export class Tree {
   entries = new Map();
   constructor() {
-    for (const d of ['usr', 'usr/bin', 'usr/sbin', 'usr/lib', 'proc', 'sys', 'dev', 'run', 'mnt', 'tmp'])
+    for (const d of [
+      'usr',
+      'usr/bin',
+      'usr/sbin',
+      'usr/lib',
+      'proc',
+      'sys',
+      'dev',
+      'run',
+      'mnt',
+      'tmp',
+    ])
       this.dir(d, d === 'tmp' ? 0o1777 : 0o755);
     for (const d of ['bin', 'sbin', 'lib']) this.link(d, `usr/${d}`);
   }
@@ -142,7 +160,8 @@ export class Tree {
     const parts = path.split('/').slice(0, -1);
     for (let i = 1; i <= parts.length; i++) {
       const p = parts.slice(0, i).join('/');
-      if (!this.entries.has(p)) this.entries.set(p, { path: p, type: 'dir', mode: 0o755, uid: 0, gid: 0, mtime: 0 });
+      if (!this.entries.has(p))
+        this.entries.set(p, { path: p, type: 'dir', mode: 0o755, uid: 0, gid: 0, mtime: 0 });
     }
   }
   dir(path, mode = 0o755) {
@@ -163,7 +182,9 @@ export class Tree {
       const name = Buffer.from(`${path}\0`);
       const head = Buffer.from(
         '070701' +
-          [ino++, mode, e.uid, e.gid, 1, e.mtime, data.length, 0, 0, 0, 0, name.length, 0].map(hex).join(''),
+          [ino++, mode, e.uid, e.gid, 1, e.mtime, data.length, 0, 0, 0, 0, name.length, 0]
+            .map(hex)
+            .join(''),
       );
       const pad = (n) => Buffer.alloc((4 - (n % 4)) % 4);
       parts.push(head, name, pad(head.length + name.length), data, pad(data.length));

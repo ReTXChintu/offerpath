@@ -25,7 +25,9 @@ const PACKAGES = `
   iproute2 iputils-ping curl bind9-dnsutils dnsmasq-base netcat-openbsd nftables
   nginx-light cron rsync openssh-server openssh-client sudo logrotate less tree bc jq
   linux-image-686
-`.split(/\s+/).filter(Boolean);
+`
+  .split(/\s+/)
+  .filter(Boolean);
 /** Dependencies the lab can do without (big, or never used here). */
 const WITHOUT = new Set(
   `cdebconf usrmerge initramfs-tools linux-initramfs-tool dracut python3 perl ca-certificates publicsuffix
@@ -62,7 +64,10 @@ for (const block of (await packagesIndex()).split('\n\n')) {
   }
   if (!f.Package) continue;
   byName.set(f.Package, f);
-  for (const p of (f.Provides ?? '').split(',').map((s) => s.trim().split(' ')[0]).filter(Boolean))
+  for (const p of (f.Provides ?? '')
+    .split(',')
+    .map((s) => s.trim().split(' ')[0])
+    .filter(Boolean))
     if (!provides.has(p)) provides.set(p, f.Package);
 }
 const chosen = new Map();
@@ -74,7 +79,10 @@ const add = (name, why) => {
   if (!f.SHA256) throw new Error(`${f.Package} has no SHA256 in the index`);
   chosen.set(f.Package, { ...f, why });
   for (const dep of `${f['Pre-Depends'] ?? ''},${f.Depends ?? ''}`.split(',')) {
-    const options = dep.split('|').map((s) => s.trim().split(/[ :]/)[0]).filter(Boolean);
+    const options = dep
+      .split('|')
+      .map((s) => s.trim().split(/[ :]/)[0])
+      .filter(Boolean);
     if (!options.length || options.some((o) => WITHOUT.has(o))) continue;
     if (options.some((o) => chosen.has(o) || chosen.has(provides.get(o)))) continue;
     add(options[0], f.Package);
@@ -82,12 +90,26 @@ const add = (name, why) => {
 };
 for (const p of PACKAGES) add(p, 'the list');
 const list = [...chosen.values()]
-  .map((f) => ({ name: f.Package, version: f.Version, file: f.Filename, size: Number(f.Size), sha256: f.SHA256 }))
+  .map((f) => ({
+    name: f.Package,
+    version: f.Version,
+    file: f.Filename,
+    size: Number(f.Size),
+    sha256: f.SHA256,
+  }))
   .sort((a, b) => a.name.localeCompare(b.name));
 writeFileSync(
   join(here, 'packages.json'),
-  JSON.stringify({ comment: 'Written by resolve.mjs.', snapshot: SNAPSHOT, packages: list }, null, 2) + '\n',
+  JSON.stringify(
+    { comment: 'Written by resolve.mjs.', snapshot: SNAPSHOT, packages: list },
+    null,
+    2,
+  ) + '\n',
 );
-console.log(`${list.length} packages, ${(list.reduce((n, p) => n + p.size, 0) / 1e6).toFixed(1)} MB`);
-for (const f of [...chosen.values()].sort((a, b) => b['Installed-Size'] - a['Installed-Size']).slice(0, 25))
+console.log(
+  `${list.length} packages, ${(list.reduce((n, p) => n + p.size, 0) / 1e6).toFixed(1)} MB`,
+);
+for (const f of [...chosen.values()]
+  .sort((a, b) => b['Installed-Size'] - a['Installed-Size'])
+  .slice(0, 25))
   console.log(`${String(f['Installed-Size']).padStart(7)} KB  ${f.Package} (${f.why})`);
