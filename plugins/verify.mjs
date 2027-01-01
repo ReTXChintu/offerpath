@@ -13,7 +13,7 @@
 // Node plugins (rest, testing, orm) run in Offerpath's Node helper
 // (packages/playgrounds/node-helper), with plugins/<id>/ as the root: its
 // dependency pack must be there (node scripts/playgrounds/build-packs.mjs <id> --install).
-// Page plugins (html, css; runtime "dom") are checked in a real browser engine:
+// Page plugins (html, css, tailwind; runtime "dom") are checked in a real browser engine:
 // Playwright's Chromium opens a blank page with the desktop's own Content
 // Security Policy, and the same page reader as the app renders each solution
 // and starter in sandboxed frames (docs/learn.md, "Pages in a real browser

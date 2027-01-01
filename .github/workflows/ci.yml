@@ -65,8 +65,8 @@ jobs:
         run: pnpm --filter @offerpath/database exec prisma migrate deploy
       - run: pnpm typecheck
       - run: pnpm lint
-      # Learn's page plugins (HTML, CSS) are checked in a real browser engine: the page
-      # runner's tests, plugins:verify html css and the web end-to-end tests all use
+      # Learn's page plugins (HTML, CSS, Tailwind CSS) are checked in a real browser engine: the page
+      # runner's tests, plugins:verify html css tailwind and the web end-to-end tests all use
       # Playwright's Chromium (docs/learn.md, "Pages in a real browser engine").
       - name: Playwright's Chromium
         run: pnpm --filter @offerpath/web exec playwright install --with-deps chromium
@@ -163,7 +163,7 @@ jobs:
         run: node plugins/verify.mjs
       - name: Learn plugins (the in-app ones)
         if: matrix.node != 22
-        run: node plugins/verify.mjs sql graphql javascript typescript dsa system-design html css
+        run: node plugins/verify.mjs sql graphql javascript typescript dsa system-design html css tailwind
       - name: Web end to end (Playwright)
         if: matrix.node == 22
         run: pnpm --filter @offerpath/web e2e

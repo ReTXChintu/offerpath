@@ -1,0 +1,4 @@
+@import "tailwindcss" source(none);
+
+/* What our own templates use. */
+@source inline("grid gap-4 bg-slate-950 p-6 text-white rounded-lg p-4");

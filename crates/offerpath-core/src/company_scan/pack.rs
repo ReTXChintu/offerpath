@@ -237,6 +237,19 @@ pub const PLUGINS: &[PluginRef] = &[
             "distributed locks",
         ],
     },
+    // Not the CSS plugin: "Tailwind CSS" is a longer match than "css".
+    PluginRef {
+        id: "tailwind",
+        title: "Tailwind CSS",
+        available: true,
+        topics: &[
+            "tailwind",
+            "tailwind css",
+            "tailwindcss",
+            "tailwind v4",
+            "bootstrap",
+        ],
+    },
     PluginRef {
         id: "kubernetes",
         title: "Kubernetes for interviews",
@@ -371,13 +384,6 @@ pub const PLUGINS: &[PluginRef] = &[
         title: "Terraform and Jenkins",
         available: false,
         topics: &["terraform", "jenkins", "ansible"],
-    },
-    // Not the CSS plugin: "Tailwind CSS" is a longer match than "css".
-    PluginRef {
-        id: "tailwind",
-        title: "Tailwind CSS and Bootstrap",
-        available: false,
-        topics: &["tailwind", "tailwind css", "tailwindcss", "bootstrap"],
     },
 ];
 
