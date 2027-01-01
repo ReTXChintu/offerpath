@@ -295,8 +295,8 @@ export class PlaygroundsService {
     }));
   }
 
-  async summary(userId: string, tz?: string | null): Promise<LearnSummary> {
-    const today = this.todayKey(tz);
+  async summary(userId: string, tz?: string | null, now = new Date()): Promise<LearnSummary> {
+    const today = this.todayKey(tz, now);
     // A newer plugin version (an app update or a published one) keeps progress.
     await this.syncVersions(userId);
     const [goalMinutes, days, streak, progress, installed, review, picks] = await Promise.all([
@@ -512,7 +512,7 @@ export class PlaygroundsService {
    */
   async today(userId: string, tz?: string | null, now = new Date()): Promise<LearnToday> {
     const [summary, goal] = await Promise.all([
-      this.summary(userId, tz),
+      this.summary(userId, tz, now),
       this.nextInterviewGoal(userId, now),
     ]);
     return buildLearnToday({ summary, catalogue, goal, now, defaults: defaultPluginIds });
