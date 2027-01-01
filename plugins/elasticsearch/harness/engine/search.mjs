@@ -80,7 +80,10 @@ export function pickSource(source, spec) {
   const test = (p) => new RegExp(`^${p.replace(/[.+^${}()|[\]\\]/g, '\\$&').replaceAll('*', '.*')}(\\..*)?$`);
   const [includes, excludes] = [yes.map(test), no.map(test)];
   const walk = (v, path) => {
-    if (Array.isArray(v)) return v.map((x) => walk(x, path)).filter((x) => x !== undefined);
+    if (Array.isArray(v)) {
+      const kept = v.map((x) => walk(x, path)).filter((x) => x !== undefined);
+      return kept.length || (!v.length && (!yes.length || includes.some((r) => r.test(path)))) ? kept : undefined;
+    }
     if (!isObject(v)) return !yes.length || includes.some((r) => r.test(path)) ? v : undefined;
     const out = {};
     for (const [k, x] of Object.entries(v)) {
@@ -184,7 +187,7 @@ export function runSearch(request, targets, { dfs = false, pitId, node = 'lab-no
   try {
     return search();
   } catch (e) {
-    if (e instanceof EsError && e.type !== 'not_in_this_lab' && e.type !== 'action_request_validation_exception') throw shardFailure(e, name);
+    if (e instanceof EsError && e.type !== 'not_in_this_lab' && e.type !== 'action_request_validation_exception') throw shardFailure(e, name, request.knn.length ? 'dfs' : 'query');
     throw e;
   }
 

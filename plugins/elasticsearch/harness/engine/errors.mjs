@@ -44,8 +44,9 @@ export function shardFailure(error, index, phase = 'query') {
     grouped: true,
     failed_shards: [{ shard: 0, index, node: 'lab-node-1', reason: cause }],
   });
-  const { caused_by: _, ...root } = cause;
+  const { caused_by: inner, ...root } = cause;
   e.extra.root_cause = [root];
   if (cause.type === 'illegal_argument_exception') e.extra.caused_by = { ...root, caused_by: root };
+  else if (['exception', 'parse_exception'].includes(inner?.type)) Object.assign(e.extra, { root_cause: [inner], caused_by: inner });
   return e;
 }
