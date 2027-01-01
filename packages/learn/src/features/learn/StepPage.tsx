@@ -6,6 +6,7 @@ import {
   HTML_FILE,
   joinPageFiles,
   pageFileLang,
+  pageSource,
   reviewVariant,
   splitPageFiles,
   stretchPassed,
@@ -49,6 +50,7 @@ const FILE_NAME: Record<string, string> = {
   typescript: 'tests.ts',
   tsx: 'tests.tsx',
   prisma: 'schema.prisma',
+  proto: 'schema.proto',
 };
 
 /**
@@ -301,7 +303,8 @@ function StepView({
     }));
     const given = [HTML_FILE, CSS_FILE]
       .filter((name) => shown.extra[name] !== undefined && !edited.some((f) => f.name === name))
-      .map((name) => ({ name, text: shown.extra[name]!, readOnly: true }));
+      .map((name) => ({ name, text: shown.extra[name]!, readOnly: true }))
+      .concat((pageSource(shown, code).given ?? []).map((f) => ({ ...f, readOnly: true })));
     return [...edited, ...given].sort(
       (a, b) => Number(a.name !== HTML_FILE) - Number(b.name !== HTML_FILE),
     );
@@ -693,7 +696,11 @@ function StepView({
                     }
                   />
                 </div>
-                <PagePreview step={shown} code={code} />
+                <PagePreview
+                  step={shown}
+                  code={code}
+                  tailwind={plugin.manifest.runtime.styles === 'tailwind'}
+                />
               </div>
             ) : (
               <CodeEditor

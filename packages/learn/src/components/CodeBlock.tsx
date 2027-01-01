@@ -75,6 +75,7 @@ const C_FAMILY = new Set([
   'php',
   'swift',
   'kotlin',
+  'proto',
 ]);
 
 const KEYWORDS = new Set([

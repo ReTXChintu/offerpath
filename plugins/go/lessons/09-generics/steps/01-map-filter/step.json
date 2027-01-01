@@ -1,0 +1,1 @@
+{ "needs": "Map and GroupBy must work for any item type: Map[T, R] with a function from T to R, and GroupBy[T, K] with a function from T to K." }

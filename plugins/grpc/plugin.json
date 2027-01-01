@@ -1,0 +1,36 @@
+{
+  "id": "grpc",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "gRPC, WebSockets and real-time APIs",
+  "summary": "Real-time back ends in Node: server-sent events, WebSockets that survive a lost connection and a slow client, Protocol Buffers, gRPC with streaming, deadlines and retries, gRPC from a browser, and webhooks.",
+  "topics": [
+    "grpc",
+    "websocket",
+    "websockets",
+    "web sockets",
+    "socket.io",
+    "server-sent events",
+    "protocol buffers",
+    "protobuf",
+    "webhooks",
+    "webrtc"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22",
+    "harness": "harness/index.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "live order tracking: a gRPC back end and a WebSocket edge",
+  "dependsOn": [],
+  "recommends": ["node", "rest", "microservices"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

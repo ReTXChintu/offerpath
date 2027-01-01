@@ -448,7 +448,7 @@ describe('PlaygroundsService', () => {
         {
           id: 'l2',
           order: 1,
-          topic: 'Elasticsearch relevance',
+          topic: 'Neo4j traversals',
           area: null,
           status: 'READY',
           learnedAt: null,

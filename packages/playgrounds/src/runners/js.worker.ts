@@ -3,7 +3,7 @@ import variant from '@jitl/quickjs-singlefile-browser-release-sync';
 import { newQuickJSWASMModuleFromVariant, type QuickJSWASMModule } from 'quickjs-emscripten-core';
 
 import type { PageSource } from '../dom/files';
-import type { PageHost } from '../dom/ops';
+import type { OpenedPage, PageHost } from '../dom/ops';
 import { JsEngine, type JsPluginCode, type JsStep } from '../js/engine';
 import { typeScriptFrom } from '../ts/compiler';
 
@@ -36,7 +36,7 @@ const ask = (method: 'open' | 'call' | 'close', op: string, args: unknown[]) =>
     post({ type: 'page', call, method, op, args });
   });
 const pageHost: PageHost = {
-  open: async (source: PageSource) => void (await ask('open', '', [source])),
+  open: (source: PageSource) => ask('open', '', [source]) as Promise<OpenedPage | void>,
   call: (op, args) => ask('call', op, args),
   close: async () => void (await ask('close', '', [])),
 };

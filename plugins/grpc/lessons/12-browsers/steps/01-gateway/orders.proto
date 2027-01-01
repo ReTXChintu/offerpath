@@ -1,0 +1,24 @@
+syntax = "proto3";
+
+package shop.v1;
+
+service Orders {
+  rpc GetOrder (GetOrderRequest) returns (Order);
+  rpc CreateOrder (CreateOrderRequest) returns (Order);
+  rpc DeleteEverything (GetOrderRequest) returns (Order);
+}
+
+message GetOrderRequest {
+  string id = 1;
+}
+
+message CreateOrderRequest {
+  string customer = 1;
+  int64 total_cents = 2;
+}
+
+message Order {
+  string id = 1;
+  string customer = 2;
+  int64 total_cents = 3;
+}

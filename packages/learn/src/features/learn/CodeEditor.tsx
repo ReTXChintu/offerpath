@@ -10,6 +10,8 @@ import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
+import { go } from './goLanguage';
+
 /**
  * The step editor: CodeMirror 6 with One Dark, as the playgrounds had it.
  * Ctrl+Enter (Cmd+Enter) checks now; the page runs checks by itself too.
@@ -111,6 +113,20 @@ const JAVA_KEYWORDS = new Set(
 );
 const JAVA_TYPES = new Set('boolean byte char double float int long short var void'.split(' '));
 
+// Protocol Buffers (the gRPC plugin): the same comments, strings, numbers and braces.
+const PROTO_KEYWORDS = new Set(
+  (
+    'enum extend extensions false import map max message oneof option optional package public repeated ' +
+    'reserved returns rpc service stream syntax to true weak'
+  ).split(' '),
+);
+const PROTO_TYPES = new Set(
+  (
+    'bool bytes double fixed32 fixed64 float int32 int64 sfixed32 sfixed64 sint32 sint64 string ' +
+    'uint32 uint64'
+  ).split(' '),
+);
+
 export interface CState {
   inComment: boolean;
   /** Inside a Java text block, which runs over several lines. */
@@ -121,7 +137,7 @@ export interface CState {
 }
 
 const cLike = (
-  name: 'c' | 'java',
+  name: 'c' | 'java' | 'proto',
   keywords: Set<string>,
   types: Set<string>,
 ): StreamParser<CState> => ({
@@ -198,6 +214,7 @@ const cLike = (
 
 export const cParser = cLike('c', C_KEYWORDS, C_TYPES);
 export const javaParser = cLike('java', JAVA_KEYWORDS, JAVA_TYPES);
+export const protoParser = cLike('proto', PROTO_KEYWORDS, PROTO_TYPES);
 
 function languageFor(lang: string | undefined): Extension {
   switch (lang) {
@@ -208,6 +225,8 @@ function languageFor(lang: string | undefined): Extension {
     case 'graphql':
       return StreamLanguage.define(graphqlParser);
     case 'html':
+    case 'vue':
+      // A .vue file is HTML with a TypeScript block, which html() knows by lang="ts".
       return html();
     case 'css':
       return css();
@@ -217,6 +236,10 @@ function languageFor(lang: string | undefined): Extension {
       return StreamLanguage.define(cParser);
     case 'java':
       return StreamLanguage.define(javaParser);
+    case 'go':
+      return go();
+    case 'proto':
+      return StreamLanguage.define(protoParser);
     case 'javascript':
     case 'js':
     case 'jsx':

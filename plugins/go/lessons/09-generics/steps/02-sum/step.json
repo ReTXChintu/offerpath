@@ -1,0 +1,1 @@
+{ "needs": "Sum must accept types built on int, int64 and float64 and return the item's type, and MaxBy must accept a function that returns any ordered type." }

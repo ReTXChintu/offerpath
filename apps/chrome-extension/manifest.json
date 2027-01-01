@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Offerpath",
-  "version": "0.16.0",
+  "version": "0.18.0",
   "description": "Lets the Offerpath app on this computer work in this Chrome profile. Install it only in the profile you apply for jobs with.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAxpmyJJDeG35jrWppZF/LV470lB3BpTSdmkTMOhP/2hz1M+plvb4ZKKHjfX72vYMFMMi3RIlIjIKRCstH6Z05vYQOY/0L5hBi39Y2h01rZ8jpKGlP9UMqvrXjbsn5zWn2fvFBQy6N7SlRH8kCgtzCbhQdThQACMYjBbQeKUJS0KSIbvKawGMx8gz02nCrlsB4DAjtyplB8FWdNGx/oozCBoRqHJrKFxVTUbEf5DNSUba321LNowR+VRBUK06IV5NIbCt8gjVCn2ZwnfLANIFWNnkih3EAxMDmxvjl9EIbIY/KZehojHc5FjJz3bE07xnZvmL7mevfCn8SuVpMeOnCbQIDAQAB",
   "minimum_chrome_version": "125",

@@ -27,6 +27,9 @@ export default defineConfig({
   // from it, so development serves it as it is.
   // PGlite (Learn's SQL runner) also finds its .wasm and data files next to itself.
   optimizeDeps: { exclude: ['onnxruntime-web', '@electric-sql/pglite'] },
+  // Learn's Tailwind compiler (its own worker, loaded on demand) uses BigInt, which
+  // the safari13 target below would refuse to build. Every webview since Safari 14 has it.
+  esbuild: { supported: { bigint: true } },
   build: {
     // Live practice's AudioWorklet stays a file served from this origin: a
     // data: URL module would break the CSP's script-src 'self'.

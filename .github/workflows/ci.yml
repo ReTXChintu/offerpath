@@ -65,8 +65,8 @@ jobs:
         run: pnpm --filter @offerpath/database exec prisma migrate deploy
       - run: pnpm typecheck
       - run: pnpm lint
-      # Learn's page plugins (HTML, CSS) are checked in a real browser engine: the page
-      # runner's tests, plugins:verify html css and the web end-to-end tests all use
+      # Learn's page plugins (HTML, CSS, Tailwind CSS) are checked in a real browser engine: the page
+      # runner's tests, plugins:verify html css tailwind and the web end-to-end tests all use
       # Playwright's Chromium (docs/learn.md, "Pages in a real browser engine").
       - name: Playwright's Chromium
         run: pnpm --filter @offerpath/web exec playwright install --with-deps chromium
@@ -85,19 +85,20 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication, AI, Java, Linux) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication, AI, Java, Vue, Go, Elasticsearch, FastAPI and Django, gRPC, Linux) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       # The Java pack downloads the pinned Temurin JDK and the Spring Boot jars and writes Java's class archive (a few minutes).
       # The Linux pack installs a Debian of its own in an emulator, from pinned packages (ten minutes or so; no root, no Docker).
       # The Redis pack compiles Valkey from its official source with the runner's own cc and make.
+      # The Go pack downloads the pinned Go and compiles its standard library twice (the race detector's build uses the runner's cc).
       # The MySQL server in the MySQL pack needs two small system libraries, which the pack build copies into the pack.
       - name: Libraries for the MySQL pack
         if: matrix.node == 22
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libaio1t64 libnuma1
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth ai java linux --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth ai java vue go elasticsearch pyweb grpc linux --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -159,6 +160,34 @@ jobs:
       - name: Learn's Java runner (compile errors, endless loop, exit, memory, tests, Spring Boot, the app's minimal environment)
         if: matrix.node == 22
         run: node --test plugins/java/deps/harness.test.mjs
+      - name: Learn's Vue compiler and harness (template and type errors on their line, planted mistakes, no compiler left behind; the predict steps' facts; other right and wrong answers)
+        if: matrix.node == 22
+        # One after the other: each starts a helper, which clears the plugin's runs/ folder.
+        run: |
+          node --test plugins/vue/deps/harness.test.mjs
+          node --test plugins/vue/deps/answers.test.mjs
+      - name: Learn's Go harness (compile errors on their line, races, deadlocks, leaks, limits; the predict steps' facts) and other answers
+        if: matrix.node == 22
+        run: |
+          node --test plugins/go/deps/harness.test.mjs
+          node --test plugins/go/deps/answers.test.mjs
+      - name: Learn's Elasticsearch model (against answers recorded from the real server) and harness
+        if: matrix.node == 22
+        run: |
+          node --test plugins/elasticsearch/deps/harness.test.mjs
+          node --test plugins/elasticsearch/deps/answers.test.mjs
+      - name: Learn's Python web harness (the pack's CPython with FastAPI, Django and Flask; limits; the predict steps' facts) and wrong and alternative answers
+        if: matrix.node == 22
+        # One after the other: each starts a helper, which clears the plugin's runs/ folder.
+        run: |
+          node --test plugins/pyweb/deps/harness.test.mjs
+          node --test plugins/pyweb/deps/answers.test.mjs
+      - name: Learn's gRPC harness (real gRPC, WebSockets and SSE on a virtual clock, a network that breaks, the .proto reader) and wrong and alternative answers
+        if: matrix.node == 22
+        # One after the other, for the same reason.
+        run: |
+          node --test plugins/grpc/deps/harness.test.mjs
+          node --test plugins/grpc/deps/answers.test.mjs
       - name: Learn's Linux machine (the terminal, the fresh machine per check, no way out, the predict steps' facts) and wrong and alternative answers
         if: matrix.node == 22
         # One after the other: each starts a helper, which clears the plugin's runs/ folder.
@@ -170,7 +199,7 @@ jobs:
         run: node plugins/verify.mjs
       - name: Learn plugins (the in-app ones)
         if: matrix.node != 22
-        run: node plugins/verify.mjs sql graphql javascript typescript dsa system-design html css
+        run: node plugins/verify.mjs sql graphql javascript typescript dsa system-design html css tailwind
       - name: Web end to end (Playwright)
         if: matrix.node == 22
         run: pnpm --filter @offerpath/web e2e

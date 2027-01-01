@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body id="page" class="bg-page p-4 text-ink md:p-8">
+  <h1 class="text-3xl font-bold">Pricing</h1>
+  <section id="plans" class="mt-8 grid gap-6 lg:grid-cols-3">
+    <article id="solo" class="flex flex-col rounded-plan border border-line bg-surface p-6">
+      <h2 class="text-lg font-semibold">Solo</h2>
+      <p class="price text-price font-bold">€0</p>
+      <ul class="mt-6 mb-6 grid gap-2 text-muted">
+        <li>One calendar</li>
+        <li>Two time zones</li>
+      </ul>
+      <button id="buy-solo" class="mt-auto w-full rounded-lg border border-line px-4 py-2 font-medium">Choose Solo</button>
+    </article>
+    <article id="team" class="order-first flex flex-col rounded-plan border-2 border-accent bg-surface p-6 lg:order-none">
+      <h2 class="text-lg font-semibold">Team</h2>
+      <p class="price text-price font-bold">€12</p>
+      <ul class="mt-6 mb-6 grid gap-2 text-muted">
+        <li>Shared calendars</li>
+        <li>Any number of time zones</li>
+        <li>Meeting polls</li>
+        <li>Export to every calendar app</li>
+      </ul>
+      <button id="buy-team" class="mt-auto w-full rounded-lg bg-accent px-4 py-2 font-medium text-on-accent">Choose Team</button>
+    </article>
+    <article id="company" class="flex flex-col rounded-plan border border-line bg-surface p-6">
+      <h2 class="text-lg font-semibold">Company</h2>
+      <p class="price text-price font-bold">€29</p>
+      <ul class="mt-6 mb-6 grid gap-2 text-muted">
+        <li>Everything in Team</li>
+        <li>Single sign-on</li>
+        <li>Support by phone</li>
+      </ul>
+      <button id="buy-company" class="mt-auto w-full rounded-lg border border-line px-4 py-2 font-medium">Choose Company</button>
+    </article>
+  </section>
+</body>
+</html>

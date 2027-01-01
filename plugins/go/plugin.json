@@ -1,0 +1,26 @@
+{
+  "id": "go",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Go for Node developers",
+  "summary": "Go next to what you know from TypeScript and Node: slices, pointers, interfaces, errors, generics, goroutines and channels with the real race detector, context, net/http, tests, and a small service with a worker pool.",
+  "topics": ["go", "golang", "goroutines"],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22 + Go 1.27.5 (compiler, linker, vet and race detector in the pack)",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 90000,
+    "memoryMb": 128
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a thumbnail service with a worker pool",
+  "dependsOn": [],
+  "recommends": ["node", "microservices"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

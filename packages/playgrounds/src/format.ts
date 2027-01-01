@@ -73,6 +73,11 @@ export const manifestSchema = z.object({
      * compiled in the worker, and the JavaScript runs in QuickJS.
      */
     typecheck: z.string().optional(),
+    /**
+     * dom: how `styles.css` becomes CSS a browser reads. `tailwind`: Tailwind's
+     * own compiler makes it from that file and the classes in the step's files.
+     */
+    styles: z.enum(['tailwind']).optional(),
     /** How long one check run may take before its worker is stopped. */
     timeoutMs: z.number().int().min(1000).max(120_000).optional(),
     /**

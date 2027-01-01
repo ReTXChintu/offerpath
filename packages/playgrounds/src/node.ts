@@ -14,6 +14,7 @@ import type { PageHost } from './dom/ops';
 import type { CheckRun, Plugin, Step } from './format';
 import { JsEngine, type JsStep } from './js/engine';
 import { needsFreshDatabase, SqlEngine, toSqlStep } from './sql/engine';
+import { withTailwind } from './tailwind/page';
 import { typeScriptFrom } from './ts/compiler';
 
 export { JsEngine } from './js/engine';
@@ -138,7 +139,9 @@ export async function createNodeChecker(
       { checkLib: plugin.files[runtime.checkLib ?? ''] },
       runtime.timeoutMs ?? 12_000,
       undefined,
-      options.page,
+      runtime.styles === 'tailwind'
+        ? withTailwind(options.page, (await import('./tailwind/load')).compileTailwind)
+        : options.page,
     );
     return {
       check: (step, code) => engine.check(toJsStep(step), code),

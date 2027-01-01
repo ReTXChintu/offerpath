@@ -1,6 +1,6 @@
 {
   "id": "python",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "format": 1,
   "title": "Python for JavaScript developers",
   "summary": "Python 3.14 side by side with JavaScript: data structures, comprehensions, functions and decorators, dataclasses, exceptions, generators, context managers, asyncio, type hints and pytest, with a FastAPI-shaped mini project.",
@@ -10,7 +10,6 @@
     "pytest",
     "asyncio",
     "dataclasses",
-    "fastapi",
     "type hints",
     "decorators"
   ],

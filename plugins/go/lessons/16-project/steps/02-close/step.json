@@ -1,0 +1,1 @@
+{ "race": true, "checkMs": 8000, "needs": "Close must be Close(ctx context.Context) error, and ErrClosed must exist." }
