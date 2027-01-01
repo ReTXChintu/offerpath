@@ -1,0 +1,3 @@
+export function buildIndex(rows, centres, sim) { const lists = centres.map(() => []); for (const r of rows) { let b = 0, bs = -Infinity; centres.forEach((c, i) => { const s = sim(c, r.vector); if (s > bs) { bs = s; b = i; } }); lists[b].push(r); } return { centres, lists }; }
+export function searchIndex({ centres, lists }, q, { k, probes, similarity }) { const order = centres.map((c, i) => [similarity(q, c), i]).sort((a, b) => b[0] - a[0]).slice(0, probes); const hits = []; for (const [, i] of order) for (const r of lists[i]) hits.push({ id: r.id, score: similarity(q, r.vector) }); hits.sort((a, b) => b.score - a.score); return hits.slice(0, k); }
+export const recall = (f, e) => (e.length ? e.filter((x) => f.some((y) => y.id === x.id)).length / e.length : 1);

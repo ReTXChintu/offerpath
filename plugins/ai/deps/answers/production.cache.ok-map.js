@@ -1,0 +1,4 @@
+const n = (q) => q.trim().toLowerCase().split(/\s+/).join(' ').replace(/[ ?!.]+$/g, ''); const nums = (q) => (n(q).match(/\S*\d\S*/g) || []).map((x) => x.replace(/[^\w-]/g, '')).sort().join('|');
+export function createCache({ embed, threshold, ttlMs }) { const scopes = new Map(); const key = (s) => JSON.stringify([s.tenantId, s.promptVersion]);
+  return { async set(s, q, answer) { const l = scopes.get(key(s)) ?? new Map(); l.set(n(q), { answer, at: Date.now(), v: await embed(q), c: nums(q) }); scopes.set(key(s), l); },
+    async get(s, q) { const l = scopes.get(key(s)); if (!l) return null; for (const [k, e] of l) if (Date.now() - e.at >= ttlMs) l.delete(k); if (!l.size) return null; if (l.has(n(q))) return l.get(n(q)).answer; const v = await embed(q); let best = null, bs = threshold; for (const e of l.values()) { const sc = e.v.reduce((a, x, i) => a + x * v[i], 0); if (e.c === nums(q) && sc >= bs) { bs = sc; best = e.answer; } } return best; } }; }

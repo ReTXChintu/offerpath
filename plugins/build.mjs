@@ -54,6 +54,7 @@ export const BUILT_IN = [
   'azure',
   'angular',
   'auth',
+  'ai',
   'tailwind',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */
