@@ -4,7 +4,7 @@ title: Nested data
 order: 8
 minutes: 20
 interviewWeight: 2
-topics: [elasticsearch, nested, join field, denormalization, data modelling]
+topics: [elasticsearch, nested, join field, has_child]
 ---
 
 ## step cross-match

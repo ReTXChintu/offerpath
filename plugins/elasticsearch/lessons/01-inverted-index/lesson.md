@@ -4,7 +4,7 @@ title: What a search engine does
 order: 1
 minutes: 12
 interviewWeight: 3
-topics: [elasticsearch, inverted index, full-text search, lucene]
+topics: [elasticsearch, inverted index, lucene]
 ---
 
 ## concept

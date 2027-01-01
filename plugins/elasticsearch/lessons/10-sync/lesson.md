@@ -4,7 +4,7 @@ title: Keeping it in step with the database
 order: 10
 minutes: 18
 interviewWeight: 3
-topics: [elasticsearch, dual writes, outbox pattern, change data capture, external versioning]
+topics: [elasticsearch, dual writes, external versioning]
 ---
 
 ## step dual-writes

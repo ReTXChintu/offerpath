@@ -4,7 +4,7 @@ title: Paging
 order: 7
 minutes: 14
 interviewWeight: 2
-topics: [elasticsearch, pagination, search_after, point in time, track_total_hits]
+topics: [elasticsearch, search_after, point in time, track_total_hits]
 ---
 
 ## step deep-paging

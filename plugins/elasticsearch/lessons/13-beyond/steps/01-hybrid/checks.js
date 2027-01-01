@@ -29,5 +29,6 @@ export default async function check(ctx, t) {
   ctx.output('The two lists', { words, near: near.slice(0, 5) });
   t.equal(found, want, 'The five best of both lists, by their places', `hybridSearch returned ${ctx.show(found)}. By words the order is ${words.join(', ')}; by meaning it is ${near.slice(0, 5).join(', ')} … Fused: ${want.join(', ')}.`);
   const sent = ctx.wire.sent(/_search$/);
-  t.ok(sent.some((r) => r.body?.query && !r.body?.knn) && sent.some((r) => r.body?.knn && !r.body?.query), 'Words and vectors are two searches', 'In one request, Elasticsearch adds the two scores, although they have nothing in common.');
+  const has = (r, what) => JSON.stringify(r.body ?? {}).includes(`"${what}"`);
+  t.ok(sent.some((r) => has(r, 'query_vector')) && !sent.some((r) => has(r, 'query_vector') && has(r, 'name')), 'Words and vectors are two searches', 'In one request, Elasticsearch adds the two scores, although they have nothing in common.');
 }

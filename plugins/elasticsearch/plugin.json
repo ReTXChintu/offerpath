@@ -11,9 +11,7 @@
     "elastic stack",
     "elk",
     "elk stack",
-    "lucene",
-    "full-text search",
-    "bm25"
+    "lucene"
   ],
   "runtime": {
     "kind": "node",

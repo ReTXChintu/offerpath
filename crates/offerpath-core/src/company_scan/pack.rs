@@ -279,6 +279,19 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["angular", "angularjs", "rxjs"],
     },
     PluginRef {
+        id: "elasticsearch",
+        title: "Elasticsearch and search",
+        available: true,
+        topics: &[
+            "elasticsearch",
+            "elastic search",
+            "elastic stack",
+            "elk",
+            "opensearch",
+            "lucene",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,

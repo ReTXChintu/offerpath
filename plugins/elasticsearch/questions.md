@@ -53,8 +53,8 @@ Most are. A terms aggregation over several shards can be slightly wrong, because
 
 ## Writing and operations
 
-### 16. A document was indexed, but the search doesn't find it. Why?
-Elasticsearch is near real time: a search sees a document after the next refresh, by default within a second. A get by id sees it at once. If a user must see their change in the list, I write with `refresh: 'wait_for'`. I avoid `refresh: true` in normal traffic, because it creates many small segments.
+### 16. Scenario: an integration test saves a product and then searches for it. It fails "sometimes". Why?
+Elasticsearch is near real time: a search sees a document only after the next refresh, by default within a second. When the refresh happens to come between the two lines, the test passes. A get by id would always see it. In the test I refresh the index once after the setup, or write with `refresh: 'wait_for'`. I'd also ask whether the application has the same problem: a user who saves something and then doesn't see it in the list. I don't solve that with `refresh: true` on every write, because it creates many small segments.
 
 ### 17. Scenario: a nightly import of a million products reports success, but thousands are missing. Where do you look?
 At the bulk responses. A bulk request answers 200 even when single items fail, and the details are in `errors` and `items`. I'd expect mapping errors, which are permanent, or 429, which means the server was busy. The import has to check each item, retry only 429 with a growing pause, and collect the others with their reason. Afterwards I'd add a check that compares the number of documents with the database, and an alert.
@@ -68,8 +68,8 @@ Not with two writes from the request handler, because one can fail. I write an o
 ### 20. Scenario: the price on the product page is right, but the search result shows last week's. What happened, and what do you do?
 The index missed an update, or an older event overwrote a newer one. I'd compare the document's version with the database row, and look whether it is one product or many: then check the outbox for a backlog, the worker's log for refused items, and its lag. Right away, I can index the affected products again from the database. Afterwards I'd add external versions if they are missing, an alert on the age of the oldest event, and a nightly comparison. For money, the page should always take the price from the database.
 
-### 21. How do you change a mapping without downtime?
-The application uses an alias. I create a new index with the new mapping, copy with the reindex API, compare counts and some searches, and move the alias in one atomic request. Changes that arrive during the copy need a second pass with external versions, or double writes. The old index stays for some days as a way back.
+### 21. Scenario: the shop is open day and night, and the analyser of an index with 50 million products must change. How do you do it?
+The application knows only an alias. I create a new index with the new analyser, with replicas and refresh switched off for the copy, and run the reindex API as a task in the background, slowed down if the shop feels it. Then I switch both settings back on, compare counts and a list of important searches, and move the alias in one atomic request. Changes that arrived during the copy need a second pass with external versions, or double writes, and I think about deletes separately. The old index stays for some days as a way back. If the application doesn't use an alias yet, that is the first thing I'd change.
 
 ### 22. How many shards does an index need?
 I go by size: 10 to 50 GB for a shard. A few gigabytes need one primary. More shards make each search ask more places, and every shard costs memory. The number of primaries is fixed at creation; replicas can change at any time, and they give safety and more search throughput.

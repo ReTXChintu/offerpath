@@ -50,8 +50,8 @@ export default async function check(ctx, t) {
   // Late and repeated events.
   db.add('kb-01', 5, { name: 'Keyboard', price: 70 });
   await sync('The next round', db);
-  db.add('kb-01', 4, { name: 'Keyboard', price: 75 });
   db.add('kb-01', 5, { name: 'Keyboard', price: 70 });
+  db.add('kb-01', 4, { name: 'Keyboard', price: 75 });
   const late = await sync('A round with a late and a repeated event', db);
   t.equal((await get('kb-01'))?.price, 70, 'A late event doesn’t bring back the old price', `The price is ${(await get('kb-01'))?.price}. Event 4 came after event 5 and won.`);
   t.equal([late, db.states().includes('pending'), db.parked.length], [2, false, 0], 'Both are done: the index already knew better');

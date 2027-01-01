@@ -13,7 +13,7 @@ export default async function check(ctx, t) {
   };
   t.equal(await type('dev'), want((x) => /\bdev/i.test(x)), '"dev": five different titles, most jobs first');
   t.equal(await type('reac'), want((x) => /\breac/i.test(x)), '"reac": React developer once, with its number of jobs');
-  t.equal(await type('SEN back'), want((x) => /^Senior backend/.test(x)), '"SEN back": both words must fit');
+  t.equal(await type('DEV reac'), want((x) => x === 'React developer'), '"DEV reac": both words must fit, in any order and case');
   t.equal(await type('gine'), [], '"gine" is no beginning of a word');
   const last = wire.requests.at(-1);
   t.ok(wire.requests.length > 0 && wire.requests.every((r) => r.response?.hits?.hits?.length === 0), 'The answers carry no documents', `The last request returned ${last?.response?.hits?.hits?.length} documents that nobody looks at.`);
