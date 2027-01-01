@@ -376,15 +376,34 @@ func place(line string) string {
 	return ""
 }
 
+// funcName is F for a trace's "step/cart.F(0x1)" and (*Cart).Add for "cart.(*Cart).Add(...)".
+func funcName(call string) string {
+	call = call[strings.LastIndexByte(call, '/')+1:]
+	_, name, _ := strings.Cut(call, ".")
+	if i := strings.LastIndexByte(name, '('); i > 0 {
+		name = name[:i]
+	}
+	return name
+}
+
 // firstPlace is the topmost line of the learner's in one goroutine's trace.
 func firstPlace(trace string) string {
+	call := ""
 	for _, l := range strings.Split(trace, "\n") {
 		if strings.HasPrefix(l, "created by ") {
 			break
 		}
 		if p := place(l); p != "" {
+			// An empty loop has no line of its own, and the compiler may say 1,
+			// where no code can be: then the function is the better answer.
+			if before, ok := strings.CutSuffix(p, ", line 1"); ok {
+				if name := funcName(call); name != "" {
+					return before + ", in " + name
+				}
+			}
 			return p
 		}
+		call = strings.TrimSpace(l)
 	}
 	return ""
 }
