@@ -151,7 +151,9 @@ function transcript(lines) {
     if (!idle) text += `${l.prompt}${l.text}\n${l.out}${l.out && !l.out.endsWith('\n') ? '\n' : ''}`;
     open = l.code === '-';
   }
-  return text.trimEnd();
+  // Bold and colours, which some programs add on a terminal.
+  // eslint-disable-next-line no-control-regex
+  return text.replace(/\x1b\[[0-9;]*m/g, '').trimEnd();
 }
 
 let ready = null;
@@ -177,7 +179,7 @@ export async function check(job) {
   const t = makeTester();
   const stopped = (e) =>
     e.why === 'busy'
-      ? t.fail('Your commands finish in time', 'The machine was still busy after a long time (over a billion instructions), so it was stopped. Look for a loop that never ends.')
+      ? t.fail('Your commands finish in time', 'The machine was still busy after a long time (two billion instructions), so it was stopped. Look for a loop that never ends.')
       : t.fail('Your commands finish in time', 'The machine waited for an hour of its own time and nothing happened, so it was stopped.');
   try {
     if (lab.file) {

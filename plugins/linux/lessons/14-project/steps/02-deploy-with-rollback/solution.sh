@@ -10,8 +10,10 @@ fail() {
 }
 
 # Points the link to a release and restarts. A failed restart is for the health check to find.
+# After a crash loop systemd refuses to start the service until its counter is reset.
 switch_to() {
   sudo ln -sfn "releases/$1" "$app/current"
+  sudo systemctl reset-failed shop-api || true
   sudo systemctl restart shop-api || true
 }
 

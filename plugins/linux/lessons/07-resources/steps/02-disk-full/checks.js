@@ -1,8 +1,8 @@
 export async function setup(m) {
+  // The file ends exactly at the end of a block, so the next order needs a new one.
+  const first = '{"sku":"cap","id":1}\n{"sku":"pen","note":"';
+  await m.put('/var/lib/shop-api/orders.jsonl', `${first}${'x'.repeat(4096 - first.length - 3)}"}\n`, { owner: 'shop' });
   await m.sh(`mkdir -p /var/log/importer /var/backups/shop
-echo '{"sku":"cap","id":1}' > /var/lib/shop-api/orders.jsonl; chown shop:shop /var/lib/shop-api/orders.jsonl
-# The orders' file must need a new block for the next order.
-head -c 4075 /dev/zero | tr '\\0' ' ' | sed 's/^/{"sku":"pen","note":"/; s/$/"}/' >> /var/lib/shop-api/orders.jsonl
 echo 'importer: run finished, 812 files' > /var/log/importer/importer.log
 fallocate -l 24M /var/backups/shop/orders-2026-11-05.dump
 fallocate -l $(( $(df --output=avail -k / | tail -1) * 1024 )) /var/log/importer/trace.log.1

@@ -1,5 +1,5 @@
 export async function setup(m) {
-  await m.sh('chmod 700 /srv/shop/releases; chmod 750 /srv/reports 2>/dev/null; systemctl restart shop-api; sleep 12');
+  await m.sh('chmod 700 /srv/shop/releases; systemctl restart shop-api; sleep 4');
 }
 
 export default async function check(m, t) {

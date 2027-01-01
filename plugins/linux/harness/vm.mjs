@@ -22,6 +22,8 @@ const PAGE = 4096;
 const PER_MS = 250_000;
 /** The console line takes at most 4 KB at a time and drops the rest, so longer data goes in pieces. */
 const PIECE = 3000;
+/** Instructions one request (or one typed line) may take before it counts as endless: 8 seconds on such a PC. */
+const WORK = 2e9;
 const realNow = performance.now.bind(performance);
 
 /** The machine's clock in milliseconds: the work done so far, and the idle time jumped over. */
@@ -240,7 +242,7 @@ export function connect(machine) {
 
   let last = Promise.resolve();
   /** One request at a time; the machine only runs while there is one. */
-  const request = (head, body, read, { work = 1.2e9, realMs = 90_000, machineMs = 3_600_000 } = {}) => {
+  const request = (head, body, read, { work = WORK, realMs = 90_000, machineMs = 3_600_000 } = {}) => {
     const turn = last.then(async () => {
       if (broken) throw broken;
       const limit = { work, seen: machine.work(), real: realNow() + realMs, machine: machine.now() + machineMs };
@@ -306,6 +308,7 @@ export function connect(machine) {
         const lines = [];
         for (;;) {
           const [what, code, prompt, out] = (await line(limit)).split(' ');
+          limit.work = WORK;
           if (what === 'end') return { lines, end: code };
           lines.push({ text: typed[lines.length], code, prompt: await bytes(Number(prompt), limit), out: await bytes(Number(out), limit) });
         }

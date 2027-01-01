@@ -76,6 +76,7 @@ Then `ssh staging` is enough, and `scp`, `rsync` and `git` know the name too.
 - For each setting the **first** value that fits wins, so special hosts come first and `Host *` last.
 - `IdentitiesOnly yes`: offer only this key. Without it, ssh tries all keys of your agent, and the server may hang up with "Too many authentication failures".
 - `ProxyJump bastion` goes through another server: the private machines have no public address, and you reach them through one guarded door. On the command line: `ssh -J bastion db-1`.
+- `ControlMaster auto` with a `ControlPath` and `ControlPersist 60` keeps one connection open and uses it again, so the next `ssh` or `rsync` to the same server starts at once. That helps in deploy scripts.
 - **Tunnels**: `ssh -L 5433:db-1:5432 staging` makes the remote database reachable at `localhost:5433` on your computer.
 
 ### interview

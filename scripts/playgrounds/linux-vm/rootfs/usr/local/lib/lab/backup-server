@@ -9,5 +9,7 @@ mkdir -p $root/run/sshd
 echo backup-1 >$root/etc/hostname
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tbackup-1\n' >$root/etc/hosts
 install -d -o deploy -g deploy -m 755 $root/srv/backups
-rm -rf $root/srv/shop $root/home/dev
+rm -rf $root/srv/shop $root/home/dev $root/home/deploy
+cp -r $root/etc/skel $root/home/deploy
+chown -R deploy:deploy $root/home/deploy
 exec chroot $root /usr/sbin/sshd -D

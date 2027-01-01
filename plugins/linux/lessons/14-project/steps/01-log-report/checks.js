@@ -2,7 +2,7 @@ export const lab = { file: '/home/dev/report.sh' };
 
 const OK = (r) => [[r, 97], [404, 3]];
 const make = (m) => ({
-  busy: m.logs.accessLog({ seed: 50, lines: 600 }),
+  busy: m.logs.accessLog({ seed: 50, lines: 600, statuses: [[200, 84], [404, 6], [500, 6], [502, 4]] }),
   calm: m.logs.accessLog({ seed: 51, lines: 150, statuses: OK(200) }),
   few: m.logs.accessLog({ seed: 53, lines: 300, statuses: [[200, 98], [503, 2]] }),
   empty: { text: '', rows: [] },

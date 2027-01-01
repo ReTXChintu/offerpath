@@ -2,7 +2,7 @@ const ROOT = '/run/lab-hosts/backup-1/root';
 const THERE = `${ROOT}/srv/backups/site`;
 
 export async function setup(m) {
-  await m.put('/home/dev/.ssh/config', 'Host backup\n    HostName backup-1.internal\n    User deploy\n    IdentityFile ~/.ssh/backup_key\n    IdentitiesOnly yes\n', { mode: '600' });
+  await m.put('/home/dev/.ssh/config', 'Host backup\n    HostName backup-1.internal\n    User deploy\n    IdentityFile ~/.ssh/backup_key\n    IdentitiesOnly yes\n    ControlMaster auto\n    ControlPath ~/.ssh/%r@%h\n    ControlPersist 60\n', { mode: '600' });
   await m.put('/home/dev/site/index.html', '<h1>Shop, November</h1>\n');
   await m.put('/home/dev/site/css/main.css', 'body { margin: 0 }\n');
   await m.put('/home/dev/site/.env', 'TOKEN=not-a-real-one\n');

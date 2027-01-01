@@ -2,7 +2,7 @@ export async function setup(m) {
   await m.sh(`systemctl stop shop-api
 cd /srv/shop/releases && cp -a 2026-10-28 2026-09-30 && echo 1.3.2 > 2026-09-30/VERSION
 runuser -u deploy -- setsid bash -c 'PORT=3000 exec /srv/shop/releases/2026-09-30/bin/server' </dev/null >/dev/null 2>&1 &
-sleep 2; systemctl start shop-api; sleep 12`);
+sleep 2; systemctl start shop-api; sleep 4`);
 }
 
 export default async function check(m, t) {

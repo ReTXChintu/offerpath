@@ -1,6 +1,7 @@
 #!/bin/bash
 # Makes the lab's server of a fresh Debian (runs inside it, build-vm.mjs step 2).
 set -e
+chmod 755 /
 echo web-1 >/etc/hostname
 printf '127.0.0.1\tlocalhost\n127.0.1.1\tweb-1\n' >/etc/hosts
 printf 'nameserver 10.0.0.2\nsearch internal\noptions timeout:2 attempts:2\n' >/etc/resolv.conf
@@ -19,9 +20,13 @@ chmod 440 /etc/sudoers.d/dev
 usermod -p '*' deploy
 usermod -p '*' dev
 
-# Both servers have this image's key. A first connection would stop to ask about it.
-echo "localhost,127.0.0.1,web-1,web-1.internal,10.0.0.10,backup-1,backup-1.internal,files.internal,10.0.0.30 $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" \
+# One host key for both servers, of the kind that is quickest in the emulator. They know each
+# other already: a first connection would stop to ask.
+rm -f /etc/ssh/ssh_host_*
+ssh-keygen -q -t ecdsa -N '' -C root@web-1 -f /etc/ssh/ssh_host_ecdsa_key
+echo "localhost,127.0.0.1,web-1,web-1.internal,10.0.0.10,backup-1,backup-1.internal,files.internal,10.0.0.30 $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ecdsa_key.pub)" \
   >/etc/ssh/ssh_known_hosts
+echo 'LANG=C.UTF-8' >/etc/default/locale
 
 # The app, in releases with a link to the current one.
 ln -s releases/2026-10-28 /srv/shop/current

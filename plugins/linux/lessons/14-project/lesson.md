@@ -84,6 +84,8 @@ done
 
 `curl -f` makes an HTTP error an exit code. The condition of an `if` may fail without ending the script, even under `set -e`.
 
+A trap on the way back: a release that crashes is started again and again, and after five tries in ten seconds systemd refuses **every** further start, also the one of your rollback ("start request repeated too quickly"). `systemctl reset-failed shop-api` clears that counter, so do it before each restart.
+
 This deploy has a short gap, because there is one process and it restarts. To avoid it you need two copies behind the proxy, and you restart one at a time. And a rollback of the code doesn't roll back the **database**: a migration must work with the old version too.
 
 ### interview
@@ -97,10 +99,11 @@ Write `~/deploy.sh <folder>`. The folder's **name** is the release's name, and i
 3. If `http://localhost/health` answers with the new version within about 10 seconds: exit code **0**, and only the **3 newest** releases stay.
 4. If not: point the link back to the release that was live before, restart, and exit with **1**. The site must answer again with the old version when your script ends.
 
-You run it as `dev`, and `sudo` needs no password. The files must be readable for the user `shop`. The names are dates without spaces, so their alphabetical order is their age.
+You run it as `dev`, and `sudo` needs no password. The files must be readable for the user `shop`. This check plays several deploys, so it can take up to a minute. The names are dates without spaces, so their alphabetical order is their age.
 
 ### hints
 1. Write down the release that is live now before you change the link. You need it for the way back.
 2. Put "point the link to this release and restart" into a function: you need it twice. Another one can wait until a given version answers.
 3. After a rollback, wait for the old version in the same way, and only then end with an error.
-4. Under "stop at the first error", a restart that fails would end the script before the rollback. Decide what should happen in that case.
+4. The old version doesn't come back after a release that crashes? Read the service's log: systemd counts the failed starts.
+5. Under "stop at the first error", a restart that fails would end the script before the rollback. Decide what should happen in that case.
