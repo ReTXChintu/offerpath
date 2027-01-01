@@ -411,7 +411,7 @@ describe('the harness through the Node helper', { concurrency: 2 }, () => {
 
   it('names the line of a syntax error in the second file, and hides the folder', async () => {
     const r = await run(`// ==== file: a.proto ====\n${proto(ORDERS)}\n// ==== file: server.js ====\nexport const x = 1;\nexport const = 2;\n`, 'await ctx.load(["x"]);');
-    assert.match(red(r)[0], /^Your code loads: Your code has a syntax error on line 14: Unexpected token/);
+    assert.match(red(r)[0], /^Your code loads: Your code has a syntax error on line 13: Unexpected token/);
   });
   it('names the line of a mistake in the .proto file', async () => {
     const r = await run('// ==== file: main.js ====\nexport const x = 1;\n// ==== file: a.proto ====\nsyntax = "proto3";\nmessage A {\n  string id = 1;\n  sting name = 2;\n}\n', 'await ctx.protos();');

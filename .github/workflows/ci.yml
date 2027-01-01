@@ -85,7 +85,7 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication, AI, Java) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication, AI, Java, gRPC) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       # The Java pack downloads the pinned Temurin JDK and the Spring Boot jars and writes Java's class archive (a few minutes).
@@ -96,7 +96,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libaio1t64 libnuma1
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth ai java --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth ai java grpc --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -158,6 +158,12 @@ jobs:
       - name: Learn's Java runner (compile errors, endless loop, exit, memory, tests, Spring Boot, the app's minimal environment)
         if: matrix.node == 22
         run: node --test plugins/java/deps/harness.test.mjs
+      - name: Learn's gRPC harness (real gRPC, WebSockets and SSE on a virtual clock, a network that breaks, the .proto reader) and wrong and alternative answers
+        if: matrix.node == 22
+        # One after the other, for the same reason.
+        run: |
+          node --test plugins/grpc/deps/harness.test.mjs
+          node --test plugins/grpc/deps/answers.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs
