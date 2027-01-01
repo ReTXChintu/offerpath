@@ -1,9 +1,9 @@
 // The Linux plugin's check harness, run by Offerpath's Node helper in a child
 // process per check (docs/learn.md, "Node plugins").
 //
-// Every check gets its own computer: a PC in WebAssembly (vm.mjs) that wakes up
-// from a saved state with a real Debian 12 running. Nothing the learner types
-// runs on this computer, and the machine is thrown away afterwards.
+// Every check has a computer of its own: a PC in WebAssembly (vm.mjs) that wakes
+// up from a saved state with a real Debian 12 running. Nothing the learner
+// types runs on this computer, and what it did to the machine is gone afterwards.
 //
 // A step's checks.js is a real ES module:
 //
@@ -25,19 +25,17 @@
 // panel), type(lines) (more lines in the same terminal), service(name),
 // http(url, { method, body, headers, timeout }), lines (what was typed: { text, out, code }), said (all
 // the terminal's output), code and logs (made-up log files: logs.mjs).
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { inspect, isDeepStrictEqual } from 'node:util';
-import { zstdDecompressSync } from 'node:zlib';
 
+import { borrowMachine } from './client.mjs';
 import * as logs from './logs.mjs';
-import { MachineTimeout, connect, startMachine } from './vm.mjs';
+import { MachineTimeout } from './vm.mjs';
 
 /** Every check starts at this moment on the machine's clock, a Friday morning. */
 const NOW = '2026-11-06 09:00:00 UTC';
-/** Real time one request may compute before it is stopped. */
-const BUSY_MS = 30_000;
 
 const show = (v) => {
   if (typeof v === 'string') return JSON.stringify(v.length > 400 ? `${v.slice(0, 397)}...` : v);
@@ -75,30 +73,6 @@ function makeTester() {
   };
 }
 
-const copy = (buf) => {
-  const c = new Uint8Array(buf.length);
-  c.set(buf);
-  return c.buffer;
-};
-
-/** Wakes the machine from the pack's saved state. */
-export async function wake(root) {
-  const dir = join(root, 'pack-data', 'machine');
-  const about = JSON.parse(readFileSync(join(dir, 'machine.json'), 'utf8'));
-  const machine = await startMachine({
-    v86: join(root, 'node_modules', 'v86', 'build', 'libv86.mjs'),
-    wasm: join(root, 'node_modules', 'v86', 'build', 'v86.wasm'),
-    memory_size: about.memory,
-    bios: { buffer: copy(readFileSync(join(dir, 'seabios.bin'))) },
-    vga_bios: { buffer: copy(readFileSync(join(dir, 'vgabios.bin'))) },
-    hda: { url: join(dir, 'disk.img'), async: true, size: about.disk },
-    initial_state: { buffer: copy(zstdDecompressSync(readFileSync(join(dir, 'state.zst')))) },
-  });
-  const link = connect(machine);
-  await link.exec(`date -s '${NOW}' >/dev/null`, { seconds: 60 });
-  return { machine, ...link };
-}
-
 const quote = (s) => `'${String(s).split("'").join(`'\\''`)}'`;
 
 /** The machine as setup() and check() see it. */
@@ -110,26 +84,15 @@ function hands(link, { code, lab, output }) {
     said: '',
     quote,
     put: (path, text, options) => link.put(path, text, options),
-    sh: (script, options) => link.exec(script, { realMs: BUSY_MS, ...options }),
+    sh: (script, options) => link.exec(script, options),
     /** A command's output without its last newline; an empty string when it fails. */
     async out(script, options) {
       return (await m.sh(script, options)).out.replace(/\n$/, '');
     },
-    async read(path) {
-      const r = await m.sh(`[ -f ${quote(path)} ] && cat ${quote(path)}`);
-      return r.code === 0 ? r.out : null;
-    },
-    async exists(path) {
-      return (await m.sh(`[ -e ${quote(path)} ] || [ -L ${quote(path)} ]`)).code === 0;
-    },
-    /** { type, mode, owner, group, size, inode, links, target } or null. */
-    async stat(path) {
-      const r = await m.sh(`stat -c '%F|%a|%U|%G|%s|%i|%h' ${quote(path)} && readlink ${quote(path)}; true`);
-      if (!r.out) return null;
-      const [first, target] = r.out.split('\n');
-      const [type, mode, owner, group, size, inode, links] = first.split('|');
-      return { type, mode, owner, group, size: Number(size), inode: Number(inode), links: Number(links), target: target || null };
-    },
+    read: (path) => link.read(path),
+    exists: async (path) => (await link.stat(path)) !== null,
+    /** { type: 'file' | 'directory' | 'link' | 'other', mode: '644', owner, group, size, inode, links, target } or null. */
+    stat: (path) => link.stat(path),
     /** Runs the learner's file (lab.file) as a user would and shows it in the output panel. */
     async run(args = '', { user = 'dev', cwd, env = {}, stdin = '', seconds = 120, quiet = false } = {}) {
       const line = `${lab.run ?? lab.file} ${args}`.trim();
@@ -143,8 +106,10 @@ function hands(link, { code, lab, output }) {
         });
       return r;
     },
+    /** Adds text to the output panel. */
+    show: (text) => output.push({ type: 'text', tone: 'info', text: text.trimEnd().slice(0, 6000) }),
     async type(text, options) {
-      const r = await link.type(text, { user: lab.user ?? 'dev', seconds: lab.seconds ?? 300, realMs: BUSY_MS, ...options });
+      const r = await link.type(text, { user: lab.user ?? 'dev', seconds: lab.seconds ?? 300, ...options });
       m.lines.push(...r.lines);
       m.said += r.lines.map((l) => l.out).join('');
       return r;
@@ -191,19 +156,19 @@ function transcript(lines) {
 
 let ready = null;
 
-/** Before the time limit starts: the machine wakes up and the step's scene is set. */
-export async function prepare({ step, code, workDir, root }) {
-  if (!existsSync(join(root, 'pack-data', 'machine', 'machine.json'))) throw new Error('The lab’s machine is missing: install the lab again.');
+/** Before the time limit starts: the machine is ours and the step's scene is set. */
+export async function prepare({ step, code, workDir, services }) {
   mkdirSync(workDir, { recursive: true });
   writeFileSync(join(workDir, 'checks.mjs'), step.checks ?? 'export default () => {};');
   const spec = await import(pathToFileURL(join(workDir, 'checks.mjs')).href);
   const lab = spec.lab ?? {};
-  const link = await wake(root);
+  const link = await borrowMachine(services.pipe);
+  await link.exec(`date -s '${NOW}' >/dev/null`);
   const output = [];
   const m = hands(link, { code: code.replace(/\r\n?/g, '\n'), lab, output });
   m.extra = step.extra ?? {};
   await spec.setup?.(m);
-  ready = { spec, lab, m, output };
+  ready = { spec, lab, m, output, link };
 }
 
 export async function check(job) {
@@ -212,7 +177,7 @@ export async function check(job) {
   const t = makeTester();
   const stopped = (e) =>
     e.why === 'busy'
-      ? t.fail('Your commands finish in time', 'The machine was still busy after 30 seconds, so it was stopped. Look for a loop that never ends.')
+      ? t.fail('Your commands finish in time', 'The machine was still busy after a long time (over a billion instructions), so it was stopped. Look for a loop that never ends.')
       : t.fail('Your commands finish in time', 'The machine waited for an hour of its own time and nothing happened, so it was stopped.');
   try {
     if (lab.file) {
