@@ -554,6 +554,8 @@ mod tests {
             ("Microsoft Azure", "azure"),
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
+            ("Experience with OpenSearch", "elasticsearch"),
+            ("ELK stack", "elasticsearch"),
         ] {
             let link = &gap_links(&[&job("5", &[gap], "India")])[0];
             assert_eq!(
