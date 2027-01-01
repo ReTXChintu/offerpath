@@ -228,7 +228,16 @@ function compileVue(name, text, names, set) {
         fs: { fileExists: host.fileExists, readFile: (f) => host.readFile(f) ?? '' },
       });
       bindings = out.bindings;
-      script = toJs(out.content, name, out.map, names, source);
+      const hasDefault =
+        descriptor.scriptSetup ||
+        out.scriptAst?.some(
+          (n) =>
+            n.type === 'ExportDefaultDeclaration' ||
+            (n.type === 'ExportNamedDeclaration' &&
+              n.specifiers.some((e) => e.exported.name === 'default')),
+        );
+      // A plain <script> may only have side effects or named exports.
+      script = toJs(out.content + (hasDefault ? '' : '\nexport default {};'), name, out.map, names, source);
     } catch (e) {
       add(e, (descriptor.scriptSetup ?? descriptor.script).loc.start.line);
     }
