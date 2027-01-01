@@ -1,0 +1,3 @@
+import { validate } from './schema.mjs';
+export const ticketSchema = { additionalProperties: false, required: ['summary', 'invoice', 'urgency', 'category'], type: 'object', properties: { invoice: { type: ['null', 'string'] }, urgency: { type: 'integer', enum: [1, 2, 3, 4, 5] }, summary: { type: 'string', minLength: 1, maxLength: 200 }, category: { enum: ['billing', 'technical', 'account', 'other'] } } };
+export function parseTicket(text) { const m = /```(?:json)?\s*([\s\S]*?)```/.exec(text); try { const value = JSON.parse(m ? m[1] : text); const errors = validate(ticketSchema, value); return errors.length === 0 ? { ok: true, value } : { ok: false, errors }; } catch (e) { return { ok: false, errors: [e.message] }; } }
