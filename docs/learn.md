@@ -417,7 +417,7 @@ The learner's own Go was not used for these reasons, and because another compute
 
 **Measured** on the laptop through the helper, in the desktop's folder layout and environment, freshly unpacked, with other builds running (the processor 78% busy): the first check after an install 8.2 s (it compiles the check library, and the virus scanner reads the tools), later ones 1.6 to 21 s, 3.6 s in the median. At full load single checks took over 30 s, which is why `timeoutMs` is 90 s; the limit that catches a loop is the one per check. An idle laptop was only measured for the single steps: about 2 s in all.
 
-**Not verified**: the Linux pack and the harness on Linux have not run yet; CI does both. macOS has no pack, as for the other plugins.
+**On Linux** (Ubuntu in WSL on the same laptop, its gcc for the pack build only): the pack is 61 MB (223 MB on disk), both test files pass, and so does every solution (and no starter). CI itself has not run it yet. macOS has no pack, as for the other plugins.
 
 ## Plugin manager
 
