@@ -2,7 +2,7 @@
 id: drf
 title: Django REST Framework
 order: 12
-minutes: 29
+minutes: 28
 interviewWeight: 3
 topics: [django rest framework, drf, serializers, viewsets, rest api, permissions, throttling]
 ---

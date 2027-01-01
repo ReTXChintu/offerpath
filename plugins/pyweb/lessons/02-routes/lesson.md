@@ -2,7 +2,7 @@
 id: routes
 title: Path operations and typed parameters
 order: 2
-minutes: 13
+minutes: 12
 interviewWeight: 3
 topics: [fastapi, path parameters, query parameters, rest api]
 ---

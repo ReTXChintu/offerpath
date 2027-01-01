@@ -2,7 +2,7 @@
 id: flask-and-choosing
 title: Flask, deployment and choosing
 order: 15
-minutes: 23
+minutes: 22
 interviewWeight: 2
 topics: [flask, gunicorn, uvicorn, deployment, fastapi vs django]
 ---

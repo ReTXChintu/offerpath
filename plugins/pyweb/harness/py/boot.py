@@ -10,6 +10,7 @@ Imports come from pack-data/modules.bin, one file with every module compiled:
 opening a thousand small files takes 10-35 s on Windows with a virus scanner.
 """
 
+import gc
 import json
 import marshal
 import mmap
@@ -98,10 +99,14 @@ def emit(kind, value=""):
 
 
 def main():
+    gc.disable()
     for name in [*COMMON, *STACKS.get(STACK, [])]:
         __import__(name)
     import lab
 
+    # What is loaded now stays: leave it out of every later collection (pytest asks for several per run).
+    gc.freeze()
+    gc.enable()
     emit("ready")
     line = sys.stdin.readline()
     if not line:

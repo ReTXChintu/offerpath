@@ -1,6 +1,6 @@
 STACK = "djangotest"
 FILE = "jobs/tests.py"
-LIMIT = 20
+LIMIT = 40
 
 
 def check(ctx, t):

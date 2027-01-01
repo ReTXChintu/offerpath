@@ -2,7 +2,7 @@
 id: sqlalchemy
 title: SQLAlchemy 2 and Alembic
 order: 8
-minutes: 31
+minutes: 30
 interviewWeight: 3
 topics: [sqlalchemy, alembic, orm, n+1 queries, database migrations]
 ---

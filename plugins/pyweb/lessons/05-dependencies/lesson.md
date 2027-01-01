@@ -2,7 +2,7 @@
 id: dependencies
 title: Dependencies with Depends
 order: 5
-minutes: 22
+minutes: 20
 interviewWeight: 3
 topics: [fastapi, dependency injection, fastapi testing, pytest]
 ---

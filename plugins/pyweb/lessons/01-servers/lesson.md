@@ -2,7 +2,7 @@
 id: servers
 title: How a Python server handles requests
 order: 1
-minutes: 14
+minutes: 11
 interviewWeight: 3
 topics: [asgi, wsgi, uvicorn, gunicorn, fastapi, django]
 ---

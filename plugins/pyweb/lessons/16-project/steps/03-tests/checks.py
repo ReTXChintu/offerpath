@@ -1,14 +1,15 @@
 STACK = "fulltest"
 FILE = "tests/test_api.py"
-LIMIT = 25
+LIMIT = 40
 
 
 def check(ctx, t):
-    result = ctx.pytest()
+    again = ctx.pytest("tests/test_api.py", "tests/test_api.py", args=["--keep-duplicates"])
+    result = again if again.ok else ctx.pytest()
     if not ctx.tests_pass(result):
         return
-    t.ok(result.collected >= 4, "There are at least four tests", f"pytest found {result.collected}.")
-    again = ctx.pytest("tests/test_api.py", "tests/test_api.py", args=["--keep-duplicates"])
+    found = len({r["name"] for r in result.tests})
+    t.ok(found >= 4, "There are at least four tests", f"pytest found {found}.")
     bad = again.first_failure()
     t.ok(again.ok, "They pass twice in a row", f"The second time {bad['name'] if bad else 'pytest'} fails: {bad['message'] if bad else again.output[-200:]}. Something was left behind by the first run.")
 

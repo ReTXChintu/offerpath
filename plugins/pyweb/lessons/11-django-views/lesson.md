@@ -2,7 +2,7 @@
 id: django-views
 title: Views, forms and the admin
 order: 11
-minutes: 29
+minutes: 28
 interviewWeight: 2
 topics: [django, django views, django forms, django admin, csrf]
 ---

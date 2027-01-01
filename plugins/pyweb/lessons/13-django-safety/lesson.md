@@ -2,7 +2,7 @@
 id: django-safety
 title: Signals, security and tests
 order: 13
-minutes: 29
+minutes: 27
 interviewWeight: 3
 topics: [django signals, django security, sql injection, xss, csrf, django testing]
 ---

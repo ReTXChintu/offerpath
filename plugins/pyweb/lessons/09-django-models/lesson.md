@@ -2,7 +2,7 @@
 id: django-models
 title: Django projects, models and migrations
 order: 9
-minutes: 25
+minutes: 23
 interviewWeight: 3
 topics: [django, django models, django migrations, orm]
 ---

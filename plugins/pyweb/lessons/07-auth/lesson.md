@@ -2,7 +2,7 @@
 id: auth
 title: Login, tokens and permissions
 order: 7
-minutes: 28
+minutes: 27
 interviewWeight: 3
 topics: [fastapi, oauth2, jwt, authentication, authorization]
 ---
