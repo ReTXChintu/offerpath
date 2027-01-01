@@ -819,7 +819,7 @@ function make(node, index, { scope = '', boost = 1, names = [], inner = [] }) {
         return byDoc((d) => (d.join?.parent !== undefined && parents.has(d.join.parent) ? (node.body.score ? f32(parents.get(d.join.parent) * b) : b) : undefined), `has_parent(${parent})`);
       });
     },
-    function_score: () => functionScore(node, sub, index, scope, b, { shardError, failed, dates }),
+    function_score: () => functionScore(node, sub, index, scope, b, { failed, dates }),
     knn() {
       const q = knnQuery(node.body, index, scope, { shardError, failed, filters: node.filter.map((n) => sub(n)), boost: b });
       return node.body.k === undefined && node.body.num_candidates === undefined ? q : perReader(q.text, (r) => limitTo(q, r, Number(node.body.k ?? node.body.num_candidates)));
@@ -968,7 +968,7 @@ function wordsOf(tokens) {
   return out;
 }
 
-function functionScore(node, sub, index, scope, boost, { shardError, failed, dates }) {
+function functionScore(node, sub, index, scope, boost, { failed, dates }) {
   const o = node.body;
   const q = sub(node.query);
   const pick = (name, value, allowed) => {
@@ -1040,7 +1040,6 @@ function functionScore(node, sub, index, scope, boost, { shardError, failed, dat
     const limited = Math.min(factor, maxBoost);
     return f32(boost * { multiply: score * limited, replace: limited, sum: score + limited, avg: (score + limited) / 2, max: Math.max(score, limited), min: Math.min(score, limited) }[boostMode]);
   };
-  void shardError;
   return {
     text: `function score (${q.text})`,
     run(r, s) {

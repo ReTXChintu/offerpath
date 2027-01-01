@@ -117,7 +117,6 @@ const OTHER_TOKENIZERS = ['uax_url_email', 'path_hierarchy', 'classic', 'thai', 
 
 const FOLD = { ß: 'ss', ẞ: 'SS', æ: 'ae', Æ: 'AE', œ: 'oe', Œ: 'OE', ø: 'o', Ø: 'O', đ: 'd', Đ: 'D', ð: 'd', Ð: 'D', þ: 'th', Þ: 'TH', ł: 'l', Ł: 'L', ı: 'i', ħ: 'h', Ħ: 'H', '‘': "'", '’': "'", '“': '"', '”': '"', '–': '-', '—': '-' };
 export const asciiFold = (s) =>
-  // eslint-disable-next-line no-control-regex -- "is it plain ASCII?"
   /^[\x00-\x7f]*$/.test(s) ? s : s.normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\x00-\x7f]/gu, (c) => FOLD[c] ?? c);
 
 const mapTokens = (fn) => (tokens) => tokens.map((t) => ({ ...t, token: fn(t.token) }));
@@ -142,7 +141,7 @@ const stemmer = (def) => {
   return mapTokens(STEMMERS[name]);
 };
 
-function parseSynonyms(def, before, name) {
+function parseSynonyms(def, before) {
   const rules = new Map();
   const words = (text) => {
     const tokens = before(text.trim()).map((t) => t.token);
@@ -173,14 +172,13 @@ function parseSynonyms(def, before, name) {
     if (def.synonyms_set || def.synonyms_path) throw notModelled('synonym sets and synonym files', 'Write the rules in `synonyms`.');
     throw illegal(`synonym requires either \`synonyms\`, \`synonyms_set\` or \`synonyms_path\` to be configured`);
   }
-  void name;
   return rules;
 }
 const listOf2 = (v) => (Array.isArray(v) ? v : v === undefined ? [] : [String(v)]);
 
 /** Lucene's SynonymGraphFilter: the longest rule at each place; side paths get positions of their own. */
-function synonyms(def, before, name) {
-  const rules = parseSynonyms(def, before, name);
+function synonyms(def, before) {
+  const rules = parseSynonyms(def, before);
   const longest = Math.max(0, ...[...rules.values()].map((r) => r.input.length));
   const multi = [...rules.values()].some((r) => r.input.length > 1 || r.outputs.some((o) => o.length > 1));
   const filter = (tokens) => {
@@ -224,7 +222,6 @@ function synonyms(def, before, name) {
     return out;
   };
   filter.multi = multi;
-  filter.synonyms = true;
   return filter;
 }
 
@@ -271,11 +268,11 @@ const FILTERS = {
         return grams;
       });
   },
-  synonym: (def, before, name) => {
-    const f = synonyms(def, before, name);
+  synonym: (def, before) => {
+    const f = synonyms(def, before);
     if (f.multi) throw notModelled('the flat `synonym` filter for synonyms of several words', 'Use `synonym_graph` in a search analyzer: it gets them right, and it is what Elasticsearch recommends.');
     // The flat filter puts the original word first.
-    return Object.assign((tokens) => f(tokens).sort((a, b) => a.position - b.position || (a.type === 'SYNONYM') - (b.type === 'SYNONYM')), { synonyms: true });
+    return (tokens) => f(tokens).sort((a, b) => a.position - b.position || (a.type === 'SYNONYM') - (b.type === 'SYNONYM'));
   },
   synonym_graph: synonyms,
 };
@@ -357,18 +354,12 @@ function chain(charFilters, tokenizer, filters) {
     for (const f of filters) tokens = f(tokens);
     return tokens;
   };
-  run.multiSynonyms = filters.some((f) => f.multi);
   return run;
 }
 
 /** One index's analyzers, made from its `analysis` settings. */
 export function createAnalysis(settings = {}, { maxNgramDiff } = {}) {
   const defs = (kind) => settings[kind] ?? {};
-  const typeOf = (def, name, what) => {
-    if (!def.type) throw illegal(`${what} [${name}] must specify either an analyzer type, or a tokenizer`);
-    return def.type;
-  };
-
   function part(kind, what, table, others, ref, ...rest) {
     let name = ref;
     let def = {};
@@ -412,7 +403,8 @@ export function createAnalysis(settings = {}, { maxNgramDiff } = {}) {
     let made;
     if (Object.hasOwn(defs('analyzer'), name)) {
       const def = defs('analyzer')[name];
-      const type = def.type ?? (def.tokenizer ? 'custom' : typeOf(def, name, 'analyzer'));
+      if (!def.type && !def.tokenizer) throw illegal(`analyzer [${name}] must specify either an analyzer type, or a tokenizer`);
+      const type = def.type ?? 'custom';
       if (type === 'custom') made = custom(name, def);
       else if (Object.hasOwn(BUILT_IN, type)) made = BUILT_IN[type](def);
       else if (OTHER_ANALYZERS.includes(type)) throw notModelled(`the analyzer [${type}]`, `It has ${Object.keys(BUILT_IN).join(', ')} and your own.`);
