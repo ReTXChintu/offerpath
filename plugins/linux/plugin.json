@@ -3,7 +3,7 @@
   "version": "1.0.0",
   "format": 1,
   "title": "Linux and the shell for backend developers",
-  "summary": "A real Debian server to practise on, inside the app: files and links, log analysis with grep, awk and sort, quoting and exit codes, permissions, processes and signals, memory and disk trouble, systemd and journalctl, networking, SSH and rsync, cron, safe bash scripts, Nginx, and \"the site is down\" stories.",
+  "summary": "A real Debian server inside the app: files and links, log analysis, quoting and exit codes, permissions, processes and signals, full disks, systemd and journalctl, networking, SSH and rsync, cron, safe bash scripts, Nginx, and \"the site is down\" stories.",
   "topics": [
     "linux",
     "bash",

@@ -19,7 +19,7 @@ You are about to get a Linux server of your own. It is called `web-1`, it runs D
 
 **How a step works.** You write lines in the editor. Check types them into the terminal of `web-1`, one after the other, and shows you the whole session. Then it looks at the **result**: files, permissions, processes, services. Any command that gets there is right.
 
-- Every check starts with a **fresh machine**, always on Friday 6 November 2026 at 09:00. So keep your earlier lines in the editor: nothing is left from the last check.
+- Every check starts with a **fresh machine**, always on Friday 6 November 2026 at 09:15. So keep your earlier lines in the editor: nothing is left from the last check.
 - Just look around! Put `ls -la`, `ps aux` or `systemctl status nginx` in the editor, press Check, and read the output. That is how you would find the answer on a real server too.
 - Waiting costs nothing. When the machine sleeps, its clock jumps, so `sleep 60` is over at once.
 

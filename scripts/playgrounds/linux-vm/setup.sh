@@ -19,6 +19,10 @@ chmod 440 /etc/sudoers.d/dev
 usermod -p '*' deploy
 usermod -p '*' dev
 
+# Both servers have this image's key. A first connection would stop to ask about it.
+echo "localhost,127.0.0.1,web-1,web-1.internal,10.0.0.10,backup-1,backup-1.internal,files.internal,10.0.0.30 $(cut -d' ' -f1,2 /etc/ssh/ssh_host_ed25519_key.pub)" \
+  >/etc/ssh/ssh_known_hosts
+
 # The app, in releases with a link to the current one.
 ln -s releases/2026-10-28 /srv/shop/current
 chown -R deploy:deploy /srv/shop

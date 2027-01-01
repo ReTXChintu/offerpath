@@ -132,8 +132,9 @@ sub terminal {
     if (!$pid) {
         setsid();
         sysopen(my $s, $name, O_RDWR) or _exit(126);
-        ioctl($s, 0x540E, 0);
-        ioctl($s, 0x5414, pack('S4', 50, 160, 0, 0));
+        my ($none, $size) = (0, pack 'S4', 50, 160, 0, 0);
+        ioctl($s, 0x540E, $none);
+        ioctl($s, 0x5414, $size);
         my $t = POSIX::Termios->new;
         $t->getattr(fileno $s);
         $t->setlflag($t->getlflag & ~ECHO);

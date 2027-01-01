@@ -34,8 +34,8 @@ import { borrowMachine } from './client.mjs';
 import * as logs from './logs.mjs';
 import { MachineTimeout } from './vm.mjs';
 
-/** Every check starts at this moment on the machine's clock, a Friday morning. */
-const NOW = '2026-11-06 09:00:00 UTC';
+/** Every check starts at this moment on the machine's clock, a Friday morning (the machine started at nine). */
+const NOW = '2026-11-06 09:15:00 UTC';
 
 const show = (v) => {
   if (typeof v === 'string') return JSON.stringify(v.length > 400 ? `${v.slice(0, 397)}...` : v);

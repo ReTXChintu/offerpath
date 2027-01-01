@@ -26,7 +26,7 @@ const server = createServer((socket) => {
     if (!mine) return;
     const { id, op, args } = JSON.parse(text);
     try {
-      send({ id, value: await link[op](...args) });
+      send({ id, value: await link[op](...args.map((a) => a ?? undefined)) });
     } catch (e) {
       send({ id, error: e.message, why: e.why });
     }
