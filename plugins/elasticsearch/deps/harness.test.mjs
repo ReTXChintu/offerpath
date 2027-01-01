@@ -211,6 +211,8 @@ describe('the harness, through the Node helper', { skip: !existsSync(join(root, 
     const check = body("const { go } = await ctx.load(['go']); await ctx.products(); await ctx.call('go runs', () => go(ctx.client));");
     const go = (q) => `export async function go(client) {\n  return client.search({ index: 'products', query: ${q} });\n}`;
     assert.match(red(await run(go('{ nope: {} }'), check)).join(), /^go runs: It threw: Elasticsearch answered 400 parsing_exception: unknown query \[nope\] \(your code, line 2\)$/);
+    assert.match(red(await run(go('{ bool: { must: [{ nope: {} }] } }'), check)).join(), /400 parsing_exception: unknown query \[nope\] \(your code, line 2\)$/);
+    assert.match(red(await run(go('{ bool: { must: [{}] } }'), check)).join(), /\[bool\] failed to parse field \[must\] \(query malformed, empty clause found/);
     assert.match(red(await run(go("{ regexp: { name: 'm.*' } }"), check)).join(), /Real Elasticsearch has the \[regexp\] query, but this lab's model of it does not\./);
     assert.match(red(await run("export const go = (c) => c.get({ index: 'products', id: 'zz' });", check)).join(), /answered 404: there is no document "zz" in products/);
   });

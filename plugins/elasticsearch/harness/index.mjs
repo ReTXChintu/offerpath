@@ -86,9 +86,15 @@ export async function check({ step, code, workDir, reference }) {
     const where = line ? ` (your code, line ${line})` : '';
     const body = err.meta?.body;
     if (err.name === 'ResponseError') {
-      const cause = body?.error?.failed_shards?.[0]?.reason ?? body?.error;
+      // The root cause says what is wrong; the outer error often only says where ("[bool] failed to parse field [must]").
+      const cause = body?.error?.failed_shards?.[0]?.reason ?? body?.error?.root_cause?.[0] ?? body?.error;
       if (cause?.type === 'not_in_this_lab') return `${cause.reason}${where}`;
-      if (cause?.reason) return `Elasticsearch answered ${err.statusCode} ${cause.type}: ${hide(cause.reason)}${where}`;
+      if (cause?.reason) {
+        let deepest = body.error;
+        while (deepest?.caused_by?.reason && deepest.caused_by.type !== 'named_object_not_found_exception') deepest = deepest.caused_by;
+        const more = deepest?.reason && !cause.reason.includes(deepest.reason) && !deepest.reason.includes(cause.reason) && body.error.type === 'x_content_parse_exception' ? ` (${deepest.reason})` : '';
+        return `Elasticsearch answered ${err.statusCode} ${cause.type}: ${hide(cause.reason)}${more}${where}`;
+      }
       if (body?.found === false) return `Elasticsearch answered 404: there is no document "${body._id}" in ${body._index}. The client turns a 404 into an error${where}`;
       return `Elasticsearch answered ${err.statusCode}${typeof body?.error === 'string' ? `: ${body.error}` : ''}${where}`;
     }

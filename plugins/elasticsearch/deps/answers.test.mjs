@@ -4,6 +4,9 @@
 // everything in between.)
 //
 //   node --test plugins/elasticsearch/deps/answers.test.mjs
+//
+// With ELASTICSEARCH_URL=http://127.0.0.1:9200 they run against a real server of
+// your own instead of the model (every run deletes all its indices).
 import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readFileSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -24,6 +27,11 @@ before(async () => {
 const temp = mkdtempSync(join(tmpdir(), 'es-answers-'));
 after(() => rmSync(temp, { recursive: true, force: true }));
 
+const reference = process.env.ELASTICSEARCH_URL;
+async function wipe() {
+  const all = await (await fetch(`${reference}/_cat/indices?format=json&h=index`)).json();
+  for (const { index } of all) if (!index.startsWith('.')) await fetch(`${reference}/${index}`, { method: 'DELETE' });
+}
 /** Runs a step's checks on `edit(solution)`. The red lines, as one text. */
 let n = 0;
 async function answer(step, edit) {
@@ -33,7 +41,10 @@ async function answer(step, edit) {
   if (variant) dir = numbered(join(dir, 'variants'), variant);
   const solution = readFileSync(join(dir, 'solution.js'), 'utf8').replace(/\r\n/g, '\n');
   const code = typeof edit === 'function' ? edit(solution) : edit;
-  const { checks } = await harness.check({ step: { key: step, checks: readFileSync(join(dir, 'checks.js'), 'utf8'), extra: {} }, code, workDir: join(temp, String(++n)) });
+  if (reference) await wipe();
+  const { checks } = await harness.check({
+    reference,
+    step: { key: step, checks: readFileSync(join(dir, 'checks.js'), 'utf8'), extra: {} }, code, workDir: join(temp, String(++n)) });
   Object.assign(console, own);
   assert.ok(checks.length, 'no checks ran');
   return checks.filter((c) => !c.ok).map((c) => `${c.label}: ${c.message}`).join('\n');
