@@ -126,7 +126,7 @@ async function setupDom() {
     '<!doctype html><html lang="en"><head><title>Lab</title></head><body></body></html>',
     { url: 'http://localhost/', pretendToBeVisual: true, virtualConsole },
   );
-  const fromDom = new Set(['Event', 'EventTarget', 'CustomEvent', 'MessageEvent', 'navigator', 'FormData', 'File', 'Blob']);
+  const fromDom = new Set(['Event', 'EventTarget', 'CustomEvent', 'MessageEvent', 'navigator', 'FormData', 'File', 'Blob', 'AbortController', 'AbortSignal']);
   const own = new Set(['window', 'self', 'document', 'globalThis', 'top', 'parent', 'frames', 'undefined']);
   // Node's timers stay the global ones, so the virtual clock moves the learner's code.
   for (const key of Object.getOwnPropertyNames(window)) {

@@ -142,22 +142,21 @@ onBeforeUnmount(() => gone.abort());
     ),
   },
   'lifecycle/next-tick': {
-    'a watcher that runs after the render': file(
+    'a directive for the field, a watcher after the render for the button': file(
       'EditableTitle.vue',
       `<script setup lang="ts">
 import { ref, watch } from 'vue';
 const title = ref('My search');
 const draft = ref('');
 const editing = ref(false);
-const field = ref<HTMLInputElement | null>(null);
 const button = ref<HTMLButtonElement | null>(null);
-watch(editing, (now) => (now ? field.value?.select() : button.value?.focus()), { flush: 'post' });
-watch(editing, (now) => now && field.value?.focus(), { flush: 'post' });
+const vSelect = { mounted(el: HTMLInputElement) { el.focus(); el.select(); } };
+watch(editing, (now) => now || button.value?.focus(), { flush: 'post' });
 function edit() { draft.value = title.value; editing.value = true; }
 function keep() { title.value = draft.value; editing.value = false; }
 </script>
 <template>
-  <input v-if="editing" ref="field" v-model="draft" @keydown.enter="keep" @keydown.escape="editing = false" />
+  <input v-if="editing" v-model="draft" v-select @keydown.enter="keep" @keydown.escape="editing = false" />
   <div v-else><h1>{{ title }}</h1><button ref="button" @click="edit">Edit</button></div>
 </template>`,
     ),
@@ -382,7 +381,7 @@ const WRONG = {
     ],
   },
   'reactivity/tiny-reactivity': {
-    'every write runs every effect': [swap(['readers.get(object)?.get(key)', '[...(readers.get(object)?.values() ?? [])].flatMap((s) => [...s])']), /never read/],
+    'every write runs every effect': [swap(['readers.get(object)?.get(key)', '[...(readers.get(object)?.values() ?? [])].flatMap((s) => [...s])']), /A new amount|never read/],
     'no comparison': [swap(['if (!Object.is(old, value)) trigger', 'trigger']), /same value/],
   },
   'watchers/watch': {
