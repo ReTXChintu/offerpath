@@ -19,10 +19,10 @@
 //   bind(server), client(name, port, options)
 //   bus()                    a shared channel between servers (bus.mjs)
 // Every helper that opens something also waits for it, on the virtual clock.
-import { cpSync, mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync } from 'node:fs';
 import { enableCompileCache, flushCompileCache } from 'node:module';
 import { dirname, join } from 'node:path';
-import { fileURLToPath, pathToFileURL } from 'node:url';
+import { pathToFileURL } from 'node:url';
 import { inspect, isDeepStrictEqual } from 'node:util';
 
 import { createBus } from './bus.mjs';
@@ -34,7 +34,6 @@ import { ask, EventSource, listen, serve } from './web.mjs';
 
 const CHECK_TIMEOUT_MS = 15_000;
 const MAX_TRACE = 60;
-const LIB = join(dirname(fileURLToPath(import.meta.url)), 'lib');
 
 /** Loads the packages a step uses before the run's time limit starts. */
 export async function prepare(job) {
@@ -147,7 +146,6 @@ export async function check({ step, code, workDir }) {
 
   mkdirSync(workDir, { recursive: true });
   writeFileSync(join(workDir, 'package.json'), '{ "type": "module" }');
-  cpSync(LIB, workDir, { recursive: true });
   const put = (name, text) => {
     if (name.includes('..') || name.startsWith('/') || name.includes(':')) return;
     mkdirSync(dirname(join(workDir, name)), { recursive: true });
