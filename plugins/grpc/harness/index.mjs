@@ -51,7 +51,7 @@ export async function prepare(job) {
 const show = (v) => {
   if (typeof v === 'string') return JSON.stringify(v);
   if (v === undefined) return 'undefined';
-  const s = inspect(v, { depth: 5, breakLength: Infinity, compact: 10, maxArrayLength: 30, maxStringLength: 200 }).replace(/\n\s*/g, ' ');
+  const s = inspect(v, { depth: 5, breakLength: Infinity, compact: true, maxArrayLength: 30, maxStringLength: 200 }).replace(/\n\s*/g, ' ');
   return s.length > 400 ? s.slice(0, 397) + '...' : s;
 };
 

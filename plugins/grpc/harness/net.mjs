@@ -5,7 +5,9 @@
 //   line.freeze();     // open connections go silent: nobody is told (a dead phone, a lost NAT entry)
 //   line.down(); line.up();   // new connections fail; they work again
 //   line.slow(true);   // the client has stopped reading: what the server writes piles up in the server
-//   line.opened        // how many connections were made, with their virtual times
+//   line.loseReplies(true)    // the client's bytes arrive, the server's get lost on the way back
+//   line.tries         // the virtual times at which somebody tried to connect, also while it was down
+//   line.opened        // the virtual times of the connections that were made
 //
 // It passes bytes on, so it is the same for HTTP, WebSockets and gRPC.
 import net from 'node:net';
@@ -15,10 +17,13 @@ import { otherEnd } from './io.mjs';
 export async function createLine(clock, target) {
   const pairs = new Set();
   const opened = [];
+  const tries = [];
+  let replies = true;
   let isDown = false;
   let isSlow = false;
   const server = net.createServer((near) => {
     near.on('error', () => {});
+    tries.push(clock.now());
     if (isDown) return void near.destroy();
     opened.push(clock.now());
     const far = net.connect({ host: '127.0.0.1', port: target });
@@ -28,7 +33,7 @@ export async function createLine(clock, target) {
     far.on('connect', () => isSlow && hold(pair));
     // Frozen: the bytes are taken and thrown away, and a goodbye is not passed on.
     near.on('data', (d) => pair.frozen || far.write(d));
-    far.on('data', (d) => pair.frozen || near.write(d));
+    far.on('data', (d) => pair.frozen || !replies || near.write(d));
     near.on('end', () => pair.frozen || far.end());
     far.on('end', () => pair.frozen || near.end());
     near.on('close', () => (pair.frozen ? null : far.destroy(), pairs.delete(pair)));
@@ -65,6 +70,7 @@ export async function createLine(clock, target) {
     port: server.address().port,
     url: `http://127.0.0.1:${server.address().port}`,
     opened,
+    tries,
     get open() {
       return pairs.size;
     },
@@ -80,6 +86,9 @@ export async function createLine(clock, target) {
     },
     up() {
       isDown = false;
+    },
+    loseReplies(on) {
+      replies = !on;
     },
     slow(on) {
       isSlow = on;

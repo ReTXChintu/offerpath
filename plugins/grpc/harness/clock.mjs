@@ -37,8 +37,12 @@ export const real = {
 /** Lets every pending promise callback run, and every byte on its way over a local socket arrive. */
 export const settle = untilQuiet;
 
-/** The timers of fetch and of Node's own WebSocket (both undici) run on the real clock: they are not the learner's. */
-const fromFetch = () => /undici/.test(new Error().stack);
+/**
+ * The timers of fetch and of Node's own WebSocket (both undici) run on the real
+ * clock: they are not the learner's. Only the direct caller counts, because a
+ * learner's `close` listener is called from undici too.
+ */
+const fromUndici = () => /undici/.test(new Error().stack.split('\n')[3] ?? '');
 
 export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {}) {
   let now = start;
@@ -110,7 +114,7 @@ export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {})
 
   const clock = {
     now: () => now,
-    setTimeout: (fn, ms, ...args) => (fromFetch() ? real.setTimeout(fn, ms, ...args) : add(fn, ms, args, false)),
+    setTimeout: (fn, ms, ...args) => (fromUndici() ? real.setTimeout(fn, ms, ...args) : add(fn, ms, args, false)),
     clearTimeout: (t) => (t instanceof Timer || typeof t === 'number' ? remove(t) : real.clearTimeout(t)),
     setInterval: (fn, ms, ...args) => add(fn, ms, args, true),
     clearInterval: remove,
