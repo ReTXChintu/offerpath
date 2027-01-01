@@ -55,6 +55,9 @@ describe('the terminal', () => {
     assert.match(out, /^\[1\] \d+\n\[1\]\+ {2}Running +sleep 100 &\n/);
     assert.match(out, /\[1\]\+ {2}Terminated +sleep 100/);
   });
+  it('ends a program quietly when its reader has gone (head)', async () => {
+    assert.deepEqual(await prints('seq 200000 | sort -n | head -1'), [['0', '1\n']]);
+  });
   it('says when a command is not complete', async () => {
     assert.match(reds(await run('echo "never closed\nls')).join(), /Every command is complete: .*open quote/);
   });

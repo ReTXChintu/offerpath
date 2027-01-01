@@ -317,7 +317,7 @@ for r in "\${all[@]:$keep}"; do [ "$r" = "$live" ] || rm -rf -- "./$r"; done
 [ -r "$1" ] || { echo "no $1" >&2; exit 1; }
 n=$(wc -l < "$1"); bad=$(cut -d' ' -f9 "$1" | grep -c '^5')
 echo "requests: $n"
-echo "errors: $bad ($(awk "BEGIN { printf \\"%.1f\\", $n ? 100*$bad/$n : 0 }")%)"
+echo "errors: $bad ($(awk -v b="$bad" -v n="$n" 'BEGIN { if (n > 0) b = 100 * b / n; printf "%.1f", b }')%)"
 [ "$n" -gt 0 ] || exit 0
 echo "slowest: $(awk '{ print $NF, $7 }' "$1" | sort -s -k1,1gr | head -1)"
 echo 'top errors:'
