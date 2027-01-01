@@ -323,6 +323,18 @@
           "installedSize": 226355534
         }
       }
+    },
+    "elasticsearch": {
+      "deps": "1.0.0",
+      "node": 22,
+      "builds": {
+        "win32-x64": {
+          "file": "elasticsearch-deps-1.0.0-node22-win32-x64.tar.gz",
+          "sha256": "be720110f60907c8092c6e531a0227df5322c9e391031b1b797122bbc47adc73",
+          "size": 272838,
+          "installedSize": 1293684
+        }
+      }
     }
   },
   "comment": "Written by scripts/playgrounds/build-packs.mjs: the dependency packs of the Node plugins, per OS. The archives are published to the server (docs/learn.md), not committed.",

@@ -367,7 +367,7 @@ describe('a prep', () => {
     const lesson = (over: Record<string, unknown> = {}) => ({
       id: 'l1',
       order: 0,
-      topic: 'Elasticsearch relevance',
+      topic: 'Neo4j traversals',
       why: 'The job lists REST and GraphQL.',
       covers: 'schemas, resolvers, N+1 and DataLoader',
       familiarity: 'NEW' as const,
@@ -408,12 +408,12 @@ describe('a prep', () => {
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByText(/^0\/\d+ done$/)).toBeInTheDocument();
 
-    await user.click(within(list).getByRole('button', { name: /Elasticsearch relevance/ }));
+    await user.click(within(list).getByRole('button', { name: /Neo4j traversals/ }));
     expect(request).toHaveBeenCalledWith('/interview-preps/p1/lessons/l1/write', {
       method: 'POST',
     });
     const lessonView = await screen.findByRole('region', {
-      name: 'Lesson: Elasticsearch relevance',
+      name: 'Lesson: Neo4j traversals',
     });
     expect(await within(lessonView).findByText('A query language for APIs.')).toBeInTheDocument();
     await user.click(within(lessonView).getByRole('button', { name: 'Show the answer' }));
@@ -517,7 +517,7 @@ describe('a prep', () => {
             ...base,
             id: 'd',
             order: 3,
-            topic: 'Elasticsearch relevance',
+            topic: 'Neo4j traversals',
             area: 'Databases',
             learnedAt: null,
           },
@@ -530,9 +530,7 @@ describe('a prep', () => {
     expect(within(frontend).getByText('1/2 learned')).toBeInTheDocument();
     expect(within(frontend).getByRole('button', { name: /Storybook/ })).toBeInTheDocument();
     const databases = within(lessons).getByRole('region', { name: 'Databases' });
-    expect(
-      within(databases).getByRole('button', { name: /Elasticsearch relevance/ }),
-    ).toBeInTheDocument();
+    expect(within(databases).getByRole('button', { name: /Neo4j traversals/ })).toBeInTheDocument();
   });
 
   // Classic Learn is gone (docs/learn.md "Learn tracks"): no technology to open.

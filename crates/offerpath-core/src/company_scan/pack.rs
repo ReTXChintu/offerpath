@@ -340,6 +340,19 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["go", "golang", "goroutines"],
     },
     PluginRef {
+        id: "elasticsearch",
+        title: "Elasticsearch and search",
+        available: true,
+        topics: &[
+            "elasticsearch",
+            "elastic search",
+            "elastic stack",
+            "elk",
+            "opensearch",
+            "lucene",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
@@ -603,6 +616,8 @@ mod tests {
             ("Microsoft Azure", "azure"),
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
+            ("Experience with OpenSearch", "elasticsearch"),
+            ("ELK stack", "elasticsearch"),
             ("JWT and OAuth 2.0", "auth"),
             ("Go", "go"),
             ("Golang", "go"),
