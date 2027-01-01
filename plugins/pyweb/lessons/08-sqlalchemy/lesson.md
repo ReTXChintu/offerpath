@@ -121,7 +121,7 @@ The job exists and has a company. What happens?
 4. It works, and blocks the event loop during the second query
 
 ### why
-`job.company` is a plain attribute, so there is no place to write `await`. The lazy load would have to do I/O in the middle of synchronous code, and SQLAlchemy refuses: `MissingGreenlet: greenlet_spawn has not been called; can't call await_only() here`.
+`job.company` is a plain attribute, so there is no place to write `await`. The lazy load would have to do I/O in the middle of synchronous code, and SQLAlchemy refuses: `MissingGreenlet: greenlet_spawn has not been called … Was IO attempted in an unexpected place?`
 
 The same error comes from reading an attribute **after a commit**, because a commit expires all loaded values and the next read would fetch them again. That is why async code sets `expire_on_commit=False`.
 

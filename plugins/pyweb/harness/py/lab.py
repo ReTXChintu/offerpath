@@ -29,6 +29,7 @@ from collections import deque
 import runner
 
 MARKER = re.compile(r"^# ==== file: ([\w./-]+) ====[ \t]*$", re.M)
+KEEP_ENV = {"SYSTEMROOT", "WINDIR", "LANG", "LC_CTYPE"}
 MEMORY_MB = 700
 HARD_LIMIT = 90
 
@@ -309,6 +310,10 @@ def run(job, emit):
     temp = os.path.join(job["workDir"], "tmp")
     os.makedirs(work, exist_ok=True)
     os.makedirs(temp, exist_ok=True)
+    # Node adds a few of the computer's own variables to every process it starts on Windows.
+    for name in list(os.environ):
+        if name.upper() not in KEEP_ENV and not name.startswith("PYTHON"):
+            del os.environ[name]
     for name in ("TEMP", "TMP", "TMPDIR", "HOME", "USERPROFILE"):
         os.environ[name] = temp
     os.chdir(work)

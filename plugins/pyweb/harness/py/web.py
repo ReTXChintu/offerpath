@@ -101,6 +101,7 @@ class WebCtx(lab.Ctx):
                 started = time.perf_counter()
                 out = await asyncio.gather(*[ask(p) for p in paths])
                 took = time.perf_counter() - started
+            await asyncio.sleep(0.01)  # let the heart see the last gap
             heart.cancel()
             return out, took
 

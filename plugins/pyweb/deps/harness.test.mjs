@@ -182,7 +182,7 @@ describe('the facts the predict steps teach', { timeout: 600_000 }, () => {
     const code = `import asyncio
 
 from sqlalchemy import ForeignKey, select
-from sqlalchemy.exc import MissingGreenlet
+from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.ext.asyncio import AsyncSession, create_async_engine
 from sqlalchemy.orm import DeclarativeBase, Mapped, joinedload, mapped_column, relationship
 from sqlalchemy.pool import StaticPool
@@ -217,16 +217,16 @@ async def main():
         job = await s.get(Job, 1)
         try:
             job.company.name
-        except MissingGreenlet:
-            out.append("missing")
+        except SQLAlchemyError as err:
+            out.append("missing" if "MissingGreenlet" in f"{type(err)}{err}" else str(err))
     async with AsyncSession(engine) as s:
         job = await s.scalar(select(Job).options(joinedload(Job.company)))
         out.append(job.company.name)
         await s.commit()
         try:
             job.company_id
-        except MissingGreenlet:
-            out.append("expired")
+        except SQLAlchemyError as err:
+            out.append("expired" if "MissingGreenlet" in f"{type(err)}{err}" else str(err))
     await engine.dispose()
     return out
 `;
