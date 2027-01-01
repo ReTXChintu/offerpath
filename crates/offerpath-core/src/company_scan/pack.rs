@@ -279,6 +279,14 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["angular", "angularjs", "rxjs"],
     },
     PluginRef {
+        id: "vue",
+        title: "Vue for React developers",
+        available: true,
+        topics: &[
+            "vue", "vue.js", "vuejs", "pinia", "vuex", "nuxt", "nuxt.js",
+        ],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,

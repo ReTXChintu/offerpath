@@ -125,7 +125,7 @@ describe('checks through the Node helper, in the desktop’s environment', () =>
       ['{{ n }}', '{{ m }}', /line 13: 'm' is used in the template, but this component has nothing/],
       ['<p>{{ n }}</p>', '<Nope />', /line 13: 'Nope' is not a component this file knows/],
       ['<p>{{ n }}</p>', '<p>{{ n.foo }}</p>', /line 13: Property 'foo' does not exist on type 'number'/],
-      ['<p>{{ n }}</p>', '<p>{{ n', /line 13: /],
+      ['<p>{{ n }}</p>', '<p>{{ n', /line 13: Interpolation end sign was not found/],
       ['<p>{{ n }}</p>', '<p v-else>x</p>', /line 13: v-else/],
       ['<p>{{ n }}</p>', '<p>{{ n + }}</p>', /line 13: Error parsing JavaScript expression/],
       ['<p>{{ n }}</p>', '<p v-foo>x</p>', /line 13: There is no directive v-foo/],
@@ -212,7 +212,7 @@ export default { data: () => ({ n: 0 }), methods: { more() { this.n++; } } };
     );
     assert.match(red(r).message, /line 3: Cannot find module/);
     const asks = await run(COUNTER.replace('n.value++', "void fetch('https://example.com')"));
-    assert.match(red(asks).message, /The lab has no network/);
+    assert.match(asks.checks.at(-1).message, /The lab has no network/);
   });
 
   it('answers requests in the order the check likes, and sees a cancelled one', async () => {

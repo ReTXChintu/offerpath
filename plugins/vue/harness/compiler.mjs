@@ -210,7 +210,9 @@ function compileVue(name, text, names, set) {
   };
   const id = name.replace(/[^\w]/g, '').toLowerCase();
   const { descriptor, errors } = sfc.parse(text, { filename: `${SRC}/s${set}/${name}`, sourceMap: true });
-  errors.forEach((e) => add(e));
+  // An unclosed {{ swallows the rest of the file: every tag then seems unclosed as well.
+  const swallowed = errors.find((e) => /^Interpolation end sign/.test(e.message));
+  (swallowed ? [swallowed] : errors).forEach((e) => add(e));
   if (problems.length) return { problems, files: [] };
 
   const source = `/lab/s${set}/${name}`;
