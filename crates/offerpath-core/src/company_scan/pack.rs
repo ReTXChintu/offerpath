@@ -116,7 +116,7 @@ pub const PLUGINS: &[PluginRef] = &[
         id: "python",
         title: "Python",
         available: true,
-        topics: &["python", "python3", "fastapi", "pytest", "asyncio"],
+        topics: &["python", "python3", "pytest", "asyncio"],
     },
     PluginRef {
         id: "aws",
@@ -285,6 +285,12 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["angular", "angularjs", "rxjs"],
     },
     PluginRef {
+        id: "vue",
+        title: "Vue for React developers",
+        available: true,
+        topics: &["vue", "vue.js", "vuejs", "pinia", "vuex", "nuxt", "nuxt.js"],
+    },
+    PluginRef {
         id: "auth",
         title: "Authentication and web security",
         available: true,
@@ -325,6 +331,25 @@ pub const PLUGINS: &[PluginRef] = &[
             "semantic search",
             "prompt engineering",
             "ai agents",
+        ],
+    },
+    PluginRef {
+        id: "go",
+        title: "Go for Node developers",
+        available: true,
+        topics: &["go", "golang", "goroutines"],
+    },
+    PluginRef {
+        id: "elasticsearch",
+        title: "Elasticsearch and search",
+        available: true,
+        topics: &[
+            "elasticsearch",
+            "elastic search",
+            "elastic stack",
+            "elk",
+            "opensearch",
+            "lucene",
         ],
     },
     PluginRef {
@@ -384,10 +409,19 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
-        id: "django",
-        title: "Django and Flask",
-        available: false,
-        topics: &["django", "flask"],
+        id: "pyweb",
+        title: "FastAPI and Django",
+        available: true,
+        topics: &[
+            "fastapi",
+            "django",
+            "flask",
+            "django rest framework",
+            "drf",
+            "pydantic",
+            "sqlalchemy",
+            "celery",
+        ],
     },
     // No bare "cloud": it is longer than "aws", so "AWS cloud" would land here.
     PluginRef {
@@ -608,7 +642,13 @@ mod tests {
             ("Microsoft Azure", "azure"),
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
+            ("Experience with OpenSearch", "elasticsearch"),
+            ("ELK stack", "elasticsearch"),
             ("JWT and OAuth 2.0", "auth"),
+            ("FastAPI", "pyweb"),
+            ("Django REST Framework", "pyweb"),
+            ("Go", "go"),
+            ("Golang", "go"),
         ] {
             let link = &gap_links(&[&job("5", &[gap], "India")])[0];
             assert_eq!(

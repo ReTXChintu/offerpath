@@ -1,0 +1,1 @@
+{ "swap": { "quota.go": "quota_versions.go" }, "needs": "Keep package api, and write the tests in quota_test.go as func TestXxx(t *testing.T)." }

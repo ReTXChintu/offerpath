@@ -10,6 +10,8 @@ import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
+import { go } from './goLanguage';
+
 /**
  * The step editor: CodeMirror 6 with One Dark, as the playgrounds had it.
  * Ctrl+Enter (Cmd+Enter) checks now; the page runs checks by itself too.
@@ -223,6 +225,8 @@ function languageFor(lang: string | undefined): Extension {
     case 'graphql':
       return StreamLanguage.define(graphqlParser);
     case 'html':
+    case 'vue':
+      // A .vue file is HTML with a TypeScript block, which html() knows by lang="ts".
       return html();
     case 'css':
       return css();
@@ -232,6 +236,8 @@ function languageFor(lang: string | undefined): Extension {
       return StreamLanguage.define(cParser);
     case 'java':
       return StreamLanguage.define(javaParser);
+    case 'go':
+      return go();
     case 'proto':
       return StreamLanguage.define(protoParser);
     case 'javascript':

@@ -57,6 +57,10 @@ export const BUILT_IN = [
   'ai',
   'java',
   'tailwind',
+  'vue',
+  'go',
+  'elasticsearch',
+  'pyweb',
   'grpc',
 ];
 /** Installed for a new user (the Node plugins need a download, so they are chosen). */

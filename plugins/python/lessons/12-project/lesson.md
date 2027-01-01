@@ -4,14 +4,14 @@ title: "Mini project: a FastAPI-shaped jobs API"
 order: 12
 minutes: 21
 interviewWeight: 2
-topics: [python, fastapi, rest api, validation, pydantic, dependency injection, dataclasses]
+topics: [python, rest api, validation, dependency injection, dataclasses]
 project: true
 ---
 
 ## concept
 FastAPI is the most asked-about Python web framework in job posts next to Django. Its ideas are plain Python: **route functions** are normal functions, the **request body is validated** from type hints (by pydantic) and bad input becomes a `422` with every problem listed, errors are raised as **`HTTPException`**, and **dependencies** (a database session, the current user) are injected through the function's parameters with `Depends`.
 
-You build a small jobs API in that shape, without a server: functions you can call and test directly. (FastAPI itself isn't installed here; the shape is the same, and so is what you will say about it in an interview.) Each step's starter has the earlier steps' parts done.
+You build a small jobs API in that shape, without a server: functions you can call and test directly. (FastAPI itself isn't installed here; the shape is the same. The FastAPI and Django lab runs the real one.) Each step's starter has the earlier steps' parts done.
 
 ## step validate
 title: Validate the request body

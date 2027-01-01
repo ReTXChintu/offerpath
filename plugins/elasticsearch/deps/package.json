@@ -1,0 +1,11 @@
+{
+  "name": "offerpath-plugin-elasticsearch-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Elasticsearch plugin's dependency pack (scripts/playgrounds/build-packs.mjs): the official client, bundled into one file by build-pack.mjs. There is no server in it: the lessons run against the model in harness/engine.",
+  "type": "module",
+  "dependencies": {
+    "@elastic/elasticsearch": "9.6.0",
+    "esbuild": "0.28.2"
+  }
+}

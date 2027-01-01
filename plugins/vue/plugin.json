@@ -1,0 +1,26 @@
+{
+  "id": "vue",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Vue for React developers",
+  "summary": "Modern Vue 3 against what you know from React: single-file components, reactivity and its traps, watchers, v-model, slots, composables, Pinia, Vue Router, forms, Suspense, performance and testing, with Vue's own compiler, type-checked templates and a real DOM.",
+  "topics": ["vue", "vue.js", "vuejs", "pinia", "vuex", "nuxt", "nuxt.js"],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+vue@3+jsdom",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 20000,
+    "memoryMb": 384
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job board",
+  "dependsOn": [],
+  "recommends": ["typescript", "react", "testing"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

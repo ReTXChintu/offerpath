@@ -1,0 +1,39 @@
+{
+  "id": "pyweb",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "FastAPI and Django for Node developers",
+  "summary": "Python back ends next to Express and NestJS: ASGI and the blocking-call trap, FastAPI with Pydantic, dependencies, JWT, SQLAlchemy and tests, Django's ORM, migrations, security and REST Framework, task queues, Flask, and how to choose.",
+  "topics": [
+    "fastapi",
+    "django",
+    "flask",
+    "django rest framework",
+    "drf",
+    "pydantic",
+    "sqlalchemy",
+    "alembic",
+    "celery",
+    "asgi",
+    "uvicorn",
+    "gunicorn"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "node22+cpython@3.14+fastapi@0.170+django@6.1",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 110000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a job tracker API in FastAPI",
+  "dependsOn": [],
+  "recommends": ["python", "nestjs", "rest", "sql"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

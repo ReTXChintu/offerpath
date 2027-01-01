@@ -1,0 +1,7 @@
+{
+  "name": "offerpath-plugin-pyweb-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Python web plugin's dependency pack (scripts/playgrounds/build-packs.mjs): no npm packages; deps/build-pack.mjs puts a pinned standalone CPython with FastAPI, Django and the rest (deps/lock.json) in pack-data/.",
+  "type": "module"
+}
