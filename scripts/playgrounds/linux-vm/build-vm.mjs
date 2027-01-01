@@ -3,7 +3,7 @@
 // pack build (plugins/linux/deps/build-pack.mjs), or on its own while working
 // on the machine:
 //
-//   node scripts/playgrounds/linux-vm/build-vm.mjs <v86 package folder> [--fresh]
+//   node scripts/playgrounds/linux-vm/build-vm.mjs <v86 package folder> <folder to write to> [--fresh]
 //
 // 1. The pinned packages (packages.json) become one root file system in memory
 //    (debs.mjs) and, as a cpio archive, the first file system of a machine in
@@ -17,7 +17,7 @@
 // Needs no Linux, no Docker and no administrator rights.
 /* eslint-disable no-console -- a command-line script */
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { constants, zstdCompressSync } from 'node:zlib';
@@ -28,7 +28,7 @@ import { Tree, fetchDebs, readDeb, sha256 } from './debs.mjs';
 const here = dirname(fileURLToPath(import.meta.url));
 const cache = join(REPO, '.cache', 'linux-vm');
 const MB = 1024 * 1024;
-const DISK_MB = 448;
+const DISK_MB = 384;
 /** The machine's memory. The state holds all of it, so a check reads this much. */
 export const MEMORY_MB = 256;
 /** v86's BIOS files, which its npm package doesn't have: pinned to a commit of its repository. */
@@ -41,13 +41,14 @@ const BIOS = {
 };
 /** 2026-11-06 is a Friday. The machine always wakes up at this minute. */
 const CLOCK = '2026-11-06 09:00:00 UTC';
-const CMDLINE = 'console=ttyS0 panic=-1 tsc=reliable mitigations=off random.trust_cpu=on loglevel=3';
+const CMDLINE = 'console=ttyS0 panic=-1 tsc=reliable mitigations=off random.trust_cpu=on audit=0 apparmor=0 loglevel=3';
 
 /** The start of the small file system's only program: the disk, at the lab's date. */
 const START = `#!/usr/bin/bash
 export PATH=/usr/sbin:/usr/bin
 mount -t devtmpfs dev /dev; mount -t proc proc /proc
 date -s '${CLOCK}'
+depmod -a
 modprobe -a ata_piix sd_mod ext4
 mount -o noatime /dev/sda1 /mnt
 `;
@@ -134,7 +135,7 @@ function unpackAll(packages) {
 function startFs(tree) {
   const small = new Tree();
   const want =
-    /^usr\/(bin\/(bash|mount|umount|kmod|date|cp|rm|sleep)|sbin\/(switch_root|modprobe|insmod|chroot))$|\/(ld-linux|lib(c|tinfo|mount|blkid|selinux|pcre2-8|zstd|lzma|crypto|uuid|acl|attr|gmp))[.-][^/]*$|^lib\/modules|^usr\/lib\/modules.*\/(crc16|mbcache|jbd2|crc32c_generic|libcrc32c|ext4|libata|ata_piix|scsi_mod|scsi_common|sd_mod|t10-pi|crc64[^/]*|crct10dif[^/]*|crc-t10dif)\.ko$/;
+    /^usr\/(bin\/(bash|mount|umount|kmod|date|cp|rm|sleep)|sbin\/(switch_root|modprobe|depmod|chroot))$|\/(ld-linux|lib(c|tinfo|mount|blkid|selinux|pcre2-8|zstd|lzma|crypto|uuid|acl|attr|gmp))[.-][^/]*$|^lib\/modules|^usr\/lib\/modules.*\/(crc16|mbcache|jbd2|crc32c_generic|libcrc32c|ext4|libata|ata_piix|scsi_mod|scsi_common|sd_mod|t10-pi|crc64[^/]*|crct10dif[^/]*|crc-t10dif)\.ko$/;
   for (const e of tree.entries.values()) if (e.type !== 'dir' && want.test(e.path)) small.set(e);
   return small;
 }
@@ -149,7 +150,7 @@ function addFolder(tree, dir, base = '') {
       tree.file(
         path,
         readFileSync(full, 'utf8').replace(/\r\n/g, '\n'),
-        /(^|\/)(s?bin)\/|\.sh$/.test(path) ? 0o755 : 0o644,
+        /(^|\/)s?bin\//.test(path) ? 0o755 : 0o644,
       );
   }
 }
@@ -200,9 +201,9 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   await fetchDebs(lock, join(cache, 'debs'));
   const key1 = sha256(JSON.stringify(lock) + String(MODULES) + String(DROP) + readFileSync(join(here, 'debs.mjs'))).slice(0, 16);
   const base = join(cache, `base-${key1}.cpio`);
-  const small = join(cache, `start-${key1}.cpio`);
+  const small = join(cache, `start-${sha256(key1 + String(startFs)).slice(0, 16)}.cpio`);
   const kernelFile = join(cache, `vmlinuz-${key1}`);
-  if (!existsSync(kernelFile) || fresh) {
+  if (!existsSync(kernelFile) || !existsSync(small) || fresh) {
     say('reading the packages');
     const { tree, kernel } = unpackAll(lock.packages);
     writeFileSync(base, tree.cpio());
@@ -275,26 +276,43 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   const ready = watch(machine, loud, { done: /^MACHINE-READY/, failed: /Kernel panic|^MACHINE-FAILED/, minutes: 20 });
   machine.emulator.run();
   await ready;
-  // The last step: let the agent go back to waiting, then freeze.
+  // Let the agent go back to waiting, then freeze.
   await new Promise((r) => setTimeout(r, 1500));
   await machine.emulator.stop();
+  const now = machine.now();
   const state = new Uint8Array(await machine.emulator.save_state());
-  say(`state ${(state.length / 1e6).toFixed(0)} MB`);
   await machine.emulator.destroy();
-  return { state, diskFile, bios, diskSize: DISK_MB * MB };
+  say(`its state is ${(state.length / 1e6).toFixed(0)} MB`);
+  return { state, now, diskFile, bios };
 }
 
-/** A disk image without its empty blocks: an index (one number per 64 KiB block) and the blocks. */
-export function packDisk(file) {
-  return readFileSync(file);
+/** Writes the machine into a pack's folder, as the harness (vm.mjs, openMachine) reads it. */
+export function writeMachine({ state, now, diskFile, bios }, dir) {
+  mkdirSync(dir, { recursive: true });
+  const lock = JSON.parse(readFileSync(join(here, 'packages.json'), 'utf8'));
+  writeFileSync(join(dir, 'state.zst'), zstdCompressSync(state, { params: { [constants.ZSTD_c_compressionLevel]: 12 } }));
+  copyFileSync(diskFile, join(dir, 'disk.img'));
+  for (const [name, data] of Object.entries(bios)) writeFileSync(join(dir, name), new Uint8Array(data));
+  writeFileSync(join(dir, 'machine.json'), JSON.stringify({ memory: MEMORY_MB * MB, disk: DISK_MB * MB, now, clock: CLOCK }, null, 2));
+  writeFileSync(
+    join(dir, 'LICENSES.txt'),
+    [
+      'The machine in this folder is made of free software, unchanged:',
+      '',
+      `- Debian 12 "bookworm" packages from ${lock.snapshot}.`,
+      '  Each one’s licence is inside the disk image, in /usr/share/doc/<package>/copyright, and its',
+      '  source code is at https://snapshot.debian.org/package/<source package>/<version>/.',
+      '- SeaBIOS and its VGA BIOS (LGPL 3), as built by the v86 project (https://github.com/copy/v86).',
+      '',
+      ...lock.packages.map((p) => `${p.name} ${p.version}`),
+      '',
+    ].join('\n'),
+  );
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
-  const out = await buildMachine({ v86: process.argv[2], fresh: process.argv.includes('--fresh'), verbose: true });
-  const t = Date.now();
-  const z = zstdCompressSync(out.state, { params: { [constants.ZSTD_c_compressionLevel]: 9 } });
-  console.log(`state: ${(z.length / 1e6).toFixed(1)} MB compressed in ${Date.now() - t} ms`);
-  writeFileSync(join(cache, 'state.bin'), out.state);
-  writeFileSync(join(cache, 'state.bin.zst'), z);
+  const [v86, out] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
+  writeMachine(await buildMachine({ v86, fresh: process.argv.includes('--fresh'), verbose: true }), out);
+  console.log('MACHINE WRITTEN');
   process.exit(0);
 }

@@ -34,11 +34,13 @@ export DEBIAN_FRONTEND=noninteractive DEBCONF_NONINTERACTIVE_SEEN=true
 printf '#!/bin/sh\nexit 101\n' >/usr/sbin/policy-rc.d
 chmod 755 /usr/sbin/policy-rc.d
 ldconfig
+# The lab's SSH servers use an ed25519 key only: making the RSA one takes minutes here.
+touch /etc/ssh/ssh_host_{rsa,ecdsa}_key
 /var/lib/dpkg/info/base-passwd.preinst install || exit 1
 dpkg --configure --force-depends base-passwd || exit 1
 dpkg --configure -a --force-depends 2>&1 | grep -v '^Setting up' 
 dpkg-query -W -f '${db:Status-Status} ${Package}\n' | grep -v '^installed' && exit 1
-rm /usr/sbin/policy-rc.d
+rm /usr/sbin/policy-rc.d /etc/ssh/ssh_host_{rsa,ecdsa}_key
 END
 step 'configuring the packages'
 chroot /mnt bash /configure.sh || fail 'dpkg --configure'

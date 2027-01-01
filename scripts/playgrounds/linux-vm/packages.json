@@ -192,13 +192,6 @@
       "sha256": "a424bb62d8d24b4ec6b43a3b6138acfa71b571dbc8a7f1ae3510391cbbfe6556"
     },
     {
-      "name": "file",
-      "version": "1:5.44-3",
-      "file": "pool/main/f/file/file_5.44-3_i386.deb",
-      "size": 42464,
-      "sha256": "a84ed2a8f5c8cfef9942b1682fc1b0937162c1b3c5d1765dec5688bd89d709ad"
-    },
-    {
       "name": "findutils",
       "version": "4.9.0-4",
       "file": "pool/main/f/findutils/findutils_4.9.0-4_i386.deb",
@@ -260,6 +253,13 @@
       "file": "pool/main/i/iputils/iputils-ping_20221126-1+deb12u1_i386.deb",
       "size": 49812,
       "sha256": "3e269c7884161cb38964d33699335740f30876e7f249a3cced255b64090063d1"
+    },
+    {
+      "name": "jq",
+      "version": "1.6-2.1+deb12u2",
+      "file": "pool/main/j/jq/jq_1.6-2.1+deb12u2_i386.deb",
+      "size": 65056,
+      "sha256": "03a86af2c41e8c454fe2dde07c90d811c295d42f7285feba00d0aacabc0021db"
     },
     {
       "name": "kmod",
@@ -591,6 +591,13 @@
       "sha256": "fdef43ac9f80cd488b7eb91a4c910d37ddb8ba8a6b4c1ff64bf820ed5c9265f7"
     },
     {
+      "name": "libjq1",
+      "version": "1.6-2.1+deb12u2",
+      "file": "pool/main/j/jq/libjq1_1.6-2.1+deb12u2_i386.deb",
+      "size": 168384,
+      "sha256": "a5b40bcc2f71af531e04c1ac238e1308d66f3af08d3abb9c3028b83c89b0fb3f"
+    },
+    {
       "name": "libjson-c5",
       "version": "0.16-2",
       "file": "pool/main/j/json-c/libjson-c5_0.16-2_i386.deb",
@@ -659,20 +666,6 @@
       "file": "pool/main/x/xz-utils/liblzma5_5.4.1-1+deb12u1_i386.deb",
       "size": 214868,
       "sha256": "5b3fb8a53da0f5b1ec1181be94d39a8508db02465ec4421df12ad4c0d76924f3"
-    },
-    {
-      "name": "libmagic-mgc",
-      "version": "1:5.44-3",
-      "file": "pool/main/f/file/libmagic-mgc_5.44-3_i386.deb",
-      "size": 304888,
-      "sha256": "57753c2dd374f0a2bfc620ce7eb07fa91c4967c4e3c23832c9739b392d279855"
-    },
-    {
-      "name": "libmagic1",
-      "version": "1:5.44-3",
-      "file": "pool/main/f/file/libmagic1_5.44-3_i386.deb",
-      "size": 113592,
-      "sha256": "ebd6a7f1abeb88adf0b90624ec54411711781d87b57e25abaf5f0978d4f9cac7"
     },
     {
       "name": "libmaxminddb0",
@@ -771,6 +764,13 @@
       "file": "pool/main/libn/libnsl/libnsl2_1.3.0-2_i386.deb",
       "size": 42236,
       "sha256": "0e4debdf911886156bd41ee47104f35af73a29a2fabbd732412b19edf5de4825"
+    },
+    {
+      "name": "libonig5",
+      "version": "6.9.8-1",
+      "file": "pool/main/libo/libonig/libonig5_6.9.8-1_i386.deb",
+      "size": 193052,
+      "sha256": "43cbec590d92f3434389248067c54090decd01a18ff53b502d62aabb4e544aff"
     },
     {
       "name": "libp11-kit0",

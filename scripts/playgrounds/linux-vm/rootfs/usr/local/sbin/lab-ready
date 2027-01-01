@@ -7,12 +7,18 @@ for _ in $(seq 300); do
   [ -z "$(systemctl list-jobs --no-legend | grep -v lab-agent)" ] && break
   sleep 0.5
 done
-systemctl --failed --no-legend
+failed=$(systemctl --failed --no-legend --plain)
+if [ -n "$failed" ] || ! curl -sf http://localhost/health; then
+  journalctl -b --no-pager -p notice | tail -50
+  systemctl status shop-api lab-network nginx ssh cron --no-pager | head -90
+fi
 systemd-analyze 2>&1 | head -3
 free -m
+curl -s http://localhost/health http://localhost/orders; getent hosts db-1; curl -sS -m 3 telnet://db-1:5432 </dev/null; ssh -o BatchMode=yes -o StrictHostKeyChecking=no deploy@backup-1 true
+rm -rf /root/.ssh
 for p in bash ls cat grep sed awk sort uniq cut tr find xargs ps ss curl systemctl journalctl df du free stat head tail wc tee \
-  cp mv rm mkdir chmod chown ln sudo kill sleep date id touch diff lsof ip getent; do
-  cat "$(command -v "$p")" >/dev/null
+  cp mv rm mkdir nl jq rsync ssh ssh-keygen chmod chown ln sudo kill sleep date id touch diff lsof ip getent; do
+  cat "$(type -P "$p")" >/dev/null
 done
 cat /usr/lib/i386-linux-gnu/lib{c,tinfo,selinux,pcre2-8,systemd,crypto,ssl,curl,procps}*.so* /usr/lib/systemd/libsystemd-shared* >/dev/null 2>&1
 sync

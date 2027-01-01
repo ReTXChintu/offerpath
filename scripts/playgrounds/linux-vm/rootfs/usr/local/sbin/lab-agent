@@ -3,6 +3,8 @@
 # console line /dev/hvc0 and answers one request at a time:
 #
 #   put <path> <mode> <owner> <bytes>\n…       writes a file            -> ok
+#   read <path>                               a file's text                -> read <bytes or -1>\n…
+#   stat <path>                               one file, links not followed -> stat <type> <mode> …
 #   exec <user> <seconds> <bytes>\n<script>     bash -c, output apart   -> exec <code> <out> <err>\n…
 #   type <user> <seconds> <bytes>\n<lines>      types lines into that user's terminal, one after
 #                                               the other, and waits for each prompt
@@ -13,8 +15,8 @@
 use strict;
 use warnings;
 use POSIX qw(:sys_wait_h :termios_h setsid _exit);
-use Time::HiRes qw(time sleep);
 use Fcntl;
+use Fcntl ':mode';
 
 my $MAX = 2_000_000;
 my $home = '/run/lab';
@@ -25,6 +27,14 @@ raw($fd);
 select((select($tty), $| = 1)[0]);
 my $inbuf = '';
 my %shell;
+
+# A byte arrives here when a child process ends, so that waiting needs no polling.
+pipe(my $ended, my $ending) or die;
+$SIG{CHLD} = sub { local $!; syswrite $ending, '.' };
+
+# Seconds since the start, with hundredths (perl-base has no Time::HiRes).
+sub now { return (POSIX::times())[0] / 100 }
+sub nap { select undef, undef, undef, $_[0] }
 
 sub raw {
     my $t = POSIX::Termios->new;
@@ -50,7 +60,7 @@ sub answer {
     my $at = 0;
     while ($at < length $data) {
         my $n = syswrite($tty, $data, 4096, $at);
-        $n = 0, sleep 0.001 unless defined $n;
+        $n = 0, nap(0.001) unless defined $n;
         $at += $n;
     }
 }
@@ -84,15 +94,18 @@ sub run_script {
         open STDOUT, '>', $o;
         open STDERR, '>', $e;
         become($user);
-        exec '/bin/bash', '-c', $script;
+        { exec '/bin/bash', '-c', $script }
         _exit(127);
     }
-    my $end = time + $secs;
+    my $end = now() + $secs;
     my $code;
     while (1) {
         if (waitpid($pid, WNOHANG) == $pid) { $code = $? & 127 ? 128 + ($? & 127) : $? >> 8; last }
-        if (time > $end) { kill 'KILL', -$pid; waitpid($pid, 0); $code = 'timeout'; last }
-        sleep 0.004;
+        my $left = $end - now();
+        if ($left <= 0) { kill 'KILL', -$pid; waitpid($pid, 0); $code = 'timeout'; last }
+        my $r = '';
+        vec($r, fileno $ended, 1) = 1;
+        sysread($ended, my $byte, 1) if (select($r, undef, undef, $left) // 0) > 0;
     }
     my ($out, $err) = map { slurp($_) } $o, $e;
     answer('exec ', $code, ' ', length $out, ' ', length $err, "\n", $out, $err);
@@ -133,11 +146,11 @@ sub terminal {
         become($user);
         $ENV{PROMPT_COMMAND} = q(printf '\e]133;D;%s\a' "$?");
         $ENV{PS2} = '\[\e]133;P\a\]> ';
-        exec { '/bin/bash' } '-bash', '--noediting', '-i';
+        { exec { '/bin/bash' } '-bash', '--noediting', '-i' }
         _exit(127);
     }
     my $sh = $shell{$user} = { pty => $pty, pid => $pid, prompt => '', gone => 0 };
-    my (undef, $p) = until_prompt($sh, time + 20);
+    my (undef, $p) = until_prompt($sh, now() + 20);
     $sh->{prompt} = $p;
     return $sh;
 }
@@ -150,8 +163,9 @@ sub until_prompt {
     while (1) {
         my $r = '';
         vec($r, fileno $sh->{pty}, 1) = 1;
-        my $left = $end - time;
-        my $n = select($r, undef, undef, $seen ? 0.02 : $left > 0 ? $left : 0);
+        my $left = $end - now();
+        my $n = select($r, undef, undef, $seen ? 0.03 : $left > 0 ? $left : 0);
+        next if $n < 0;
         if (!$n) {
             last if $seen;
             return ('timeout', $sh->{prompt}, clean($buf));
@@ -179,7 +193,7 @@ sub clean { my $s = shift; $s =~ s/\e\]133;[^\a]*\a//g; return $s }
 sub type_lines {
     my ($user, $secs, $text) = @_;
     my $sh = terminal($user);
-    my $end = time + $secs;
+    my $end = now() + $secs;
     my $why = 'done';
     for my $l (split /\n/, $text, -1) {
         if ($sh->{gone}) { $why = 'gone'; last }
@@ -191,7 +205,7 @@ sub type_lines {
         if ($code eq 'timeout') {
             # Ctrl-C, as a person would.
             syswrite($sh->{pty}, "\x03");
-            my (undef, $p, $more) = until_prompt($sh, time + 2);
+            my (undef, $p, $more) = until_prompt($sh, now() + 2);
             $sh->{prompt} = $p;
         }
         $state =~ tr/ /:/;
@@ -204,7 +218,7 @@ sub type_lines {
 
 sub put {
     my ($path, $mode, $owner, $data) = @_;
-    $path =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ge;
+    $path = name($path);
     my ($uid, $gid) = (getpwnam($owner))[2, 3];
     my $dir = '';
     for my $part (split m{/}, $path =~ s{/[^/]*$}{}r) {
@@ -223,6 +237,26 @@ sub put {
     answer("ok\n");
 }
 
+sub name { my $p = shift; $p =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ge; return $p }
+
+sub read_file {
+    my $path = name(shift);
+    return answer("read -1\n") unless -f $path && open(my $f, '<:raw', $path);
+    my ($data, $n) = ('', 1);
+    $n = sysread($f, $data, 65536, length $data) while $n && length $data < $MAX;
+    answer('read ', length $data, "\n", $data);
+}
+
+sub stat_file {
+    my $path = name(shift);
+    my @s = lstat $path or return answer("stat -\n");
+    my $m = $s[2];
+    my $type = S_ISREG($m) ? 'file' : S_ISDIR($m) ? 'directory' : S_ISLNK($m) ? 'link' : 'other';
+    my $target = $type eq 'link' ? readlink $path : '';
+    $target =~ s/([^\w\/.-])/sprintf '%%%02X', ord $1/ge;
+    answer(join(' ', 'stat', $type, sprintf('%o', $m & 07777), getpwuid($s[4]) // $s[4], getgrgid($s[5]) // $s[5], $s[7], $s[1], $s[3], $target), "\n");
+}
+
 if (!-e "$home/started") {
     open(my $f, '>', "$home/started");
     close $f;
@@ -231,6 +265,8 @@ if (!-e "$home/started") {
 while (1) {
     my ($op, @a) = split ' ', line();
     if ($op eq 'put') { put(@a[0 .. 2], bytes($a[3])) }
+    elsif ($op eq 'read') { read_file($a[0]) }
+    elsif ($op eq 'stat') { stat_file($a[0]) }
     elsif ($op eq 'exec') { run_script($a[0], $a[1], bytes($a[2])) }
     elsif ($op eq 'type') { type_lines($a[0], $a[1], bytes($a[2])) }
     elsif ($op eq 'ping') { answer("ok\n") }

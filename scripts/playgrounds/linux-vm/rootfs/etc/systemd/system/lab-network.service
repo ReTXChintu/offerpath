@@ -1,0 +1,13 @@
+[Unit]
+Description=Lab network (db-1 and backup-1 as containers)
+DefaultDependencies=yes
+Before=nginx.service shop-api.service ssh.service network.target
+After=systemd-modules-load.service local-fs.target
+
+[Service]
+Type=forking
+ExecStart=/usr/local/sbin/lab-network
+KillMode=process
+
+[Install]
+WantedBy=multi-user.target

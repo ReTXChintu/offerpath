@@ -23,7 +23,7 @@ const PACKAGES = `
   sysvinit-utils tar util-linux util-linux-extra passwd debconf bsdextrautils adduser tzdata kmod e2fsprogs
   systemd systemd-sysv dbus procps psmisc lsof strace
   iproute2 iputils-ping curl bind9-dnsutils dnsmasq-base netcat-openbsd nftables
-  nginx-light cron rsync openssh-server openssh-client sudo logrotate less file tree bc
+  nginx-light cron rsync openssh-server openssh-client sudo logrotate less tree bc jq
   linux-image-686
 `.split(/\s+/).filter(Boolean);
 /** Dependencies the lab can do without (big, or never used here). */

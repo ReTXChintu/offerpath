@@ -1,0 +1,64 @@
+#!/bin/bash
+# The lab's small network, made of network namespaces (what containers use):
+#
+#   web-1 (this machine) 10.0.0.10 ── router ── db-1     10.0.0.20  (a port that answers, one that is filtered)
+#                                      │    └── backup-1 10.0.0.30  (its own files, sshd)
+#                                      └ DNS 10.0.0.2 for *.internal
+set -e
+modprobe -a veth nf_tables nft_reject_inet nft_ct nf_conntrack overlay 2>/dev/null || true
+ip link set lo up
+ip netns add router
+ip link add eth0 type veth peer name web1 netns router
+ip addr add 10.0.0.10/24 dev eth0
+ip link set eth0 up
+ip route add default via 10.0.0.1
+
+in_router() { ip netns exec router "$@"; }
+in_router ip link set lo up
+in_router ip addr add 10.0.0.1/32 dev lo
+in_router ip addr add 10.0.0.2/32 dev lo
+in_router sysctl -qw net.ipv4.ip_forward=1
+in_router ip link set web1 up
+in_router ip route add 10.0.0.10/32 dev web1
+in_router sysctl -qw net.ipv4.conf.web1.proxy_arp=1
+
+host() {
+  local name=$1 addr=$2 dev=$3
+  ip netns add "$name"
+  ip -n "$name" link add eth0 type veth peer name "$dev" netns router
+  ip -n "$name" link set lo up
+  ip -n "$name" addr add "$addr/24" dev eth0
+  ip -n "$name" link set eth0 up
+  ip -n "$name" route add default via 10.0.0.1
+  in_router ip link set "$dev" up
+  in_router ip route add "$addr/32" dev "$dev"
+  in_router sysctl -qw "net.ipv4.conf.$dev.proxy_arp=1"
+}
+host db-1 10.0.0.20 db1
+host backup-1 10.0.0.30 backup1
+
+# Names of the office network: db-1.internal and so on. Nothing else exists.
+in_router dnsmasq --conf-file=/dev/null --user=nobody --no-hosts --no-resolv --listen-address=10.0.0.2 --bind-interfaces \
+  --pid-file=/run/lab-dns.pid --local=/#/ \
+  --host-record=web-1.internal,shop.test,10.0.0.10 --host-record=db-1.internal,10.0.0.20 \
+  --host-record=backup-1.internal,10.0.0.30 --cname=files.internal,backup-1.internal
+
+# db-1: port 5432 answers, 6379 is filtered (silence), everything else refuses.
+ip netns exec db-1 nft -f - <<'END'
+table inet filter {
+  chain input {
+    type filter hook input priority 0; policy accept;
+    tcp dport 6379 drop
+    tcp dport 27017 reject with tcp reset
+  }
+}
+END
+setsid ip netns exec db-1 unshare --uts /usr/local/lib/lab/db-server </dev/null >/dev/null 2>&1 &
+
+# backup-1: the same Debian with its own files on top, its own name and processes.
+mkdir -p /run/lab-hosts/backup-1
+mount -t tmpfs -o mode=755,size=64m tmpfs /run/lab-hosts/backup-1
+mkdir -p /run/lab-hosts/backup-1/{up,work,root}
+mount -t overlay overlay -o lowerdir=/,upperdir=/run/lab-hosts/backup-1/up,workdir=/run/lab-hosts/backup-1/work /run/lab-hosts/backup-1/root
+setsid ip netns exec backup-1 unshare --mount --uts --ipc --pid --fork /usr/local/lib/lab/backup-server </dev/null >/dev/null 2>&1 &
+exit 0

@@ -1,0 +1,13 @@
+[Unit]
+Description=Shop API
+After=network.target
+
+[Service]
+User=shop
+EnvironmentFile=/etc/shop-api/env
+ExecStart=/srv/shop/current/bin/server
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=multi-user.target

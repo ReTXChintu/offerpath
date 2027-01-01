@@ -1,0 +1,10 @@
+# ~/.bashrc: read by interactive shells that are not login shells.
+case $- in
+    *i*) ;;
+      *) return;;
+esac
+
+HISTSIZE=1000
+alias ll='ls -l'
+# The part after \$ tells Offerpath that the prompt is complete.
+PS1='\u@\h:\w\$ \[\e]133;B\a\]'
