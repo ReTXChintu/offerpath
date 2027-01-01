@@ -10,6 +10,8 @@ import { EditorView, keymap } from '@codemirror/view';
 import { basicSetup } from 'codemirror';
 import { useEffect, useRef } from 'react';
 
+import { go } from './goLanguage';
+
 /**
  * The step editor: CodeMirror 6 with One Dark, as the playgrounds had it.
  * Ctrl+Enter (Cmd+Enter) checks now; the page runs checks by itself too.
@@ -99,17 +101,41 @@ const C_TYPES = new Set(
   ).split(' '),
 );
 
+// Java (the Java plugin) has the same comments, strings, numbers and braces, plus
+// annotations and text blocks, and no preprocessor.
+const JAVA_KEYWORDS = new Set(
+  (
+    'abstract assert break case catch class const continue default do else enum extends false final ' +
+    'finally for goto if implements import instanceof interface native new null package ' +
+    'permits private protected public record return sealed static strictfp super switch synchronized ' +
+    'this throw throws transient true try volatile when while yield'
+  ).split(' '),
+);
+const JAVA_TYPES = new Set('boolean byte char double float int long short var void'.split(' '));
+
 export interface CState {
   inComment: boolean;
+  /** Inside a Java text block, which runs over several lines. */
+  inText: boolean;
   /** Right after `#include`: `<vector>` is a header name, not two operators. */
   afterInclude: boolean;
   depth: number;
 }
 
-export const cParser: StreamParser<CState> = {
-  name: 'c',
-  startState: () => ({ inComment: false, afterInclude: false, depth: 0 }),
+const cLike = (
+  name: 'c' | 'java',
+  keywords: Set<string>,
+  types: Set<string>,
+): StreamParser<CState> => ({
+  name,
+  startState: () => ({ inComment: false, inText: false, afterInclude: false, depth: 0 }),
   token(stream, state) {
+    if (state.inText || (name === 'java' && stream.match('"""'))) {
+      state.inText = !stream.skipTo('"""');
+      if (state.inText) stream.skipToEnd();
+      else stream.match('"""');
+      return 'string';
+    }
     if (state.inComment) {
       if (stream.skipTo('*/')) {
         stream.match('*/');
@@ -131,7 +157,8 @@ export const cParser: StreamParser<CState> = {
       }
       return 'comment';
     }
-    if (stream.string.slice(0, stream.pos).trim() === '') {
+    if (name === 'java' && stream.match(/^@(?!interface\b)[A-Za-z_][\w.]*/)) return 'meta';
+    if (name === 'c' && stream.string.slice(0, stream.pos).trim() === '') {
       const directive = stream.match(/^#\s*[A-Za-z_]+/) as RegExpMatchArray | null;
       if (directive) {
         state.afterInclude = /include/.test(directive[0]);
@@ -149,8 +176,8 @@ export const cParser: StreamParser<CState> = {
     const word = stream.match(/^[A-Za-z_]\w*/) as RegExpMatchArray | null;
     if (word) {
       const w = word[0];
-      if (C_KEYWORDS.has(w)) return 'keyword';
-      if (C_TYPES.has(w)) return 'typeName';
+      if (keywords.has(w)) return 'keyword';
+      if (types.has(w)) return 'typeName';
       if (stream.match(/^\s*\(/, false)) return 'variableName.function';
       if (/^[A-Z][a-z]/.test(w)) return 'typeName';
       return 'variableName';
@@ -169,7 +196,10 @@ export const cParser: StreamParser<CState> = {
     commentTokens: { line: '//', block: { open: '/*', close: '*/' } },
     indentOnInput: /^\s*\}$/,
   },
-};
+});
+
+export const cParser = cLike('c', C_KEYWORDS, C_TYPES);
+export const javaParser = cLike('java', JAVA_KEYWORDS, JAVA_TYPES);
 
 function languageFor(lang: string | undefined): Extension {
   switch (lang) {
@@ -180,6 +210,8 @@ function languageFor(lang: string | undefined): Extension {
     case 'graphql':
       return StreamLanguage.define(graphqlParser);
     case 'html':
+    case 'vue':
+      // A .vue file is HTML with a TypeScript block, which html() knows by lang="ts".
       return html();
     case 'css':
       return css();
@@ -187,6 +219,10 @@ function languageFor(lang: string | undefined): Extension {
     case 'cpp':
     case 'c++':
       return StreamLanguage.define(cParser);
+    case 'java':
+      return StreamLanguage.define(javaParser);
+    case 'go':
+      return go();
     case 'javascript':
     case 'js':
     case 'jsx':

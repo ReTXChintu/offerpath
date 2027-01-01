@@ -1,0 +1,29 @@
+{
+  "id": "tailwind",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Tailwind CSS",
+  "summary": "Utilities as the CSS they are, scales, responsive and state variants, dark mode, @theme tokens, v4 against v3, class detection, components and conflicts, accessibility, interview layouts, Bootstrap. Compiled by Tailwind itself, offline, and checked on the real layout.",
+  "topics": [
+    "tailwind",
+    "tailwind css",
+    "tailwindcss",
+    "tailwind v4",
+    "bootstrap"
+  ],
+  "runtime": {
+    "kind": "dom",
+    "styles": "tailwind",
+    "engine": "tailwindcss 4.3 in the app's own browser engine (sandboxed frames)",
+    "checkLib": "checks-lib.js",
+    "timeoutMs": 15000
+  },
+  "offline": true,
+  "phone": "read-and-predict",
+  "project": "a pricing page from a design spec, light and dark",
+  "dependsOn": [],
+  "recommends": ["css", "html", "react"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

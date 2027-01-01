@@ -13,11 +13,14 @@ import type { PluginRunner, RunnerOptions } from './runners/types';
 
 export { guardPreviewDocument, previewIsOurs } from './dom/preview';
 export { PageReader } from './dom/reader';
+export { emulateScheme } from './dom/states';
 export type { Box, ElementInfo, RuleInfo, ViewOptions } from './dom/reader';
 export { createDomRunner, PAGE_TOO_SLOW } from './runners/dom';
 export { createJsRunner, JS_TOO_SLOW } from './runners/js';
 export { createNodeRunner } from './runners/node';
 export { createSqlRunner, SQL_CHECK_TIMEOUT_MS, SQL_TOO_SLOW } from './runners/sql';
+export { acquireTailwind, createTailwindService, TAILWIND_TOO_SLOW } from './runners/tailwind';
+export type { TailwindService } from './runners/tailwind';
 export { latestOnly, stoppedRun } from './runners/types';
 export type { PluginRunner, RunnerOptions, RunnerStatus } from './runners/types';
 export { TimeoutError, WorkerRpc, WorkerStoppedError } from './runners/worker-rpc';

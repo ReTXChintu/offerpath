@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-ai-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The AI plugin's dependency pack (scripts/playgrounds/build-packs.mjs). Empty on purpose: the stand-in for the model, its embeddings and the vector store are small files in harness/, on Node's built-in modules.",
+  "type": "module",
+  "dependencies": {}
+}

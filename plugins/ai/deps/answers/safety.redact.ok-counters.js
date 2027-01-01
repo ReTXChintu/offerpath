@@ -1,0 +1,4 @@
+function luhn(d) { let s = 0; for (let i = 0; i < d.length; i++) { let n = +d[d.length - 1 - i]; if (i % 2) { n *= 2; if (n > 9) n -= 9; } s += n; } return s % 10 === 0 && d.length > 12 && d.length < 20; }
+export function redact(text) { const list = []; const put = (kind, raw, key) => { let e = list.find((x) => x.kind === kind && x.key === key); if (!e) { e = { kind, raw, key, tag: `[${kind}_${list.filter((x) => x.kind === kind).length + 1}]` }; list.push(e); } return e.tag; };
+  const out = text.replace(/[A-Z0-9._%+-]+@[A-Z0-9-]+(\.[A-Z0-9-]+)*\.[A-Z]{2,}/gi, (m) => put('EMAIL', m, m.toLowerCase())).replace(/\b\d(?:[ -]?\d){12,18}\b/g, (m) => { const d = m.replace(/[ -]/g, ''); return luhn(d) ? put('CARD', m, d) : m; });
+  return { text: out, restore: (r) => list.reduce((s, e) => s.replaceAll(e.tag, () => e.raw), r) }; }

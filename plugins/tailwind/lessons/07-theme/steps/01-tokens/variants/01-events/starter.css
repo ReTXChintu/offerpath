@@ -1,0 +1,5 @@
+@import "tailwindcss";
+
+:root {
+  --accent: #0f766e;
+}

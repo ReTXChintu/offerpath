@@ -1,0 +1,24 @@
+{
+  "name": "offerpath-plugin-vue-deps",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "The Vue plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "dependencies": {
+    "@ampproject/remapping": "^2.3.0",
+    "@sinonjs/fake-timers": "15.5.0",
+    "@vitest/expect": "5.1.2",
+    "@vitest/spy": "5.1.2",
+    "@vue/compiler-sfc": "3.5.48",
+    "@vue/language-core": "3.4.5",
+    "@vue/test-utils": "2.6.0",
+    "chai": "^6.3.0",
+    "esbuild": "0.28.2",
+    "jsdom": "31.3.0",
+    "pinia": "4.1.1",
+    "typescript": "6.0.3",
+    "vue": "3.5.48",
+    "vue-router": "5.7.7",
+    "vue-component-type-helpers": "3.4.5"
+  }
+}

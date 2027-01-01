@@ -1,0 +1,7 @@
+[
+  { "id": "status", "find": "ResponseEntity.created(URI.create(\"/applications/\" + saved.id())).body(saved)", "replace": "ResponseEntity.ok().location(URI.create(\"/applications/\" + saved.id())).body(saved)", "message": "POST answers 200 instead of 201" },
+  { "id": "location", "find": "URI.create(\"/applications/\" + saved.id())", "replace": "URI.create(\"/applications\")", "message": "the Location header has no id" },
+  { "id": "blank-title", "find": "record NewApplication(@NotBlank String company, @NotBlank String title)", "replace": "record NewApplication(@NotBlank String company, String title)", "message": "a blank title is accepted" },
+  { "id": "blank-company", "find": "record NewApplication(@NotBlank String company,", "replace": "record NewApplication(String company,", "message": "a blank company is accepted" },
+  { "id": "conflict", "find": "HttpStatus.CONFLICT", "replace": "HttpStatus.BAD_REQUEST", "message": "a move that isn't allowed answers 400 instead of 409" }
+]

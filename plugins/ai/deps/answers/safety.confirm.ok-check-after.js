@@ -1,0 +1,3 @@
+import { randomBytes } from 'node:crypto';
+export async function propose({ tools, pending }, user, call) { const t = tools[call.name]; if (t.effect === 'read') return { status: 'done', result: await t.run(call.args, { user }) }; const actionId = randomBytes(16).toString('hex'); await pending.insert(actionId, { call: structuredClone(call), by: user.id, until: Date.now() + 600000 }); return { status: 'needs_confirmation', actionId, summary: t.summary(call.args) }; }
+export async function confirm({ tools, pending }, user, id) { const a = await pending.get(id); if (a?.by !== user.id || a.until < Date.now() || !(await pending.take(id))) return { status: 'refused' }; return { status: 'done', result: await tools[a.call.name].run(a.call.args, { user }) }; }

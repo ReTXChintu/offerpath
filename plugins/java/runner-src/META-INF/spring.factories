@@ -1,0 +1,2 @@
+org.springframework.boot.autoconfigure.AutoConfigurationImportFilter=lab.Features
+org.springframework.boot.diagnostics.FailureAnalysisReporter=lab.Spring

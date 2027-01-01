@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Pricing</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body id="page" class="bg-page p-4 text-ink md:p-8">
+  <h1 class="text-3xl font-bold">Pricing</h1>
+  <p id="intro" class="mt-1 text-muted">Cancel whenever you like.</p>
+  <section id="pricing" class="group mt-6">
+    <fieldset class="flex gap-6">
+      <legend class="sr-only">Billing</legend>
+      <label class="flex items-center gap-2"><input id="per-month" type="radio" name="billing" checked class="accent-accent"> Monthly</label>
+      <label class="flex items-center gap-2"><input id="per-year" type="radio" name="billing" class="accent-accent"> Yearly</label>
+    </fieldset>
+    <div class="mt-6 grid gap-6 lg:grid-cols-2">
+      <article class="flex flex-col rounded-plan border border-line bg-surface p-6">
+        <h2 class="text-lg font-semibold">Solo</h2>
+        <p class="monthly text-price font-bold group-has-[#per-year:checked]:hidden">€5 a month</p>
+        <p class="yearly text-price font-bold group-has-[#per-month:checked]:hidden">€48 a year</p>
+        <ul class="mt-6 mb-6 grid gap-2 text-muted">
+          <li><span class="mark" aria-hidden="true">✓</span> One calendar</li>
+          <li><span class="mark" aria-hidden="true">✓</span> Two time zones</li>
+        </ul>
+        <button id="buy-solo" class="mt-auto w-full rounded-lg border border-line px-4 py-2 font-medium focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Choose Solo</button>
+      </article>
+      <article class="flex flex-col rounded-plan border-2 border-accent bg-surface p-6">
+        <h2 class="text-lg font-semibold">Team</h2>
+        <p class="monthly text-price font-bold group-has-[#per-year:checked]:hidden">€12 a month</p>
+        <p class="yearly text-price font-bold group-has-[#per-month:checked]:hidden">€115 a year</p>
+        <ul class="mt-6 mb-6 grid gap-2 text-muted">
+          <li><span class="mark" aria-hidden="true">✓</span> Shared calendars</li>
+          <li><span class="mark" aria-hidden="true">✓</span> Meeting polls</li>
+        </ul>
+        <button id="buy-team" class="mt-auto w-full rounded-lg bg-accent px-4 py-2 font-medium text-on-accent transition-opacity hover:opacity-90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Choose Team</button>
+      </article>
+    </div>
+  </section>
+</body>
+</html>
