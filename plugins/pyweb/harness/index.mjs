@@ -8,13 +8,14 @@
 // through ASGI or WSGI: no port is opened.
 //
 // Python stops itself when the step's time (checks.py's LIMIT, 6 s) is up, and
-// says where the code was. If it can't (a call that never gives the
-// interpreter back) it is ended 2 s later. The helper's own limit is above both.
+// says where the code was (lab.py, watch). If it can't (a call that never gives
+// the interpreter back) it is ended from here. The helper's own limit is above both.
 import net from 'node:net';
 
 import { stackOf } from './python.mjs';
 
-const GRACE_MS = 2000;
+/** Python's own watch ends a run before this (lab.py's HARD_LIMIT); past it, it can't. */
+const LAST_MS = 100_000;
 const START_MS = 60_000;
 
 let python;
@@ -91,7 +92,7 @@ export async function check(job) {
       } else if (type === 'show') shown.push(value);
       else if (type === 'limit') {
         seconds = value;
-        killer = setTimeout(() => stopped(null), seconds * 1000 + GRACE_MS);
+        killer = setTimeout(() => stopped(null), LAST_MS);
       } else if (type === 'stopped') stopped(value.line);
       else if (type === 'memory')
         finish({

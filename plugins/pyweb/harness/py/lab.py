@@ -24,11 +24,13 @@ import sys
 import threading
 import time
 import traceback
+from collections import deque
 
 import runner
 
 MARKER = re.compile(r"^# ==== file: ([\w./-]+) ====[ \t]*$", re.M)
 MEMORY_MB = 700
+HARD_LIMIT = 90
 
 
 def split_files(text, default):
@@ -167,7 +169,7 @@ class Ctx(runner.Ctx):
             raise RuntimeError(f"the mistake for {label!r} can't be planted: found {text.count(find)} times")
         self.write(name, text.replace(find, replace))
         try:
-            result = self.pytest(*tests)
+            result = self.pytest(*tests, args=["-x"])
         finally:
             self.write(name, text)
         return self.t.ok(
@@ -222,38 +224,50 @@ def allow_only_home(work):
     sys.addaudithook(hook)
 
 
-def memory_mb():
-    """This process's own memory, or None where it can't be asked cheaply."""
-    try:
-        if sys.platform == "win32":
-            return _windows_memory()
-        with open("/proc/self/statm", encoding="ascii") as f:
-            return int(f.read().split()[1]) * os.sysconf("SC_PAGE_SIZE") / 1e6
-    except (OSError, ValueError, AttributeError):
-        return None
+def memory_meter():
+    """A function that gives this process's own memory in MB, or None where it can't be asked cheaply."""
+    if sys.platform == "win32":
+        import ctypes
+        from ctypes import wintypes
 
+        class Counters(ctypes.Structure):
+            _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [
+                (n, ctypes.c_size_t) for n in ("peak_ws", "ws", "a", "b", "c", "d", "pagefile", "peak_pagefile")
+            ]
 
-def _windows_memory():
-    import ctypes
-    from ctypes import wintypes
+        counters = Counters()
+        counters.cb = ctypes.sizeof(Counters)
+        k32 = ctypes.windll.kernel32
+        k32.GetCurrentProcess.restype = wintypes.HANDLE
+        k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
+        me, where = k32.GetCurrentProcess(), ctypes.byref(counters)
 
-    class Counters(ctypes.Structure):
-        _fields_ = [("cb", wintypes.DWORD), ("faults", wintypes.DWORD)] + [
-            (n, ctypes.c_size_t) for n in ("peak_ws", "ws", "a", "b", "c", "d", "pagefile", "peak_pagefile")
-        ]
+        def read():
+            k32.K32GetProcessMemoryInfo(me, where, counters.cb)
+            return counters.pagefile / 1e6
 
-    counters = Counters()
-    counters.cb = ctypes.sizeof(Counters)
-    k32 = ctypes.windll.kernel32
-    k32.GetCurrentProcess.restype = wintypes.HANDLE
-    k32.K32GetProcessMemoryInfo.argtypes = [wintypes.HANDLE, ctypes.c_void_p, wintypes.DWORD]
-    k32.K32GetProcessMemoryInfo(k32.GetCurrentProcess(), ctypes.byref(counters), counters.cb)
-    return counters.pagefile / 1e6
+        return read
+    if os.path.exists("/proc/self/statm"):
+        page = os.sysconf("SC_PAGE_SIZE")
+
+        def read():
+            with open("/proc/self/statm", encoding="ascii") as f:
+                return int(f.read().split()[1]) * page / 1e6
+
+        return read
+    return lambda: None
 
 
 def watch(seconds, emit):
-    """Ends the process when the time is up or the memory is gone, and says where the code was."""
-    end = time.monotonic() + seconds
+    """Ends the process when the time is up or the memory is gone, and says where the code was.
+
+    The time is the code's own: on a busy computer a check gets little of the
+    processor and isn't stopped for that. Past the limit it is stopped once it
+    has used that much processor time (an endless loop) or has done nothing
+    for a second (a wait that never ends), and in any case at HARD_LIMIT.
+    """
+    started = time.monotonic()
+    begin = time.process_time()
 
     def where():
         for frame in sys._current_frames().values():
@@ -263,10 +277,19 @@ def watch(seconds, emit):
                 frame = frame.f_back
         return None
 
+    def over(history):
+        wall = time.monotonic() - started
+        if wall < seconds:
+            return False
+        idle = len(history) == history.maxlen and history[-1] - history[0] < 0.05
+        return idle or time.process_time() - begin >= seconds or wall >= HARD_LIMIT
+
     def loop():
+        memory_mb = memory_meter()
+        history = deque(maxlen=10)  # processor time used, for the last second
         while True:
-            left = end - time.monotonic()
-            if left <= 0:
+            history.append(time.process_time())
+            if over(history):
                 line = where()
                 emit("stopped", {"line": line})
                 os._exit(0)
@@ -274,7 +297,7 @@ def watch(seconds, emit):
             if used is not None and used > MEMORY_MB:
                 emit("memory", {"limit": MEMORY_MB, "line": where()})
                 os._exit(0)
-            time.sleep(min(left, 0.1))
+            time.sleep(0.1)
 
     threading.Thread(target=loop, daemon=True, name="lab-watch").start()
 

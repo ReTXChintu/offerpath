@@ -14,7 +14,7 @@ class User:
 
 
 def hash_password(password: str, salt: str) -> str:
-    digest = hashlib.scrypt(password.encode(), salt=salt.encode(), n=1024, r=8, p=1).hex()
+    digest = hashlib.scrypt(password.encode(), salt=salt.encode(), n=16, r=1, p=1).hex()
     return f"{salt}${digest}"
 
 
