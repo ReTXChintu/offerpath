@@ -23,10 +23,12 @@ export async function createLine(clock, target) {
   let isSlow = false;
   const server = net.createServer((near) => {
     near.on('error', () => {});
+    // Small pieces go out at once. Otherwise Linux holds some back for 40 real ms.
+    near.setNoDelay(true);
     tries.push(clock.now());
     if (isDown) return void near.destroy();
     opened.push(clock.now());
-    const far = net.connect({ host: '127.0.0.1', port: target });
+    const far = net.connect({ host: '127.0.0.1', port: target, noDelay: true });
     const pair = { near, far, frozen: false };
     pairs.add(pair);
     far.on('error', () => {});

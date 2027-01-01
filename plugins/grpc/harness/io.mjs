@@ -17,17 +17,46 @@ const immediate = globalThis.setImmediate;
 const now = performance.now.bind(performance);
 
 const clients = new Set();
-const servers = new Map(); // the client's port → the server's end
+const servers = new Map(); // "client port > server port" → the server's end
 subscribe('net.client.socket', ({ socket }) => clients.add(socket));
-subscribe('net.server.socket', ({ socket }) => servers.set(socket.remotePort, socket));
+subscribe('net.server.socket', ({ socket }) => servers.set(`${socket.remotePort}>${socket.localPort}`, socket));
+
+/**
+ * A connection's name, kept from when it was open: a closed socket has forgotten
+ * its ports. It needs both, because Linux gives one client port to connections
+ * to several servers.
+ */
+const names = new WeakMap();
+function nameOf(client) {
+  if (!names.has(client) && !client.connecting && client.remotePort) names.set(client, `${client.localPort}>${client.remotePort}`);
+  return names.get(client);
+}
 
 /** The server's end of a client's socket. */
-export const otherEnd = (client) => servers.get(client.localPort);
+export const otherEnd = (client) => servers.get(nameOf(client));
 
 /** Bytes that really went to the system; `bytesWritten` also counts what still waits in Node. */
 const sent = (s) => s._bytesDispatched ?? s.bytesWritten;
 /** One side said goodbye, and the other has not heard it yet. */
 const closing = (a, b) => a.writableFinished && !b._readableState.ended && !b.isPaused() && !b.destroyed;
+
+/**
+ * Bytes we have stopped waiting for, for each connection, because its reader has
+ * paused. As long as exactly these are missing, the connection is quiet, and the
+ * next step doesn't wait for them again.
+ */
+const writtenOff = new WeakMap();
+const missing = (c, s) => [sent(c) - s.bytesRead, sent(s) - c.bytesRead];
+const arrived = (c, s) => {
+  const off = writtenOff.get(c) ?? [0, 0];
+  return missing(c, s).every((n, i) => n === 0 || n === off[i]);
+};
+function writeOff() {
+  for (const c of clients) {
+    const s = otherEnd(c);
+    if (s && !c.destroyed && !s.destroyed) writtenOff.set(c, missing(c, s));
+  }
+}
 
 /** Anything still on its way? The counters are returned too, to see whether something moves. */
 function traffic() {
@@ -35,19 +64,21 @@ function traffic() {
   let connecting = false;
   let moved = 0;
   for (const c of clients) {
-    const s = servers.get(c.localPort);
+    const s = otherEnd(c);
     if (c.destroyed) {
       if (!s || s.destroyed) {
         clients.delete(c);
-        if (s) servers.delete(c.localPort);
+        servers.delete(nameOf(c));
       } else busy = true;
       continue;
     }
     moved += c.bytesRead + sent(c);
-    if (c.connecting || !s) busy = connecting = true;
+    if (c.connecting || (!s && nameOf(c))) busy = connecting = true;
+    // Broken before anybody could ask for its ports: the error is on its way.
+    else if (!s) busy = true;
     else {
       moved += s.bytesRead + sent(s);
-      if (s.destroyed || sent(c) !== s.bytesRead || sent(s) !== c.bytesRead || closing(c, s) || closing(s, c)) busy = true;
+      if (s.destroyed || !arrived(c, s) || closing(c, s) || closing(s, c)) busy = true;
     }
   }
   return { busy, connecting, moved: moved + clients.size };
@@ -71,7 +102,11 @@ export async function untilQuiet() {
       last = moved;
       since = now();
       quiet = 0;
-    } else if (!busy || now() - since > (connecting ? GIVE_UP_CONNECTING_MS : GIVE_UP_MS)) quiet += 1;
+    } else if (!busy) quiet += 1;
+    else if (now() - since > (connecting ? GIVE_UP_CONNECTING_MS : GIVE_UP_MS)) {
+      writeOff();
+      quiet += 1;
+    }
   }
 }
 

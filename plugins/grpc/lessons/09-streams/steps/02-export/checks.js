@@ -1,4 +1,6 @@
 const ROWS = 2000;
+// Long enough that the whole export is far more than what fits into HTTP/2's window and the system's buffers.
+const ADDRESS = `A street with a rather long name 17, 10115 Berlin. ${'Ring twice. '.repeat(25)}`;
 
 export default async function check(ctx, t) {
   const mod = await ctx.load(['createHandlers']);
@@ -16,7 +18,7 @@ export default async function check(ctx, t) {
             // A batch of 100 rows takes a millisecond.
             if (i % 100 === 1) await new Promise((resolve) => setTimeout(resolve, 1));
             cursor.read = i;
-            yield { id: `o${i}`, customer: `Customer ${i}`, address: 'A street with a rather long name 17, 10115 Berlin' };
+            yield { id: `o${i}`, customer: `Customer ${i}`, address: ADDRESS };
           }
         } finally {
           cursor.open -= 1;
