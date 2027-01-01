@@ -112,9 +112,9 @@ describe('real runs', { skip: hasPack ? false : 'the pack is not here (build-pac
     const r = await lab.check({ ...F, 'step.json': '{ "checkMs": 1000 }' }, 'package cart\n\nfunc F() int {\n\tfor {\n\t}\n}\n');
     assert.match(r.checks[0].message, /^Stopped after 1s\.\nA goroutine is still running \(your code, (line 4|in F)\)/);
     assert.equal(r.checks[1].ok, true);
-    // A loop that does something has a line everywhere.
+    // A loop that does something: a line of it, or its function when every look caught the jump.
     const busy = await lab.check({ ...F, 'step.json': '{ "checkMs": 1000 }' }, 'package cart\n\nvar n int\n\nfunc F() int {\n\tfor {\n\t\tn++\n\t}\n}\n');
-    assert.match(busy.checks[0].message, /still running \(your code, line [67]\)/);
+    assert.match(busy.checks[0].message, /still running \(your code, (line [67]|in F)\)/);
   });
   it('a panic, also in another goroutine; endless recursion; os.Exit', async () => {
     const a = await lab.check(F, 'package cart\n\nfunc F() int {\n\tvar m map[string]int\n\tm["a"] = 1\n\treturn 3\n}\n');

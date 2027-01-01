@@ -394,7 +394,7 @@ func firstPlace(trace string) string {
 			break
 		}
 		if p := place(l); p != "" {
-			// An empty loop has no line of its own, and the compiler may say 1,
+			// A loop's jump has no line of its own, and the trace may say 1,
 			// where no code can be: then the function is the better answer.
 			if before, ok := strings.CutSuffix(p, ", line 1"); ok {
 				if name := funcName(call); name != "" {
@@ -454,7 +454,19 @@ func state(header string) string {
 }
 
 // describe says what the learner's goroutines are doing. bubble: only those of a synctest bubble.
+// A busy loop can be caught on its jump, which has no line of its own; then it looks again,
+// and keeps the function's name when the loop has no other instruction.
 func describe(bubble bool) string {
+	said := describeOnce(bubble)
+	// Not in a bubble: its clock is the virtual one, and nothing in it is running then.
+	for i := 0; !bubble && i < 20 && strings.Contains(said, ", in "); i++ {
+		time.Sleep(time.Millisecond)
+		said = describeOnce(bubble)
+	}
+	return said
+}
+
+func describeOnce(bubble bool) string {
 	buf := make([]byte, 1<<20)
 	buf = buf[:runtime.Stack(buf, true)]
 	seen := map[string]int{}
