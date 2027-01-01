@@ -80,19 +80,63 @@ export function jobs(n = 240) {
     const [title, skills, text] = ROLES[roll(ROLES.length)];
     const [city, country] = PLACES[roll(PLACES.length)];
     const low = 30 + roll(60);
+    const company = COMPANIES[roll(COMPANIES.length)];
+    const remote = roll(3) === 0;
+    const high = low + 5 + roll(30);
+    const posted = new Date(Date.UTC(2026, 0, 1) + roll(180) * 86_400_000 + roll(86_400) * 1000).toISOString();
     return {
       id: `job-${String(i + 1).padStart(3, '0')}`,
       title,
-      company: COMPANIES[roll(COMPANIES.length)],
+      company,
       city,
       country,
-      remote: roll(3) === 0,
+      remote,
       salary_min: low * 1000,
-      salary_max: (low + 5 + roll(30)) * 1000,
+      salary_max: high * 1000,
       skills,
-      posted: new Date(Date.UTC(2026, 0, 1) + roll(180) * 86_400_000 + roll(86_400) * 1000).toISOString(),
+      posted,
+      updated: posted,
       applicants: roll(200),
       description: text,
     };
   });
 }
+
+/** The index of the project, as its first step asks for it. The later steps use this one. */
+export const jobsIndex = {
+  settings: {
+    number_of_replicas: 0,
+    analysis: {
+      char_filter: { languages: { type: 'mapping', mappings: ['C++ => cplusplus', 'c++ => cplusplus', 'C# => csharp', 'c# => csharp'] } },
+      filter: {
+        english_stems: { type: 'stemmer', language: 'english' },
+        beginnings: { type: 'edge_ngram', min_gram: 2, max_gram: 15 },
+        job_synonyms: { type: 'synonym_graph', synonyms: ['js, javascript', 'k8s, kubernetes'] },
+      },
+      analyzer: {
+        job_text: { type: 'custom', char_filter: ['languages'], tokenizer: 'standard', filter: ['lowercase', 'asciifolding', 'english_stems'] },
+        job_search: { type: 'custom', char_filter: ['languages'], tokenizer: 'standard', filter: ['lowercase', 'asciifolding', 'job_synonyms', 'english_stems'] },
+        suggest: { type: 'custom', tokenizer: 'standard', filter: ['lowercase', 'asciifolding', 'beginnings'] },
+        suggest_search: { type: 'custom', tokenizer: 'standard', filter: ['lowercase', 'asciifolding'] },
+      },
+    },
+  },
+  mappings: {
+    dynamic: 'strict',
+    properties: {
+      id: { type: 'keyword' },
+      title: { type: 'text', analyzer: 'job_text', search_analyzer: 'job_search', fields: { raw: { type: 'keyword' }, suggest: { type: 'text', analyzer: 'suggest', search_analyzer: 'suggest_search' } } },
+      company: { type: 'text', analyzer: 'job_text', search_analyzer: 'job_search', fields: { raw: { type: 'keyword' } } },
+      city: { type: 'keyword' },
+      country: { type: 'keyword' },
+      remote: { type: 'boolean' },
+      salary_min: { type: 'integer' },
+      salary_max: { type: 'integer' },
+      skills: { type: 'keyword' },
+      posted: { type: 'date' },
+      updated: { type: 'date' },
+      applicants: { type: 'integer' },
+      description: { type: 'text', analyzer: 'job_text', search_analyzer: 'job_search' },
+    },
+  },
+};
