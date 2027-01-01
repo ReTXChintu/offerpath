@@ -1,8 +1,8 @@
 export default async function check(ctx, t) {
   const { exportAll } = await ctx.load(['exportAll']);
   const { admin, wire } = ctx;
-  // Ten events share each moment, so a page often ends in the middle of them.
-  const events = Array.from({ length: 1730 }, (_, i) => ({ id: `e-${String(i).padStart(4, '0')}`, created: new Date(Date.UTC(2026, 0, 1) + Math.floor(i / 10) * 60_000).toISOString(), state: 'new' }));
+  // Seven events share each moment, so most pages end in the middle of them.
+  const events = Array.from({ length: 1730 }, (_, i) => ({ id: `e-${String(i).padStart(4, '0')}`, created: new Date(Date.UTC(2026, 0, 1) + Math.floor(i / 7) * 60_000).toISOString(), state: 'new' }));
   const mappings = { properties: { id: { type: 'keyword' }, created: { type: 'date' }, state: { type: 'keyword' } } };
   await ctx.create('events', { mappings, settings: { number_of_shards: 2 } }, events);
 
