@@ -320,14 +320,7 @@ def run(job, emit):
     sys.path.insert(0, work)
     runner.WORK = work
 
-    lines = []
-
-    def send(kind, text):
-        if kind == "line":
-            lines.append(text)
-        emit(kind, text)
-
-    t = Tester(send)
+    t = Tester(emit)
     spec = {"__name__": "checks"}
     try:
         exec(compile(extra["checks.py"], "checks.py", "exec"), spec)
@@ -379,7 +372,8 @@ def run(job, emit):
         t.fail("Your code runs", f"Your code raised {describe(err)}")
         if learner_line(err) is None:
             # Not the learner's line: keep the whole story for the output panel.
-            ctx.show_text("".join(traceback.format_exception(err))[-3000:], "info")
+            story = "".join(traceback.format_exception(err)).replace(work + os.sep, "")
+            ctx.show_text(story[-3000:])
     sys.stdout.flush()
     sys.stderr.flush()
     emit("done")

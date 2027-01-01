@@ -13,7 +13,13 @@ def check(ctx, t):
 
     t.equal(sorted(forms.JobForm().fields), ["salary_max", "salary_min", "title"], "The form has three fields, and no owner",
             f"It has {', '.join(sorted(forms.JobForm().fields))}. Whoever fills in the form could create a job for somebody else.")
-    errors = lambda **data: sorted(forms.JobForm(data).errors)
+
+    def errors(**data):
+        try:
+            return sorted(forms.JobForm(data).errors)
+        except Exception as err:
+            return f"your code raised {ctx.describe(err)}"
+
     t.equal(errors(title="BACKEND DEVELOPER"), ["title"], "A title in capitals is an error on title")
     t.equal(errors(title="Backend developer", salary_min=20, salary_max=10), ["salary_max"], "A maximum below the minimum is an error on salary_max")
     t.equal(errors(title="Backend developer", salary_min=5, salary_max=0), ["salary_max"], "Also when the maximum is 0")

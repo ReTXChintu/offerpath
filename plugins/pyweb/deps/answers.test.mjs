@@ -154,7 +154,7 @@ const ANSWERS = {
       ['a local time without a zone', /15 minutes/, ['datetime.now(UTC) + TOKEN_LIFE', 'datetime.now() + TOKEN_LIFE + timedelta(hours=5)']],
     ],
     other: [
-      ['the expiry as a number, and the function imported by name', ['datetime.now(UTC) + TOKEN_LIFE', 'int((datetime.now(UTC) + TOKEN_LIFE).timestamp())'], ['from accounts import DUMMY_HASH, SECRET, find_user', 'from accounts import DUMMY_HASH, SECRET, find_user, verify_password'], ['accounts.verify_password(', 'verify_password(']],
+      ['the expiry as a number, and the function imported by name', ['datetime.now(UTC) + TOKEN_LIFE', 'int((datetime.now(UTC) + TOKEN_LIFE).timestamp())'], ['from accounts import DUMMY_HASH, SECRET, find_user', 'from accounts import DUMMY_HASH, SECRET, find_user, verify_password'], ['right = accounts.verify_password(', 'right = verify_password(']],
     ],
   },
   'auth/current-user': {
@@ -376,7 +376,7 @@ const ANSWERS = {
   'project/tests': {
     wrong: [
       ['one user only', /anyone can open/, ['    assert client.get(f"/jobs/{job}", headers=ravi).status_code == 404\n    assert client.patch(f"/jobs/{job}", json={"title": "Hacked"}, headers=ravi).status_code == 404\n    assert client.delete(f"/jobs/{job}", headers=ravi).status_code == 404\n', '']],
-      ['a database that stays', /twice in a row/, ['    engine = make_engine()\n    Base.metadata.create_all(engine)\n', '    engine = ENGINE\n'], ['@pytest.fixture\n', 'ENGINE = make_engine()\nBase.metadata.create_all(ENGINE)\n\n\n@pytest.fixture\n']],
+      ['a database that stays', /twice in a row/, ['    engine = make_engine()\n    Base.metadata.create_all(engine)\n', '    engine = ENGINE\n'], ['@pytest.fixture\n', 'ENGINE = make_engine()\nBase.metadata.create_all(ENGINE)\n\n\n@pytest.fixture\n'], ['    asha = sign_in(client, "asha")\n    for n in range(3):', '    asha = sign_in(client, "meera")\n    for n in range(3):']],
     ],
     other: [],
   },

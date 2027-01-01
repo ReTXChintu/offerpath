@@ -41,21 +41,22 @@ def check(ctx, t):
         }
         try:
             ctx.settle(m.app(scope, receive, send))
-        except mailer.MailError:
-            sent["raised"] = True
+        except Exception as err:
+            sent["raised"] = ctx.describe(err)
         return sent
 
     got = post("asha@example.test")
-    t.equal(got.get("status"), 201, "The application is a 201")
+    t.equal(got.get("status"), 201, "The application is a 201", got.get("raised") and f"Your code raised {got['raised']}")
     t.equal(json.loads(got["body"] or b"null"), {"id": 1, "job_id": 7, "email": "asha@example.test"}, "With the same body as before")
     t.equal(mailer.LOG, ["response", "mail"], "The client gets its answer before the mail is sent",
             f"The order was: {', then '.join(mailer.LOG) or 'nothing'}.")
     t.equal(mailer.SENT, [("asha@example.test", 7)], "The mail is sent, to the right address")
+    t.ok(not got.get("raised"), "The background work runs without an error", f"After the response, your code raised {got.get('raised')}.")
     t.equal(loads, [1], "The background function loads the application by its id",
             "Pass the id and call store.load in the background function: the request's own data may be stale or closed by then.")
 
     got = post("down@example.test")
     t.equal(got.get("status"), 201, "A mail server that is down doesn't change the answer")
     t.ok(not got.get("raised"), "The error is dealt with, not thrown at the server",
-         "The MailError came out of the background task. Catch it there.")
+         f"The error came out of the background task: {got.get('raised')}. Catch it there.")
     t.equal(m.FAILED_MAILS, [2], "The failed mail is noted in FAILED_MAILS")
