@@ -29,6 +29,8 @@ const KNOWN = {
   'search: explain #11': 'how explain writes the range of a scaled_float',
   'point in time #2': 'the id is made up by the server',
   'point in time #4': 'the message for an id that is no id',
+  'paging with a point in time #2': 'the id is made up by the server',
+  'errors inside a bool #17': 'the message for an id that is no id',
   'cat and health #1': 'the real server has system indices of its own',
 };
 

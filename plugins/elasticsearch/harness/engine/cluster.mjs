@@ -549,8 +549,9 @@ export function createCluster() {
       return ok({ id, _shards: { total: n, successful: n, skipped: 0, failed: 0 } });
     }],
     ['DELETE', '/_pit', [], ({ body }) => {
-      const found = pits.delete(needBody(body).id);
-      return ok({ succeeded: true, num_freed: found ? 1 : 0 }, found ? 200 : 404);
+      const { id } = needBody(body);
+      const shards = pits.get(id)?.targets.reduce((n, x) => n + x.shards.length, 0) ?? 0;
+      return ok({ succeeded: pits.delete(id), num_freed: shards }, shards ? 200 : 404);
     }],
     ['GET POST', '/_mget', READ, mget],
     ['GET POST', '/:index/_mget', READ, mget],

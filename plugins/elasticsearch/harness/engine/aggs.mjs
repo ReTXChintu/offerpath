@@ -60,7 +60,7 @@ export function parseAggs(json, loc, path) {
       a.queries = Object.entries(body.filters).map(([k, q]) => [k, parseQuery(q, loc, [...here, type, 'filters', k])]);
     }
     if (type === 'date_histogram') a.step = interval(body, loc, [...here, type]);
-    if (type === 'terms' && body.size !== undefined && !(Number(body.size) > 0)) throw illegal(`[size] must be greater than 0. Found [${body.size}] in [${name}]`);
+    if (type === 'terms' && body.size !== undefined && !(Number(body.size) > 0)) throw xcontent(`[${loc.value([...here, type, 'size']).join(':')}] [terms] failed to parse field [size]`, { caused_by: { type: 'illegal_argument_exception', reason: `[size] must be greater than 0. Found [${body.size}] in [${name}]` } });
     return a;
   });
 }

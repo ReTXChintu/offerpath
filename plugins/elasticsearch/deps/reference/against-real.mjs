@@ -1,5 +1,5 @@
 // Runs the lessons' steps against a REAL Elasticsearch, with the same harness:
-// every solution must pass there too. Started after the model changed.
+// every solution must pass there too. Run it with Node 22 after the model or a step changed.
 //
 //   node plugins/elasticsearch/deps/reference/against-real.mjs http://127.0.0.1:9200 [part of a step's key]
 //

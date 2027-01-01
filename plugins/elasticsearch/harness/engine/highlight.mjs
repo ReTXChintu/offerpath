@@ -1,9 +1,51 @@
-// The unified highlighter, simplified: sentences around the matches, up to
-// fragment_size characters; a sentence longer than that is not cut.
+// The unified highlighter: passages of whole sentences around the matches, up
+// to fragment_size characters, cut at words when a sentence is longer. With
+// fewer fragments than passages, the best-scored ones are shown, in their order.
 import { notModelled, xcontent } from './errors.mjs';
 import { distance } from './query.mjs';
 
 const sentences = new Intl.Segmenter('en', { granularity: 'sentence' });
+const wordBreaks = new Intl.Segmenter('en', { granularity: 'word' });
+const breaksOf = (segmenter, text) => [...[...segmenter.segment(text)].map((x) => x.index), text.length];
+
+/** The passages that hold the matches, as Elasticsearch's bounded sentence scanner cuts them. */
+function passages(text, spots, max) {
+  const ends = breaksOf(sentences, text);
+  const words = breaksOf(wordBreaks, text);
+  const following = (list, at) => list.find((b) => b > at) ?? text.length;
+  const out = [];
+  let window = [0, -1];
+  let [start, end] = [0, -1];
+  for (const [from] of spots) {
+    if (from < end) continue;
+    if (from > window[0] && from < window[1]) [start, end] = [end, window[1]];
+    else {
+      start = ends.findLast((b) => b <= from) ?? 0;
+      end = following(ends, from);
+      for (let next = following(ends, end); end < text.length && next - start <= max; next = following(ends, end)) end = next;
+      window = [start, end];
+    }
+    if (end - start > max) {
+      if (from - max > start) start = Math.max(start, following(words, from - max));
+      const left = Math.max(0, max - (from - start));
+      if (from + left < window[1]) end = Math.min(window[1], following(words, from + left));
+    }
+    out.push([start, end]);
+  }
+  return out;
+}
+/** Lucene's PassageScorer: BM25 over passages, with a bonus for the beginning of the text. */
+function passageScore([start, end], found, length) {
+  const [k1, b, pivot] = [1.2, 0.75, 87];
+  const counts = (list) => Map.groupBy(list, (x) => x[2]);
+  const all = counts(found);
+  let score = 0;
+  for (const [word, list] of counts(found.filter(([a]) => a >= start && a < end))) {
+    const weight = (k1 + 1) * Math.log(1 + (1 + length / pivot + 0.5) / (all.get(word).length + 0.5));
+    score += (weight * list.length) / (list.length + k1 * (1 - b + b * ((end - start) / pivot)));
+  }
+  return score * (1 + 1 / Math.log(pivot + start));
+}
 const KNOWN = ['pre_tags', 'post_tags', 'fields', 'fragment_size', 'number_of_fragments', 'require_field_match', 'no_match_size', 'encoder', 'order', 'type', 'matched_fields'];
 
 /** What a query looks for in one field: words (as tests) and phrases (lists of words). */
@@ -70,13 +112,14 @@ export function highlight(spec, node, index, valuesOf) {
       const made = [];
       for (const text of valuesOf(f.parent && !index.fields.get(name).def.copy ? f.parent : name)) {
         const tokens = f.type === 'text' ? index.analysis.get(f.def.analyzer ?? 'standard')(text) : [{ token: text, start_offset: 0, end_offset: text.length, position: 0 }];
-        const marks = tokens.filter((t) => words.some((w) => w(t.token)));
+        const marks = tokens.filter((t) => words.some((w) => w(t.token))).map((t) => [t.start_offset, t.end_offset, t.token]);
         for (const p of phrases)
           for (const t of tokens.filter((x) => x.token === p[0])) {
             const run = p.map((term, i) => tokens.find((x) => x.position === t.position + i && x.token === term));
-            if (run.every(Boolean)) marks.push(...run);
+            if (run.every(Boolean)) marks.push([run[0].start_offset, run.at(-1).end_offset, p.join(' ')]);
           }
-        const spots = [...new Map(marks.map((t) => [`${t.start_offset}-${t.end_offset}`, [t.start_offset, t.end_offset]])).values()].sort((a, b) => a[0] - b[0] || b[1] - a[1]).filter(([s], i, a) => i === 0 || s >= a[i - 1][1]);
+        // One mark for each place; a longer one swallows those inside it.
+        const spots = marks.sort((x, y) => x[0] - y[0] || y[1] - x[1]).reduce((list, m) => (list.length && m[0] < list.at(-1)[1] ? list : [...list, m]), []);
         const paint = (from, to) => {
           let s = '';
           let at = from;
@@ -95,14 +138,12 @@ export function highlight(spec, node, index, valuesOf) {
           made.push(paint(0, text.length));
           continue;
         }
-        const parts = [...sentences.segment(text)].map((x) => [x.index, x.index + x.segment.length]);
-        for (let i = 0; i < parts.length && made.length < count; i++) {
-          if (!spots.some(([a]) => a >= parts[i][0] && a < parts[i][1])) continue;
-          const [from] = parts[i];
-          let [, to] = parts[i];
-          while (i + 1 < parts.length && parts[i + 1][1] - from <= size) to = parts[++i][1];
-          made.push(paint(from, to));
-        }
+        passages(text, spots, size)
+          .map((p) => ({ p, score: passageScore(p, spots, text.length) }))
+          .sort((x, y) => y.score - x.score)
+          .slice(0, count - made.length)
+          .sort((x, y) => x.p[0] - y.p[0])
+          .forEach(({ p }) => made.push(paint(...p)));
       }
       if (made.length) out[name] = made;
     }

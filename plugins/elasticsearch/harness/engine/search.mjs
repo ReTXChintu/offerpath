@@ -3,7 +3,7 @@
 import { collect, finish, parseAggs, reduce } from './aggs.mjs';
 import { explanation } from './bm25.mjs';
 import { formatDate, parseDate } from './dates.mjs';
-import { EsError, illegal, notModelled, parsing, shardFailure } from './errors.mjs';
+import { EsError, illegal, notModelled, parsing, shardFailure, xcontent } from './errors.mjs';
 import { highlight } from './highlight.mjs';
 import { convert, isNumber } from './mapping.mjs';
 import { build, knnQuery, limitTo, parseQuery } from './query.mjs';
@@ -33,6 +33,7 @@ export function parseSearch(body, loc) {
     }
   }
   const { from = 0, size = 10 } = body;
+  for (const v of [from, size]) if (!/^-?\d+$/.test(String(v))) throw new EsError(400, 'number_format_exception', `For input string: "${v}"`);
   if (from < 0) throw illegal(`[from] parameter cannot be negative but was [${from}]`);
   if (size < 0) throw illegal(`[size] parameter cannot be negative, found [${size}]`);
   if (body.search_after && from > 0) throw invalid('[from] parameter must be set to 0 when [search_after] is used');
@@ -64,9 +65,11 @@ function parseSort(sort, loc) {
       if (['numeric_type', '_geo_distance'].includes(k)) throw notModelled(`[${k}] in a sort`);
       if (!['order', 'missing', 'mode', 'nested', 'unmapped_type', 'format'].includes(k)) throw parsing(`[field_sort] unknown field [${k}]`);
     }
+    if (o.order !== undefined && !['asc', 'desc'].includes(String(o.order).toLowerCase()))
+      throw xcontent(`[${loc.value(typeof spec === 'string' ? ['sort', i, field] : ['sort', i, field, 'order']).join(':')}] [field_sort] failed to parse field [order]`, { caused_by: { type: 'illegal_argument_exception', reason: `No enum constant org.elasticsearch.search.sort.SortOrder.${String(o.order).toUpperCase()}` } });
     if (field === '_script' || field === '_geo_distance') throw notModelled(`sorting by ${field}`);
     const nested = o.nested && { ...o.nested, query: o.nested.filter && parseQuery(o.nested.filter, loc, ['sort', i, field, 'nested', 'filter']) };
-    return { field, desc: (o.order ?? (field === '_score' ? 'desc' : 'asc')) === 'desc', o, nested };
+    return { field, desc: (o.order ?? (field === '_score' ? 'desc' : 'asc')).toLowerCase() === 'desc', o, nested };
   });
 }
 
@@ -194,9 +197,10 @@ export function runSearch(request, targets, { dfs = false, pitId, node = 'lab-no
   function search() {
     if (from + size > MAX_WINDOW && !(body.search_after && size <= MAX_WINDOW))
       throw illegal(`Result window is too large, from + size must be less than or equal to: [${MAX_WINDOW}] but was [${from + size}]. See the scroll api for a more efficient way to request large data sets. This limit can be set by changing the [index.max_result_window] index level setting.`);
-    if (body.search_after && !request.sort?.length && !pitId) throw illegal('Sort must contain at least one field.');
-    const sort = request.sort?.length || pitId ? [...(request.sort ?? (pitId ? [] : []))] : null;
-    if (pitId && !sort.some((s) => s.field === '_shard_doc')) sort.push({ field: '_shard_doc', desc: false, o: {} });
+    if (body.search_after && !request.sort?.length) throw illegal('Sort must contain at least one field.');
+    const sort = request.sort?.length ? [...request.sort] : null;
+    // With a point in time, a tie breaker is added to a sort, unless search_after comes without a value for it.
+    if (pitId && sort && !sort.some((s) => s.field === '_shard_doc') && body.search_after?.length !== sort.length) sort.push({ field: '_shard_doc', desc: false, o: {} });
     const byScoreOnly = !sort || (sort.length === 1 && sort[0].field === '_score' && sort[0].desc && !request.sort);
 
     // Every shard with its reader and the query made for its index.

@@ -22,6 +22,11 @@ const at = (loc, path, part = 'value') => {
   const [line, col] = loc[part](path);
   return { line, col };
 };
+/** The place just behind a value. */
+const after = (loc, path) => {
+  const { line, col } = at(loc, path, 'end');
+  return { line, col: col + 1 };
+};
 const ALWAYS = ['boost', '_name'];
 const MATCH = ['query', 'operator', 'minimum_should_match', 'fuzziness', 'prefix_length', 'max_expansions', 'fuzzy_transpositions', 'zero_terms_query', 'analyzer', 'lenient', 'auto_generate_synonyms_phrase_query'];
 /** Queries of the form { field: value } or { field: { [main]: value, …options } }. */
@@ -67,7 +72,7 @@ function options(name, body, [known, others], loc, path, style = 'x') {
 export function parseQuery(json, loc, path = ['query']) {
   if (!isObject(json)) throw parsing(`[_na] query malformed, must start with start_object`, at(loc, path));
   const names = Object.keys(json);
-  if (!names.length) throw illegal('query malformed, empty clause found');
+  if (!names.length) throw illegal(`query malformed, empty clause found at [${loc.end(path).join(':')}]`);
   const [kind] = names;
   const body = json[kind];
   const here = [...path, kind];
@@ -80,6 +85,20 @@ export function parseQuery(json, loc, path = ['query']) {
   if (names.length > 1) throw parsing(`[${kind}] malformed query, expected [END_OBJECT] but found [FIELD_NAME]`, at(loc, [...path, names[1]], 'key'));
   const child = (key, value = body[key], p = [...here, key]) => parseQuery(value, loc, p);
   const children = (key) => (Array.isArray(body[key]) ? body[key].map((v, i) => child(key, v, [...here, key, i])) : body[key] === undefined ? [] : [child(key)]);
+  /** What goes wrong inside a clause of a bool is reported as the bool's own problem, with the reason underneath. */
+  const clauses = (key) => {
+    if (body[key] !== undefined && typeof body[key] !== 'object') throw xcontent(`[${loc.value([...here, key]).join(':')}] [bool] ${key} doesn't support values of type: VALUE_${typeof body[key] === 'number' ? 'NUMBER' : typeof body[key] === 'boolean' ? 'BOOLEAN' : 'STRING'}`);
+    try {
+      return children(key);
+    } catch (e) {
+      if (!(e instanceof EsError) || e.type === 'not_in_this_lab') throw e;
+      const spot = e.extra.line ? `${e.extra.line}:${e.extra.col}` : (/\[(\d+:\d+)\]/.exec(e.message)?.[1] ?? loc.value([...here, key]).join(':'));
+      const { root_cause, ...inner } = e.cause();
+      const { caused_by: _, ...root } = inner;
+      const plain = ['illegal_argument_exception', 'number_format_exception'].includes(e.type);
+      throw xcontent(`[${spot}] [bool] failed to parse field [${key}]`, { ...(plain ? {} : { root_cause: root_cause ?? [root] }), caused_by: inner });
+    }
+  };
 
   if (kind === 'terms') {
     const fields = Object.keys(body).filter((k) => !ALWAYS.includes(k));
@@ -99,6 +118,7 @@ export function parseQuery(json, loc, path = ['query']) {
     const inside = [...here, field];
     if (Array.isArray(o)) {
       if (kind === 'term') throw parsing('[term] query does not support array of values', at(loc, inside));
+      if (kind.startsWith('match')) throw illegal(`Expected text at ${loc.value(inside).join(':')} but found START_ARRAY`);
       throw parsing(`[${kind}] unknown token [START_ARRAY] after [${field}]`, at(loc, inside));
     }
     if (!isObject(o)) {
@@ -107,14 +127,14 @@ export function parseQuery(json, loc, path = ['query']) {
     }
     options(kind, o, [known, others], loc, inside, 'query');
     const value = main && (o[main] ?? o.wildcard);
-    if (main && (value === undefined || value === null)) throw kind.startsWith('match') ? parsing('No text specified for text query', at(loc, inside, 'end')) : illegal('value cannot be null');
+    if (main && (value === undefined || value === null)) throw kind.startsWith('match') ? parsing('No text specified for text query', after(loc, inside)) : illegal('value cannot be null');
     if (main && typeof value === 'object') throw parsing(`[${kind}] unknown token [${Array.isArray(value) ? 'START_ARRAY' : 'START_OBJECT'}] after [${main}]`, at(loc, [...inside, main]));
     checkOptions(kind, o);
     return { kind, field, value, body: o };
   }
   options(kind, body, WHOLE[kind], loc, here);
   const node = { kind, body };
-  if (kind === 'bool') for (const k of ['must', 'filter', 'should', 'must_not']) node[k] = children(k);
+  if (kind === 'bool') for (const k of ['must', 'filter', 'should', 'must_not']) node[k] = clauses(k);
   if (kind === 'constant_score') {
     if (!body.filter) throw parsing('[constant_score] requires a \'filter\' element', at(loc, here));
     node.filter = child('filter');
@@ -135,7 +155,7 @@ export function parseQuery(json, loc, path = ['query']) {
     if (!body.fields?.length) throw parsing('[combined_fields] requires fields list', at(loc, here));
     checkOptions(kind, body);
   }
-  if (kind === 'exists' && !body.field) throw parsing('[exists] must be provided with a [field]', at(loc, here));
+  if (kind === 'exists' && !body.field) throw parsing('[exists] must be provided with a [field]', at(loc, here, 'end'));
   if (kind === 'ids' && !Array.isArray(body.values)) throw illegal('Required [values]');
   if (kind === 'nested') {
     for (const k of ['path', 'query']) if (body[k] === undefined) throw illegal(`[nested] requires '${k}' field`);
@@ -433,7 +453,7 @@ export function minimumOf(spec, n) {
     return result;
   }
   const m = /^(-?\d+)(%)?$/.exec(s);
-  if (!m) throw illegal(`Failed to parse [${s}] as minimum_should_match`, { caused_by: { type: 'number_format_exception', reason: `For input string: "${s}"` } });
+  if (!m) throw Object.assign(new Error(s), { badNumber: s });
   const v = Number(m[1]);
   const calc = m[2] ? Math.trunc((n * v) / 100) : v;
   result = calc < 0 ? n + calc : calc;
@@ -505,7 +525,16 @@ const valuesWhere = (field, scope, test, boost, text) =>
 const MODIFIERS = { none: (v) => v, log: Math.log10, log1p: (v) => Math.log10(v + 1), log2p: (v) => Math.log10(v + 2), ln: Math.log, ln1p: Math.log1p, ln2p: (v) => Math.log(v + 2), square: (v) => v * v, sqrt: Math.sqrt, reciprocal: (v) => 1 / v };
 
 /** A parsed query made runnable for an index: `index` has name, uuid, fields and analysis. */
-export function build(node, index, { scope = '', boost = 1, names = [], inner = [] } = {}) {
+export function build(node, index, options = {}) {
+  try {
+    return make(node, index, options);
+  } catch (e) {
+    if (e.badNumber === undefined) throw e;
+    const reason = `For input string: "${e.badNumber}"`;
+    throw new EsError(400, 'query_shard_exception', `failed to create query: ${reason}`, { index_uuid: index.uuid, index: index.name, caused_by: { type: 'number_format_exception', reason } });
+  }
+}
+function make(node, index, { scope = '', boost = 1, names = [], inner = [] }) {
   const { fields, analysis } = index;
   const shardError = (reason, caused_by) => new EsError(400, 'query_shard_exception', reason, { index_uuid: index.uuid, index: index.name, ...(caused_by ? { caused_by } : {}) });
   const failed = (cause) => shardError(`failed to create query: ${cause.reason}`, cause);
@@ -619,7 +648,7 @@ export function build(node, index, { scope = '', boost = 1, names = [], inner = 
     return combine(queries, { and: String(o.operator ?? 'or').toLowerCase() === 'and', minimum });
   };
 
-  const make = {
+  const kinds = {
     match_all: () => all(scope, b),
     match_none: none,
     ids: () => constant((r, s) => r.scope(s, '').units.flatMap((u, i) => (node.body.values.map(String).includes(r.searcher.segments[s].docs[u.doc].id) ? [i] : [])), b, 'ids'),
@@ -842,8 +871,7 @@ export function build(node, index, { scope = '', boost = 1, names = [], inner = 
     return queries.length === 1 ? queries[0] : disMax(queries, tie);
   };
 
-  if (!make[node.kind]) throw notModelled(`the [${node.kind}] query`);
-  const made = make[node.kind]();
+  const made = kinds[node.kind]();
   if (node.body?._name !== undefined) names.push({ name: node.body._name, query: made });
   return made;
 }

@@ -646,6 +646,22 @@ export const scenarios = [
     ['GET', '/products/_settings'],
     ['DELETE', '/products/_alias/products'],
   ] },
+  { name: 'errors inside a bool', calls: [
+    ...shop(),
+    ...[{ bool: { must: [{ nope: {} }] } }, { bool: { filter: { term: { a: 1, b: 2 } } } }, { bool: { must: [{ bool: { should: [{ match: { name: { query: 'a', nope: 1 } } }] } }] } }, { bool: { filter: [{ match_all: {} }, { range: { price: { nope: 1 } } }] } }, { nested: { path: 'x', query: { nope: {} } } }, { constant_score: { filter: { nope: {} } } }, { dis_max: { queries: [{ nope: {} }] } }, { function_score: { query: { nope: {} } } }, { bool: { must: { match_all: {} }, minimum_should_match: 'x' } }, { bool: { must: 'x' } }].map((query) => search({ query, _source: false })),
+    search({ size: 0, aggs: { a: { filter: { nope: {} } } } }),
+    search({ size: 0, aggs: { a: { filter: { bool: { must: [{ nope: {} }] } } } } }),
+    search({ post_filter: { nope: {} } }),
+    search({ sort: [{ price: { order: 'up' } }] }),
+    search({ query: { match_all: {} }, size: 'x' }),
+    search({ pit: { id: 'x' }, query: { match_all: {} } }),
+  ] },
+  { name: 'incomplete dates are the first day', calls: [
+    ...simple('dt', { d: { type: 'date' } }, ['2026-01-01T12:00:00Z', '2026-01-15T00:00:00Z', '2026-02-01T00:00:00Z', '2026-12-31T00:00:00Z'].map((d) => ({ d }))),
+    ...[{ lte: '2026-01' }, { gt: '2026-01' }, { lte: '2026' }, { lt: '2026-01||+1M' }, { lte: '2026-01||/M' }, { gt: '2026-01||/M' }, { gte: '2026-01', lt: '2026-02' }, { lte: '2026-01-15' }, { lte: '01-2026', format: 'MM-yyyy' }].map((r) => search({ query: { range: { d: r } }, _source: false }, 'dt')),
+    search({ query: { term: { d: '2026-01' } }, _source: false }, 'dt'),
+    search({ query: { match: { d: '2026-01-15' } }, _source: false }, 'dt'),
+  ] },
   { name: 'lesson: what is left of C++', calls: [an({ analyzer: 'standard', text: 'Node.js & C++ developers (Wi-Fi)' }), an({ analyzer: 'standard', text: 'The Quick-Brown Fox' }), an({ tokenizer: 'keyword', filter: ['porter_stem'], text: ['universities', 'universe'] })] },
   { name: 'lesson: the first document decides', calls: [
     ['PUT', '/readings/_doc/1', { room: 'kitchen', value: 21 }],

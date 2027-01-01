@@ -30,10 +30,13 @@ function fromLocal(local, zone) {
   return utc;
 }
 
-/** Fills missing parts with the first moment, or with the last one for `upper` (what a rounded `lte` wants). */
+/**
+ * Fills in what is missing. A missing month or day is always the first one; for `upper`
+ * (`lte`, `gt`) the time becomes the end of that day: "2026-06" is 1 June, 23:59:59.999.
+ */
 function build([y, mo, d, h, mi, s, ms], upper, zone) {
   const local = upper
-    ? Date.UTC(y, (mo ?? 12) - 1, d ?? new Date(Date.UTC(y, mo ?? 12, 0)).getUTCDate(), h ?? 23, mi ?? 59, s ?? 59, ms ?? 999)
+    ? Date.UTC(y, (mo ?? 1) - 1, d ?? 1, h ?? 23, mi ?? 59, s ?? 59, ms ?? 999)
     : Date.UTC(y, (mo ?? 1) - 1, d ?? 1, h ?? 0, mi ?? 0, s ?? 0, ms ?? 0);
   const check = new Date(Date.UTC(y, (mo ?? 1) - 1, d ?? 1));
   if ((mo !== undefined && (mo < 1 || mo > 12)) || (d !== undefined && (check.getUTCDate() !== d || check.getUTCMonth() !== (mo ?? 1) - 1)) || (h ?? 0) > 24 || (mi ?? 0) > 59 || (s ?? 0) > 59) return undefined;
