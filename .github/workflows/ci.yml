@@ -85,7 +85,7 @@ jobs:
           flutter-version: 3.47.2
           channel: stable
           cache: true
-      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication) run in the
+      # The Node plugins (REST, Testing, ORM, Node.js, React, MongoDB, Docker, Git, Python, AWS, .NET, C, C++, Dart, Microservices, NestJS, MySQL, Redis, Kubernetes, Azure, Angular, Authentication, FastAPI and Django) run in the
       # Node helper against their dependency packs, built here for Linux with the pinned Node (docs/learn.md).
       # The C and C++ packs download the pinned Zig and build libc and libc++ for wasm32-wasi once (a few minutes).
       # The Redis pack compiles Valkey from its official source with the runner's own cc and make.
@@ -95,7 +95,7 @@ jobs:
         run: sudo apt-get update -qq && sudo apt-get install -y --no-install-recommends libaio1t64 libnuma1
       - name: Learn's Node plugin packs
         if: matrix.node == 22
-        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth --install
+        run: node scripts/playgrounds/build-packs.mjs rest testing orm node react mongodb docker git python aws dotnet nextjs c cpp dart microservices nestjs mysql redis kubernetes azure angular auth pyweb --install
       - name: Learn's Python harness (Pyodide in the Node helper)
         if: matrix.node == 22
         run: node --test plugins/python/deps/harness.test.mjs
@@ -145,6 +145,9 @@ jobs:
       - name: Learn's Authentication harness (the model browser, the OpenID provider) and wrong and alternative answers
         if: matrix.node == 22
         run: node --test plugins/auth/deps/harness.test.mjs plugins/auth/deps/answers.test.mjs
+      - name: Learn's Python web harness (the pack's CPython with FastAPI, Django and Flask; limits; the predict steps' facts) and wrong and alternative answers
+        if: matrix.node == 22
+        run: node --test plugins/pyweb/deps/harness.test.mjs plugins/pyweb/deps/answers.test.mjs
       - name: Learn plugins (every solution passes, every starter fails, mutants killed)
         if: matrix.node == 22
         run: node plugins/verify.mjs
