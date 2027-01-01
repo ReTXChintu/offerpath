@@ -17,7 +17,7 @@ minutes: 13
 ### concept
 A **webhook** is an HTTP request in the other direction: you give a payment provider an address, and it calls you when something happened. Simple, and full of holes, because that address is public. **Anybody** can send `{ "type": "payment.succeeded" }` to it.
 
-So the sender signs each request, and Stripe, GitHub and most others do it in about this way:
+So the sender signs each request. Stripe's way looks about like this, and most others are close to it:
 
 ```text
 x-signature: t=1767603600,v1=5257a869e7ecebeda32affa62cdca3fa51cad7e77a0e56ff536d0ce8e108d8bd

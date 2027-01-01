@@ -94,7 +94,7 @@ A message is JSON: `{ "id": 7, "type": "order.get", "data": { … } }`.
 
 ### hints
 1. The `message` listener gets two arguments. The second one tells you if it was binary; the first is a `Buffer` in both cases.
-2. `null`, `3` and `[]` are valid JSON. And `handlers['toString']` is a function, although nobody put it there.
+2. Not all valid JSON is an object: a number, a list and null are valid too. And every JavaScript object has a function called `toString`, although nobody put it there.
 3. Put the async part into a function of its own with one try around everything that can fail.
 
 ## step auth

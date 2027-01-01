@@ -64,7 +64,7 @@ The second thing to set is **keepalive**. You know the problem from WebSockets: 
 
 The pings only run while there are calls. For a channel that is often idle there is a third option, `grpc.keepalive_permit_without_calls`.
 
-Don't ping too often. Servers may answer a client that pings every second with "too many pings" and close the connection. In production ask for 30 seconds or more, unless both sides are yours.
+Don't ping more often than the server likes. Servers written in Go or C++ accept, by default, only one ping every five minutes, and close the connection of a more eager client ("too many pings"). So agree on the interval with whoever runs the server. Here both sides are yours.
 
 Create the channel **once** and keep it. A new client for each request opens a new connection each time, and that is the most common performance mistake with gRPC.
 

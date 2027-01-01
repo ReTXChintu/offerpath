@@ -123,7 +123,7 @@ Write `createHandlers(store)` with `ImportItems`. Each message has either an `it
 
 ### hints
 1. Two listeners are enough: one collects, one finishes the job. Count all rows that arrive, not only the good ones.
-2. With `oneofs: true` a message has an extra property with the name of the oneof. It tells you which of the two was set, also when the total is 0.
+2. With the loader options of this lab, a message has an extra property with the name of the oneof. It tells you which of the two was set, also when the total is 0.
 3. The function that finishes is async, and nobody catches its errors for you.
 
 ## step follow

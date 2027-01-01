@@ -62,7 +62,7 @@ gRPC gives me a typed contract, small binary messages and streaming over HTTP/2,
 ### hints
 1. The loaded package is a tree that follows the dots in the package name. At the end of it is the client class, and its `service` property is what the server wants.
 2. The handlers may be `async`. They still have to call the callback; a returned value goes nowhere.
-3. `bindAsync` takes a callback with the error first and the port second, so it fits into a `new Promise`.
+3. `bindAsync` takes a callback with the error first and the port second, so it is easy to wrap into a promise.
 
 ## step errors
 title: Say what went wrong

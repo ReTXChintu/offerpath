@@ -67,7 +67,7 @@ check: script
 minutes: 10
 
 ### concept
-When the connection breaks, `EventSource` waits three seconds (or what you send as `retry:`) and connects again. If your events had an `id:`, the new request carries the last one:
+When the connection breaks, `EventSource` waits about three seconds (or what you send as `retry:`) and connects again. If your events had an `id:`, the new request carries the last one:
 
 ```text
 GET /orders/7/events
