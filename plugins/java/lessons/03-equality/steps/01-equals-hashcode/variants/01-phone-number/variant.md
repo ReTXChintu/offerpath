@@ -1,0 +1,1 @@
+Two phone numbers are the same when their **digits** are equal: `"+91 98765-43210"` and `"919876543210"` are one number. The `label` ("home", "work") doesn't matter. Write `equals` and `hashCode` for the class `PhoneNumber`, so that sets and maps work.

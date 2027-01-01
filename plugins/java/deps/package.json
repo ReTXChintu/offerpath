@@ -1,0 +1,8 @@
+{
+  "name": "offerpath-plugin-java-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The Java plugin's dependency pack (scripts/playgrounds/build-packs.mjs). No npm packages: deps/build-pack.mjs puts a trimmed Java 25 runtime, the Spring Boot jars (runner-src/jars.json) and the runner (runner-src/lab) into pack-data/.",
+  "type": "module",
+  "dependencies": {}
+}

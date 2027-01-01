@@ -341,9 +341,17 @@ pub const PLUGINS: &[PluginRef] = &[
     },
     PluginRef {
         id: "java",
-        title: "Java and Spring",
-        available: false,
-        topics: &["java", "spring", "spring boot"],
+        title: "Java and Spring Boot",
+        available: true,
+        topics: &[
+            "java",
+            "spring",
+            "spring boot",
+            "spring mvc",
+            "hibernate",
+            "jpa",
+            "junit",
+        ],
     },
     PluginRef {
         id: "django",
