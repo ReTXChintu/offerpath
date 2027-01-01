@@ -41,4 +41,22 @@ systemctl mask getty@tty1.service serial-getty@ttyS0.service serial-getty@hvc0.s
 for unit in e2scrub_all.timer fstrim.timer dpkg-db-backup.timer logrotate.timer; do
   systemctl disable "$unit" || true
 done
+# Units and generators for hardware and set-ups this machine doesn't have. systemd
+# reads them all at every daemon-reload, which costs seconds in the emulator.
+mkdir -p /etc/systemd/system-generators
+for generator in /usr/lib/systemd/system-generators/*; do
+  ln -s /dev/null "/etc/systemd/system-generators/${generator##*/}"
+done
+cd /usr/lib/systemd/system
+for pattern in '*udev*' '*initrd*' '*cryptsetup*' '*integritysetup*' '*veritysetup*' '*pcrphase*' '*firstboot*' \
+  '*repart*' '*sysext*' '*pstore*' '*hibernat*' '*suspend*' '*sleep*' '*homed*' '*networkd*' '*resolved*' '*timesyncd*' \
+  '*logind*' '*binfmt*' '*hugepages*' '*mqueue*' 'sys-fs-fuse*' 'sys-kernel-*' 'modprobe@*' 'systemd-fsck*' '*initctl*' \
+  '*vconsole*' '*machine-id*' '*boot-check*' '*ask-password*' 'kmod-static*' '*update-done*' 'systemd-random-seed*' \
+  '*quota*' '*container-getty*' '*debug-shell*' '*oomd*' '*userdb*' '*growfs*' 'e2scrub*' '*plymouth*' '*userwork*' \
+  '*journald-audit*' '*modules-load*' 'systemd-hwdb*' '*portabled*' '*network-generator*' '*network-wait*'; do
+  find . -name "$pattern" -prune -exec rm -r {} +
+done
+find /etc/systemd/system -xtype l ! -lname /dev/null -delete
+cd /
+
 rm -rf /var/log/{dpkg.log,alternatives.log,bootstrap.log} /var/cache/debconf/*-old
