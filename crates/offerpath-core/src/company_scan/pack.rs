@@ -116,7 +116,7 @@ pub const PLUGINS: &[PluginRef] = &[
         id: "python",
         title: "Python",
         available: true,
-        topics: &["python", "python3", "fastapi", "pytest", "asyncio"],
+        topics: &["python", "python3", "pytest", "asyncio"],
     },
     PluginRef {
         id: "aws",
@@ -324,10 +324,19 @@ pub const PLUGINS: &[PluginRef] = &[
         topics: &["java", "spring", "spring boot"],
     },
     PluginRef {
-        id: "django",
-        title: "Django and Flask",
-        available: false,
-        topics: &["django", "flask"],
+        id: "pyweb",
+        title: "FastAPI and Django",
+        available: true,
+        topics: &[
+            "fastapi",
+            "django",
+            "flask",
+            "django rest framework",
+            "drf",
+            "pydantic",
+            "sqlalchemy",
+            "celery",
+        ],
     },
     // No bare "cloud": it is longer than "aws", so "AWS cloud" would land here.
     PluginRef {
@@ -556,6 +565,8 @@ mod tests {
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
             ("JWT and OAuth 2.0", "auth"),
+            ("FastAPI", "pyweb"),
+            ("Django REST Framework", "pyweb"),
         ] {
             let link = &gap_links(&[&job("5", &[gap], "India")])[0];
             assert_eq!(

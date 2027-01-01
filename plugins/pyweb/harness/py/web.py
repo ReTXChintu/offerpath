@@ -30,7 +30,9 @@ class WebCtx(lab.Ctx):
                     ctx.show_json(f"{method} {url}", getattr(res, "lab_error", None) or lab.body(res), res.status_code)
                 return res
 
-        return Client(app, **options)
+        client = Client(app, **options)
+        client.__enter__()  # one event loop for all requests: a new one for each costs 15-30 ms
+        return client
 
     def flask_client(self, app):
         """Flask's test client, with the same answers as the FastAPI one."""
@@ -72,7 +74,7 @@ class WebCtx(lab.Ctx):
 
         Returns (responses, seconds, longest gap in which the loop could do nothing else).
         """
-        from httpx2 import ASGITransport, AsyncClient
+        from httpx2 import ASGITransport, AsyncClient, Response
 
         gap = 0.0
 
@@ -87,8 +89,17 @@ class WebCtx(lab.Ctx):
             heart = asyncio.create_task(beat())
             await asyncio.sleep(0)
             async with AsyncClient(transport=ASGITransport(app=app), base_url="http://testserver") as client:
+
+                async def ask(path):
+                    try:
+                        return await client.request(method, path, **kwargs)
+                    except Exception as err:
+                        res = Response(500, text="Internal Server Error")
+                        res.lab_error = f"your code raised {lab.describe(err)}"
+                        return res
+
                 started = time.perf_counter()
-                out = await asyncio.gather(*[client.request(method, p, **kwargs) for p in paths])
+                out = await asyncio.gather(*[ask(p) for p in paths])
                 took = time.perf_counter() - started
             heart.cancel()
             return out, took
