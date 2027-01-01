@@ -1,0 +1,1336 @@
+{
+  "comment": "Written by resolve.mjs.",
+  "snapshot": "https://snapshot.debian.org/archive/debian/20261215T000000Z",
+  "packages": [
+    {
+      "name": "adduser",
+      "version": "3.134",
+      "file": "pool/main/a/adduser/adduser_3.134_all.deb",
+      "size": 183272,
+      "sha256": "c24fe4eb8e60d8632d72ed104cce7c92cff200847c897dc8ba764b6c47b519e0"
+    },
+    {
+      "name": "base-files",
+      "version": "12.4+deb12u15",
+      "file": "pool/main/b/base-files/base-files_12.4+deb12u15_i386.deb",
+      "size": 70936,
+      "sha256": "95ab24c65cd128e5773bfa3d41b489dd5158f9081e6b757ac854d3820d721456"
+    },
+    {
+      "name": "base-passwd",
+      "version": "3.6.1",
+      "file": "pool/main/b/base-passwd/base-passwd_3.6.1_i386.deb",
+      "size": 60604,
+      "sha256": "b75de24b256a81e8348f3e75e0357b4b7aaa5b45e1cc357e5dfeab39abce9018"
+    },
+    {
+      "name": "bash",
+      "version": "5.2.15-2+b13",
+      "file": "pool/main/b/bash/bash_5.2.15-2+b13_i386.deb",
+      "size": 1525372,
+      "sha256": "025f4331ef8df81aafb8fd3bd730e10be3604a981df11f2850d2250784609c06"
+    },
+    {
+      "name": "bc",
+      "version": "1.07.1-3",
+      "file": "pool/main/b/bc/bc_1.07.1-3_i386.deb",
+      "size": 111472,
+      "sha256": "9d476e0b07f5bbd03ea38abeb15acf292325301c0a8d1842bcec57989d60e55c"
+    },
+    {
+      "name": "bind9-dnsutils",
+      "version": "1:9.18.49-1~deb12u1",
+      "file": "pool/main/b/bind9/bind9-dnsutils_9.18.49-1~deb12u1_i386.deb",
+      "size": 159992,
+      "sha256": "8fc18f9a55f0521806e77da0cce6dc253a7ff2f9cd8facfc5b1756911481f8cf"
+    },
+    {
+      "name": "bind9-host",
+      "version": "1:9.18.49-1~deb12u1",
+      "file": "pool/main/b/bind9/bind9-host_9.18.49-1~deb12u1_i386.deb",
+      "size": 57172,
+      "sha256": "3476862d2a16f858903700c27cb72d5738632bf41ea9a3b354df1c5340432789"
+    },
+    {
+      "name": "bind9-libs",
+      "version": "1:9.18.49-1~deb12u1",
+      "file": "pool/main/b/bind9/bind9-libs_9.18.49-1~deb12u1_i386.deb",
+      "size": 1263816,
+      "sha256": "03ceb5c654976733acc055a19b8065be04d27f8cc3047482736d1b928eb0e27e"
+    },
+    {
+      "name": "bsdextrautils",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/bsdextrautils_2.38.1-5+deb12u3_i386.deb",
+      "size": 90516,
+      "sha256": "cc71d221a49706e339ec14db99604f3c1bb2eb48be231a85b71edf789b57c555"
+    },
+    {
+      "name": "bsdutils",
+      "version": "1:2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/bsdutils_2.38.1-5+deb12u3_i386.deb",
+      "size": 98136,
+      "sha256": "1dbf47456fe78a01a043fb6d990042477db98a2c287474fcd0d405edac61ab39"
+    },
+    {
+      "name": "coreutils",
+      "version": "9.1-1",
+      "file": "pool/main/c/coreutils/coreutils_9.1-1_i386.deb",
+      "size": 2969684,
+      "sha256": "96a9a385f03210b2b9037d04c9ec1869eb215be791b9083d60856711014017aa"
+    },
+    {
+      "name": "cron",
+      "version": "3.0pl1-162",
+      "file": "pool/main/c/cron/cron_3.0pl1-162_i386.deb",
+      "size": 74936,
+      "sha256": "adcb80bfa136bab4505a149241f7729179a0f53a8cfe7a98331f53e877730edf"
+    },
+    {
+      "name": "cron-daemon-common",
+      "version": "3.0pl1-162",
+      "file": "pool/main/c/cron/cron-daemon-common_3.0pl1-162_all.deb",
+      "size": 12660,
+      "sha256": "0976761a354ce802a2cc6ac02d7585d93ad5fda231c27572d8529a6a62272c7f"
+    },
+    {
+      "name": "curl",
+      "version": "7.88.1-10+deb12u15",
+      "file": "pool/main/c/curl/curl_7.88.1-10+deb12u15_i386.deb",
+      "size": 320216,
+      "sha256": "afa75562406ae142d44ff1b87475312e8a1909b300f35dedd80bf55ad5bce287"
+    },
+    {
+      "name": "dash",
+      "version": "0.5.12-2",
+      "file": "pool/main/d/dash/dash_0.5.12-2_i386.deb",
+      "size": 96412,
+      "sha256": "341f83d23b1570c98a1e503ed8715c1ac4a5fe02f4351debc92ea136a65e709f"
+    },
+    {
+      "name": "dbus",
+      "version": "1.14.10-1~deb12u1",
+      "file": "pool/main/d/dbus/dbus_1.14.10-1~deb12u1_i386.deb",
+      "size": 99476,
+      "sha256": "bd69a7c4f80d846b3d05caf84c26f670329e9dfcd4a067521ef27795a714e51c"
+    },
+    {
+      "name": "dbus-bin",
+      "version": "1.14.10-1~deb12u1",
+      "file": "pool/main/d/dbus/dbus-bin_1.14.10-1~deb12u1_i386.deb",
+      "size": 105588,
+      "sha256": "474305e89bddca41bc34f02562d7505643d6af0a25809f86823490030dc980d5"
+    },
+    {
+      "name": "dbus-daemon",
+      "version": "1.14.10-1~deb12u1",
+      "file": "pool/main/d/dbus/dbus-daemon_1.14.10-1~deb12u1_i386.deb",
+      "size": 193932,
+      "sha256": "ed89079487de1da75cda88460f47021139250c5b213042182340e12930521c41"
+    },
+    {
+      "name": "dbus-session-bus-common",
+      "version": "1.14.10-1~deb12u1",
+      "file": "pool/main/d/dbus/dbus-session-bus-common_1.14.10-1~deb12u1_all.deb",
+      "size": 78232,
+      "sha256": "b19cb8e3581d6b09ff3f46fee23de2813811353228c666c9d1ad885598062e43"
+    },
+    {
+      "name": "dbus-system-bus-common",
+      "version": "1.14.10-1~deb12u1",
+      "file": "pool/main/d/dbus/dbus-system-bus-common_1.14.10-1~deb12u1_all.deb",
+      "size": 79344,
+      "sha256": "2111d3d0c98ac68ee973274058447e6fab1c359fec1d4bb195f5fcc5833a19e2"
+    },
+    {
+      "name": "debconf",
+      "version": "1.5.82",
+      "file": "pool/main/d/debconf/debconf_1.5.82_all.deb",
+      "size": 121212,
+      "sha256": "74ab14194a3762b2fc717917dcfda42929ab98e3c59295a063344dc551cd7cc8"
+    },
+    {
+      "name": "debianutils",
+      "version": "5.7-0.5~deb12u1",
+      "file": "pool/main/d/debianutils/debianutils_5.7-0.5~deb12u1_i386.deb",
+      "size": 103152,
+      "sha256": "718d51f15988377a33a7e83ed1190f50e3fd5a027db06c50a2c1aa178f879538"
+    },
+    {
+      "name": "diffutils",
+      "version": "1:3.8-4",
+      "file": "pool/main/d/diffutils/diffutils_3.8-4_i386.deb",
+      "size": 359356,
+      "sha256": "52693bddc2c8fd98a3f80b44c299cda740b70ed51aabe587e5785435a209e88a"
+    },
+    {
+      "name": "dmsetup",
+      "version": "2:1.02.185-2",
+      "file": "pool/main/l/lvm2/dmsetup_1.02.185-2_i386.deb",
+      "size": 77228,
+      "sha256": "86389a360fd525d945903ec421573a7bddd01b3dcce2a9a2072d5af4d221aa50"
+    },
+    {
+      "name": "dnsmasq-base",
+      "version": "2.90-4~deb12u2",
+      "file": "pool/main/d/dnsmasq/dnsmasq-base_2.90-4~deb12u2_i386.deb",
+      "size": 508420,
+      "sha256": "4632a803055976fe9de2b264ac8849437fecc9459fd80ff53371ab5b647ea944"
+    },
+    {
+      "name": "dpkg",
+      "version": "1.21.23",
+      "file": "pool/main/d/dpkg/dpkg_1.21.23_i386.deb",
+      "size": 1591624,
+      "sha256": "ec50bd469baf81189fc02e88f5ca269bf5f6fb4d607686aefba0f2040c3fdd99"
+    },
+    {
+      "name": "e2fsprogs",
+      "version": "1.47.0-2+b2",
+      "file": "pool/main/e/e2fsprogs/e2fsprogs_1.47.0-2+b2_i386.deb",
+      "size": 610912,
+      "sha256": "a424bb62d8d24b4ec6b43a3b6138acfa71b571dbc8a7f1ae3510391cbbfe6556"
+    },
+    {
+      "name": "file",
+      "version": "1:5.44-3",
+      "file": "pool/main/f/file/file_5.44-3_i386.deb",
+      "size": 42464,
+      "sha256": "a84ed2a8f5c8cfef9942b1682fc1b0937162c1b3c5d1765dec5688bd89d709ad"
+    },
+    {
+      "name": "findutils",
+      "version": "4.9.0-4",
+      "file": "pool/main/f/findutils/findutils_4.9.0-4_i386.deb",
+      "size": 649180,
+      "sha256": "c6564248def88eaaac4eb1684fe18c0259f2ab8be3e8d4e65c25ecb21d82591d"
+    },
+    {
+      "name": "gawk",
+      "version": "1:5.2.1-2",
+      "file": "pool/main/g/gawk/gawk_5.2.1-2_i386.deb",
+      "size": 680264,
+      "sha256": "0ff65a62696dc8086e7a4dcb1f87759d74d1c894560b44ee45dea86c85b1db2a"
+    },
+    {
+      "name": "gcc-12-base",
+      "version": "12.2.0-14+deb12u1",
+      "file": "pool/main/g/gcc-12/gcc-12-base_12.2.0-14+deb12u1_i386.deb",
+      "size": 37608,
+      "sha256": "611c6f95b952c021a9cb3e02d8c10d0bdbf20c318be567a95fb79d8a44521844"
+    },
+    {
+      "name": "grep",
+      "version": "3.8-5",
+      "file": "pool/main/g/grep/grep_3.8-5_i386.deb",
+      "size": 428268,
+      "sha256": "b0919c25ae9b6aae86e357fd99480cd5e800a4b831ff4399ee7ebbac52235c2f"
+    },
+    {
+      "name": "gzip",
+      "version": "1.12-1",
+      "file": "pool/main/g/gzip/gzip_1.12-1_i386.deb",
+      "size": 140804,
+      "sha256": "8920e4e2a58539a078d7eeeae169ce546fd790d514c74a45c0c4066fab1f7e29"
+    },
+    {
+      "name": "hostname",
+      "version": "3.23+nmu1",
+      "file": "pool/main/h/hostname/hostname_3.23+nmu1_i386.deb",
+      "size": 10852,
+      "sha256": "09244227b4cdb74517ad620c2b49366cd81cd553ed01bfda1568805f01844e48"
+    },
+    {
+      "name": "init-system-helpers",
+      "version": "1.65.2+deb12u1",
+      "file": "pool/main/i/init-system-helpers/init-system-helpers_1.65.2+deb12u1_all.deb",
+      "size": 39020,
+      "sha256": "afab482524c64e4e256eb5cab43c1a96dc493ec476d94f19f1a5ec3de5fa0fef"
+    },
+    {
+      "name": "iproute2",
+      "version": "6.1.0-3",
+      "file": "pool/main/i/iproute2/iproute2_6.1.0-3_i386.deb",
+      "size": 1107860,
+      "sha256": "51a83fa1e82829a003a2d8e1adb2d304a250d4eac6a6b312259a967cc43266ec"
+    },
+    {
+      "name": "iputils-ping",
+      "version": "3:20221126-1+deb12u1",
+      "file": "pool/main/i/iputils/iputils-ping_20221126-1+deb12u1_i386.deb",
+      "size": 49812,
+      "sha256": "3e269c7884161cb38964d33699335740f30876e7f249a3cced255b64090063d1"
+    },
+    {
+      "name": "kmod",
+      "version": "30+20221128-1",
+      "file": "pool/main/k/kmod/kmod_30+20221128-1_i386.deb",
+      "size": 102448,
+      "sha256": "1a5308cca963604bbaee7f4792221ffc377a2dfd9980e3f262a2125823000760"
+    },
+    {
+      "name": "less",
+      "version": "590-2.1~deb12u2",
+      "file": "pool/main/l/less/less_590-2.1~deb12u2_i386.deb",
+      "size": 141052,
+      "sha256": "c04f847e581659a298d12a07a83207191e54ebe6d72c3643828a609b12061225"
+    },
+    {
+      "name": "libacl1",
+      "version": "2.3.1-3",
+      "file": "pool/main/a/acl/libacl1_2.3.1-3_i386.deb",
+      "size": 33228,
+      "sha256": "82d8cb6778124d48b33c2a06e729fc5cdac972e4f72e57855e002787c9296e54"
+    },
+    {
+      "name": "libapparmor1",
+      "version": "3.0.8-3",
+      "file": "pool/main/a/apparmor/libapparmor1_3.0.8-3_i386.deb",
+      "size": 42224,
+      "sha256": "053180d5289b644c6413abcc1f9fea5e0f9dba497aaad772d2d510b39bf48084"
+    },
+    {
+      "name": "libargon2-1",
+      "version": "0~20171227-0.3+deb12u1",
+      "file": "pool/main/a/argon2/libargon2-1_0~20171227-0.3+deb12u1_i386.deb",
+      "size": 22416,
+      "sha256": "94d040cff025bff0ef72def380d75508a78f090450c75bc8e6c8cdca2b38c8f4"
+    },
+    {
+      "name": "libattr1",
+      "version": "1:2.5.1-4",
+      "file": "pool/main/a/attr/libattr1_2.5.1-4_i386.deb",
+      "size": 22348,
+      "sha256": "e064db901d4389a2dcad96b491137e933fd3598083077f78850c703074916261"
+    },
+    {
+      "name": "libaudit-common",
+      "version": "1:3.0.9-1",
+      "file": "pool/main/a/audit/libaudit-common_3.0.9-1_all.deb",
+      "size": 10448,
+      "sha256": "17d0341ca6ce604ce59c296780ac2c2a24141a769823c50669af942c025e6591"
+    },
+    {
+      "name": "libaudit1",
+      "version": "1:3.0.9-1",
+      "file": "pool/main/a/audit/libaudit1_3.0.9-1_i386.deb",
+      "size": 48320,
+      "sha256": "2616ac36b3f589332d3ca8b4fafcbdd52b3475f9037d33cbcfebece785b7d6ac"
+    },
+    {
+      "name": "libblkid1",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/libblkid1_2.38.1-5+deb12u3_i386.deb",
+      "size": 161560,
+      "sha256": "239ced602de059f88a86cde6af38fb0fc6a3193a3937c8e624c9d0c60831d430"
+    },
+    {
+      "name": "libbpf1",
+      "version": "1:1.1.2-0+deb12u1",
+      "file": "pool/main/libb/libbpf/libbpf1_1.1.2-0+deb12u1_i386.deb",
+      "size": 157608,
+      "sha256": "a41a09f9e575dfcc29da625854dabb7a8e047398f74e3be83e2491b6ba51c19b"
+    },
+    {
+      "name": "libbrotli1",
+      "version": "1.0.9-2+b6",
+      "file": "pool/main/b/brotli/libbrotli1_1.0.9-2+b6_i386.deb",
+      "size": 274952,
+      "sha256": "75b14942a601dbac638595a9d827f91c12a9f95fb7503f2dc5471fcf57bd4bc1"
+    },
+    {
+      "name": "libbsd0",
+      "version": "0.11.7-2",
+      "file": "pool/main/libb/libbsd/libbsd0_0.11.7-2_i386.deb",
+      "size": 120856,
+      "sha256": "527d1696a70421227c3de01a82a3eceaeb9f78a927eac0d8a1b41924199bf48b"
+    },
+    {
+      "name": "libbz2-1.0",
+      "version": "1.0.8-5+b1",
+      "file": "pool/main/b/bzip2/libbz2-1.0_1.0.8-5+b1_i386.deb",
+      "size": 47128,
+      "sha256": "275c8f3e8d82f0c58f286e7ec0ca3001380895906be1f1f5b4d929f4469a54a2"
+    },
+    {
+      "name": "libc-bin",
+      "version": "2.36-9+deb12u14",
+      "file": "pool/main/g/glibc/libc-bin_2.36-9+deb12u14_i386.deb",
+      "size": 635312,
+      "sha256": "69b8e898575ef01752bc7f133a6404f7400d1053b3dc57dc856625371fe14482"
+    },
+    {
+      "name": "libc6",
+      "version": "2.36-9+deb12u14",
+      "file": "pool/main/g/glibc/libc6_2.36-9+deb12u14_i386.deb",
+      "size": 2626392,
+      "sha256": "76b12e06be66ec3fc2c1791d7d8cf34c2b828ed210e3913feeeb8edc9688f820"
+    },
+    {
+      "name": "libcap-ng0",
+      "version": "0.8.3-1+b3",
+      "file": "pool/main/libc/libcap-ng/libcap-ng0_0.8.3-1+b3_i386.deb",
+      "size": 17396,
+      "sha256": "19213eb53138a1c848db34bb8fb0baa8eafcf80bbf90b9141894329b2f1333f2"
+    },
+    {
+      "name": "libcap2",
+      "version": "1:2.66-4+deb12u3+b1",
+      "file": "pool/main/libc/libcap2/libcap2_2.66-4+deb12u3+b1_i386.deb",
+      "size": 29056,
+      "sha256": "ec2df8503ee282fa5ca129cb0272bb2b0c05b9969aa8568bca567ab62bca15ad"
+    },
+    {
+      "name": "libcap2-bin",
+      "version": "1:2.66-4+deb12u3+b1",
+      "file": "pool/main/libc/libcap2/libcap2-bin_2.66-4+deb12u3+b1_i386.deb",
+      "size": 35172,
+      "sha256": "9137ceadd9c7f0e4a57c994aae3a2c4192a1db58535bd687cdb1abe38130ff01"
+    },
+    {
+      "name": "libcbor0.8",
+      "version": "0.8.0-2+b1",
+      "file": "pool/main/libc/libcbor/libcbor0.8_0.8.0-2+b1_i386.deb",
+      "size": 29784,
+      "sha256": "7c2eb24f80cd1040da5479a51761221d7e8875f35e6a506458a401db0aba91f8"
+    },
+    {
+      "name": "libcom-err2",
+      "version": "1.47.0-2+b2",
+      "file": "pool/main/e/e2fsprogs/libcom-err2_1.47.0-2+b2_i386.deb",
+      "size": 20392,
+      "sha256": "ccdcdc4211cd85ba9b70f8618c9ba42867254086f0d5c8ef7e257272b1db46a3"
+    },
+    {
+      "name": "libcrypt1",
+      "version": "1:4.4.33-2",
+      "file": "pool/main/libx/libxcrypt/libcrypt1_4.4.33-2_i386.deb",
+      "size": 95572,
+      "sha256": "bbed3f2db1b1e800c7356212b4ede73ebb28f73b87857931dece725601aa67ad"
+    },
+    {
+      "name": "libcryptsetup12",
+      "version": "2:2.6.1-4~deb12u2",
+      "file": "pool/main/c/cryptsetup/libcryptsetup12_2.6.1-4~deb12u2_i386.deb",
+      "size": 256276,
+      "sha256": "ea1e1d4ea28d9bed74f535fbd9e3ead2128208041d4ea1109cdcf27d6a2baff9"
+    },
+    {
+      "name": "libcurl4",
+      "version": "7.88.1-10+deb12u15",
+      "file": "pool/main/c/curl/libcurl4_7.88.1-10+deb12u15_i386.deb",
+      "size": 426548,
+      "sha256": "29e3dc308078ecf8ef9a714f08d227ec7eeae93b48bf30ef2e5322153658b0b0"
+    },
+    {
+      "name": "libdb5.3",
+      "version": "5.3.28+dfsg2-1",
+      "file": "pool/main/d/db5.3/libdb5.3_5.3.28+dfsg2-1_i386.deb",
+      "size": 759412,
+      "sha256": "8ddad41cb683c591e4d5444560bdeb628ceec3d605c66a2a17b8bcceb1cf38b7"
+    },
+    {
+      "name": "libdbus-1-3",
+      "version": "1.14.10-1~deb12u1",
+      "file": "pool/main/d/dbus/libdbus-1-3_1.14.10-1~deb12u1_i386.deb",
+      "size": 215128,
+      "sha256": "aaed4e79c1efdf58ee6b43d179a9cf07cd44fc5826eecfb5fcb37c96d5be6ad5"
+    },
+    {
+      "name": "libdebconfclient0",
+      "version": "0.270",
+      "file": "pool/main/c/cdebconf/libdebconfclient0_0.270_i386.deb",
+      "size": 9944,
+      "sha256": "f699884f88fbb865febc8ca233981f23c51642567a335e4f22db709febc792e5"
+    },
+    {
+      "name": "libdevmapper1.02.1",
+      "version": "2:1.02.185-2",
+      "file": "pool/main/l/lvm2/libdevmapper1.02.1_1.02.185-2_i386.deb",
+      "size": 128528,
+      "sha256": "ea27e29535009b69a7411eb2b69f8af3c3bf5cdda0312938e255d30b18b0630e"
+    },
+    {
+      "name": "libedit2",
+      "version": "3.1-20221030-2",
+      "file": "pool/main/libe/libedit/libedit2_3.1-20221030-2_i386.deb",
+      "size": 97152,
+      "sha256": "e8b738e18c73a6661601452f9689babbee2f524491a15154cbda606b7857b6f8"
+    },
+    {
+      "name": "libelf1",
+      "version": "0.188-2.1",
+      "file": "pool/main/e/elfutils/libelf1_0.188-2.1_i386.deb",
+      "size": 179320,
+      "sha256": "d55c01c10209b1746e6637449357d3feb3de8c8b0102d8286553a07260d718c2"
+    },
+    {
+      "name": "libexpat1",
+      "version": "2.5.0-1+deb12u2",
+      "file": "pool/main/e/expat/libexpat1_2.5.0-1+deb12u2_i386.deb",
+      "size": 104388,
+      "sha256": "002fa75e3acfa317aee466c83e4f709db027d25110d2c548fd9483e196e3659d"
+    },
+    {
+      "name": "libext2fs2",
+      "version": "1.47.0-2+b2",
+      "file": "pool/main/e/e2fsprogs/libext2fs2_1.47.0-2+b2_i386.deb",
+      "size": 232756,
+      "sha256": "fd76c0c366eba3439725d9f87fe5986efae03e2e2818d9d7f426cdb64ac0ea56"
+    },
+    {
+      "name": "libfdisk1",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/libfdisk1_2.38.1-5+deb12u3_i386.deb",
+      "size": 211668,
+      "sha256": "dd1f8ba8d25cdbc40ddfdbd5da8db7315c02447e610d56dbb569c2afddd43172"
+    },
+    {
+      "name": "libffi8",
+      "version": "3.4.4-1",
+      "file": "pool/main/libf/libffi/libffi8_3.4.4-1_i386.deb",
+      "size": 21084,
+      "sha256": "21b4d7de1cea73aa8d594106e473c1c6b6f33fd11cb66af5db35f9317f5f9a60"
+    },
+    {
+      "name": "libfido2-1",
+      "version": "1.12.0-2+b1",
+      "file": "pool/main/libf/libfido2/libfido2-1_1.12.0-2+b1_i386.deb",
+      "size": 86956,
+      "sha256": "0031f65a372020e82c91bb1eda4ab90e58e413b40ea63bfb15401eddf1cc9e61"
+    },
+    {
+      "name": "libfstrm0",
+      "version": "0.6.1-1",
+      "file": "pool/main/f/fstrm/libfstrm0_0.6.1-1_i386.deb",
+      "size": 22972,
+      "sha256": "ab0031e55d4ea099a59da2cda583e1bed4519f2a32e9d32d128d97889db0ebda"
+    },
+    {
+      "name": "libgcc-s1",
+      "version": "12.2.0-14+deb12u1",
+      "file": "pool/main/g/gcc-12/libgcc-s1_12.2.0-14+deb12u1_i386.deb",
+      "size": 59560,
+      "sha256": "56b95a550b342418f6c4765d5c9b08df2c7167134767e44f1f1bc82ced363ece"
+    },
+    {
+      "name": "libgcrypt20",
+      "version": "1.10.1-3+deb12u1",
+      "file": "pool/main/libg/libgcrypt20/libgcrypt20_1.10.1-3+deb12u1_i386.deb",
+      "size": 679268,
+      "sha256": "737d4f16368232608bfa2320fc6a12420062ca43d0b7fce0158d8f49ccd3bc46"
+    },
+    {
+      "name": "libgmp10",
+      "version": "2:6.2.1+dfsg1-1.1",
+      "file": "pool/main/g/gmp/libgmp10_6.2.1+dfsg1-1.1_i386.deb",
+      "size": 573712,
+      "sha256": "996d31008cebdda7acb16431b70b8c2021fd0da544ec643597b172b6a7707e48"
+    },
+    {
+      "name": "libgnutls30",
+      "version": "3.7.9-2+deb12u7",
+      "file": "pool/main/g/gnutls28/libgnutls30_3.7.9-2+deb12u7_i386.deb",
+      "size": 1409032,
+      "sha256": "0018a71515bd08ecb10e88450098414a3d64f264d0986f12e952f0797f4825c2"
+    },
+    {
+      "name": "libgpg-error0",
+      "version": "1.46-1",
+      "file": "pool/main/libg/libgpg-error/libgpg-error0_1.46-1_i386.deb",
+      "size": 81736,
+      "sha256": "9e4109555b4971a2466bdda6fdc3ca90d47a1d0c4b8d7f11ad5720d0e0028392"
+    },
+    {
+      "name": "libgssapi-krb5-2",
+      "version": "1.20.1-2+deb12u5",
+      "file": "pool/main/k/krb5/libgssapi-krb5-2_1.20.1-2+deb12u5_i386.deb",
+      "size": 145000,
+      "sha256": "40da2c7c127d6b3c17ae8990270e7e5b3fd25e78562e12d5806512f9cf200f52"
+    },
+    {
+      "name": "libhogweed6",
+      "version": "3.8.1-2",
+      "file": "pool/main/n/nettle/libhogweed6_3.8.1-2_i386.deb",
+      "size": 330636,
+      "sha256": "d54aad2cf3e5104c80a2ed03511f7502558607df5d535f77e441e13bb26e01a8"
+    },
+    {
+      "name": "libicu72",
+      "version": "72.1-3+deb12u1",
+      "file": "pool/main/i/icu/libicu72_72.1-3+deb12u1_i386.deb",
+      "size": 9541508,
+      "sha256": "4c64bdd09608dfa525f41f5988f371c32a88eab33da425c83a6d41d5b4c95501"
+    },
+    {
+      "name": "libidn2-0",
+      "version": "2.3.3-1+b1",
+      "file": "pool/main/libi/libidn2/libidn2-0_2.3.3-1+b1_i386.deb",
+      "size": 125528,
+      "sha256": "49167c0ddd749810a5242b60c7e280860f4fbcb7b4ee9ee456f44d97cd5baef5"
+    },
+    {
+      "name": "libip4tc2",
+      "version": "1.8.9-2",
+      "file": "pool/main/i/iptables/libip4tc2_1.8.9-2_i386.deb",
+      "size": 19804,
+      "sha256": "9ef4dc207318d127f5c663653aabda36acc0a97dde88d57d256fb7e0f203103e"
+    },
+    {
+      "name": "libjansson4",
+      "version": "2.14-2",
+      "file": "pool/main/j/jansson/libjansson4_2.14-2_i386.deb",
+      "size": 42644,
+      "sha256": "0b7bfa164f9fade858393944ce93a9b9ddd1dad51bbb87068735440e211c0991"
+    },
+    {
+      "name": "libjemalloc2",
+      "version": "5.3.0-1",
+      "file": "pool/main/j/jemalloc/libjemalloc2_5.3.0-1_i386.deb",
+      "size": 282836,
+      "sha256": "fdef43ac9f80cd488b7eb91a4c910d37ddb8ba8a6b4c1ff64bf820ed5c9265f7"
+    },
+    {
+      "name": "libjson-c5",
+      "version": "0.16-2",
+      "file": "pool/main/j/json-c/libjson-c5_0.16-2_i386.deb",
+      "size": 46404,
+      "sha256": "c01aae78f9e4863aeeebbf77700f439dc86096eeb06f0bf472979d1c1a9fed8f"
+    },
+    {
+      "name": "libk5crypto3",
+      "version": "1.20.1-2+deb12u5",
+      "file": "pool/main/k/krb5/libk5crypto3_1.20.1-2+deb12u5_i386.deb",
+      "size": 83328,
+      "sha256": "2badc281ffa1dc716a701413e01c48ee2b17c73d1e194ee2228b11e6200f4278"
+    },
+    {
+      "name": "libkeyutils1",
+      "version": "1.6.3-2",
+      "file": "pool/main/k/keyutils/libkeyutils1_1.6.3-2_i386.deb",
+      "size": 9284,
+      "sha256": "124ebf5b8307e2182afaaa166f057144ccc7132e2391164bd86d6c493efc94ef"
+    },
+    {
+      "name": "libkmod2",
+      "version": "30+20221128-1",
+      "file": "pool/main/k/kmod/libkmod2_30+20221128-1_i386.deb",
+      "size": 62804,
+      "sha256": "c697b28e1c1c13590f2345cc0bf56437f96381d4e3accea1dfc3d4ff2a1f5ceb"
+    },
+    {
+      "name": "libkrb5-3",
+      "version": "1.20.1-2+deb12u5",
+      "file": "pool/main/k/krb5/libkrb5-3_1.20.1-2+deb12u5_i386.deb",
+      "size": 360440,
+      "sha256": "1f70267f4e6a623efc785dcd24427692afb499951c058d24db95540003b99468"
+    },
+    {
+      "name": "libkrb5support0",
+      "version": "1.20.1-2+deb12u5",
+      "file": "pool/main/k/krb5/libkrb5support0_1.20.1-2+deb12u5_i386.deb",
+      "size": 36048,
+      "sha256": "8d51bd1c6fa9d3546b28b5c2215eb92cd5fe2085179c37347622b7c5f580ef98"
+    },
+    {
+      "name": "libldap-2.5-0",
+      "version": "2.5.13+dfsg-5",
+      "file": "pool/main/o/openldap/libldap-2.5-0_2.5.13+dfsg-5_i386.deb",
+      "size": 195932,
+      "sha256": "d295b402f242bb0e11524e02d7bdf98d77da3970f409f2c4924ced3a41bcbca9"
+    },
+    {
+      "name": "liblmdb0",
+      "version": "0.9.24-1",
+      "file": "pool/main/l/lmdb/liblmdb0_0.9.24-1_i386.deb",
+      "size": 46712,
+      "sha256": "1f2bb80732a0dee958d3d43933786891a4b4ecb0327df6d8820b65ca22659ee9"
+    },
+    {
+      "name": "liblz4-1",
+      "version": "1.9.4-1",
+      "file": "pool/main/l/lz4/liblz4-1_1.9.4-1_i386.deb",
+      "size": 65220,
+      "sha256": "6ca34fa9139be02a118dd22b969f34018fc4628b02acd1d21c4621d16057ac6a"
+    },
+    {
+      "name": "liblzma5",
+      "version": "5.4.1-1+deb12u1",
+      "file": "pool/main/x/xz-utils/liblzma5_5.4.1-1+deb12u1_i386.deb",
+      "size": 214868,
+      "sha256": "5b3fb8a53da0f5b1ec1181be94d39a8508db02465ec4421df12ad4c0d76924f3"
+    },
+    {
+      "name": "libmagic-mgc",
+      "version": "1:5.44-3",
+      "file": "pool/main/f/file/libmagic-mgc_5.44-3_i386.deb",
+      "size": 304888,
+      "sha256": "57753c2dd374f0a2bfc620ce7eb07fa91c4967c4e3c23832c9739b392d279855"
+    },
+    {
+      "name": "libmagic1",
+      "version": "1:5.44-3",
+      "file": "pool/main/f/file/libmagic1_5.44-3_i386.deb",
+      "size": 113592,
+      "sha256": "ebd6a7f1abeb88adf0b90624ec54411711781d87b57e25abaf5f0978d4f9cac7"
+    },
+    {
+      "name": "libmaxminddb0",
+      "version": "1.7.1-1",
+      "file": "pool/main/libm/libmaxminddb/libmaxminddb0_1.7.1-1_i386.deb",
+      "size": 30444,
+      "sha256": "9f4b22dc32c8011336c03d94deef78631ca0d5a189c9641f18289631d0c3acdf"
+    },
+    {
+      "name": "libmd0",
+      "version": "1.0.4-2",
+      "file": "pool/main/libm/libmd/libmd0_1.0.4-2_i386.deb",
+      "size": 30488,
+      "sha256": "5416c6fcbfb73c21d1e7bf1aeeb3d7efc1d6cf7274c2332ec9d5648d04e5d0ca"
+    },
+    {
+      "name": "libmnl0",
+      "version": "1.0.4-3",
+      "file": "pool/main/libm/libmnl/libmnl0_1.0.4-3_i386.deb",
+      "size": 12960,
+      "sha256": "045c07fbd7b0183a1515b1953f1b653227c932ca3c8d9ad7596a14baeb457d3d"
+    },
+    {
+      "name": "libmount1",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/libmount1_2.38.1-5+deb12u3_i386.deb",
+      "size": 177184,
+      "sha256": "fea906e66b4b5c2f3cd6b3563f813e3cf7b3e007f21fd14101a99ab9f2451efb"
+    },
+    {
+      "name": "libmpfr6",
+      "version": "4.2.0-1",
+      "file": "pool/main/m/mpfr4/libmpfr6_4.2.0-1_i386.deb",
+      "size": 735088,
+      "sha256": "6fe6a6a9c1e8cc2e54aa4651e7957257b362ce9faa9ba4592b35a54270f277be"
+    },
+    {
+      "name": "libncursesw6",
+      "version": "6.4-4",
+      "file": "pool/main/n/ncurses/libncursesw6_6.4-4_i386.deb",
+      "size": 145772,
+      "sha256": "9e453156a8a8374f64402ce7e4d4e15c65bf7186534530b39210ff68936aa020"
+    },
+    {
+      "name": "libnetfilter-conntrack3",
+      "version": "1.0.9-3",
+      "file": "pool/main/libn/libnetfilter-conntrack/libnetfilter-conntrack3_1.0.9-3_i386.deb",
+      "size": 44716,
+      "sha256": "6e9ffdfe529e28a6296ba8e315b5f8619bc6d1d9ed40ba96a81972446efe879a"
+    },
+    {
+      "name": "libnettle8",
+      "version": "3.8.1-2",
+      "file": "pool/main/n/nettle/libnettle8_3.8.1-2_i386.deb",
+      "size": 301444,
+      "sha256": "3e928be29ce533c1e2d9e1bdf520a2925688b01b329533e71551ebfab7f6a402"
+    },
+    {
+      "name": "libnfnetlink0",
+      "version": "1.0.2-2",
+      "file": "pool/main/libn/libnfnetlink/libnfnetlink0_1.0.2-2_i386.deb",
+      "size": 15932,
+      "sha256": "7ed0725d2893fae7a51648554570b3a01985c8f26aaf6e738fd196d1288bcefa"
+    },
+    {
+      "name": "libnftables1",
+      "version": "1.0.6-2+deb12u2",
+      "file": "pool/main/n/nftables/libnftables1_1.0.6-2+deb12u2_i386.deb",
+      "size": 310436,
+      "sha256": "f19217c7922ef2ccb109aa7263bff232ec088ba0847f1b79e51172d9cce46f5e"
+    },
+    {
+      "name": "libnftnl11",
+      "version": "1.2.4-2",
+      "file": "pool/main/libn/libnftnl/libnftnl11_1.2.4-2_i386.deb",
+      "size": 67248,
+      "sha256": "8d3919a537efc69b47caa370f5b58605e7bac259e69205ffa3269b73243b4c4b"
+    },
+    {
+      "name": "libnghttp2-14",
+      "version": "1.52.0-1+deb12u3",
+      "file": "pool/main/n/nghttp2/libnghttp2-14_1.52.0-1+deb12u3_i386.deb",
+      "size": 81044,
+      "sha256": "916e76b818492a46e51a632d1d7e5aafacb53fe441acb9f48b2ec399d854cbff"
+    },
+    {
+      "name": "libnginx-mod-http-echo",
+      "version": "1:0.63-4",
+      "file": "pool/main/libn/libnginx-mod-http-echo/libnginx-mod-http-echo_0.63-4_i386.deb",
+      "size": 19924,
+      "sha256": "1457f2a15d92732046194e5e3e94ce74de15c6bae7edb315d840465b0b037cc0"
+    },
+    {
+      "name": "libnsl2",
+      "version": "1.3.0-2",
+      "file": "pool/main/libn/libnsl/libnsl2_1.3.0-2_i386.deb",
+      "size": 42236,
+      "sha256": "0e4debdf911886156bd41ee47104f35af73a29a2fabbd732412b19edf5de4825"
+    },
+    {
+      "name": "libp11-kit0",
+      "version": "0.24.1-2",
+      "file": "pool/main/p/p11-kit/libp11-kit0_0.24.1-2_i386.deb",
+      "size": 335372,
+      "sha256": "f8e5a6f2201eb0317e6149ec95fc08e5c6879fe1247e729e0635dfd9c9f063b3"
+    },
+    {
+      "name": "libpam-modules",
+      "version": "1.5.2-6+deb12u2",
+      "file": "pool/main/p/pam/libpam-modules_1.5.2-6+deb12u2_i386.deb",
+      "size": 304116,
+      "sha256": "6579b2eefe16030bb313162d535a76b4aa3b43fc7a8dee1e3ec2504bb730e1cf"
+    },
+    {
+      "name": "libpam-modules-bin",
+      "version": "1.5.2-6+deb12u2",
+      "file": "pool/main/p/pam/libpam-modules-bin_1.5.2-6+deb12u2_i386.deb",
+      "size": 77664,
+      "sha256": "927d3b67232fcb5bfe03855dffa1833fee3185be55f8ab4368717025c8187567"
+    },
+    {
+      "name": "libpam-runtime",
+      "version": "1.5.2-6+deb12u2",
+      "file": "pool/main/p/pam/libpam-runtime_1.5.2-6+deb12u2_all.deb",
+      "size": 160936,
+      "sha256": "7a4f26d54c1e3ee8c68095f9d9013d13dd89a33ff78ef87330d21f21235fc278"
+    },
+    {
+      "name": "libpam0g",
+      "version": "1.5.2-6+deb12u2",
+      "file": "pool/main/p/pam/libpam0g_1.5.2-6+deb12u2_i386.deb",
+      "size": 95052,
+      "sha256": "cc8cbc1ff71392e9e65f464d3fea43d8c8b3e18d0b37b7adc8531c42b128eb39"
+    },
+    {
+      "name": "libpcre2-8-0",
+      "version": "10.42-1",
+      "file": "pool/main/p/pcre2/libpcre2-8-0_10.42-1_i386.deb",
+      "size": 258736,
+      "sha256": "f5485ecd3a5ba7bdb7de1cb502165f20fd7e1f7b9a4988ab7bdb89c58aa1596b"
+    },
+    {
+      "name": "libpopt0",
+      "version": "1.19+dfsg-1",
+      "file": "pool/main/p/popt/libpopt0_1.19+dfsg-1_i386.deb",
+      "size": 45572,
+      "sha256": "207f14dcc558910d26912fea0942973933532696f10a1bf50cd35b3ebdc15eb0"
+    },
+    {
+      "name": "libproc2-0",
+      "version": "2:4.0.2-3",
+      "file": "pool/main/p/procps/libproc2-0_4.0.2-3_i386.deb",
+      "size": 63748,
+      "sha256": "040c8b0e5ee965982eb84aa99cb40ac182fa4978385280339c8967235cf2583b"
+    },
+    {
+      "name": "libprotobuf-c1",
+      "version": "1.4.1-1+b1",
+      "file": "pool/main/p/protobuf-c/libprotobuf-c1_1.4.1-1+b1_i386.deb",
+      "size": 28144,
+      "sha256": "77522c9dff9f8b07671643da282cf00cf3ce2e62bbde65530b6c609ebf11ccf5"
+    },
+    {
+      "name": "libpsl5",
+      "version": "0.21.2-1",
+      "file": "pool/main/libp/libpsl/libpsl5_0.21.2-1_i386.deb",
+      "size": 59332,
+      "sha256": "cc87d9aec8ae3804bc408a38cfa73e71c5c6494474635dfc72ecc948df1abed6"
+    },
+    {
+      "name": "libreadline8",
+      "version": "8.2-1.3",
+      "file": "pool/main/r/readline/libreadline8_8.2-1.3_i386.deb",
+      "size": 170560,
+      "sha256": "2350f3fb02ac8f3ccc827146bfdfd2390fce544c351d679f25adbe17906b49e2"
+    },
+    {
+      "name": "librtmp1",
+      "version": "2.4+20151223.gitfa8646d.1-2+b2",
+      "file": "pool/main/r/rtmpdump/librtmp1_2.4+20151223.gitfa8646d.1-2+b2_i386.deb",
+      "size": 64304,
+      "sha256": "1bf3dcb8f2a7c1cff745214e529f93b3353a863f3334e3938aaae25e8a29a9bb"
+    },
+    {
+      "name": "libsasl2-2",
+      "version": "2.1.28+dfsg-10",
+      "file": "pool/main/c/cyrus-sasl2/libsasl2-2_2.1.28+dfsg-10_i386.deb",
+      "size": 62732,
+      "sha256": "25ed878313d29fd1466494f81a9240182a272623bf5d1777c59ecd28108359dd"
+    },
+    {
+      "name": "libsasl2-modules-db",
+      "version": "2.1.28+dfsg-10",
+      "file": "pool/main/c/cyrus-sasl2/libsasl2-modules-db_2.1.28+dfsg-10_i386.deb",
+      "size": 21356,
+      "sha256": "64fc05a296e61b44356aaaa741115cc15951ffdd4fad0a76a8bfac41d78c17e0"
+    },
+    {
+      "name": "libseccomp2",
+      "version": "2.5.4-1+deb12u1",
+      "file": "pool/main/libs/libseccomp/libseccomp2_2.5.4-1+deb12u1_i386.deb",
+      "size": 49024,
+      "sha256": "acf0383c6c39cd97735a461a422ecf5c7789f9049a65b43c74711e576d403698"
+    },
+    {
+      "name": "libselinux1",
+      "version": "3.4-1+b6",
+      "file": "pool/main/libs/libselinux/libselinux1_3.4-1+b6_i386.deb",
+      "size": 77600,
+      "sha256": "1af838cdb8342802e3fdbf334f75c42d3027246bcec72f2c2ca26a996014f143"
+    },
+    {
+      "name": "libsemanage-common",
+      "version": "3.4-1",
+      "file": "pool/main/libs/libsemanage/libsemanage-common_3.4-1_all.deb",
+      "size": 21632,
+      "sha256": "835f806c21ae25e39053bd3057051640341b0cf08e1db9746fd82e370d82fa30"
+    },
+    {
+      "name": "libsemanage2",
+      "version": "3.4-1+b5",
+      "file": "pool/main/libs/libsemanage/libsemanage2_3.4-1+b5_i386.deb",
+      "size": 97760,
+      "sha256": "0bf118ca87302b71947dde0938be1ceb8b63ff190ef2ad06bcdc76762b43cc1f"
+    },
+    {
+      "name": "libsepol2",
+      "version": "3.4-2.1",
+      "file": "pool/main/libs/libsepol/libsepol2_3.4-2.1_i386.deb",
+      "size": 297484,
+      "sha256": "2e9364773271152a668dc2598ab08278332f69855ca643286d1e30ef89909307"
+    },
+    {
+      "name": "libsigsegv2",
+      "version": "2.14-1",
+      "file": "pool/main/libs/libsigsegv/libsigsegv2_2.14-1_i386.deb",
+      "size": 37520,
+      "sha256": "a03c738134bd778a7a30dd0b9ddb134c34718d3e1e752cf4684cadad716768da"
+    },
+    {
+      "name": "libsmartcols1",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/libsmartcols1_2.38.1-5+deb12u3_i386.deb",
+      "size": 112992,
+      "sha256": "37087d47b37d8e8a2af4e10f31c55246d4f267039259496bf9102c141473ecae"
+    },
+    {
+      "name": "libss2",
+      "version": "1.47.0-2+b2",
+      "file": "pool/main/e/e2fsprogs/libss2_1.47.0-2+b2_i386.deb",
+      "size": 25256,
+      "sha256": "99292d6ee1c4a604dfe704b74412a2c30596c38e7ac7ba284588f8d8c90f8d1e"
+    },
+    {
+      "name": "libssh2-1",
+      "version": "1.10.0-3+b1",
+      "file": "pool/main/libs/libssh2/libssh2-1_1.10.0-3+b1_i386.deb",
+      "size": 187076,
+      "sha256": "d7af9a5d6e33866d636a750ca647ffc52ec79f6d65726b52695e5cd0b8789250"
+    },
+    {
+      "name": "libssl3",
+      "version": "3.0.20-1~deb12u2",
+      "file": "pool/main/o/openssl/libssl3_3.0.20-1~deb12u2_i386.deb",
+      "size": 2040268,
+      "sha256": "dd62209dd6c12bb9240f4fab882b7d4e16e7d5f00f31304b8d9c35c5d431b662"
+    },
+    {
+      "name": "libstdc++6",
+      "version": "12.2.0-14+deb12u1",
+      "file": "pool/main/g/gcc-12/libstdc++6_12.2.0-14+deb12u1_i386.deb",
+      "size": 661256,
+      "sha256": "a262f9ad4e4b4adcb6a2663051e36e6c117159b048ae7ce8d4af215e90de3e5e"
+    },
+    {
+      "name": "libsystemd-shared",
+      "version": "252.39-1~deb12u2",
+      "file": "pool/main/s/systemd/libsystemd-shared_252.39-1~deb12u2_i386.deb",
+      "size": 1763312,
+      "sha256": "7800b237ee7d14d5131587748e7059c695532cb5e39460b5d92178800f0fead2"
+    },
+    {
+      "name": "libsystemd0",
+      "version": "252.39-1~deb12u2",
+      "file": "pool/main/s/systemd/libsystemd0_252.39-1~deb12u2_i386.deb",
+      "size": 353668,
+      "sha256": "0b28141a9c39a6be717b1e561d61cf8301a740182f480a246d4664e3aec52a41"
+    },
+    {
+      "name": "libtasn1-6",
+      "version": "4.19.0-2+deb12u1",
+      "file": "pool/main/libt/libtasn1-6/libtasn1-6_4.19.0-2+deb12u1_i386.deb",
+      "size": 50368,
+      "sha256": "b21b8068b333245ddeaafd2903f55f7b986217e80e060670f21af23b19cf8a04"
+    },
+    {
+      "name": "libtinfo6",
+      "version": "6.4-4",
+      "file": "pool/main/n/ncurses/libtinfo6_6.4-4_i386.deb",
+      "size": 332836,
+      "sha256": "d6de1d8daeadda8ba57f86d42273919fba9e57f699036b7c51062d91778f4a16"
+    },
+    {
+      "name": "libtirpc-common",
+      "version": "1.3.3+ds-1",
+      "file": "pool/main/libt/libtirpc/libtirpc-common_1.3.3+ds-1_all.deb",
+      "size": 14048,
+      "sha256": "3e3ef129b4bf61513144236e15e1b4ec57fa5ae3dc8a72137abdbefb7a63af85"
+    },
+    {
+      "name": "libtirpc3",
+      "version": "1.3.3+ds-1",
+      "file": "pool/main/libt/libtirpc/libtirpc3_1.3.3+ds-1_i386.deb",
+      "size": 92636,
+      "sha256": "42d387e48a464c2ee90c34598f3159c44f48b6e885c7bd3f57e65c607619887a"
+    },
+    {
+      "name": "libudev1",
+      "version": "252.39-1~deb12u2",
+      "file": "pool/main/s/systemd/libudev1_252.39-1~deb12u2_i386.deb",
+      "size": 112592,
+      "sha256": "4c7b427632d2ce9ac822cb00a8376e79edbe42dadc0414629de27885e82d13df"
+    },
+    {
+      "name": "libunistring2",
+      "version": "1.0-2",
+      "file": "pool/main/libu/libunistring/libunistring2_1.0-2_i386.deb",
+      "size": 435364,
+      "sha256": "04aed8ddaa8f92fcdb378bd92eb23a78bda0f3e3be59501329b1968362492781"
+    },
+    {
+      "name": "libuuid1",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/libuuid1_2.38.1-5+deb12u3_i386.deb",
+      "size": 29764,
+      "sha256": "eb665b48c1a021ee029ce72400623eba45cac853e832f908d72fb48fa428a228"
+    },
+    {
+      "name": "libuv1",
+      "version": "1.44.2-1+deb12u1",
+      "file": "pool/main/libu/libuv1/libuv1_1.44.2-1+deb12u1_i386.deb",
+      "size": 143904,
+      "sha256": "c7b228b4a971ac13830d0b3cf792412329ecd571d55639556e0ad91625f40122"
+    },
+    {
+      "name": "libwrap0",
+      "version": "7.6.q-32",
+      "file": "pool/main/t/tcp-wrappers/libwrap0_7.6.q-32_i386.deb",
+      "size": 55972,
+      "sha256": "e6ec948abbabac8448f082c4c19ea19223d1c11c4c8d6892bc6e291bd22f3727"
+    },
+    {
+      "name": "libxml2",
+      "version": "2.9.14+dfsg-1.3~deb12u6",
+      "file": "pool/main/libx/libxml2/libxml2_2.9.14+dfsg-1.3~deb12u6_i386.deb",
+      "size": 722380,
+      "sha256": "56e525a42ebec9e88ebcbf352c72d98dc0536557dc3459fce97f3e28d8ec89df"
+    },
+    {
+      "name": "libxtables12",
+      "version": "1.8.9-2",
+      "file": "pool/main/i/iptables/libxtables12_1.8.9-2_i386.deb",
+      "size": 33168,
+      "sha256": "c3b46870c453677f898abcedcac55730e832e30f0c1c47ed4536fb4d9d2727c7"
+    },
+    {
+      "name": "libxxhash0",
+      "version": "0.8.1-1",
+      "file": "pool/main/x/xxhash/libxxhash0_0.8.1-1_i386.deb",
+      "size": 42216,
+      "sha256": "64b7848b7bdcf37f814de41ce446354ac40b3d1b8cd358a69e16b0bc2dfec37f"
+    },
+    {
+      "name": "libzstd1",
+      "version": "1.5.4+dfsg2-5",
+      "file": "pool/main/libz/libzstd/libzstd1_1.5.4+dfsg2-5_i386.deb",
+      "size": 274116,
+      "sha256": "b9009648837c1fa095ca3b79eec3e6358df3946dd0a70c0f66ec3558695af8d5"
+    },
+    {
+      "name": "linux-base",
+      "version": "4.12.1~deb12u1",
+      "file": "pool/main/l/linux-base/linux-base_4.12.1~deb12u1_all.deb",
+      "size": 25632,
+      "sha256": "e685ad5855e7c347305a5c33fdc47ee99dc6f32046f3b4e7646518767ffa4310"
+    },
+    {
+      "name": "linux-image-6.1.0-50-686",
+      "version": "6.1.176-1",
+      "file": "pool/main/l/linux-signed-i386/linux-image-6.1.0-50-686_6.1.176-1_i386.deb",
+      "size": 51921880,
+      "sha256": "526c469c5148a2b61c4241c3f6575427096575e0ffef9541b6729351c600b3e4"
+    },
+    {
+      "name": "linux-image-686",
+      "version": "6.1.176-1",
+      "file": "pool/main/l/linux-signed-i386/linux-image-686_6.1.176-1_i386.deb",
+      "size": 1476,
+      "sha256": "e6e66cad478df4d2ddcd91ee2d7ddcaf17df522824d7883f75257c1bbdcc23ba"
+    },
+    {
+      "name": "login",
+      "version": "1:4.13+dfsg1-1+deb12u2",
+      "file": "pool/main/s/shadow/login_4.13+dfsg1-1+deb12u2_i386.deb",
+      "size": 617232,
+      "sha256": "b5a6274eef372e9adfc1f5938b6048a83f26efc2d0bc5f3a60aa176ff5a2ea7e"
+    },
+    {
+      "name": "logrotate",
+      "version": "3.21.0-1",
+      "file": "pool/main/l/logrotate/logrotate_3.21.0-1_i386.deb",
+      "size": 64568,
+      "sha256": "af003a5e59862059041a53b69c5a662d580ba1dd385236b16fd520d0e4db10c1"
+    },
+    {
+      "name": "logsave",
+      "version": "1.47.0-2+b2",
+      "file": "pool/main/e/e2fsprogs/logsave_1.47.0-2+b2_i386.deb",
+      "size": 20040,
+      "sha256": "57035d7ebd28d26751dc39ac68e81647003485d17b21aecc9e207134d99cee6a"
+    },
+    {
+      "name": "lsof",
+      "version": "4.95.0-1",
+      "file": "pool/main/l/lsof/lsof_4.95.0-1_i386.deb",
+      "size": 323264,
+      "sha256": "aedeec9137906a96682e3f66ece069a226233c80a6830f30558545c7d3a70607"
+    },
+    {
+      "name": "mount",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/mount_2.38.1-5+deb12u3_i386.deb",
+      "size": 139736,
+      "sha256": "b5e4a26b2343fb4564ac5415f67216d1f79d427f438533ce913e4e22e226f79e"
+    },
+    {
+      "name": "ncurses-base",
+      "version": "6.4-4",
+      "file": "pool/main/n/ncurses/ncurses-base_6.4-4_all.deb",
+      "size": 261308,
+      "sha256": "bfd1d89f833c09a28b062ee916495cf69649ca2bf529532476c7b69d75d24909"
+    },
+    {
+      "name": "ncurses-bin",
+      "version": "6.4-4",
+      "file": "pool/main/n/ncurses/ncurses-bin_6.4-4_i386.deb",
+      "size": 423924,
+      "sha256": "9210fd8a83f8be52a821f8765cdd2f49a855b1a85a1850642510b2a4c0894cd8"
+    },
+    {
+      "name": "netcat-openbsd",
+      "version": "1.219-1",
+      "file": "pool/main/n/netcat-openbsd/netcat-openbsd_1.219-1_i386.deb",
+      "size": 42184,
+      "sha256": "e54b9ff8453ef334059042d313cc8d58a2d3eb0049ec6934d85e2923aaaaa898"
+    },
+    {
+      "name": "nftables",
+      "version": "1.0.6-2+deb12u2",
+      "file": "pool/main/n/nftables/nftables_1.0.6-2+deb12u2_i386.deb",
+      "size": 70108,
+      "sha256": "23b0432ad6af2735321a434caab8fbdfd2e94faecff3eb5db41aec73f8cf0eef"
+    },
+    {
+      "name": "nginx",
+      "version": "1.22.1-9+deb12u9",
+      "file": "pool/main/n/nginx/nginx_1.22.1-9+deb12u9_i386.deb",
+      "size": 572248,
+      "sha256": "0a18d756cd394c8ae3bd7479bbf3c21046e4a49842ef91698f27b803b5b62450"
+    },
+    {
+      "name": "nginx-common",
+      "version": "1.22.1-9+deb12u9",
+      "file": "pool/main/n/nginx/nginx-common_1.22.1-9+deb12u9_all.deb",
+      "size": 114812,
+      "sha256": "12b7b98e914da6d233c9e35cec0f59f06bceb727e4d1f1ce039215b074a7267d"
+    },
+    {
+      "name": "nginx-light",
+      "version": "1.22.1-9+deb12u9",
+      "file": "pool/main/n/nginx/nginx-light_1.22.1-9+deb12u9_all.deb",
+      "size": 81060,
+      "sha256": "0ce1d5e09be853c9d02ee820d152078111e2a99af810aca891e75a9215b3b926"
+    },
+    {
+      "name": "openssh-client",
+      "version": "1:9.2p1-2+deb12u10",
+      "file": "pool/main/o/openssh/openssh-client_9.2p1-2+deb12u10_i386.deb",
+      "size": 1011104,
+      "sha256": "df876e63ccac80f2391f715fcf691bbc5d921d8d0c7458f446a36b01b43019b8"
+    },
+    {
+      "name": "openssh-server",
+      "version": "1:9.2p1-2+deb12u10",
+      "file": "pool/main/o/openssh/openssh-server_9.2p1-2+deb12u10_i386.deb",
+      "size": 465464,
+      "sha256": "3dfe7e884a16c07f24d2ebb5784cf13a6b4991c8fab75abb187b5a331e82c602"
+    },
+    {
+      "name": "openssh-sftp-server",
+      "version": "1:9.2p1-2+deb12u10",
+      "file": "pool/main/o/openssh/openssh-sftp-server_9.2p1-2+deb12u10_i386.deb",
+      "size": 70188,
+      "sha256": "81ca26bbdc9e4625949e65ea06002dc59dffae1614c7ff29e1eb289fae8272a3"
+    },
+    {
+      "name": "passwd",
+      "version": "1:4.13+dfsg1-1+deb12u2",
+      "file": "pool/main/s/shadow/passwd_4.13+dfsg1-1+deb12u2_i386.deb",
+      "size": 975232,
+      "sha256": "8b0992048868d0fd7f13084de0e1c91d467a1525743dd4bed76c175db9d208e6"
+    },
+    {
+      "name": "perl-base",
+      "version": "5.36.0-7+deb12u3",
+      "file": "pool/main/p/perl/perl-base_5.36.0-7+deb12u3_i386.deb",
+      "size": 1712356,
+      "sha256": "f15d6da0ea342f66183bcfa8187a6ac68da884da2f86dc48b23134515dc3ca88"
+    },
+    {
+      "name": "procps",
+      "version": "2:4.0.2-3",
+      "file": "pool/main/p/procps/procps_4.0.2-3_i386.deb",
+      "size": 706280,
+      "sha256": "bea90d77501fb0208ddff935572988e35adf397c30457a4cb5412ba7f889b92a"
+    },
+    {
+      "name": "psmisc",
+      "version": "23.6-1",
+      "file": "pool/main/p/psmisc/psmisc_23.6-1_i386.deb",
+      "size": 259672,
+      "sha256": "cded4454cf7afbbfa5f1c7a56e93ef739908bd3f6046157479ef4758253f94b7"
+    },
+    {
+      "name": "readline-common",
+      "version": "8.2-1.3",
+      "file": "pool/main/r/readline/readline-common_8.2-1.3_all.deb",
+      "size": 68988,
+      "sha256": "69317523fe56429aa361545416ad339d138c1500e5a604856a80dd9074b4e35c"
+    },
+    {
+      "name": "rsync",
+      "version": "3.2.7-1+deb12u6",
+      "file": "pool/main/r/rsync/rsync_3.2.7-1+deb12u6_i386.deb",
+      "size": 433660,
+      "sha256": "1b808db462c7838c7ebbccf36b1bcd0c98cbd9143bf4c817ab1d4ad54c5ec624"
+    },
+    {
+      "name": "runit-helper",
+      "version": "2.15.2",
+      "file": "pool/main/d/dh-runit/runit-helper_2.15.2_all.deb",
+      "size": 6520,
+      "sha256": "fd08121947a1ea340d07e1b523591035419552ac151dfe6e241e8a748e15c36b"
+    },
+    {
+      "name": "sed",
+      "version": "4.9-1+deb12u1",
+      "file": "pool/main/s/sed/sed_4.9-1+deb12u1_i386.deb",
+      "size": 332776,
+      "sha256": "2743cbbe3fe82ef1a4b7e5541d0fa75661f1cba8889072853dd08a53d0e3fb10"
+    },
+    {
+      "name": "sensible-utils",
+      "version": "0.0.17+nmu1",
+      "file": "pool/main/s/sensible-utils/sensible-utils_0.0.17+nmu1_all.deb",
+      "size": 19020,
+      "sha256": "e0e66f783996ec4670ed5041c446160ec671c723d4be47d3bc27af93c2958a76"
+    },
+    {
+      "name": "strace",
+      "version": "6.1-0.1",
+      "file": "pool/main/s/strace/strace_6.1-0.1_i386.deb",
+      "size": 1225828,
+      "sha256": "987406781924270686860e168f5c74c5a901469123a93d20a85a7e0b8e9faa50"
+    },
+    {
+      "name": "sudo",
+      "version": "1.9.13p3-1+deb12u4",
+      "file": "pool/main/s/sudo/sudo_1.9.13p3-1+deb12u4_i386.deb",
+      "size": 1899392,
+      "sha256": "bd55bcce4aecf7ea9fcab9fc5a0217c70ed2aa636d967e7031799a0b215cd28f"
+    },
+    {
+      "name": "systemd",
+      "version": "252.39-1~deb12u2",
+      "file": "pool/main/s/systemd/systemd_252.39-1~deb12u2_i386.deb",
+      "size": 3048880,
+      "sha256": "1e3245d2fe8789cecb84526f834a17067d83958792bf79835c99112d5681fae4"
+    },
+    {
+      "name": "systemd-sysv",
+      "version": "252.39-1~deb12u2",
+      "file": "pool/main/s/systemd/systemd-sysv_252.39-1~deb12u2_i386.deb",
+      "size": 42888,
+      "sha256": "9b6dca3e574cc359f103bda563061a8f940c6c89cbdfc675a196b1ebb90d249f"
+    },
+    {
+      "name": "sysvinit-utils",
+      "version": "3.06-4",
+      "file": "pool/main/s/sysvinit/sysvinit-utils_3.06-4_i386.deb",
+      "size": 31640,
+      "sha256": "ee0c29862d479abd54577b78a7514f0f9a080f372a692c8b2aaedab599895235"
+    },
+    {
+      "name": "tar",
+      "version": "1.34+dfsg-1.2+deb12u1",
+      "file": "pool/main/t/tar/tar_1.34+dfsg-1.2+deb12u1_i386.deb",
+      "size": 860692,
+      "sha256": "5fb059f253237802ed229f5f77255722cc1761955a3d433621956a15d06b5d17"
+    },
+    {
+      "name": "tree",
+      "version": "2.1.0-1",
+      "file": "pool/main/t/tree/tree_2.1.0-1_i386.deb",
+      "size": 54124,
+      "sha256": "b877a8ba8e21bda6b4e16fce90e869f9bc98a36b6de5921b148c0deef310e830"
+    },
+    {
+      "name": "tzdata",
+      "version": "2026b-0+deb12u1",
+      "file": "pool/main/t/tzdata/tzdata_2026b-0+deb12u1_all.deb",
+      "size": 304148,
+      "sha256": "0edb49f4dffe0d5608069f7e4ba4d69544d3b9e86fc314dd8b75e9958d8e5e98"
+    },
+    {
+      "name": "ucf",
+      "version": "3.0043+nmu1+deb12u1",
+      "file": "pool/main/u/ucf/ucf_3.0043+nmu1+deb12u1_all.deb",
+      "size": 55312,
+      "sha256": "928f2d5d327ef0f8d1b9c03a506134f56564cd2acf3e9f041df3dbdc68b00525"
+    },
+    {
+      "name": "usr-is-merged",
+      "version": "37~deb12u1",
+      "file": "pool/main/u/usrmerge/usr-is-merged_37~deb12u1_all.deb",
+      "size": 5616,
+      "sha256": "908b80730d99afe6f59ed7f449827b7047ceeeaa7637c368c03e4912e0a6de99"
+    },
+    {
+      "name": "util-linux",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/util-linux_2.38.1-5+deb12u3_i386.deb",
+      "size": 1205532,
+      "sha256": "537119c7d753e4ec43808c078140a9b2d261f27d2244ead15903419e3d5e9bdd"
+    },
+    {
+      "name": "util-linux-extra",
+      "version": "2.38.1-5+deb12u3",
+      "file": "pool/main/u/util-linux/util-linux-extra_2.38.1-5+deb12u3_i386.deb",
+      "size": 116992,
+      "sha256": "2eb5c2f8e784f263d4199080317f1f0674d78f81713205cf8adfe929381fffd6"
+    },
+    {
+      "name": "zlib1g",
+      "version": "1:1.2.13.dfsg-1",
+      "file": "pool/main/z/zlib/zlib1g_1.2.13.dfsg-1_i386.deb",
+      "size": 82644,
+      "sha256": "3ca84a1245347652b7e1f8694db222851f7f1e7060515b21e1439b0cf84f96e1"
+    }
+  ]
+}

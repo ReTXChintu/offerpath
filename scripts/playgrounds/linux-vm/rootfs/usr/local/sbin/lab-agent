@@ -1,0 +1,237 @@
+#!/usr/bin/perl
+# The lab's agent: how Offerpath types into this machine. It listens on the
+# console line /dev/hvc0 and answers one request at a time:
+#
+#   put <path> <mode> <owner> <bytes>\n…       writes a file            -> ok
+#   exec <user> <seconds> <bytes>\n<script>     bash -c, output apart   -> exec <code> <out> <err>\n…
+#   type <user> <seconds> <bytes>\n<lines>      types lines into that user's terminal, one after
+#                                               the other, and waits for each prompt
+#                                               -> line <code> <prompt> <out>\n… per line, then end <why>
+#
+# <path> has %20 for a space. A code of "-" means the line was not finished (a
+# continued line), "timeout" that the time ran out, "gone" that the shell ended.
+use strict;
+use warnings;
+use POSIX qw(:sys_wait_h :termios_h setsid _exit);
+use Time::HiRes qw(time sleep);
+use Fcntl;
+
+my $MAX = 2_000_000;
+my $home = '/run/lab';
+mkdir $home, 0700;
+open(my $tty, '+<:raw', '/dev/hvc0') or die "no console line: $!";
+my $fd = fileno($tty);
+raw($fd);
+select((select($tty), $| = 1)[0]);
+my $inbuf = '';
+my %shell;
+
+sub raw {
+    my $t = POSIX::Termios->new;
+    $t->getattr($_[0]);
+    $t->setiflag(0);
+    $t->setoflag(0);
+    $t->setlflag(0);
+    $t->setcflag(($t->getcflag & ~(CSIZE | PARENB)) | CS8 | CREAD | CLOCAL);
+    $t->setcc(VMIN, 1);
+    $t->setcc(VTIME, 0);
+    $t->setattr($_[0], TCSANOW);
+}
+
+sub fill {
+    my $n = sysread($tty, $inbuf, 65536, length $inbuf);
+    exit 1 unless $n;
+}
+sub line { fill() while index($inbuf, "\n") < 0; $inbuf =~ s/^([^\n]*)\n//; return $1 }
+sub bytes { my $n = shift; fill() while length($inbuf) < $n; return substr($inbuf, 0, $n, '') }
+
+sub answer {
+    my $data = join '', @_;
+    my $at = 0;
+    while ($at < length $data) {
+        my $n = syswrite($tty, $data, 4096, $at);
+        $n = 0, sleep 0.001 unless defined $n;
+        $at += $n;
+    }
+}
+
+# Becomes the user, as a login does.
+sub become {
+    my $name = shift;
+    my ($user, undef, $uid, $gid, undef, undef, undef, $dir, $sh) = getpwnam($name) or _exit(126);
+    my @groups = ($gid);
+    setgrent();
+    while (my @g = getgrent()) { push @groups, $g[2] if grep { $_ eq $user } split ' ', $g[3] }
+    %ENV = (
+        HOME => $dir, USER => $user, LOGNAME => $user, SHELL => $sh, LANG => 'C.UTF-8', TERM => 'dumb',
+        PATH => $uid ? '/usr/local/bin:/usr/bin:/bin:/usr/local/games:/usr/games' : '/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin',
+        PAGER => 'cat', SYSTEMD_PAGER => 'cat', SYSTEMD_COLORS => 0,
+    );
+    $) = join ' ', $gid, @groups;
+    $( = $gid;
+    $< = $> = $uid;
+    chdir $dir;
+    umask 022;
+}
+
+sub run_script {
+    my ($user, $secs, $script) = @_;
+    my ($o, $e) = ("$home/out", "$home/err");
+    my $pid = fork // die;
+    if (!$pid) {
+        setsid();
+        open STDIN, '<', '/dev/null';
+        open STDOUT, '>', $o;
+        open STDERR, '>', $e;
+        become($user);
+        exec '/bin/bash', '-c', $script;
+        _exit(127);
+    }
+    my $end = time + $secs;
+    my $code;
+    while (1) {
+        if (waitpid($pid, WNOHANG) == $pid) { $code = $? & 127 ? 128 + ($? & 127) : $? >> 8; last }
+        if (time > $end) { kill 'KILL', -$pid; waitpid($pid, 0); $code = 'timeout'; last }
+        sleep 0.004;
+    }
+    my ($out, $err) = map { slurp($_) } $o, $e;
+    answer('exec ', $code, ' ', length $out, ' ', length $err, "\n", $out, $err);
+}
+
+sub slurp {
+    open(my $f, '<:raw', $_[0]) or return '';
+    my $s = '';
+    sysread($f, $s, $MAX);
+    return $s;
+}
+
+# A terminal with the user's interactive bash in it.
+sub terminal {
+    my $user = shift;
+    return $shell{$user} if $shell{$user};
+    sysopen(my $pty, '/dev/ptmx', O_RDWR | O_NOCTTY) or die "ptmx: $!";
+    my $zero = pack 'i', 0;
+    ioctl($pty, 0x40045431, $zero);
+    my $n = pack 'i', 0;
+    ioctl($pty, 0x80045430, $n);
+    my $name = '/dev/pts/' . unpack 'i', $n;
+    my $pid = fork // die;
+    if (!$pid) {
+        setsid();
+        sysopen(my $s, $name, O_RDWR) or _exit(126);
+        ioctl($s, 0x540E, 0);
+        ioctl($s, 0x5414, pack('S4', 50, 160, 0, 0));
+        my $t = POSIX::Termios->new;
+        $t->getattr(fileno $s);
+        $t->setlflag($t->getlflag & ~ECHO);
+        $t->setoflag($t->getoflag & ~OPOST);
+        $t->setattr(fileno $s, TCSANOW);
+        my $uid = getpwnam($user);
+        chown $uid, 5, $name;
+        POSIX::dup2(fileno($s), $_) for 0 .. 2;
+        close $pty;
+        become($user);
+        $ENV{PROMPT_COMMAND} = q(printf '\e]133;D;%s\a' "$?");
+        $ENV{PS2} = '\[\e]133;P\a\]> ';
+        exec { '/bin/bash' } '-bash', '--noediting', '-i';
+        _exit(127);
+    }
+    my $sh = $shell{$user} = { pty => $pty, pid => $pid, prompt => '', gone => 0 };
+    my (undef, $p) = until_prompt($sh, time + 20);
+    $sh->{prompt} = $p;
+    return $sh;
+}
+
+# Reads until bash shows a prompt. Returns (code, prompt, output).
+sub until_prompt {
+    my ($sh, $end) = @_;
+    my $buf = '';
+    my $seen = 0;
+    while (1) {
+        my $r = '';
+        vec($r, fileno $sh->{pty}, 1) = 1;
+        my $left = $end - time;
+        my $n = select($r, undef, undef, $seen ? 0.02 : $left > 0 ? $left : 0);
+        if (!$n) {
+            last if $seen;
+            return ('timeout', $sh->{prompt}, clean($buf));
+        }
+        my $got = sysread($sh->{pty}, $buf, 65536, length $buf);
+        if (!$got) {
+            waitpid($sh->{pid}, 0);
+            $sh->{gone} = 1;
+            return ('gone ' . ($? & 127 ? 128 + ($? & 127) : $? >> 8), $sh->{prompt}, clean($buf));
+        }
+        $buf = substr($buf, -$MAX) if length $buf > $MAX;
+        $seen = 1 if $buf =~ /\e\]133;(?:D;\d+|P)\a/;
+        last if $buf =~ /\e\]133;B\a/ || $buf =~ /\e\]133;P\a> /;
+    }
+    if ($buf =~ s/\e\]133;D;(\d+)\a(.*)\z//s) {
+        my ($code, $rest) = ($1, $2);
+        $rest =~ s/\e\]133;B\a//;
+        return ($code, $rest, clean($buf));
+    }
+    $buf =~ s/\e\]133;P\a.*\z//s;
+    return ('-', '> ', clean($buf));
+}
+sub clean { my $s = shift; $s =~ s/\e\]133;[^\a]*\a//g; return $s }
+
+sub type_lines {
+    my ($user, $secs, $text) = @_;
+    my $sh = terminal($user);
+    my $end = time + $secs;
+    my $why = 'done';
+    for my $l (split /\n/, $text, -1) {
+        if ($sh->{gone}) { $why = 'gone'; last }
+        my $prompt = $sh->{prompt};
+        syswrite($sh->{pty}, "$l\n");
+        my ($code, $next, $out) = until_prompt($sh, $end);
+        $sh->{prompt} = $next;
+        my $state = $code;
+        if ($code eq 'timeout') {
+            # Ctrl-C, as a person would.
+            syswrite($sh->{pty}, "\x03");
+            my (undef, $p, $more) = until_prompt($sh, time + 2);
+            $sh->{prompt} = $p;
+        }
+        $state =~ tr/ /:/;
+        answer("line $state ", length $prompt, ' ', length $out, "\n", $prompt, $out);
+        if ($code eq 'timeout') { $why = 'timeout'; last }
+    }
+    $why = 'gone' if $sh->{gone};
+    answer("end $why\n");
+}
+
+sub put {
+    my ($path, $mode, $owner, $data) = @_;
+    $path =~ s/%([0-9A-Fa-f]{2})/chr hex $1/ge;
+    my ($uid, $gid) = (getpwnam($owner))[2, 3];
+    my $dir = '';
+    for my $part (split m{/}, $path =~ s{/[^/]*$}{}r) {
+        next if $part eq '';
+        $dir .= "/$part";
+        next if -d $dir;
+        mkdir $dir, 0755;
+        chown $uid, $gid, $dir;
+    }
+    unlink $path if -e $path;
+    open(my $f, '>:raw', $path) or return answer("error $path: $!\n");
+    print $f $data;
+    close $f;
+    chmod oct $mode, $path;
+    chown $uid, $gid, $path;
+    answer("ok\n");
+}
+
+if (!-e "$home/started") {
+    open(my $f, '>', "$home/started");
+    close $f;
+    system '/usr/local/sbin/lab-ready';
+}
+while (1) {
+    my ($op, @a) = split ' ', line();
+    if ($op eq 'put') { put(@a[0 .. 2], bytes($a[3])) }
+    elsif ($op eq 'exec') { run_script($a[0], $a[1], bytes($a[2])) }
+    elsif ($op eq 'type') { type_lines($a[0], $a[1], bytes($a[2])) }
+    elsif ($op eq 'ping') { answer("ok\n") }
+}
