@@ -1,0 +1,14 @@
+{
+  "name": "offerpath-plugin-grpc-deps",
+  "version": "1.0.0",
+  "private": true,
+  "description": "The gRPC and real-time plugin's dependency pack (scripts/playgrounds/build-packs.mjs).",
+  "type": "module",
+  "dependencies": {
+    "@grpc/grpc-js": "^1.14.7",
+    "@grpc/proto-loader": "^0.8.1",
+    "esbuild": "^0.28.2",
+    "protobufjs": "^7.6.6",
+    "ws": "^8.23.4"
+  }
+}

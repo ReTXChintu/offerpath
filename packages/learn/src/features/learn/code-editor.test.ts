@@ -1,7 +1,7 @@
 import { StringStream } from '@codemirror/language';
 import { describe, expect, it } from 'vitest';
 
-import { cParser, javaParser, type CState } from './CodeEditor';
+import { cParser, javaParser, protoParser, type CState } from './CodeEditor';
 
 /** The lines' tokens as `[text, style]`, without spaces. */
 function tokens(code: string, parser = cParser): [string, string | null][] {
@@ -107,6 +107,27 @@ describe('the Java highlighter', () => {
       ['  {"a": 1}', 'string'],
       ['  """', 'string'],
       [';', 'punctuation'],
+    ]);
+  });
+});
+
+describe('the Protocol Buffers highlighter', () => {
+  it('colours keywords, types, numbers and comments', () => {
+    expect(tokens('message Order { repeated string tags = 3; // new', protoParser)).toEqual([
+      ['message', 'keyword'],
+      ['Order', 'typeName'],
+      ['{', 'punctuation'],
+      ['repeated', 'keyword'],
+      ['string', 'typeName'],
+      ['tags', 'variableName'],
+      ['=', 'operator'],
+      ['3', 'number'],
+      [';', 'punctuation'],
+      ['// new', 'comment'],
+    ]);
+    expect(tokens('rpc Watch (Req) returns (stream Res);', protoParser).slice(0, 2)).toEqual([
+      ['rpc', 'keyword'],
+      ['Watch', 'variableName.function'],
     ]);
   });
 });

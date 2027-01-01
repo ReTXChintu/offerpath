@@ -1,0 +1,32 @@
+// ==== file: orders.proto ====
+syntax = "proto3";
+
+package shop.v1;
+
+import "google/protobuf/timestamp.proto";
+
+enum OrderStatus {
+  ORDER_STATUS_UNSPECIFIED = 0;
+  ORDER_STATUS_COOKING = 1;
+  ORDER_STATUS_ON_THE_WAY = 2;
+  ORDER_STATUS_DELIVERED = 3;
+}
+
+message OrderItem {
+  string sku = 1;
+  int32 quantity = 2;
+}
+
+message Order {
+  string id = 1;
+  OrderStatus status = 2;
+  repeated OrderItem items = 3;
+  int64 total_cents = 4;
+  google.protobuf.Timestamp created_at = 5;
+  map<string, string> labels = 6;
+
+  oneof target {
+    string address = 7;
+    string pickup_point = 8;
+  }
+}

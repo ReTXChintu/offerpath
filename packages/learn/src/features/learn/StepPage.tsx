@@ -50,6 +50,7 @@ const FILE_NAME: Record<string, string> = {
   typescript: 'tests.ts',
   tsx: 'tests.tsx',
   prisma: 'schema.prisma',
+  proto: 'schema.proto',
 };
 
 /**

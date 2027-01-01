@@ -392,6 +392,23 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "grpc",
+        title: "gRPC, WebSockets and real-time APIs",
+        available: true,
+        topics: &[
+            "grpc",
+            "websocket",
+            "websockets",
+            "web sockets",
+            "socket.io",
+            "server-sent events",
+            "protocol buffers",
+            "protobuf",
+            "webhooks",
+            "webrtc",
+        ],
+    },
+    PluginRef {
         id: "pyweb",
         title: "FastAPI and Django",
         available: true,
