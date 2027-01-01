@@ -53,7 +53,20 @@ sub fill {
     exit 1 unless $n;
 }
 sub line { fill() while index($inbuf, "\n") < 0; $inbuf =~ s/^([^\n]*)\n//; return $1 }
-sub bytes { my $n = shift; fill() while length($inbuf) < $n; return substr($inbuf, 0, $n, '') }
+
+# A request's data. The line takes only so much at a time: ask for each piece after the first (vm.mjs, PIECE).
+sub bytes {
+    my $left = shift;
+    my $data = '';
+    while (1) {
+        my $n = $left > 3000 ? 3000 : $left;
+        fill() while length($inbuf) < $n;
+        $data .= substr($inbuf, 0, $n, '');
+        $left -= $n;
+        return $data unless $left;
+        answer("+\n");
+    }
+}
 
 sub answer {
     my $data = join '', @_;

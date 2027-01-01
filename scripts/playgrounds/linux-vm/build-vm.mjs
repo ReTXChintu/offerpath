@@ -187,7 +187,7 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   const say = log(Date.now());
   const loud = verbose ? say : () => undefined;
   mkdirSync(cache, { recursive: true });
-  const { startMachine } = await import(pathToFileURL(join(REPO, 'plugins', 'linux', 'harness', 'vm.mjs')).href);
+  const { connect, startMachine } = await import(pathToFileURL(join(REPO, 'plugins', 'linux', 'harness', 'vm.mjs')).href);
   const bios = await biosFiles();
   const lock = JSON.parse(readFileSync(join(here, 'packages.json'), 'utf8'));
   const engine = {
@@ -276,9 +276,9 @@ export async function buildMachine({ v86, fresh = false, verbose = false }) {
   const ready = watch(machine, loud, { done: /^MACHINE-READY/, failed: /Kernel panic|^MACHINE-FAILED/, minutes: 20 });
   machine.emulator.run();
   await ready;
-  // Let the agent go back to waiting, then freeze.
-  await new Promise((r) => setTimeout(r, 1500));
-  await machine.emulator.stop();
+  // The agent answers, and waits again: freeze.
+  const said = await connect(machine).exec('sync; echo ready');
+  if (said.out !== 'ready\n') throw new Error(`The machine’s agent doesn’t work: ${JSON.stringify(said)}`);
   const now = machine.now();
   const state = new Uint8Array(await machine.emulator.save_state());
   await machine.emulator.destroy();

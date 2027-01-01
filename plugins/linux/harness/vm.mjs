@@ -6,10 +6,11 @@
 // a disk image (read only here; what it writes stays in memory) and one
 // console line (hvc0) to an agent inside, which runs what it is sent.
 //
-// Its clock is this process's clock plus the time it has skipped: when every
-// process in the machine sleeps, the time until the next timer is jumped over.
-// So `sleep 60`, a 5-second connection timeout or systemd's restart delay cost
-// no real time, and still take exactly as long inside the machine.
+// Its clock counts the work it does (MIPS below), not this computer's time, and
+// when every process in the machine sleeps, the time until the next timer is
+// jumped over. So `sleep 60`, a 5-second connection timeout or systemd's
+// restart delay cost no real time and still take exactly as long inside, and a
+// check goes the same way on a busy laptop as on an idle one.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -17,8 +18,24 @@ import v8 from 'node:v8';
 import { zstdDecompressSync } from 'node:zlib';
 
 const PAGE = 4096;
-let skipped = 0;
+/** Instructions per millisecond of the machine's own time: as if it were a PC with 250 MIPS. */
+const PER_MS = 250_000;
+/** The console line takes at most 4 KB at a time and drops the rest, so longer data goes in pieces. */
+const PIECE = 3000;
 const realNow = performance.now.bind(performance);
+
+/** The machine's clock in milliseconds: the work done so far, and the idle time jumped over. */
+const clock = {
+  ms: 0,
+  seen: 0,
+  counter: () => 0,
+  now() {
+    const count = this.counter();
+    this.ms += ((count - this.seen) >>> 0) / PER_MS;
+    this.seen = count;
+    return this.ms;
+  },
+};
 
 const copy = (buf) => {
   const c = new Uint8Array(buf.length);
@@ -29,7 +46,7 @@ const copy = (buf) => {
 /** Loads v86 with the machine's clock in place of the process's own. */
 async function loadV86(file) {
   const now = performance.now;
-  performance.now = () => realNow() + skipped;
+  performance.now = () => clock.now();
   try {
     return (await import(pathToFileURL(file).href)).V86;
   } finally {
@@ -61,28 +78,29 @@ export async function startMachine({ v86, wasm, ...options }) {
   });
   v8.setFlagsFromString('--liftoff');
   v8.setFlagsFromString('--liftoff-only');
+  clock.counter = () => emulator.get_instruction_counter() >>> 0;
   let reading = 0;
   emulator.add_listener('ide-read-start', () => reading++);
   emulator.add_listener('ide-read-end', () => reading--);
   const machine = {
     emulator,
-    /** While true, idle time is jumped over. */
-    fast: false,
     /** Milliseconds on the machine's own clock. */
-    now: () => realNow() + skipped,
+    now: () => clock.now(),
     setNow(ms) {
-      skipped = ms - realNow();
+      clock.now();
+      clock.ms = ms;
       reading = 0;
     },
     /** Instructions the machine has run (a 32-bit counter that wraps). */
-    work: () => emulator.get_instruction_counter() >>> 0,
+    work: () => clock.counter(),
   };
   emulator.v86.yield = function (t, tick) {
-    if (t < 1) setImmediate(() => this.yield_callback(tick));
-    else if (machine.fast && reading === 0) {
-      skipped += t;
+    if (reading > 0) setTimeout(() => this.yield_callback(tick), 1);
+    else {
+      // A little even for "now": a sleeping machine does no work, so its clock would stand still.
+      clock.ms += Math.max(t, 0.005);
       setImmediate(() => this.yield_callback(tick));
-    } else setTimeout(() => this.yield_callback(tick), machine.fast ? 1 : t);
+    }
   };
   return machine;
 }
@@ -142,7 +160,6 @@ export async function openMachine(root) {
     async fresh() {
       link?.close();
       await machine.emulator.stop();
-      machine.fast = false;
       machine.setNow(about.now);
       await machine.emulator.restore_state(state);
       link = connect(machine);
@@ -227,13 +244,19 @@ export function connect(machine) {
     const turn = last.then(async () => {
       if (broken) throw broken;
       const limit = { work, seen: machine.work(), real: realNow() + realMs, machine: machine.now() + machineMs };
-      machine.fast = true;
       await emulator.run();
-      send(Buffer.concat([Buffer.from(body === null ? `${head}\n` : `${head} ${body.length}\n`), body ?? Buffer.alloc(0)]));
       try {
+        if (body === null) send(Buffer.from(`${head}\n`));
+        else {
+          send(Buffer.concat([Buffer.from(`${head} ${body.length}\n`), body.subarray(0, PIECE)]));
+          // The agent asks for each further piece.
+          for (let at = PIECE; at < body.length; at += PIECE) {
+            await line(limit);
+            send(body.subarray(at, at + PIECE));
+          }
+        }
         return await read(limit);
       } finally {
-        machine.fast = false;
         await emulator.stop();
       }
     });
