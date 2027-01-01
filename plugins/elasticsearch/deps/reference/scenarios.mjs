@@ -1,7 +1,9 @@
 // What the model is compared with: requests whose answers were recorded once
 // from the real Elasticsearch 9.6.0 (record.mjs writes answers.json).
 // Each scenario starts on an empty cluster: [method, path, body]. An array
-// body is NDJSON (bulk).
+// body is NDJSON (bulk). '$pit' stands for the id of the last point in time.
+// The scenarios "lesson: …" are what the read-and-predict steps teach.
+import { shardFor } from '../../harness/engine/shard.mjs';
 
 const products = [
   { sku: 'k1', name: 'Mechanical keyboard with brown switches', brand: 'Keyra', description: 'A quiet mechanical keyboard for long days of typing.', price: 89.9, stock: 12, tags: ['keyboard', 'mechanical'], released: '2026-01-15', active: true },
@@ -559,5 +561,123 @@ export const scenarios = [
     ['GET', '/_cluster/health'],
     ['GET', '/_cat/indices/h?format=json&h=health,status,index,pri,rep,docs.count'],
     ['GET', '/_cat/shards/h?format=json&h=index,shard,prirep,state,docs'],
+  ] },
+  { name: 'cross_fields and combined_fields', calls: [
+    ...simple('cf', { a: { type: 'text', analyzer: 'english' }, b: { type: 'text', analyzer: 'english' }, c: { type: 'text' }, k: { type: 'keyword' } }, [
+      { a: 'compact wireless keyboard', b: 'folds and fits in a coat pocket', c: 'one two', k: 'x' }, { a: 'wireless mouse', b: 'a wireless mouse for every day', c: 'two', k: 'y' },
+      { a: 'laptop stand', b: 'room for a mouse and a keyboard, with a keyboard tray', c: 'three', k: 'mouse' }, { a: 'chair', b: 'hard', c: 'one' }, { a: 'keyboard', c: 'four' }]),
+    ...[
+      { multi_match: { query: 'wireless pocket', fields: ['a', 'b'], type: 'cross_fields', operator: 'and' } },
+      { multi_match: { query: 'wireless keyboard mouse', fields: ['a', 'b'], type: 'cross_fields' } },
+      { multi_match: { query: 'keyboard', fields: ['a^3', 'b'], type: 'cross_fields', tie_breaker: 0.5 } },
+      { multi_match: { query: 'wireless compact purple keyboard', fields: ['a', 'b'], type: 'cross_fields', minimum_should_match: '2<-1' } },
+      { multi_match: { query: 'wireless two', fields: ['a', 'c'], type: 'cross_fields', operator: 'and' } },
+      { combined_fields: { query: 'wireless pocket', fields: ['a', 'b'], operator: 'and' } },
+      { combined_fields: { query: 'wireless keyboard mouse', fields: ['a', 'b'] } },
+      { combined_fields: { query: 'keyboard', fields: ['a^3', 'b'] } },
+      { combined_fields: { query: 'wireless compact purple keyboard', fields: ['a', 'b'], minimum_should_match: '2<-1' } },
+      { combined_fields: { query: 'keyboard', fields: ['a', 'c'] } },
+      { combined_fields: { query: 'keyboard', fields: ['a', 'k'] } },
+    ].map((query) => search({ query, _source: false }, 'cf')),
+  ] },
+  { name: 'arrays of text, norms, unique', calls: [
+    ...simple('ar', { t: { type: 'text' }, n: { type: 'text', norms: false }, u: { type: 'text', analyzer: 'once' } }, [
+      { t: ['red car', 'blue bus'], n: 'red car and a long text', u: 'mouse mouse mouse' }, { t: 'red car blue bus', n: 'red', u: 'mouse pad' }, { t: 'car', n: 'blue', u: 'pad' }], { analysis: { analyzer: { once: { tokenizer: 'standard', filter: ['lowercase', 'unique'] } } } }),
+    ...[{ match_phrase: { t: 'car blue' } }, { match_phrase: { t: { query: 'car blue', slop: 99 } } }, { match_phrase: { t: { query: 'car blue', slop: 100 } } }, { match: { t: 'car' } }, { match: { n: 'red' } }, { match: { u: 'mouse' } }, { match_phrase: { t: 'red red' } }].map((query) => search({ query, _source: false }, 'ar')),
+  ] },
+  { name: 'paging with a point in time', calls: [
+    ['PUT', '/pt', { settings: { number_of_shards: 2, number_of_replicas: 0 }, mappings: { properties: { d: { type: 'date' }, n: { type: 'integer' } } } }],
+    docs('pt', Array.from({ length: 12 }, (_, i) => ({ d: `2026-01-0${1 + Math.floor(i / 4)}`, n: i }))),
+    ['POST', '/pt/_pit?keep_alive=1m'],
+    ['DELETE', '/pt/_doc/1?refresh=true'],
+    ['POST', '/_search', { pit: { id: '$pit', keep_alive: '1m' }, size: 3, sort: [{ d: 'asc' }], _source: ['n'] }],
+    ['POST', '/_search', { pit: { id: '$pit', keep_alive: '1m' }, size: 3, sort: [{ d: 'asc' }], search_after: [1767225600000, 2], _source: ['n'] }],
+    ['POST', '/_search', { pit: { id: '$pit', keep_alive: '1m' }, size: 3, sort: [{ d: 'asc' }], search_after: [1767225600000], _source: ['n'] }],
+    ['POST', '/_search', { pit: { id: '$pit', keep_alive: '1m' }, size: 2, _source: ['n'] }],
+    ['POST', '/_search', { pit: { id: '$pit', keep_alive: '1m' }, size: 2, sort: ['_shard_doc'], _source: ['n'] }],
+    ['POST', '/pt/_search', { pit: { id: '$pit', keep_alive: '1m' } }],
+    ['DELETE', '/_pit', { id: '$pit' }],
+    ['DELETE', '/_pit', { id: '$pit' }],
+    search({ size: 0 }, 'pt'),
+  ] },
+  { name: 'dates with time zones and months', calls: [
+    ...simple('ord', { placed: { type: 'date' }, total: { type: 'scaled_float', scaling_factor: 100 } }, ['2025-12-31T18:29:59Z', '2025-12-31T18:30:00Z', '2026-01-31T20:30:00Z', '2026-04-30T18:29:59Z', '2026-06-30T18:29:59.999Z', '2026-06-30T18:30:00Z'].map((placed, i) => ({ placed, total: i + 0.5 }))),
+    search({ size: 0, query: { range: { placed: { gte: '2026-01', lte: '2026-06', format: 'yyyy-MM', time_zone: 'Asia/Kolkata' } } }, aggs: { m: { date_histogram: { field: 'placed', calendar_interval: 'month', format: 'yyyy-MM', time_zone: 'Asia/Kolkata', extended_bounds: { min: '2026-01', max: '2026-06' } }, aggs: { r: { sum: { field: 'total' } } } } } }, 'ord'),
+    search({ size: 0, query: { range: { placed: { gte: '2026-01', lt: '2026-07', time_zone: 'Asia/Kolkata' } } } }, 'ord'),
+    search({ size: 0, query: { range: { placed: { gte: '2026-01||/M', lt: '2026-06||+1M/M', time_zone: 'Asia/Kolkata' } } } }, 'ord'),
+    search({ size: 0, query: { range: { placed: { gt: '2026-01', lte: '2026-06' } } } }, 'ord'),
+    search({ size: 0, query: { range: { placed: { gte: 'now-1d/d' } } } }, 'ord'),
+    search({ size: 0, aggs: { w: { date_histogram: { field: 'placed', calendar_interval: 'week', min_doc_count: 1 } }, d: { date_histogram: { field: 'placed', fixed_interval: '1d', time_zone: 'America/New_York', min_doc_count: 1 } } } }, 'ord'),
+  ] },
+  { name: 'highlighting', calls: [
+    ...simple('hl', { d: { type: 'text', analyzer: 'english' } }, [
+      { d: 'Write <img src=x onerror=alert(1)> widgets & more. We pay "well" for widgets, it\'s true.' },
+      { d: 'First sentence without it. The widget is here. Another sentence follows now. And one more widget at the end of the text. Done.' },
+      { d: 'This single sentence is much longer than one hundred characters, it goes on and on about a widget, and then about another widget, until it finally ends here' }]),
+    ...[{}, { encoder: 'html', pre_tags: ['<mark>'], post_tags: ['</mark>'] }, { number_of_fragments: 1 }, { number_of_fragments: 0 }, { fragment_size: 40 }].map((h) => search({ query: { match: { d: 'widgets' } }, _source: false, highlight: { ...h, fields: { d: {} } } }, 'hl')),
+    search({ query: { match_phrase: { d: 'another widget' } }, _source: false, highlight: { fields: { d: { number_of_fragments: 0 } } } }, 'hl'),
+    search({ query: { match: { d: { query: 'widgte', fuzziness: 'AUTO' } } }, _source: false, highlight: { fields: { d: { number_of_fragments: 0 } } } }, 'hl'),
+    search({ query: { bool: { must: [{ match: { d: 'widget' } }], filter: [{ match: { d: 'sentence' } }] } }, _source: false, highlight: { fields: { d: { number_of_fragments: 0 } } } }, 'hl'),
+  ] },
+  { name: 'versions in bulk and reindex', calls: [
+    ['PUT', '/v1', { settings: { number_of_replicas: 0 }, mappings: { properties: { p: { type: 'double' } } } }],
+    ['POST', '/_bulk?refresh=true', [{ delete: { _index: 'v1', _id: 'never', version: 3, version_type: 'external' } }, { index: { _index: 'v1', _id: 'a', version: 5, version_type: 'external' } }, { p: 1 }, { index: { _index: 'v1', _id: 'a', version: 5, version_type: 'external' } }, { p: 1 }, { delete: { _index: 'v1', _id: 'a', version: 4, version_type: 'external' } }, { index: { _index: 'v1', _id: 'never', version: 2, version_type: 'external' } }, { p: 1 }, { index: { _index: 'v1', _id: 'b', version: 1, version_type: 'external' } }, { p: 2 }]],
+    ['PUT', '/v2', { settings: { number_of_replicas: 0 }, mappings: { properties: { p: { type: 'double' } } } }],
+    ['PUT', '/v2/_doc/a?version=9&version_type=external&refresh=true', { p: 99 }],
+    ['POST', '/_reindex?refresh=true', { source: { index: 'v1' }, dest: { index: 'v2', version_type: 'external' }, conflicts: 'proceed' }],
+    ['GET', '/v2/_doc/b'],
+    ['PUT', '/v3', { settings: { number_of_replicas: 0 }, mappings: { properties: { p: { type: 'boolean' } } } }],
+    ['POST', '/_reindex?refresh=true', { source: { index: 'v1' }, dest: { index: 'v3' } }],
+    ['POST', '/v1/_update/nope?retry_on_conflict=5', { doc: { p: 1 } }],
+    ['POST', '/_bulk', []],
+    ['GET', '/v1/_search?version=true'],
+  ] },
+  { name: 'queries that are not complete', calls: [
+    ...shop(),
+    ...[{ term: {} }, { match: { name: {} } }, { bool: { must: [], filter: [] } }, { bool: { must: [{}] } }, {}, { range: { price: {} } }, { terms: { brand: 'Klikk' } }, { terms: { brand: [] } }, { nested: { path: 'x' } }, { match: { name: ['a', 'b'] } }, { exists: {} }, { match: 'mouse' }].map((query) => search({ query, _source: false })),
+    search({ query: { match_bool_prefix: { name: { query: 'wireless keyb', operator: 'and' } } }, _source: false }),
+    search({ query: { match_bool_prefix: { name: { query: '', operator: 'and' } } }, _source: false }),
+    search({ query: { multi_match: { query: 'raect kyeboard', fields: ['name^3', 'description'], operator: 'and', fuzziness: 'AUTO', tie_breaker: 0.3 } }, _source: false }),
+    search({ query: { multi_match: { query: 'wireles keybord', fields: ['name^3', 'description'], operator: 'and', fuzziness: 'AUTO', tie_breaker: 0.3 } }, _source: false }),
+    search({ size: 0, aggs: { a: { terms: { field: 'sku', size: 1, shard_size: 2 } } } }),
+    search({ size: 0, aggs: { a: { terms: { field: 'brand', size: 0 } } } }),
+    search({ query: { match: { 'brand.keyword': 'Klikk' } } }),
+    search({ query: { term: { 'brand.keyword': 'Klikk' } } }),
+    ['GET', '/products/_settings'],
+    ['DELETE', '/products/_alias/products'],
+  ] },
+  { name: 'lesson: what is left of C++', calls: [an({ analyzer: 'standard', text: 'Node.js & C++ developers (Wi-Fi)' }), an({ analyzer: 'standard', text: 'The Quick-Brown Fox' }), an({ tokenizer: 'keyword', filter: ['porter_stem'], text: ['universities', 'universe'] })] },
+  { name: 'lesson: the first document decides', calls: [
+    ['PUT', '/readings/_doc/1', { room: 'kitchen', value: 21 }],
+    ['PUT', '/readings/_doc/2?refresh=true', { room: 'kitchen', value: 21.7 }],
+    ['PUT', '/readings/_doc/3', { room: 'kitchen', value: 'n/a' }],
+    search({ query: { range: { value: { gt: 21.5 } } } }, 'readings'),
+    search({ query: { range: { value: { gt: 20.5 } } } }, 'readings'),
+    ['GET', '/readings/_mapping'],
+  ] },
+  { name: 'lesson: the should that does nothing', calls: [
+    ...shop(),
+    q({ bool: { should: [{ term: { brand: 'Keyra' } }, { match: { name: 'mouse' } }] } }),
+    q({ bool: { should: [{ term: { brand: 'Keyra' } }, { match: { name: 'mouse' } }], filter: [{ range: { stock: { gt: 0 } } }] } }),
+    q({ bool: { should: [{ term: { brand: 'Keyra' } }, { match: { name: 'mouse' } }], filter: [{ range: { stock: { gt: 0 } } }], minimum_should_match: 1 } }),
+  ] },
+  { name: 'lesson: mouse mouse mouse', calls: [
+    ...simple('st', { name: { type: 'text' } }, [{ name: 'Mouse' }, { name: 'Mouse mouse mouse mouse mouse mouse' }]),
+    search({ query: { match: { name: 'mouse' } }, explain: true }, 'st'),
+  ] },
+  { name: 'lesson: counts that are a little wrong', calls: [
+    ['PUT', '/orders', { settings: { number_of_shards: 3, number_of_replicas: 0 }, mappings: { properties: { product: { type: 'keyword' } } } }],
+    ['POST', '/orders/_bulk?refresh=true', [{ lamp: 50, mouse: 45, chair: 5, stand: 40 }, { lamp: 40, mouse: 10, chair: 45, stand: 39 }, { lamp: 10, mouse: 45, chair: 50, stand: 39 }].flatMap((counts, shard) => {
+      const routing = ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j'].find((r) => shardFor(r, 3) === shard);
+      return Object.entries(counts).flatMap(([product, n]) => Array.from({ length: n }, (_, i) => [{ index: { _id: `${shard}-${product}-${i}`, routing } }, { product }]).flat());
+    })],
+    search({ size: 0, aggs: { top: { terms: { field: 'product', size: 2, shard_size: 2 } } } }, 'orders'),
+    search({ size: 0, aggs: { top: { terms: { field: 'product', size: 2 } } } }, 'orders'),
+  ] },
+  { name: 'lesson: saved, but not found', calls: [
+    ['PUT', '/products', { settings: { refresh_interval: '60s' } }],
+    ['PUT', '/products/_doc/new-1', { name: 'Footrest' }],
+    search({ query: { match: { name: 'footrest' } } }),
+    ['GET', '/products/_doc/new-1'],
   ] },
 ];

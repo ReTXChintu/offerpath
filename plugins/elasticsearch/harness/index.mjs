@@ -33,6 +33,8 @@ import { openWire } from './wire.mjs';
 
 const CHECK_TIMEOUT_MS = 15_000;
 const CALL_TIMEOUT_MS = 8_000;
+/** A real server is slower than the model (deps/reference/against-real.mjs). */
+const REAL = 10;
 const LEARNER = 'main.mjs';
 
 let Client;
@@ -62,6 +64,7 @@ const withTimeout = (promise, ms, message) => {
 };
 
 export async function check({ step, code, workDir, reference }) {
+  const patience = reference ? REAL : 1;
   const secrets = [];
   /** Takes the run's folder and port out of text we show. */
   const hide = (text) => {
@@ -139,7 +142,7 @@ export async function check({ step, code, workDir, reference }) {
   const cluster = reference ? null : createCluster();
   const wire = await openWire(reference ?? cluster);
   secrets.push([`127.0.0.1:${wire.port}`, 'elasticsearch:9200']);
-  const connect = (options = {}) => new Client({ node: wire.url, requestTimeout: 10_000, ...options });
+  const connect = (options = {}) => new Client({ node: wire.url, requestTimeout: 10_000 * patience, ...options });
   const client = connect();
   const admin = connect({ headers: { 'x-lab': 'checks' } });
   const output = [];
@@ -193,7 +196,7 @@ export async function check({ step, code, workDir, reference }) {
     /** Awaits fn(); on a throw or a hang, one red line with `label`, and the check ends. */
     async call(label, fn, ms = CALL_TIMEOUT_MS) {
       try {
-        return await withTimeout(Promise.resolve().then(fn), ms, `It did not finish in ${ms / 1000} seconds. Is there a loop that never ends, or something that never comes?`);
+        return await withTimeout(Promise.resolve().then(fn), ms * patience, `It did not finish in ${ms / 1000} seconds. Is there a loop that never ends, or something that never comes?`);
       } catch (err) {
         t.fail(label, err instanceof Stop ? err.message : `It threw: ${describe(err)}`);
         throw new Stop();
@@ -202,7 +205,7 @@ export async function check({ step, code, workDir, reference }) {
     /** `{ value }` or `{ error, message }`, without ending the check. */
     async attempt(fn, ms = CALL_TIMEOUT_MS) {
       try {
-        return { value: await withTimeout(Promise.resolve().then(fn), ms, 'It did not finish in time.') };
+        return { value: await withTimeout(Promise.resolve().then(fn), ms * patience, 'It did not finish in time.') };
       } catch (error) {
         return { error, message: error instanceof Stop ? error.message : describe(error) };
       }
@@ -246,7 +249,7 @@ export async function check({ step, code, workDir, reference }) {
     const { default: run } = await import(pathToFileURL(join(workDir, 'checks.mjs')).href);
     await withTimeout(
       Promise.resolve().then(() => run(ctx, t)),
-      CHECK_TIMEOUT_MS,
+      CHECK_TIMEOUT_MS * patience,
       `The checks did not finish in ${CHECK_TIMEOUT_MS / 1000} seconds. Is something waiting forever?`,
     );
   } catch (err) {

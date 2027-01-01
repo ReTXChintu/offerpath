@@ -5,7 +5,7 @@
 //   explain(reader, segment, unit)  → a tree { value, description, details }
 //   text                            what explain calls it
 // and works on one scope: the documents (''), or the objects of a nested field.
-import { explainIdf, explainScore, explanation, idf, scorer } from './bm25.mjs';
+import { explainIdf, explainScore, explanation, scorer, storedLength } from './bm25.mjs';
 import { DEFAULT_FORMAT, dateMath, duration } from './dates.mjs';
 import { EsError, illegal, notModelled, parsing, xcontent } from './errors.mjs';
 import { convert, isNumber } from './mapping.mjs';
@@ -17,7 +17,7 @@ const listOf = (v) => (v === undefined ? [] : Array.isArray(v) ? v : [v]);
 
 // ---------------------------------------------------------------- parsing
 
-const OTHER_QUERIES = ['boosting', 'combined_fields', 'distance_feature', 'geo_bounding_box', 'geo_distance', 'geo_grid', 'geo_polygon', 'geo_shape', 'intervals', 'more_like_this', 'parent_id', 'percolate', 'pinned', 'query_string', 'rank_feature', 'regexp', 'rule', 'script', 'script_score', 'semantic', 'shape', 'simple_query_string', 'span_containing', 'span_first', 'span_multi', 'span_near', 'span_not', 'span_or', 'span_term', 'span_within', 'sparse_vector', 'terms_set', 'text_expansion', 'weighted_tokens', 'wrapper'];
+const OTHER_QUERIES = ['boosting', 'distance_feature', 'geo_bounding_box', 'geo_distance', 'geo_grid', 'geo_polygon', 'geo_shape', 'intervals', 'more_like_this', 'parent_id', 'percolate', 'pinned', 'query_string', 'rank_feature', 'regexp', 'rule', 'script', 'script_score', 'semantic', 'shape', 'simple_query_string', 'span_containing', 'span_first', 'span_multi', 'span_near', 'span_not', 'span_or', 'span_term', 'span_within', 'sparse_vector', 'terms_set', 'text_expansion', 'weighted_tokens', 'wrapper'];
 const at = (loc, path, part = 'value') => {
   const [line, col] = loc[part](path);
   return { line, col };
@@ -45,6 +45,7 @@ const WHOLE = {
   constant_score: [['filter'], []],
   dis_max: [['queries', 'tie_breaker'], []],
   multi_match: [['query', 'fields', 'type', 'operator', 'tie_breaker', 'minimum_should_match', 'fuzziness', 'prefix_length', 'max_expansions', 'fuzzy_transpositions', 'analyzer', 'lenient', 'zero_terms_query', 'slop', 'auto_generate_synonyms_phrase_query'], ['fuzzy_rewrite']],
+  combined_fields: [['query', 'fields', 'operator', 'minimum_should_match', 'zero_terms_query', 'auto_generate_synonyms_phrase_query'], []],
   function_score: [['query', 'functions', 'score_mode', 'boost_mode', 'max_boost', 'min_score', 'weight', 'field_value_factor', 'gauss', 'exp', 'linear', 'random_score', 'script_score'], []],
   nested: [['path', 'query', 'score_mode', 'ignore_unmapped', 'inner_hits'], []],
   has_child: [['type', 'query', 'score_mode', 'min_children', 'max_children', 'ignore_unmapped'], ['inner_hits']],
@@ -127,6 +128,11 @@ export function parseQuery(json, loc, path = ['query']) {
     const types = ['best_fields', 'most_fields', 'cross_fields', 'phrase', 'phrase_prefix', 'bool_prefix'];
     if (body.type && !types.includes(body.type)) throw new EsError(400, 'parse_exception', `failed to parse [multi_match] query type [${body.type}]. unknown type.`);
     if (!body.fields?.length) throw notModelled('multi_match on all fields', 'Name the `fields`.');
+    checkOptions(kind, body);
+  }
+  if (kind === 'combined_fields') {
+    if (body.query === undefined) throw parsing('[combined_fields] requires a query value', at(loc, here));
+    if (!body.fields?.length) throw parsing('[combined_fields] requires fields list', at(loc, here));
     checkOptions(kind, body);
   }
   if (kind === 'exists' && !body.field) throw parsing('[exists] must be provided with a [field]', at(loc, here));
@@ -230,6 +236,38 @@ function termQuery(field, scope, term, boost, blendedDf) {
     hits: (r, s) => new Map(postings(r, s, scope, field.name, term).map((p) => [p.unit, p.freq])),
     idfOf: (r, stats) => explainIdf(blendedDf?.(r) ?? r.docFreq(scope, field.name, term), stats.docCount),
   });
+}
+/** BM25F: several fields as one. Counts, lengths and statistics are added up with the fields' weights. */
+function combinedQuery(list, scope, term, boost) {
+  const label = `CombinedFieldQuery((${list.map(([f]) => f.name).join(' ')})(${term}))`;
+  const freqs = (r, s) => {
+    const out = new Map();
+    for (const [f, w] of list) for (const p of postings(r, s, scope, f.name, term)) out.set(p.unit, (out.get(p.unit) ?? 0) + w * p.freq);
+    return out;
+  };
+  const setup = (r) => {
+    const stats = list.map(([f, w]) => ({ ...r.field(scope, f.name), w }));
+    const merged = { docCount: Math.max(...stats.map((x) => x.docCount)), total: stats.reduce((n, x) => n + x.w * x.total, 0) };
+    const part = explainIdf(Math.max(...list.map(([f]) => r.docFreq(scope, f.name, term))), merged.docCount);
+    return { part, s: scorer(boost, part.value, merged) };
+  };
+  const lengthOf = (r, s, u) => Math.round(list.reduce((n, [f, w]) => n + w * storedLength(r.scope(s, scope).units[u].fields.get(f.name)?.length ?? 0), 0));
+  return {
+    text: label,
+    run(r, s) {
+      const found = freqs(r, s);
+      if (!found.size) return new Map();
+      const { s: sc } = setup(r);
+      return new Map([...found].map(([u, freq]) => [u, sc.score(freq, lengthOf(r, s, u))]));
+    },
+    explain(r, s, u) {
+      const freq = freqs(r, s).get(u);
+      if (!freq) return null;
+      const { s: sc, part } = setup(r);
+      const score = explainScore(sc, freq, lengthOf(r, s, u), part, `termFreq=${freq.toFixed(1)}`);
+      return explanation(score.value, `weight(${label} in ${r.scope(s, scope).units[u].doc}), result of:`, [score]);
+    },
+  };
 }
 /** Synonyms at one position count as one word. */
 function synonymQuery(field, scope, terms, boost) {
@@ -615,20 +653,29 @@ export function build(node, index, { scope = '', boost = 1, names = [], inner = 
     multi_match() {
       const o = node.body;
       const type = o.type ?? 'best_fields';
-      const wanted = new Map();
-      for (const spec of listOf(o.fields)) {
-        const [pattern, w] = String(spec).split('^');
-        const found = pattern.includes('*')
-          ? [...fields.values()].filter((f) => wildcardRegex(pattern).test(f.name) && ['text', 'keyword', 'boolean', 'date'].concat(isNumber(f.type) ? [f.type] : []).includes(f.type))
-          : [fields.get(pattern)].filter(Boolean);
-        for (const f of found) wanted.set(f, (wanted.get(f) ?? 1) * Number(w ?? 1));
-      }
+      const wanted = fieldList(o.fields);
       if (!wanted.size) return none();
       const tie = Number(o.tie_breaker ?? (type === 'most_fields' || type === 'bool_prefix' ? 1 : 0));
       if (type === 'cross_fields') return crossFields([...wanted], o, tie);
       const one = { best_fields: matchField, most_fields: matchField, phrase: phraseField, phrase_prefix: (...a) => phraseField(...a, true), bool_prefix: boolPrefix }[type];
       const queries = [...wanted].map(([f, w]) => one(f, o.query, o, f32(b * w)));
       return queries.length === 1 ? queries[0] : disMax(queries, tie);
+    },
+    combined_fields() {
+      const o = node.body;
+      const list = [...fieldList(o.fields)];
+      if (!list.length) return none();
+      for (const [f, w] of list) {
+        if (f.type !== 'text') throw failed({ type: 'illegal_argument_exception', reason: `Field [${f.name}] of type [${f.type}] does not support [combined_fields] queries` });
+        if (w < 1) throw illegal(`[combined_fields] requires field boosts to be >= 1.0`);
+      }
+      const name = (f) => f.def.search_analyzer ?? f.def.analyzer ?? 'standard';
+      if (new Set(list.map(([f]) => name(f))).size > 1) throw failed({ type: 'illegal_argument_exception', reason: `All fields in [combined_fields] query must have the same search analyzer` });
+      const terms = [...new Set(analyzerOf(list[0][0])(String(o.query)).map((t) => t.token))];
+      if (!terms.length) return String(o.zero_terms_query ?? 'none').toLowerCase() === 'all' ? all(scope, b) : none();
+      const clauses = terms.map((t) => combinedQuery(list, scope, t, b));
+      const minimum = o.minimum_should_match === undefined ? 0 : minimumOf(o.minimum_should_match, clauses.length);
+      return combine(clauses, { and: String(o.operator ?? 'or').toLowerCase() === 'and', minimum });
     },
     prefix() {
       const f = fields.get(node.field);
@@ -750,6 +797,18 @@ export function build(node, index, { scope = '', boost = 1, names = [], inner = 
     },
   };
 
+  /** ["name^3", "desc*"] → Map(field → weight). */
+  const fieldList = (specs) => {
+    const wanted = new Map();
+    for (const spec of listOf(specs)) {
+      const [pattern, w] = String(spec).split('^');
+      const found = pattern.includes('*')
+        ? [...fields.values()].filter((f) => wildcardRegex(pattern).test(f.name) && (isNumber(f.type) || ['text', 'keyword', 'boolean', 'date'].includes(f.type)))
+        : [fields.get(pattern)].filter(Boolean);
+      for (const f of found) wanted.set(f, (wanted.get(f) ?? 1) * Number(w ?? 1));
+    }
+    return wanted;
+  };
   const stringOnly = (f, what) => {
     if (f.type !== 'keyword' && f.type !== 'text') throw shardError(`Can only use ${what} queries on keyword, text and wildcard fields - not on [${f.name}] which is of type [${f.type}]`);
   };
@@ -1034,4 +1093,3 @@ export function limitTo(q, r, k) {
     explain: (_, s, u) => (best.some((x) => x.s === s && x.u === u) ? q.explain(r, s, u) : null),
   };
 }
-export { idf };

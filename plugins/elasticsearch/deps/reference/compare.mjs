@@ -12,7 +12,7 @@ import { scenarios } from './scenarios.mjs';
 
 export const recorded = JSON.parse(readFileSync(new URL('./answers.json', import.meta.url), 'utf8')).answers;
 
-const IGNORE = new Set(['took', 'index_uuid', 'uuid', 'creation_date', '_node', 'node', 'nodes', 'allocation_id', 'relocation_failure_info', 'relocating_node', 'caused_by', 'cluster_name', 'cluster_uuid']);
+const IGNORE = new Set(['took', 'index_uuid', 'uuid', 'creation_date', '_node', 'node', 'nodes', 'allocation_id', 'relocation_failure_info', 'relocating_node', 'caused_by', 'cluster_name', 'cluster_uuid', 'pit_id']);
 function clean(v, key) {
   if (Array.isArray(v)) return v.map((x) => clean(x));
   if (v && typeof v === 'object') return Object.fromEntries(Object.entries(v).filter(([k]) => !IGNORE.has(k)).map(([k, x]) => [k, clean(x, k)]));
@@ -30,15 +30,17 @@ export function differences(got, want, path = '') {
 export async function replay(scenario) {
   const cluster = createCluster();
   const out = [];
+  let pit = '';
   for (const [i, [method, path, body]] of scenario.calls.entries()) {
     const url = new URL(path, 'http://x');
-    const text = body === undefined ? '' : Array.isArray(body) ? `${body.map((l) => JSON.stringify(l)).join('\n')}\n` : JSON.stringify(body);
+    const text = body === undefined ? '' : Array.isArray(body) ? `${body.map((l) => JSON.stringify(l)).join('\n')}\n` : JSON.stringify(body).replace('"$pit"', JSON.stringify(pit));
     let r;
     try {
       r = await cluster.handle({ method, path: url.pathname, query: Object.fromEntries(url.searchParams), text });
     } catch (e) {
       r = { status: 'crash', body: e.stack.split('\n').slice(0, 3).join(' ') };
     }
+    if (r.body?.id && path.includes('/_pit?')) pit = r.body.id;
     const refused = r.body?.error?.type === 'not_in_this_lab' ? r.body.error.reason : undefined;
     const got = JSON.parse(JSON.stringify({ status: r.status, body: method === 'HEAD' ? '' : r.body }));
     out.push({ i, method, path, body, refused, diff: refused ? [] : differences(clean(got), clean(recorded[scenario.name]?.[i])) });

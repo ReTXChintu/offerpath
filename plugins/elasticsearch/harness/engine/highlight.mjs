@@ -29,7 +29,7 @@ function wanted(node, field, index, any) {
     else if (kind === 'dis_max') n.queries.forEach(walk);
     else if (kind === 'constant_score') walk(n.filter);
     else if (kind === 'function_score') walk(n.query);
-    else if (kind === 'multi_match') {
+    else if (kind === 'multi_match' || kind === 'combined_fields') {
       const names = [].concat(body.fields).map((x) => x.split('^')[0]);
       if (!any && !names.some((x) => x === field || (x.includes('*') && new RegExp(`^${x.replaceAll('.', '\\.').replaceAll('*', '.*')}$`).test(field)))) return;
       if (body.type?.startsWith('phrase')) phrases.push(analyse(body.query));
