@@ -1,0 +1,77 @@
+#!/usr/bin/perl
+# shop-api: the lab's stand-in for your Node app. It is a small Perl program
+# because Perl is on every Debian and starts at once; from the outside (a
+# process, a port, signals, logs, an exit code) it looks like any other server.
+#
+# Settings come from the environment:
+#   PORT (3000)  HOST (127.0.0.1)  DATA_DIR (none: orders are not kept)
+#   DATABASE_HOST (none: no database)  LEAK_MB (0: memory it loses per request)
+use strict;
+use warnings;
+use IO::Socket::INET;
+use POSIX qw(strftime);
+$| = 1;
+
+my $host = $ENV{HOST} // '127.0.0.1';
+my $port = $ENV{PORT} // 3000;
+my $data = $ENV{DATA_DIR};
+(my $dir = $0) =~ s{/bin/[^/]+$}{};
+my $version = -r "$dir/VERSION" ? do { open my $f, '<', "$dir/VERSION"; my $v = <$f>; chomp $v; $v } : 'unknown';
+
+sub say_log { my ($level, $text) = @_; print strftime('%Y-%m-%dT%H:%M:%SZ', gmtime), " $level $text\n" }
+sub give_up { say_log('error', $_[0]); exit 1 }
+
+give_up('DATABASE_HOST is set but DATABASE_PASSWORD is missing') if $ENV{DATABASE_HOST} && !$ENV{DATABASE_PASSWORD};
+my $server = IO::Socket::INET->new(LocalAddr => $host, LocalPort => $port, Listen => 64, ReuseAddr => 1)
+    or give_up("listen $host:$port: $!");
+say_log('info', "shop-api $version listening on $host:$port (pid $$)");
+
+my ($stop, @leak) = (0);
+$SIG{TERM} = $SIG{INT} = sub { $stop = 1 };
+$SIG{PIPE} = 'IGNORE';
+$SIG{HUP} = 'DEFAULT';
+
+sub reply {
+    my ($c, $status, $body) = @_;
+    my %text = (200 => 'OK', 201 => 'Created', 404 => 'Not Found', 500 => 'Internal Server Error', 503 => 'Service Unavailable');
+    print $c "HTTP/1.1 $status $text{$status}\r\nContent-Type: application/json\r\nContent-Length: ", length($body) + 1, "\r\nConnection: close\r\n\r\n$body\n";
+    return $status;
+}
+
+while (!$stop) {
+    my $c = $server->accept or next;
+    my $first = <$c> // '';
+    my ($method, $path) = $first =~ m{^(\S+) (\S+)};
+    my ($len, $for) = (0, '-');
+    while (my $h = <$c>) {
+        last if $h =~ /^\r?\n$/;
+        $len = $1 if $h =~ /^content-length:\s*(\d+)/i;
+        $for = $1 if $h =~ /^x-forwarded-for:\s*(\S+)/i;
+    }
+    my $body = '';
+    read($c, $body, $len) if $len;
+    my $status;
+    $method //= '';
+    push @leak, 'x' x ($ENV{LEAK_MB} * 1048576) if $ENV{LEAK_MB};
+    if ($method eq 'GET' && $path eq '/health') { $status = reply($c, 200, qq({"status":"ok","version":"$version"})) }
+    elsif ($method eq 'GET' && $path eq '/orders') {
+        my @o;
+        if ($data && open my $f, '<', "$data/orders.jsonl") { chomp(@o = <$f>) }
+        $status = reply($c, 200, '[' . join(',', @o) . ']');
+    }
+    elsif ($method eq 'POST' && $path eq '/orders') {
+        my $ok = 1;
+        if ($data) {
+            my $f;
+            $ok = open($f, '>>', "$data/orders.jsonl") && print($f "$body\n") && close $f;
+            say_log('error', "could not save the order in $data/orders.jsonl: $!") unless $ok;
+        }
+        $status = $ok ? reply($c, 201, '{"saved":true}') : reply($c, 500, '{"error":"could not save the order"}');
+    }
+    elsif ($method eq 'GET' && $path =~ m{^/slow/(\d+)$}) { sleep $1; $status = reply($c, 200, '{"slept":true}') }
+    else { $status = reply($c, 404, '{"error":"not found"}') }
+    close $c;
+    say_log('info', "$method $path $status client=$for") unless $path eq '/health';
+}
+say_log('info', 'SIGTERM received: no new requests, closing');
+exit 0;

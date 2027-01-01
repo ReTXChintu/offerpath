@@ -1,0 +1,1 @@
+Someone moved pages without a redirect. Write the **three paths** that got the most answers with the status **404** in `~/access.log` into `~/missing.txt`: one line each, the count, then the path (field 7), most first. Paths with the same count may be in any order.

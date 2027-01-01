@@ -1,0 +1,10 @@
+Host backup
+    HostName backup-1.internal
+
+Host files
+    HostName files.internal
+
+Host backup files
+    User deploy
+    IdentityFile ~/.ssh/backup_key
+    IdentitiesOnly yes

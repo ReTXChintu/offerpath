@@ -1,0 +1,37 @@
+{
+  "id": "linux",
+  "version": "1.0.0",
+  "format": 1,
+  "title": "Linux and the shell for backend developers",
+  "summary": "A real Debian server inside the app: files and links, log analysis, quoting and exit codes, permissions, processes and signals, full disks, systemd and journalctl, networking, SSH and rsync, cron, safe bash scripts, Nginx, and \"the site is down\" stories.",
+  "topics": [
+    "linux",
+    "bash",
+    "shell scripting",
+    "unix",
+    "debian",
+    "ubuntu",
+    "systemd",
+    "nginx",
+    "ssh",
+    "cron"
+  ],
+  "runtime": {
+    "kind": "node",
+    "engine": "Debian 12 in a WebAssembly PC (v86)",
+    "harness": "harness/index.mjs",
+    "services": "harness/services.mjs",
+    "node": 22,
+    "deps": "1.0.0",
+    "timeoutMs": 120000,
+    "memoryMb": 256
+  },
+  "offline": false,
+  "phone": "read-and-predict",
+  "project": "a log report and a deploy script that rolls back",
+  "dependsOn": [],
+  "recommends": ["docker", "node", "kubernetes"],
+  "lessons": "lessons/",
+  "questions": "questions.md",
+  "license": "personal"
+}

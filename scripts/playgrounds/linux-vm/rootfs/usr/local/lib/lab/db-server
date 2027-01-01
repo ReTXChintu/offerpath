@@ -1,0 +1,8 @@
+#!/usr/bin/perl
+# db-1's only service: something that accepts connections on PostgreSQL's port.
+use strict;
+use IO::Socket::INET;
+system 'hostname', 'db-1';
+$0 = 'postgres: db-1 listening on 5432';
+my $s = IO::Socket::INET->new(LocalPort => 5432, Listen => 16, ReuseAddr => 1) or die $!;
+while (1) { my $c = $s->accept or next; close $c }

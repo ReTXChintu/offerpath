@@ -392,6 +392,21 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "linux",
+        title: "Linux and the shell for backend developers",
+        available: true,
+        topics: &[
+            "linux",
+            "bash",
+            "shell scripting",
+            "unix",
+            "debian",
+            "ubuntu",
+            "systemd",
+            "nginx",
+        ],
+    },
+    PluginRef {
         id: "grpc",
         title: "gRPC, WebSockets and real-time APIs",
         available: true,

@@ -1,0 +1,5 @@
+[Unit]
+Description=Queue worker
+
+[Service]
+ExecStart=/opt/worker/run

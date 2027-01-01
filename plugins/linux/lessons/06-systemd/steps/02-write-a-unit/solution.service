@@ -1,0 +1,13 @@
+[Unit]
+Description=Queue worker
+After=network.target
+
+[Service]
+User=worker
+EnvironmentFile=/etc/worker.env
+ExecStart=/opt/worker/run
+Restart=on-failure
+RestartSec=5
+
+[Install]
+WantedBy=multi-user.target

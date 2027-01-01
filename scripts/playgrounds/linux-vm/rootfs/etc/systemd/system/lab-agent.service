@@ -1,0 +1,14 @@
+[Unit]
+Description=Offerpath lab agent (runs your commands)
+After=multi-user.target
+
+[Service]
+ExecStartPre=-/usr/sbin/modprobe -a virtio_pci virtio_console
+ExecStart=/usr/local/sbin/lab-agent
+Restart=always
+KillMode=process
+# Its shells must end quietly on a closed pipe, as in any terminal.
+IgnoreSIGPIPE=false
+
+[Install]
+WantedBy=graphical.target multi-user.target
