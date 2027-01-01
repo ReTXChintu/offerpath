@@ -2,6 +2,7 @@
 requests side by side on one event loop, and the SQL that was sent."""
 
 import asyncio
+import json
 import threading
 import time
 from contextlib import contextmanager
@@ -30,6 +31,37 @@ class WebCtx(lab.Ctx):
                 return res
 
         return Client(app, **options)
+
+    def flask_client(self, app):
+        """Flask's test client, with the same answers as the FastAPI one."""
+        ctx = self
+        app.testing = True  # an exception in a view comes out, with its line
+
+        class Answer:
+            def __init__(self, res=None, error=None):
+                self.status_code = res.status_code if res else 500
+                self.headers = res.headers if res else {}
+                self.text = res.get_data(as_text=True) if res else "Internal Server Error"
+                if error:
+                    self.lab_error = error
+
+            def json(self):
+                return json.loads(self.text)
+
+        class Client:
+            def __getattr__(self, method):
+                def send(path, **kwargs):
+                    try:
+                        res = Answer(app.test_client().open(path, method=method.upper(), **kwargs))
+                    except (Exception, SystemExit) as err:
+                        res = Answer(error=f"your code raised {lab.describe(err)}")
+                    shown = getattr(res, "lab_error", None) or lab.body(res)
+                    ctx.show_json(f"{method.upper()} {path}", shown, res.status_code)
+                    return res
+
+                return send
+
+        return Client()
 
     def app(self, *names, file=None, attribute="app"):
         """Loads the learner's module and returns it, or None after one red line."""

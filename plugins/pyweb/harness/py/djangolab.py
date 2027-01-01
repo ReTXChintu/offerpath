@@ -6,9 +6,11 @@ app; `ctx.project()` then installs the app as Django's own test tools do and
 makes its tables in an in-memory SQLite database.
 """
 
+import inspect
 import io
 import logging
 import os
+import sys
 from contextlib import contextmanager
 
 import django
@@ -118,8 +120,6 @@ class DjangoCtx(lab.Ctx):
 
     def _forget_work_modules(self):
         """A model class can be registered only once: keep the models, load the rest again."""
-        import sys
-
         kept = ("models", "apps", "migrations")
         names = {
             n: m for n, m in sys.modules.items()
@@ -130,6 +130,11 @@ class DjangoCtx(lab.Ctx):
         if self._installed:
             sys.modules.update(packages)
             sys.modules.update(names)
+            # `from jobs import views` reads the package's attribute first: drop the old modules there too.
+            for package, mod in packages.items():
+                for name, value in list(vars(mod).items()):
+                    if inspect.ismodule(value) and f"{package}.{name}" not in names:
+                        delattr(mod, name)
         clear_url_caches()
 
     def project(self, tables=True, **options):

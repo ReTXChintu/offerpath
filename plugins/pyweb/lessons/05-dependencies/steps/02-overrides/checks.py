@@ -1,6 +1,6 @@
 STACK = "fulltest"
 FILE = "test_reminders.py"
-LIMIT = 15
+LIMIT = 20
 
 
 def check(ctx, t):
