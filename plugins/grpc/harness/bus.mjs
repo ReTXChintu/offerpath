@@ -2,7 +2,7 @@
 // published reaches every connection that is subscribed when it gets there, a
 // little later, and is not kept for anybody. A subscription counts from the
 // moment its promise resolves.
-export function createBus(clock, { delayMs = 2 } = {}) {
+export function createBus(clock, { delayMs = 2, subscribeMs = delayMs * 4 } = {}) {
   const connections = new Set();
   const stats = { published: [], delivered: 0 };
   return {
@@ -28,7 +28,7 @@ export function createBus(clock, { delayMs = 2 } = {}) {
         },
         async subscribe(channel, handler) {
           if (typeof handler !== 'function') throw new TypeError('subscribe needs a handler function.');
-          await new Promise((resolve) => clock.setTimeout(resolve, delayMs));
+          await new Promise((resolve) => clock.setTimeout(resolve, subscribeMs));
           if (!me.handlers.has(channel)) me.handlers.set(channel, []);
           me.handlers.get(channel).push(handler);
         },

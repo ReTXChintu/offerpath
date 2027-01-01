@@ -30,6 +30,17 @@ export default async function check(ctx, t) {
   t.equal(of('a'), ['a v4 COOKING', 'a v6 ON_THE_WAY', 'a v7 DELIVERED', 'done a'], 'Sender: there is room again. The newest position of each status comes, every status change, and `done`', `Of order a it sent ${ctx.show(of('a'))}. When does it look again, and what may be replaced?`);
   t.equal(of('b'), ['b v2 ON_THE_WAY'], 'Sender: each order is looked at for itself');
 
+  // The client alone, with a server that repeats itself.
+  const echo = createServer();
+  new WebSocketServer({ server: echo }).on('connection', (s) => {
+    for (const v of [1, 2, 2, 1, 3]) s.send(JSON.stringify(u('o1', v, 'COOKING')));
+    s.send(JSON.stringify({ type: 'done', orderId: 'o1' }));
+  });
+  const heard = [];
+  mod.trackOrder(`ws://127.0.0.1:${await ctx.listen(echo)}`, 'o1', { onUpdate: (m) => heard.push(m.version), onDone: () => heard.push('done') });
+  await ctx.advance(100);
+  t.equal(heard, [1, 2, 3, 'done'], 'Client: an update it has seen already, or an older one, is ignored');
+
   // Now the whole chain: courier → service → edge with your sender → network → your client.
   const service = createTracking();
   const { port } = await ctx.rpc({ 'shop.v1.Tracking': service.handlers });

@@ -37,6 +37,11 @@ export default async function check(ctx, t) {
   await ctx.advance(10);
   t.equal(news.waiting(), 0, 'A browser that goes away is forgotten');
   news.publish('Delivered');
+  const last = ask(4);
+  await ctx.advance(1000);
+  news.publish('Thank you');
+  await ctx.advance(10);
+  const timers = ctx.clock.pending();
   await ctx.advance(30_000);
-  t.equal([ctx.clock.pending(), web.errors.length], [0, 0], 'No timer stays behind, and nothing fails later', web.errors.length ? why() : `${ctx.clock.pending()} timer(s) still run. Clear the timer of a request that got its answer.`);
+  t.equal([last.status, timers, web.errors.length], [200, 0, 0], 'No timer stays behind for an answered request, and nothing fails later', web.errors.length ? why() : `${timers} timer(s) still run. Clear the timer of a request that got its answer.`);
 }

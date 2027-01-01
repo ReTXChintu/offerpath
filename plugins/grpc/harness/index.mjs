@@ -19,6 +19,7 @@
 //   bind(server), client(name, port, options)
 //   bus()                    a shared channel between servers (bus.mjs)
 // Every helper that opens something also waits for it, on the virtual clock.
+import { spawnSync } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { enableCompileCache, flushCompileCache } from 'node:module';
 import { dirname, join } from 'node:path';
@@ -128,11 +129,21 @@ export async function check({ step, code, workDir }) {
     const m = LINE.exec(`${err?.stack ?? ''}`);
     return m ? Number(m[1]) : null;
   };
+  /** Node keeps the line of a module's syntax error to itself on import; `node --check` prints it. */
+  const lineOfSyntaxError = () => {
+    for (const f of files.filter((f) => /\.m?js$/.test(f.name))) {
+      const said = spawnSync(process.execPath, ['--check', join(workDir, f.name)], { encoding: 'utf8', timeout: 5000, windowsHide: true });
+      const m = said.status === 0 ? null : LINE.exec(said.stderr ?? '');
+      if (m) return Number(m[1]);
+    }
+    return null;
+  };
   function describe(err) {
     if (!(err instanceof Error)) return `it threw ${show(err)} (throw an Error, not a plain value)`;
     const line = err.name === 'ProtoError' ? err.line : lineOf(err);
     const name = err.name && !['Error', 'ProtoError'].includes(err.name) && !err.message.startsWith(err.name) ? `${err.name}: ` : '';
-    return hidePaths(`${name}${err.message}${line ? ` (your code, line ${line})` : ''}`, workDir);
+    const cause = err.message === 'fetch failed' && err.cause?.message ? ` (${err.cause.message})` : '';
+    return hidePaths(`${name}${err.message}${cause}${line ? ` (your code, line ${line})` : ''}`, workDir);
   }
 
   const t = makeTester();
@@ -207,7 +218,7 @@ export async function check({ step, code, workDir }) {
             Object.assign(loaded, await import(pathToFileURL(join(workDir, f.name)).href));
           } catch (err) {
             loaded = null;
-            const line = lineOf(err);
+            const line = err?.name === 'SyntaxError' ? (lineOf(err) ?? lineOfSyntaxError()) : null;
             t.fail('Your code loads', err?.name === 'SyntaxError' ? `Your code has a syntax error${line ? ` on line ${line}` : ''}: ${hidePaths(err.message, workDir)}` : `Your code threw while it loaded: ${describe(err)}`);
             return null;
           }

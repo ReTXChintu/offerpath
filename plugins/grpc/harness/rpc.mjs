@@ -74,7 +74,7 @@ export function createClient(clock, Service, port, { options = {}, trace = () =>
       if (spec.responseStream)
         call.on('data', (data) => {
           view.messages.push({ at: clock.now() - start, data });
-          if (view.messages.length <= 12) trace(`${method} ← ${short(data)}`);
+          if (view.messages.length <= 4) trace(`${method} ← ${short(data)}`);
         });
       call.on('error', () => {});
       view.ended = new Promise((resolve) =>

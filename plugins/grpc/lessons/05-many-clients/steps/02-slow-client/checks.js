@@ -52,7 +52,7 @@ export default async function check(ctx, t) {
   slow.fresh();
   ctx.trace('the phone reads again');
   train.slow(false);
-  await ctx.advance(10);
+  await ctx.advance(500);
   const late = slow.fresh().flat();
   const last = new Map(late.map((p) => [p.courier, p.lat]));
   t.ok(last.size === COURIERS && [...last.values()].every((v) => v === lat(second)), 'The phone reads again: it ends with the newest position of every courier, without waiting for the next one', `It now has the newest position of ${[...last.values()].filter((v) => v === lat(second)).length} of ${COURIERS} couriers. Who sends the rest when there is room again?`);

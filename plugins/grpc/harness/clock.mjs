@@ -99,7 +99,14 @@ export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {})
       t.at = now + t.every;
       t.seq = ++seq;
     } else timers.delete(t.id);
-    t.fn(...t.args);
+    try {
+      t.fn(...t.args);
+    } catch (e) {
+      // As with a real timer: nobody around it can catch this.
+      process.nextTick(() => {
+        throw e;
+      });
+    }
   }
   /** Rejects with the signal's reason if it aborts first (node:timers/promises takes a signal). */
   const sleep = (ms, value, { signal } = {}) =>
