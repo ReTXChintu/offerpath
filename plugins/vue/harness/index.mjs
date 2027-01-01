@@ -252,8 +252,9 @@ function captureConsole() {
         const at = args.map(String).find((a) => /^\s*at </.test(a) || /\n\s*at </.test(a));
         const where = /<(\w+)/.exec(at ?? args.slice(1).join(' '))?.[1];
         line = `${String(args[0]).split('\n')[0].trim()}${where ? ` (in ${where})` : ''}`;
+        // Each warning once: a list repeats it for every row and every render.
+        if (!warnings.includes(line)) logs.push(line);
         warnings.push(line);
-        logs.push(line);
         return;
       }
       line = fmt(args);
