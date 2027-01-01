@@ -69,8 +69,8 @@ It is a race: the slower answer to the older request arrives last. I watch the q
 
 ## Performance and testing
 
-### 20. When does a Vue component render again?
-When reactive state that its template read has changed, or a prop has a new value. A parent's render alone doesn't render its children, so there is no need for memo or useCallback. Unnecessary renders come from unstable props: an object made inline in the template, or a selected id passed to every row instead of a boolean.
+### 20. Scenario: one click in a list renders all 500 rows. Why, and what do you change?
+A Vue component renders again when reactive state its template read has changed, or a prop has a new value; a parent's render alone isn't enough. So every row must have got a new prop: typically the selected id, which all rows compare themselves, or an object made inline in the template. I pass a boolean, so only two rows change, and make the object once in the script.
 
 ### 21. Scenario: a table with 10,000 rows is slow. How do you go on?
 I measure first, with the browser's profiler and Vue DevTools. Usually the DOM is the cost, so I show fewer rows: pages or virtual scrolling. Then I look at reactivity: a shallowRef for data that is only replaced, stable props for the rows, computeds instead of methods. v-memo is the last step, for very long lists.
