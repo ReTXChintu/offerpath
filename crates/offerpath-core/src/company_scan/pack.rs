@@ -334,6 +334,12 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "go",
+        title: "Go for Node developers",
+        available: true,
+        topics: &["go", "golang", "goroutines"],
+    },
+    PluginRef {
         id: "dsa",
         title: "DSA for interviews",
         available: true,
@@ -598,6 +604,8 @@ mod tests {
             ("Azure Cosmos DB", "azure"),
             ("AWS cloud", "aws"),
             ("JWT and OAuth 2.0", "auth"),
+            ("Go", "go"),
+            ("Golang", "go"),
         ] {
             let link = &gap_links(&[&job("5", &[gap], "India")])[0];
             assert_eq!(
