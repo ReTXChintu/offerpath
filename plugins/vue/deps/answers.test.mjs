@@ -347,7 +347,7 @@ RIGHT['composables/use-json'] = {
   'watchEffect and then': swap(
     ['toValue, watch,', 'toValue, watchEffect,'],
     [
-      /  watch\([\s\S]*?\n  \);\n/.exec(stepOf('composables/use-json').solution)[0],
+      / {2}watch\([\s\S]*?\n  \);\n/.exec(stepOf('composables/use-json').solution)[0],
       `  watchEffect((onCleanup) => {
     const c = new AbortController();
     onCleanup(() => c.abort());
