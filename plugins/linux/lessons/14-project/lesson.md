@@ -84,7 +84,7 @@ done
 
 `curl -f` makes an HTTP error an exit code. The condition of an `if` may fail without ending the script, even under `set -e`.
 
-A trap on the way back: a release that crashes is started again and again, and after five tries in ten seconds systemd refuses **every** further start, also the one of your rollback ("start request repeated too quickly"). `systemctl reset-failed shop-api` clears that counter, so do it before each restart.
+A trap on the way back: a release that crashes is started again and again, and after five tries in ten seconds systemd refuses more starts for a while, also the one of your rollback ("start request repeated too quickly"). `systemctl reset-failed shop-api` clears that counter, so do it before each restart.
 
 This deploy has a short gap, because there is one process and it restarts. To avoid it you need two copies behind the proxy, and you restart one at a time. And a rollback of the code doesn't roll back the **database**: a migration must work with the old version too.
 

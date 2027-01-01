@@ -75,7 +75,7 @@ Why a job works by hand, but not in cron:
 - It starts in your **home folder**, with `sh`, without your `.bashrc`.
 - `%` means a new line in a crontab: write `\%`, as in `date +\%F`.
 - Output is sent by **mail**, which no one reads and most servers don't have. So redirect both streams: `>> /home/dev/backup.log 2>&1`.
-- The server's time zone counts, often UTC. In the hour when the clocks change, a job can run twice or not at all.
+- The server's time zone counts, often UTC. With a local time zone, be careful with jobs in the hour when the clocks change: depending on the cron, they run twice or not at all.
 - Cron doesn't care if the last run is still busy: use `flock -n /tmp/backup.lock command`.
 
 The other way is a **systemd timer**: `backup.timer` with `OnCalendar=*-*-* 02:30:00` starts `backup.service`. You get the log in the journal, `Persistent=true` makes up for a missed run, and it never runs twice at the same time. In Kubernetes it is a CronJob.

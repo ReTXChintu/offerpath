@@ -29,7 +29,7 @@ minutes: 7
 
 **Started** and **enabled** are different things: started is now, enabled is after the next boot.
 
-When it won't start, don't guess. `status` shows the exit code, `journalctl -u shop-api -n 30 --no-pager` what the program itself said, and `systemctl cat` how it is started. A service that fails again and again gets "start request repeated too quickly" and stays down until you start it by hand (`systemctl reset-failed` clears the counter).
+When it won't start, don't guess. `status` shows the exit code, `journalctl -u shop-api -n 30 --no-pager` what the program itself said, and `systemctl cat` how it is started. A service that fails five times in ten seconds gets "start request repeated too quickly": systemd stops trying, and for a moment even your own start is refused (`systemctl reset-failed shop-api` clears the counter).
 
 ### interview
 I look at systemctl status first, for the state and the exit code, and then at journalctl -u with the last lines, because the program usually says what is missing. If not, I read the unit file with systemctl cat and check the user, the paths and the environment file. And I know that enabled and started are two different things.
