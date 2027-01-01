@@ -1,8 +1,8 @@
+import { execFileSync } from 'node:child_process';
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { Scanner } from '@tailwindcss/oxide';
 import { describe, expect, it } from 'vitest';
 
 import { pageSource, type PageSource } from '../dom/files';
@@ -26,8 +26,26 @@ async function made(candidates: string[], css = '@import "tailwindcss" source(no
   return [...classesInCss(utilitiesCss(out))].sort();
 }
 
-const oxide = (content: string, extension: string) =>
-  new Scanner({}).getCandidatesWithPositions({ content, extension }).map((c) => c.candidate);
+/**
+ * What Tailwind's own scanner finds in each text. It is a native module, so it
+ * runs in a process of its own: loaded in one of Vitest's worker threads it
+ * can take the whole run down when the thread ends.
+ */
+function oxide(texts: { content: string; extension: string }[]): string[][] {
+  const script = `
+    const { Scanner } = require('@tailwindcss/oxide');
+    const texts = JSON.parse(require('fs').readFileSync(0, 'utf8'));
+    const found = texts.map((t) =>
+      new Scanner({}).getCandidatesWithPositions(t).map((c) => c.candidate));
+    process.stdout.write(JSON.stringify(found));`;
+  const out = execFileSync(process.execPath, ['-e', script], {
+    cwd: fileURLToPath(new URL('../..', import.meta.url)),
+    input: JSON.stringify(texts),
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  });
+  return JSON.parse(out) as string[][];
+}
 
 describe('finding class names', () => {
   const samples: [string, string, string][] = [
@@ -63,7 +81,9 @@ describe('finding class names', () => {
   ];
 
   it.each(samples)('agrees with Tailwind’s own scanner on %s', async (_name, extension, text) => {
-    expect(await made(classCandidates(text))).toEqual(await made(oxide(text, extension)));
+    expect(await made(classCandidates(text))).toEqual(
+      await made(oxide([{ content: text, extension }])[0]!),
+    );
   });
 
   it('agrees with it on every file of the Tailwind plugin, and on real components', async () => {
@@ -82,11 +102,12 @@ describe('finding class names', () => {
     expect(files.length).toBeGreaterThan(20);
     const ours = new Set<string>();
     const theirs = new Set<string>();
-    for (const file of files) {
-      const text = readFileSync(file, 'utf8');
-      for (const c of classCandidates(text)) ours.add(c);
-      for (const c of oxide(text, file.split('.').pop()!)) theirs.add(c);
-    }
+    const texts = files.map((file) => ({
+      content: readFileSync(file, 'utf8'),
+      extension: file.split('.').pop()!,
+    }));
+    for (const { content } of texts) for (const c of classCandidates(content)) ours.add(c);
+    for (const c of oxide(texts).flat()) theirs.add(c);
     expect(await made([...ours])).toEqual(await made([...theirs]));
   });
 
