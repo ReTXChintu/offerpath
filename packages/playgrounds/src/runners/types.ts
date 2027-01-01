@@ -2,6 +2,8 @@ import type { PageHost } from '../dom/ops';
 import type { CheckRun, Step } from '../format';
 import type { NodeHost } from '../registry';
 
+import type { TailwindService } from './tailwind';
+
 /** What the Learn page shows while a runner gets ready. */
 export type RunnerStatus =
   | { state: 'idle' }
@@ -28,6 +30,8 @@ export interface RunnerOptions {
   nodeHost?: NodeHost | null;
   /** Where a `dom` plugin's pages are rendered; the app's own page by default (tests pass fakes). */
   pageHost?: PageHost;
+  /** What compiles a Tailwind plugin's CSS; the app's own worker by default (tests pass fakes). */
+  tailwind?: TailwindService;
 }
 
 /** A run that was stopped (too slow, or the runner died) as a check result. */

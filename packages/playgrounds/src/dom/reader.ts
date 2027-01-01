@@ -35,6 +35,7 @@ import {
   type PageSource,
 } from './files';
 import type { PageHost } from './ops';
+import { PAGE_STATE_ATTR, PageStates, type SystemSettings } from './states';
 
 export interface ViewOptions {
   /** The viewport's width in CSS pixels (1280 when not given). */
@@ -106,6 +107,8 @@ interface View {
   frame: HTMLIFrameElement;
   doc: Document;
   win: Window;
+  /** Forced states and emulated system settings, made when a check first asks. */
+  states: PageStates | null;
 }
 
 const LOAD_TIMEOUT_MS = 6_000;
@@ -169,6 +172,7 @@ function boxOf(el: Element): Box {
 function infoOf(el: Element): ElementInfo {
   const attrs: Record<string, string> = {};
   for (const name of Element.prototype.getAttributeNames.call(el)) {
+    if (name === PAGE_STATE_ATTR) continue;
     attrs[name] = getAttr(el, name) ?? '';
   }
   const parent = el.parentElement;
@@ -195,6 +199,7 @@ function infoOf(el: Element): ElementInfo {
 
 export class PageReader implements PageHost {
   private html: string | null = null;
+  private compiled = false;
   private stage: HTMLElement | null = null;
   private views = new Map<string, Promise<View>>();
   private canvas: CanvasRenderingContext2D | null = null;
@@ -204,6 +209,7 @@ export class PageReader implements PageHost {
   async open(source: PageSource): Promise<void> {
     await this.close();
     this.html = buildPageDocument(source);
+    this.compiled = source.compiled === true;
   }
 
   async close(): Promise<void> {
@@ -271,12 +277,23 @@ export class PageReader implements PageHost {
           }
           // A new frame gets its viewport's size with the app's next layout. Until
           // then viewport units (vw, vh) and media queries would answer for no size.
-          void settle(frame, win, width).then(() => resolve({ frame, doc, win }));
+          const view: View = { frame, doc, win, states: null };
+          // Compiled CSS (Tailwind) uses `prefers-*` and `hover` media queries everywhere:
+          // its checks must not depend on how this computer is set up.
+          if (this.compiled) this.states(view).emulate({});
+          void settle(frame, win, width).then(() => resolve(view));
         },
         { once: true },
       );
       stage.appendChild(frame);
     });
+  }
+
+  private states(view: View): PageStates {
+    return (view.states ??= new PageStates(
+      view.doc,
+      this.sheets(view).map((s) => s.sheet),
+    ));
   }
 
   /** Where a question looks: the document, or the content of the template it names. */
@@ -640,8 +657,18 @@ export class PageReader implements PageHost {
             Element.prototype.removeAttribute.call(el, String(args[1]));
           } else Element.prototype.setAttribute.call(el, String(args[1]), String(value));
         }
+        view.states?.settle();
         return found.length;
       }
+      case 'force': {
+        // `force('.btn', 'hover')`, `force('.btn', ['hover', 'active'])`, `force('.btn', null)`.
+        const el = first();
+        if (el) this.states(view).force(el, isOptions(args[1]) ? null : args[1]);
+        return !!el;
+      }
+      case 'emulate':
+        this.states(view).emulate((isOptions(args[0]) ? args[0] : {}) as SystemSettings);
+        return null;
       case 'validity': {
         const el = first();
         return el

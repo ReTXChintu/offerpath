@@ -1,17 +1,17 @@
 import { StringStream } from '@codemirror/language';
 import { describe, expect, it } from 'vitest';
 
-import { cParser, type CState } from './CodeEditor';
+import { cParser, javaParser, type CState } from './CodeEditor';
 
 /** The lines' tokens as `[text, style]`, without spaces. */
-function tokens(code: string): [string, string | null][] {
-  const state: CState = cParser.startState!(2);
+function tokens(code: string, parser = cParser): [string, string | null][] {
+  const state: CState = parser.startState!(2);
   const out: [string, string | null][] = [];
   for (const line of code.split('\n')) {
     const stream = new StringStream(line, 2, 2);
     while (!stream.eol()) {
       stream.start = stream.pos;
-      const style = cParser.token(stream, state);
+      const style = parser.token(stream, state);
       const text = stream.current();
       if (text.trim()) out.push([text, style]);
     }
@@ -73,5 +73,40 @@ describe('the C and C++ highlighter', () => {
     const context = { unit: 2 } as Parameters<NonNullable<typeof cParser.indent>>[2];
     expect(cParser.indent!(state, '', context)).toBe(4);
     expect(cParser.indent!(state, '}', context)).toBe(2);
+  });
+});
+
+describe('the Java highlighter', () => {
+  it('colours annotations, keywords, types and calls', () => {
+    expect(tokens('@GetMapping("/a") sealed int size(Job j) { return 1; }', javaParser)).toEqual([
+      ['@GetMapping', 'meta'],
+      ['(', 'punctuation'],
+      ['"/a"', 'string'],
+      [')', 'punctuation'],
+      ['sealed', 'keyword'],
+      ['int', 'typeName'],
+      ['size', 'variableName.function'],
+      ['(', 'punctuation'],
+      ['Job', 'typeName'],
+      ['j', 'variableName'],
+      [')', 'punctuation'],
+      ['{', 'punctuation'],
+      ['return', 'keyword'],
+      ['1', 'number'],
+      [';', 'punctuation'],
+      ['}', 'punctuation'],
+    ]);
+  });
+
+  it('keeps a text block open across lines', () => {
+    expect(tokens('var s = """\n  {"a": 1}\n  """;', javaParser)).toEqual([
+      ['var', 'typeName'],
+      ['s', 'variableName'],
+      ['=', 'operator'],
+      ['"""', 'string'],
+      ['  {"a": 1}', 'string'],
+      ['  """', 'string'],
+      [';', 'punctuation'],
+    ]);
   });
 });

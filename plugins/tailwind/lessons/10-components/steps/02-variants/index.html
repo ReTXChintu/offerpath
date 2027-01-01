@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Buttons: the design</title>
+  <style>
+    /* The design, in plain CSS. The checks compare your buttons with it. */
+    .design { border-radius: 8px; color: #fff; font-weight: 500; }
+    .design.primary { background: oklch(54.6% 0.245 262.881); }
+    .design.danger { background: oklch(50.5% 0.213 27.518); }
+    .design.md { padding: 8px 16px; font-size: 16px; line-height: 24px; }
+    .design.sm { padding: 4px 12px; font-size: 14px; line-height: 20px; }
+  </style>
+</head>
+<body class="flex items-start gap-4 bg-slate-950 p-6">
+  <button id="primary-md" class="design primary md">Save</button>
+  <button id="primary-sm" class="design primary sm">Save</button>
+  <button id="danger-md" class="design danger md">Delete</button>
+  <button id="danger-sm" class="design danger sm">Delete</button>
+  <span class="mt-6 hidden"></span>
+</body>
+</html>

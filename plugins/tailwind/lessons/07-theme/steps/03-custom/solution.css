@@ -1,0 +1,8 @@
+@import "tailwindcss";
+
+@utility tap-area {
+  min-width: 2.75rem;
+  min-height: 2.75rem;
+}
+
+@custom-variant hocus (&:hover, &:focus-visible);

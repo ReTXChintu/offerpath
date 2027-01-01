@@ -1,0 +1,7 @@
+[
+  { "id": "last-day", "find": "!day.isAfter(to)", "replace": "day.isBefore(to)", "message": "the last day is not counted" },
+  { "id": "saturday", "find": "day.getDayOfWeek() == DayOfWeek.SATURDAY || ", "replace": "", "message": "Saturday counts as a working day" },
+  { "id": "sunday", "find": " || day.getDayOfWeek() == DayOfWeek.SUNDAY", "replace": "", "message": "Sunday counts as a working day" },
+  { "id": "order", "find": "if (to.isBefore(from)) throw new IllegalArgumentException(\"The leave ends before it starts\");", "replace": "", "message": "dates in the wrong order give 0 instead of an exception" },
+  { "id": "exactly", "find": "daysLeft >= workingDays", "replace": "daysLeft > workingDays", "message": "a leave of exactly the days left is refused" }
+]

@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-brand: #6d28d9;
+  --color-on-brand: #f5f3ff;
+  --radius-card: 1.25rem;
+  --font-display: Georgia, serif;
+  --breakpoint-tab: 37.5rem;
+}

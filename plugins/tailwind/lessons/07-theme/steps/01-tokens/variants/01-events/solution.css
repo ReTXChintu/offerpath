@@ -1,0 +1,9 @@
+@import "tailwindcss";
+
+@theme {
+  --color-accent: #0f766e;
+  --color-on-accent: #f0fdfa;
+  --radius-ticket: 0.875rem;
+  --text-poster: 2.5rem;
+  --breakpoint-wide: 56.25rem;
+}

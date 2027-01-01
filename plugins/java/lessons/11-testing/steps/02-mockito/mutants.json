@@ -1,0 +1,7 @@
+[
+  { "id": "closed", "find": "if (job.closed()) return false;", "replace": "", "message": "a mail goes out for a closed job" },
+  { "id": "three-days", "find": "plusDays(3)", "replace": "plusDays(4)", "message": "after exactly 3 days there is no new reminder" },
+  { "id": "too-soon", "find": "if (job.lastReminder() != null && today.isBefore(job.lastReminder().plusDays(3))) return false;", "replace": "", "message": "somebody is reminded again after 2 days" },
+  { "id": "not-saved", "find": "repository.save(job.remindedOn(today));", "replace": "repository.save(job);", "message": "the day of the reminder is not stored" },
+  { "id": "recipient", "find": "mailer.send(job.email(), \"Reminder: \" + job.title());", "replace": "mailer.send(job.title(), \"Reminder: \" + job.email());", "message": "address and title are mixed up in the mail" }
+]

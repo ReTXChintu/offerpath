@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { createDomRunner } from '../runners/dom';
+import { createTailwindService, TAILWIND_TOO_SLOW } from '../runners/tailwind';
 import { createJsRunner } from '../runners/js';
 import { latestOnly } from '../runners/types';
 import { TimeoutError, WorkerRpc } from '../runners/worker-rpc';
@@ -206,5 +207,69 @@ describe('createDomRunner', () => {
     expect(page.seen).toEqual(['close']);
     runner.dispose();
     vi.useRealTimers();
+  });
+});
+
+describe('createTailwindService', () => {
+  /** A compiler worker that answers with the CSS it was given, except for a page that never ends. */
+  class CompilingWorker {
+    static made: CompilingWorker[] = [];
+    onmessage: ((e: MessageEvent) => void) | null = null;
+    onerror: ((e: ErrorEvent) => void) | null = null;
+    compiled = 0;
+    stopped = false;
+    constructor() {
+      CompilingWorker.made.push(this);
+    }
+    postMessage(msg: { id: number; op: string; source?: { css: string } }) {
+      if (msg.source?.css === 'endless') return;
+      if (msg.op === 'compile') this.compiled++;
+      const result = msg.source ? { css: `made ${msg.source.css}`, unknown: [] } : null;
+      queueMicrotask(() =>
+        this.onmessage?.({ data: { id: msg.id, ok: true, result } } as MessageEvent),
+      );
+    }
+    terminate() {
+      this.stopped = true;
+    }
+  }
+  const source = (css: string) => ({ html: '', css, files: [] });
+  const service = () => {
+    CompilingWorker.made = [];
+    return createTailwindService(() => new CompilingWorker() as unknown as Worker);
+  };
+
+  it('compiles a page once for the preview and the checks, and stops with the last user', async () => {
+    const shared = service();
+    const preview = shared.use();
+    const checks = shared.use();
+    expect(CompilingWorker.made).toHaveLength(0);
+    expect(await preview.compile(source('a'))).toMatchObject({ css: 'made a' });
+    expect(await checks.compile(source('a'))).toMatchObject({ css: 'made a' });
+    expect(await checks.compile(source('b'))).toMatchObject({ css: 'made b' });
+    const [worker] = CompilingWorker.made;
+    expect(CompilingWorker.made).toHaveLength(1);
+    expect(worker!.compiled).toBe(2);
+    preview.release();
+    preview.release();
+    expect(worker!.stopped).toBe(false);
+    checks.release();
+    expect(worker!.stopped).toBe(true);
+  });
+
+  it('kills a compile that never ends, says so, and works again', async () => {
+    vi.useFakeTimers();
+    try {
+      const mine = service().use();
+      const pending = mine.compile(source('endless'));
+      await vi.advanceTimersByTimeAsync(7000);
+      expect(await pending).toEqual({ css: '', error: TAILWIND_TOO_SLOW, unknown: [] });
+      expect(CompilingWorker.made[0]!.stopped).toBe(true);
+      expect(await mine.compile(source('a'))).toMatchObject({ css: 'made a' });
+      expect(CompilingWorker.made).toHaveLength(2);
+      mine.release();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

@@ -37,16 +37,32 @@ export const PAGE_OPS = [
   // Changing the page before reading it
   'setAttr',
   'validity',
+  'force',
+  'emulate',
 ] as const;
 export type PageOp = (typeof PAGE_OPS)[number];
+
+/** What compiling a page's CSS found out (Tailwind). */
+export interface OpenedPage {
+  /** The CSS did not compile: no page was opened, and the run is one red line. */
+  error?: string;
+  /** Classes of the page that have no CSS. */
+  unknown: string[];
+  /** The CSS the page was rendered with. */
+  css: string;
+}
 
 /**
  * The page a run reads: the app's hidden frames (`PageReader`), or the same
  * reader inside a browser driven from Node (`plugins:verify`, the tests).
  */
 export interface PageHost {
-  /** Starts a run on this page; frames are made when a check first asks for a width. */
-  open(source: PageSource): Promise<void>;
+  /**
+   * Starts a run on this page; frames are made when a check first asks for a
+   * width. A host that compiles the CSS first (`withTailwind`) answers with
+   * how that went.
+   */
+  open(source: PageSource): Promise<OpenedPage | void>;
   call(op: string, args: unknown[]): Promise<unknown>;
   /** Ends the run and removes its frames. */
   close(): Promise<void>;

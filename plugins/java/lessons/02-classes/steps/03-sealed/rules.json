@@ -1,0 +1,8 @@
+[
+  {
+    "pattern": "^(?![\\s\\S]*\\bdefault\\b)",
+    "flags": "",
+    "label": "No default: a new outcome must be a compile error",
+    "message": "Take the default out. With every permitted type covered the compiler doesn't need it, and it tells you when one is missing."
+  }
+]
