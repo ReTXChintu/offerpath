@@ -367,6 +367,23 @@ pub const PLUGINS: &[PluginRef] = &[
         ],
     },
     PluginRef {
+        id: "grpc",
+        title: "gRPC, WebSockets and real-time APIs",
+        available: true,
+        topics: &[
+            "grpc",
+            "websocket",
+            "websockets",
+            "web sockets",
+            "socket.io",
+            "server-sent events",
+            "protocol buffers",
+            "protobuf",
+            "webhooks",
+            "webrtc",
+        ],
+    },
+    PluginRef {
         id: "django",
         title: "Django and Flask",
         available: false,
