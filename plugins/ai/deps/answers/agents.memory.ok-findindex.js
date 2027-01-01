@@ -1,0 +1,2 @@
+export async function compact(llm, state, { max, keep }) { const r = state.recent; if (r.length <= max) return state; const i = r.slice(0, r.length - keep + 1).findLastIndex((m) => m.role === 'user'); if (i < 1) return state;
+  try { const { text } = await llm.chat({ messages: [{ role: 'user', content: `Summarise. Before: ${state.summary ?? 'nothing'}` }, ...r.slice(0, i), { role: 'user', content: 'Now the summary.' }] }); return text.trim() ? { summary: text.trim(), recent: r.slice(i) } : state; } catch { return state; } }

@@ -1,0 +1,3 @@
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#x27;');
+const un = (s) => s.replace(/&quot;/g, '"').replace(/&#x27;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+export function renderAnswer(text, { allowedHosts }) { return esc(text).replace(/!\[([^\]]*)\]\([^)]*\)/g, '$1').replace(/\[([^\]]*)\]\(([^)]*)\)/g, (_, l, u) => { let x; try { x = new URL(un(u)); } catch { return l; } return x.protocol === 'https:' && allowedHosts.includes(x.host) ? `<a target="_blank" href="${esc(x.toString())}">${l}</a>` : l; }); }

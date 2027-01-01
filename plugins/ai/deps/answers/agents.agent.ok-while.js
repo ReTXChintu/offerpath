@@ -1,0 +1,4 @@
+export async function runAgent({ llm, tools, run }, goal, o) { const h = [{ role: 'system', content: 'Work.' }, { role: 'user', content: 'Goal: ' + goal }]; const seen = {}; let steps = 0, tokens = 0;
+  while (true) { const r = await llm.chat({ messages: h, tools }); steps++; tokens += r.usage.input + r.usage.output; if (!r.toolCalls.length) return { status: 'done', text: r.text, steps, tokens }; let status = tokens >= o.maxTokens ? 'out_of_budget' : null;
+    for (const c of r.toolCalls) { const k = JSON.stringify([c.name, c.arguments]); seen[k] = (seen[k] || 0) + 1; if (seen[k] > 2) status ??= 'stuck'; } if (steps === o.maxSteps) status ??= 'out_of_steps'; if (status) return { status, text: null, steps, tokens };
+    h.push({ role: 'assistant', content: r.text, toolCalls: r.toolCalls }); for (const c of r.toolCalls) h.push(await run(c)); } }
