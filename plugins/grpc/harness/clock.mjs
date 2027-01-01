@@ -1,10 +1,10 @@
-// A virtual clock for the AI plugin (docs/learn.md, "Node plugins"). It is the
-// Microservices plugin's clock with one difference: here there are real HTTP
-// requests on 127.0.0.1, so before time moves, everything that was written to
-// a socket has to be read and handled (io.mjs).
+// A virtual clock for the gRPC plugin (docs/learn.md, "Node plugins"). It is
+// the AI plugin's clock: there is real traffic on 127.0.0.1, so before time
+// moves, everything that was written to a socket has to be read and handled
+// (io.mjs). One difference: a timer that was unref'd is a background timer.
+// grpc-js keeps some for ever, so they don't count as "something is waiting".
 //
-// Lessons wait a lot: timeouts, backoff, a slow model, a cache's lifetime.
-// Checks must not sleep for real seconds, so time here is a number the check
+// Lessons wait a lot: heartbeats, backoff, deadlines, long polling. Checks must not sleep for real seconds, so time here is a number the check
 // moves forward. `install()` puts the clock behind what a learner uses
 // anyway: setTimeout, setInterval (and their clear functions), Date,
 // performance.now, AbortSignal.timeout and node:timers/promises.
@@ -37,7 +37,7 @@ export const real = {
 /** Lets every pending promise callback run, and every byte on its way over a local socket arrive. */
 export const settle = untilQuiet;
 
-/** fetch's own timers (idle connections and the like) run on the real clock: they are not the learner's. */
+/** The timers of fetch and of Node's own WebSocket (both undici) run on the real clock: they are not the learner's. */
 const fromFetch = () => /undici/.test(new Error().stack);
 
 export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {}) {
@@ -50,9 +50,13 @@ export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {})
       this.id = id;
     }
     ref() {
+      const t = timers.get(this.id);
+      if (t) t.background = false;
       return this;
     }
     unref() {
+      const t = timers.get(this.id);
+      if (t) t.background = true;
       return this;
     }
     hasRef() {
@@ -112,7 +116,7 @@ export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {})
     clearInterval: remove,
     sleep,
     /** How many timers are waiting. */
-    pending: () => timers.size,
+    pending: () => [...timers.values()].filter((t) => !t.background).length,
     settle,
     /** Moves time forward by `ms`, firing every timer that comes due, in order. */
     async advance(ms) {
@@ -135,7 +139,7 @@ export function createClock({ start = real.Date.UTC(2026, 0, 5, 9, 0, 0) } = {})
       for (let count = 0; ; count++) {
         await settle();
         const t = next();
-        if (!t) return { elapsed: now - from, timers: count, idle: true };
+        if (!t || !clock.pending()) return { elapsed: now - from, timers: count, idle: true };
         if (t.at - from > maxMs || count >= maxTimers) return { elapsed: now - from, timers: count, idle: false };
         fire(t);
       }
