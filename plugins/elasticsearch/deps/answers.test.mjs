@@ -188,6 +188,7 @@ describe('likely mistakes', () => {
   fails('aggregations/months', 'no time zone in the buckets', swap(['          time_zone: timeZone,\n', '']), /./);
   fails('aggregations/months', 'no empty months at the end', swap(['          extended_bounds: { min: from, max: to },\n', '']), /A period without any order still has all its months/);
   fails('paging/export', 'without a point in time', (s) => s.replace(/let \{ id \} = .*/, 'let id;').replace("pit: { id, keep_alive: '1m' }", "index: 'events'").replace('await client.closePointInTime({ id });', '').replace("sort: [{ created: 'asc' }]", "sort: [{ created: 'asc' }, { id: 'asc' }]"), /Every event from the start arrives|Events added later|as they were at the start/);
+  fails('paging/export', 'the tie breaker dropped', swap(['after = hits.at(-1).sort;', 'after = [hits.at(-1).sort[0]];']), /Every event from the start arrives/);
   fails('paging/export', 'never closed after an error', (s) => s.replace('if (!hits.length) return count;', 'if (!hits.length) {\n        await client.closePointInTime({ id });\n        return count;\n      }').replace('} finally {\n    await client.closePointInTime({ id });\n  }', '} finally {\n  }'), /And the point in time is closed then, too/);
   fails('nested/cross-match', 'a nested query for each condition', swap([/query: \{\n      nested: \{[\s\S]*?\n      \},\n    \},\n  \}\);/, `query: { bool: { filter: [
       { term: { 'variants.color': color } }, { term: { 'variants.size': size } },

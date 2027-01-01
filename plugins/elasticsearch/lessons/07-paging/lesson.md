@@ -61,7 +61,7 @@ await client.search({ pit: { id, keep_alive: '1m' }, size: 1000, sort: […] });
 await client.closePointInTime({ id });
 ```
 
-With a PIT, Elasticsearch adds the tie breaker itself (`_shard_doc`), and the `sort` array of each hit has one more value. Take the array as it is. Each answer may contain a new `pit_id`; use the latest one. `keep_alive` is the time until the **next** request, not for the whole export.
+With a PIT, Elasticsearch adds the tie breaker itself (`_shard_doc`), and the `sort` array of each hit has one more value. Pass the whole array on: without that last value there is no tie breaker, and documents get lost without an error. Each answer may contain a new `pit_id`; use the latest one. `keep_alive` is the time until the **next** request, not for the whole export.
 
 Close it at the end, also when something went wrong: an open PIT keeps old segments on the disk.
 

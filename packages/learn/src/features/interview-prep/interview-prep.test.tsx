@@ -530,9 +530,7 @@ describe('a prep', () => {
     expect(within(frontend).getByText('1/2 learned')).toBeInTheDocument();
     expect(within(frontend).getByRole('button', { name: /Storybook/ })).toBeInTheDocument();
     const databases = within(lessons).getByRole('region', { name: 'Databases' });
-    expect(
-      within(databases).getByRole('button', { name: /Neo4j traversals/ }),
-    ).toBeInTheDocument();
+    expect(within(databases).getByRole('button', { name: /Neo4j traversals/ })).toBeInTheDocument();
   });
 
   // Classic Learn is gone (docs/learn.md "Learn tracks"): no technology to open.

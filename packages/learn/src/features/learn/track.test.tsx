@@ -107,9 +107,7 @@ describe('Learn tracks', () => {
     const hands = await screen.findByRole('group', { name: 'Learn lessons' });
     expect(within(hands).getByText('SQL (PostgreSQL) · Window functions')).toBeInTheDocument();
     const written = screen.getByRole('region', { name: 'Written for this interview' });
-    expect(
-      within(written).getByRole('button', { name: /Neo4j traversals/ }),
-    ).toBeInTheDocument();
+    expect(within(written).getByRole('button', { name: /Neo4j traversals/ })).toBeInTheDocument();
     expect(screen.getByText('0/2 done')).toBeInTheDocument();
     // Questions 40% (5 of 10 at 8/10), track 0%: half each.
     expect(screen.getByText('20%')).toBeInTheDocument();
